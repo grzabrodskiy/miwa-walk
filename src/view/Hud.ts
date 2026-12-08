@@ -113,7 +113,7 @@ export class Hud {
     this.walkArea.on('pointerupoutside', holdEnd);
     this.walkArea.on('pointercancel', holdEnd);
 
-    const title = label('Strength', 19, U.textDim, '700');
+    const title = label('Strength', 17, U.textDim, '700');
     title.position.set(36, 22);
     this.treatText.position.set(36, 92);
     this.bondText.position.set(200, 92);
@@ -131,12 +131,12 @@ export class Hud {
 
     this.root.addChild(this.walkArea, this.stats);
     this.stats.addChild(this.panel, title, this.bar, this.treatText, this.bondText);
-    const moodTitle = label('Mood', 19, U.textDim, '700');
+    const moodTitle = label('Mood', 17, U.textDim, '700');
     moodTitle.position.set(36, 142);
     this.moodWord.position.set(BAR_W - 70, 134);
     this.moodNudgeText.position.set(BAR_W - 100, 134);
     this.moodNudgeText.alpha = 0;
-    const listTitle = label('Shopping list', 19, U.textDim, '700');
+    const listTitle = label('Shopping list', 17, U.textDim, '700');
     listTitle.position.set(18, 6);
     this.timer.anchor.set(1, 0);
     this.timer.position.set(LIST_W - 18, 10);

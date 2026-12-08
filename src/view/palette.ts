@@ -79,7 +79,7 @@ export function shade(color: number, amount: number): number {
   return (f(r) << 16) | (f(g) << 8) | f(b);
 }
 
-/** Calligraphic, self-hosted (@fontsource, loaded before the game starts in main.ts). */
-export const UI_FONT = '"Dancing Script", "Avenir Next", "Segoe UI", cursive';
-/** Script letters run small for their size: every UI font size is scaled by this. */
-export const UI_FONT_SCALE = 1.25;
+/** Rounded and friendly, self-hosted (@fontsource, loaded before the game starts in main.ts). */
+export const UI_FONT = '"Nunito", "Avenir Next", "Segoe UI", system-ui, sans-serif';
+/** All UI font sizes are scaled by this (room to tune the face without touching every label). */
+export const UI_FONT_SCALE = 1;
