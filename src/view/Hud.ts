@@ -85,10 +85,15 @@ export class Hud {
   private rainHintShown = false;
   private flash = 0;
   private width = 1920;
+  private height = 1080;
+  /** The strength/mood panel, top left (scaled up on touch screens). */
+  private readonly stats = new Container();
+  /** HUD scale: 1 on desktop; on phones, enough for thumb-sized buttons and readable text. */
+  private ui = 1;
 
   constructor(
     private readonly input: InputManager,
-    isTouch: boolean,
+    private readonly isTouch: boolean,
   ) {
     // Hold anywhere (except buttons) to walk; the left quarter walks back toward home.
     this.walkArea.eventMode = 'static';
@@ -111,7 +116,8 @@ export class Hud {
     this.toastText.anchor.set(0.5);
     this.toastText.alpha = 0;
 
-    this.root.addChild(this.walkArea, this.panel, title, this.bar, this.treatText, this.bondText);
+    this.root.addChild(this.walkArea, this.stats);
+    this.stats.addChild(this.panel, title, this.bar, this.treatText, this.bondText);
     const moodTitle = label('MOOD', 16, U.textDim, '700');
     moodTitle.position.set(36, 142);
     this.moodWord.position.set(BAR_W - 70, 134);
@@ -123,7 +129,7 @@ export class Hud {
     this.timer.position.set(LIST_W - 18, 10);
     this.list.addChild(this.listBg, this.listIcons, this.listPulse, listTitle, this.timer);
     this.win.visible = false;
-    this.root.addChild(moodTitle, this.moodBar, this.moodWord, this.moodNudgeText);
+    this.stats.addChild(moodTitle, this.moodBar, this.moodWord, this.moodNudgeText);
     this.root.addChild(this.list, this.toastText, this.win);
 
     for (const spec of BUTTONS) this.buttons.push(this.makeButton(spec, isTouch));
@@ -132,19 +138,68 @@ export class Hud {
 
   resize(width: number, height: number): void {
     this.width = width;
+    this.height = height;
     this.walkArea.hitArea = new Rectangle(0, 0, width, height);
+    this.ui = this.uiScale(width, height);
+    const ui = this.ui;
     this.panel
       .clear()
       .roundRect(16, 16, BAR_W + 40, 166, 18)
       .fill({ color: U.panel, alpha: 0.72 });
-    this.toastText.position.set(width / 2, 230);
+    this.stats.scale.set(ui);
+    this.list.scale.set(ui);
+    // Toasts grow less (they're long), and wrap rather than run off a narrow screen.
+    const toastUi = Math.min(ui, 1.5);
+    this.toastText.scale.set(toastUi);
+    this.toastText.style.wordWrap = true;
+    this.toastText.style.align = 'center';
+    // Between the two top cards when there's room (wide screens), else below them.
+    const gap = width - (BAR_W + 40 + 16 + LIST_W + 16) * ui;
+    if (gap > width * 0.4) {
+      this.toastText.style.wordWrapWidth = (width * 0.62) / toastUi;
+      this.toastText.position.set(width / 2, 200 + 166 * (ui - 1) + 30 * toastUi);
+    } else {
+      this.toastText.style.wordWrapWidth = (width * 0.9) / toastUi;
+      const cards = (16 + Math.max(166, LIST_TOP + 4 * LIST_ROW + 8)) * ui;
+      this.toastText.position.set(width / 2, cards + 60 * toastUi);
+    }
     this.listKey = ''; // re-lay out the list
-    if (this.winShown) this.win.position.set(width / 2, height * 0.33);
+    if (this.winShown) this.placeWin();
+    const step = 104 * ui;
+    const right = width - 64 * ui;
+    const y = height - 70 * ui;
     this.buttons.forEach((b, i) => {
-      b.c.position.set(width - 64 - (BUTTONS.length - 1 - i) * 104, height - 70);
+      b.c.scale.set(ui);
+      b.c.position.set(right - (BUTTONS.length - 1 - i) * step, y);
     });
     // Enter heads the row (dimmed until she's at a door), so the row never shifts.
-    this.enterButton.c.position.set(width - 64 - BUTTONS.length * 104, height - 70);
+    this.enterButton.c.scale.set(ui);
+    this.enterButton.c.position.set(right - BUTTONS.length * step, y);
+  }
+
+  /**
+   * On touch screens the whole game is scaled down to fit, which leaves the HUD tiny
+   * on a phone. Size it in real screen pixels instead: buttons about 60px across (above
+   * the ~44pt touch minimum), everything else in proportion, as far as the screen allows.
+   */
+  private uiScale(width: number, height: number): number {
+    if (!this.isTouch) return 1;
+    const cssPerUnit = window.innerWidth / width; // design units → CSS px
+    const want = 30 / (BUTTON_R * cssPerUnit);
+    // Room: the panel and the list side by side across the top, the six buttons in a
+    // row, and the top cards plus the buttons down the height.
+    const across = (width - 48) / (BAR_W + 40 + LIST_W + 16);
+    const row = (width - 32) / ((BUTTONS.length + 1) * 104 + 24);
+    // (keeping a clear band of street, ~330 units, between them for the walk itself).
+    const down = (height - 330) / (16 + LIST_TOP + 4 * LIST_ROW + 8 + 70 + BUTTON_R);
+    return Math.max(1, Math.min(want, across, row, down, 2.4));
+  }
+
+  private placeWin(): void {
+    // (The card is WIN_W × WIN_H; a third of the way down, clear of the top edge.)
+    const s = Math.min(0.9 * this.ui, (this.height * 0.8) / WIN_H, (this.width * 0.94) / WIN_W);
+    this.win.scale.set(s);
+    this.win.position.set(this.width / 2, Math.max(this.height * 0.33, (WIN_H / 2) * s + 24));
   }
 
   update(sim: WalkSim, frameDt: number): void {
@@ -350,7 +405,7 @@ export class Hud {
     const time = clock(sim.won ? sim.wonAt : sim.time);
     if (this.timer.text !== time) this.timer.text = time;
     this.timer.style.fill = sim.won ? DONE : U.text;
-    this.list.position.set(this.width - this.listW - 16, 16);
+    this.list.position.set(this.width - (this.listW + 16) * this.ui, 16 * this.ui);
     // A ring that pops out from the item just ticked off.
     this.tickPop = Math.max(0, this.tickPop - dt / 0.6);
     this.listPulse.clear();
@@ -367,8 +422,8 @@ export class Hud {
   showWin(sim: WalkSim): void {
     if (this.winShown) return;
     this.winShown = true;
-    const W = 720;
-    const H = 360;
+    const W = WIN_W;
+    const H = WIN_H;
     const bg = new Graphics()
       .roundRect(-W / 2, -H / 2, W, H, 28)
       .fill({ color: U.panel, alpha: 0.94 })
@@ -407,8 +462,7 @@ export class Hud {
     this.win.addChild(bg, title, items, stats, button);
     this.win.eventMode = 'static'; // (taps on the card don't walk her)
     this.win.visible = true;
-    this.win.scale.set(0.9);
-    this.win.position.set(this.width / 2, (this.walkArea.hitArea as Rectangle).height * 0.33);
+    this.placeWin();
   }
 
   get winVisible(): boolean {
@@ -455,6 +509,8 @@ export class Hud {
 }
 
 const DONE = 0x8fc6a8;
+const WIN_W = 720;
+const WIN_H = 360;
 /** Shopping list card: width, header height, row height. */
 const LIST_W = 260;
 const LIST_TOP = 40;

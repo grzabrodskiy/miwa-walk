@@ -60,7 +60,10 @@ export class Game {
     this.scenes = new SceneManager(this.designRoot);
     this.layout();
 
-    const isTouch = window.matchMedia('(pointer: coarse)').matches;
+    // (`?touch` previews the touch layout on a desktop.)
+    const isTouch =
+      window.matchMedia('(pointer: coarse)').matches ||
+      new URLSearchParams(window.location.search).has('touch');
     this.isTouch = isTouch;
     this.startWalk(this.flags.seed);
 
