@@ -22,35 +22,34 @@ export const SHOP_ITEMS: Record<ShopKind, { name: string; shop: string }> = {
   pet: { name: 'Lamb kibble', shop: 'pet shop' },
 };
 
-/** Books on the list are real classics (short titles, to fit the list): one per walk. */
+/**
+ * Books on the list are well-loved, cheerful classics (short titles, to fit the list):
+ * one per walk, shown in quotation marks.
+ */
 const BOOK_TITLES = [
-  'Moby-Dick',
+  'Little Women',
+  'Heidi',
+  'Peter Pan',
+  'Emma',
+  'Black Beauty',
+  'Pollyanna',
   'Jane Eyre',
-  'War and Peace',
-  "Byron's poems",
-  'Anna Karenina',
+  'Persuasion',
+  'Middlemarch',
+  'Cranford',
   'Don Quixote',
   'The Odyssey',
-  'Little Women',
-  'Frankenstein',
-  'Madame Bovary',
-  'Middlemarch',
-  'Persuasion',
-  'Hamlet',
-  "Keats' odes",
-  'Walden',
-  'Emma',
   'Ivanhoe',
-  'Candide',
-  'Macbeth',
   'Oliver Twist',
-  'The Iliad',
-  'Faust',
+  'Pinocchio',
+  'Walden',
+  "Byron's poems",
+  "Keats' odes",
 ] as const;
 
 /** What's on this walk's list for `kind` (books get a title). */
 export function itemName(kind: ShopKind, seed: number): string {
-  if (kind === 'books') return BOOK_TITLES[(seed >>> 0) % BOOK_TITLES.length]!;
+  if (kind === 'books') return `“${BOOK_TITLES[(seed >>> 0) % BOOK_TITLES.length]!}”`;
   return SHOP_ITEMS[kind].name;
 }
 
