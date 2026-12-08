@@ -101,7 +101,7 @@ export const TUNING = {
   cats: {
     /** Route positions: the first cat, then spacing between cats, and the chance each slot has one. */
     firstAt: 16,
-    spacing: [26, 48] as const,
+    spacing: [20, 36] as const,
     chance: 0.8,
     /**
      * Miwa spots a sitting cat this far ahead of her. Must stay inside the
@@ -135,9 +135,9 @@ export const TUNING = {
 
   /** Dogs tied up outside shops: greet, snub, or get barked at. */
   dogs: {
-    firstAt: 34,
-    spacing: [36, 62] as const,
-    chance: 0.7,
+    firstAt: 28,
+    spacing: [24, 42] as const,
+    chance: 0.8,
     /** Keep dog spots clear of cat spots (m) so encounters don't overlap. */
     minGapToCat: 7,
     /** Relative size per breed (1 = medium). Drives looks, nose reach and her opinion. */
