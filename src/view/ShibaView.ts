@@ -5,9 +5,17 @@ import type { Shiba } from '@/sim/Shiba';
 import type { BehaviorId, Feeling, SimEvent } from '@/sim/types';
 import { PX_PER_M } from './projection';
 import { PALETTE, UI_FONT, UI_FONT_SCALE } from './palette';
+import {
+  Gait,
+  makeLegs,
+  restU,
+  solveLeg,
+  type LegJoints,
+  type LegState,
+  type Vec,
+} from './rig/shibaLegs';
 
 const C = PALETTE.shiba;
-const STRIDE_PX = 110;
 
 /** Half the leg track (px): how far left/right the legs sit when she faces the camera. */
 const LEG_V = 16;
@@ -21,13 +29,11 @@ const EMOTE_Y = -218;
 const EAR_V = 13;
 
 interface Leg {
-  c: Container;
-  lit: Graphics;
-  shade: Graphics;
-  u: number;
+  g: Graphics;
+  state: LegState;
+  /** Depth: + = camera side when facing right. */
   v: number;
-  front: boolean;
-  pair: 0 | 1;
+  joints: LegJoints;
 }
 
 /** A head part at (u forward, v toward camera, y) from the neck pivot, with its surface normal (nu, nv). */
@@ -50,9 +56,10 @@ const HIP = { x: -42, y: -56 } as const;
 /** Body tilt (rad, nose up) and hip drop (px) at full sit; front paws stay on the ground. */
 const SIT_TILT = 0.5;
 const SIT_DROP = 42;
-/** Body drop (px) at a full crouch (sit = -1), and leg length for folding the legs to match. */
+/** Body drop (px) at a full crouch (sit = -1). */
 const CROUCH_PX = 60;
-const LEG_PX = 60;
+/** Pose leg angles (rad, + = paws back) become paw offsets along the ground at this reach. */
+const LEG_REACH = 60;
 
 interface Pose {
   /** 0 = standing, 1 = sitting on her haunches. */
@@ -170,6 +177,7 @@ export class ShibaView {
   private readonly emoteBubble = new Graphics();
 
   private gait = 0;
+  private readonly gaitModel = new Gait();
   private time = 0;
   private readonly springs = {
     sit: new Spring(0, 70, 13),
@@ -194,27 +202,18 @@ export class ShibaView {
   constructor() {
     this.shadow.ellipse(0, 0, 72, 11).fill({ color: 0x000000, alpha: 0.18 });
 
-    // Legs: [u (along body), front, gait pair, v (depth: + = camera side when facing right)].
-    const legSpecs: [number, boolean, 0 | 1, number][] = [
-      [46, true, 1, LEG_V],
-      [-38, false, 0, LEG_V],
-      [36, true, 0, -LEG_V],
-      [-48, false, 1, -LEG_V],
-    ];
-    for (const [u, front, pair, v] of legSpecs) {
-      const c = new Container({ x: u, y: -54 });
-      const drawLeg = (fur: number, sock: number) =>
-        new Graphics()
-          .roundRect(-8, -6, 16, 60, 8)
-          .fill(fur)
-          .roundRect(-8, 30, 16, 24, 8)
-          .fill(sock);
-      const lit = drawLeg(C.fur, C.cream);
-      const shade = drawLeg(C.furShade, 0xe6d3b6);
-      c.addChild(shade, lit);
-      this.pose.addChild(c);
-      this.legs.push({ c, lit, shade, u, v, front, pair });
-    }
+    // Legs: near pair (camera side when facing right) then far pair; jointed, see shibaLegs.
+    makeLegs(0, 0).forEach((state, i) => {
+      const g = new Graphics();
+      this.pose.addChild(g);
+      const joints: LegJoints = {
+        top: { u: 0, y: 0 },
+        mid: { u: 0, y: 0 },
+        low: { u: 0, y: 0 },
+        paw: { u: 0, y: 0 },
+      };
+      this.legs.push({ g, state, v: i < 2 ? LEG_V : -LEG_V, joints });
+    });
 
     this.tail.position.set(-60, -92);
     this.tail.addChild(
@@ -366,30 +365,46 @@ export class ShibaView {
     this.mouth.g.scale.y = open;
     this.mouth.g.visible &&= open > 0.04;
 
-    // Signed by facing so walking backward cycles the legs backward.
-    if (!skidding) this.gait += ((movedPx * shiba.facing) / STRIDE_PX) * Math.PI * 2;
-    this.gait += ((this.depthWalk * PX_PER_M * dt) / STRIDE_PX) * Math.PI * 2; // into/out of a doorway
-    const swing = Math.sin(this.gait) * 0.55 * speed;
+    // Legs: paws planted on the ground while they bear weight (see rig/shibaLegs.ts).
     const front = s.frontLegs.update(target.frontLegs, dt);
     const back = s.backLegs.update(target.backLegs, dt);
-    // Sitting: front legs counter-rotate to stay vertical; hind legs fold flat along the ground.
-    const frontSit = -tilt;
-    const backSit = (-Math.PI / 2 - tilt) * sit;
+    const forwardPx = (skidding ? 0 : movedPx * shiba.facing) + this.depthWalk * PX_PER_M * dt;
+    const groundSpeed = Math.abs(shiba.actualVelocity) + this.depthWalk;
+    const bodyAngle = s.body.value + tilt + shake + shiver;
+    const breathe = 1 + Math.sin(this.time * 3.2) * 0.012;
+    // Body bob: lowest as the paws take weight (twice a cycle).
+    const moveAmt = skidding ? 0 : clamp01(groundSpeed / 0.6);
+    const bob = (0.5 + 0.5 * Math.cos(this.gaitModel.phase * Math.PI * 4)) * 3 * moveAmt;
+    const poseY = HIP.y + SIT_DROP * sit + crouchPx - bob;
+    // Sitting: front paws under the (raised) shoulders, hind paws forward under the haunch.
+    const shoulderU = (u: number) => HIP.x + (u + 6 - HIP.x) * Math.cos(tilt) + 10 * Math.sin(tilt);
+    const rest = this.legs.map(({ state: l }) => {
+      const base = l.front
+        ? lerp(restU(true, l.u), shoulderU(l.u), sit)
+        : lerp(restU(false, l.u), l.u + 22, sit);
+      return base - Math.sin(l.front ? front : back) * LEG_REACH;
+    });
+    this.gaitModel.step(
+      this.legs.map((l) => l.state),
+      { forwardPx, speed: groundSpeed, dt, hold: skidding || sit > 0.05, rest },
+    );
+    this.gait = this.gaitModel.phase * Math.PI * 2;
+    // Root frame → the body's frame (which pitches about the hip when she sits).
+    const ca = Math.cos(bodyAngle);
+    const sa = Math.sin(bodyAngle);
+    const toLocal = (p: Vec): Vec => {
+      const du = p.u - HIP.x;
+      const dy = p.y - poseY;
+      return { u: HIP.x + du * ca + dy * sa, y: HIP.y + (-du * sa + dy * ca) / breathe };
+    };
     for (const leg of this.legs) {
-      const phi =
-        (leg.front ? front + frontSit : back + backSit) + (leg.pair === 0 ? swing : -swing);
-      // A leg swings in the body's plane: foreshorten that swing by the yaw.
-      leg.c.rotation = Math.atan2(cy * Math.sin(phi), Math.cos(phi));
-      leg.c.scale.y = Math.hypot(cy * Math.sin(phi), Math.cos(phi)) * (1 - crouchPx / LEG_PX);
-      leg.c.x = leg.u * cy - leg.v * sy;
-      const z = leg.u * sy + leg.v * cy;
-      leg.c.zIndex = z;
-      // Lit on the camera side, shaded on the far side.
-      leg.lit.visible = z > 0;
-      leg.shade.visible = !leg.lit.visible;
+      const j = solveLeg(leg.state, toLocal, sit, leg.joints);
+      const z = leg.state.u * sy + leg.v * cy;
+      leg.g.zIndex = z;
+      this.drawLeg(leg, j, cy, sy, z > 0);
     }
-    this.pose.y = HIP.y + SIT_DROP * sit + crouchPx - Math.abs(Math.cos(this.gait)) * 4 * speed;
-    this.pose.scale.y = 1 + Math.sin(this.time * 3.2) * 0.012;
+    this.pose.y = poseY;
+    this.pose.scale.y = breathe;
 
     this.emoteTimer = Math.max(0, this.emoteTimer - dt);
     const pa = this.pendingAnswer;
@@ -486,6 +501,56 @@ export class ShibaView {
     const nx = this.noseG.x * sign;
     const ny = this.noseG.y;
     return clamp(Math.atan2(dy, dx) - Math.atan2(ny, nx), -0.7, 0.8);
+  }
+
+  /** One leg, from its solved joints, projected through the body's yaw. */
+  private drawLeg(leg: Leg, j: LegJoints, cy: number, sy: number, lit: boolean): void {
+    const fur = lit ? C.fur : C.furShade;
+    const cream = lit ? C.cream : 0xe6d3b6;
+    const x = (p: Vec) => p.u * cy - leg.v * sy;
+    const g = leg.g.clear();
+    const bone = (a: Vec, b: Vec, ra: number, rb: number, color: number) => {
+      const ax = x(a);
+      const bx = x(b);
+      const len = Math.hypot(bx - ax, b.y - a.y) || 1e-6;
+      const nx = -(b.y - a.y) / len;
+      const ny = (bx - ax) / len;
+      g.poly([
+        ax + nx * ra,
+        a.y + ny * ra,
+        bx + nx * rb,
+        b.y + ny * rb,
+        bx - nx * rb,
+        b.y - ny * rb,
+        ax - nx * ra,
+        a.y - ny * ra,
+      ])
+        .fill(color)
+        .circle(ax, a.y, ra)
+        .fill(color)
+        .circle(bx, b.y, rb)
+        .fill(color);
+    };
+    const pawW = 9 * Math.max(Math.abs(cy), 0.75);
+    const along = (a: Vec, b: Vec, t: number): Vec => ({
+      u: lerp(a.u, b.u, t),
+      y: lerp(a.y, b.y, t),
+    });
+    if (leg.state.front) {
+      bone(j.top, j.mid, 9, 7.5, fur); // upper arm, up into the chest
+      bone(j.mid, j.low, 7, 6, fur); // forearm
+      // Cream sock from low on the forearm down (urajiro).
+      bone(along(j.mid, j.low, 0.55), j.low, 6.6, 6, cream);
+      bone(j.low, j.paw, 6, 6, cream); // pastern
+    } else {
+      bone(j.top, j.mid, 13, 8.5, fur); // thigh: the haunch
+      bone(j.mid, j.low, 7.5, 6, fur); // gaskin
+      bone(along(j.mid, j.low, 0.7), j.low, 6.6, 6, cream);
+      bone(j.low, j.paw, 6, 6, cream); // metatarsus
+    }
+    // Paw: an oval on the ground, toes toward where she faces.
+    const px = x(j.paw) + 2.5 * cy;
+    g.ellipse(px, j.paw.y + 0.5, pawW, 5.2).fill(cream);
   }
 
   isSkidding(shiba: Shiba): boolean {
