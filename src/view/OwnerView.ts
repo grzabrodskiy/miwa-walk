@@ -340,6 +340,8 @@ export class OwnerView {
     },
   });
   private speechTimer = 0;
+  /** Bigger bubbles on phones, where the world is drawn small (set by the scene). */
+  speechScale = 1;
   private speechKey = '';
   private readonly speechAnchor = new Point();
   private readonly speechPop = new Spring(0, 260, 16);
@@ -1085,7 +1087,7 @@ export class OwnerView {
   private updateSpeech(dt: number): void {
     this.speechTimer = Math.max(0, this.speechTimer - dt);
     const pop = Math.max(0, this.speechPop.update(this.speechTimer > 0 ? 1 : 0, dt));
-    this.speech.scale.set(pop);
+    this.speech.scale.set(pop * this.speechScale);
     if (pop <= 0) return;
     // The bubble's origin is her mouth (tracked through the walk bob and head tilt), so it
     // pops out of her mouth and the tail always points there.

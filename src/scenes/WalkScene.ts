@@ -601,6 +601,9 @@ export class WalkScene implements Scene {
     // Bottom-align the 1080-tall street; extra height becomes sky.
     this.world.y = height - 1080;
     this.hud.resize(width, height);
+    // World-space text (her speech, the door prompt) grows with the HUD on phones.
+    this.owner.speechScale = Math.min(this.hud.scaleForTouch, 1.7);
+    this.door.promptScale = Math.min(this.hud.scaleForTouch, 1.5);
   }
 
   /** Debug: force a behavior (digit hotkeys). */

@@ -44,6 +44,8 @@ export class DoorView {
   private readonly interiorMask = new Graphics();
   private readonly g = new Graphics();
   private readonly promptBg = new Graphics();
+  /** Bigger on phones, where the world is drawn small (set by the scene). */
+  promptScale = 1;
   private readonly promptText = new Text({
     text: '',
     style: {
@@ -139,7 +141,7 @@ export class DoorView {
         .fill({ color: PALETTE.ui.panel, alpha: 0.9 });
     }
     const p = this.promptPop.update(promptLabel ? 1 : 0, dt);
-    this.prompt.scale.set(Math.max(0, p));
+    this.prompt.scale.set(Math.max(0, p) * this.promptScale);
     this.prompt.visible = p > 0.01;
   }
 

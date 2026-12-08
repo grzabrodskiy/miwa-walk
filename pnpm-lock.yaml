@@ -5,7 +5,7 @@ settings:
   excludeLinksFromLockfile: false
 
 dependencies:
-  '@fontsource/fredoka':
+  '@fontsource/lexend':
     specifier: ^5.3.1
     version: 5.3.1
   pixi.js:
@@ -127,8 +127,8 @@ packages:
       levn: 0.4.1
     dev: true
 
-  /@fontsource/fredoka@5.3.1:
-    resolution: {integrity: sha512-SlxQ/5ycMIup/ydXYrXJylo2b1Mw9h4efFKtbJQc2HsKtJDz0229qr5wY7McOiwIxpY5xJKBk6y+sLyOAf1E+g==}
+  /@fontsource/lexend@5.3.1:
+    resolution: {integrity: sha512-gaHeY5TWiquQA/t7G7fixNChNdzQkUv3/EV9NeqyvvYRMb0b3Bh7SrKFzwDiDV5Ln06a7LlbhMrpNTXo4C/+EA==}
     dev: false
 
   /@humanfs/core@0.19.2:

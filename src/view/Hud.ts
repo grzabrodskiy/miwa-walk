@@ -18,7 +18,7 @@ const label = (text: string, size: number, color: number = U.text, weight = '600
     text,
     style: {
       fontFamily: UI_FONT,
-      fontSize: size * UI_FONT_SCALE,
+      fontSize: size * UI_FONT_SCALE * HUD_TEXT,
       fontWeight: weight as '600',
       fill: color,
     },
@@ -90,6 +90,8 @@ export class Hud {
   private rainHintShown = false;
   private flash = 0;
   private width = 1920;
+  private toastScale = 1;
+  private toastMaxW = 1000;
   private height = 1080;
   /** The strength/mood panel, top left (scaled up on touch screens). */
   private readonly stats = new Container();
@@ -158,26 +160,26 @@ export class Hud {
     this.panel
       .clear()
       .roundRect(16, 16, BAR_W + 40, 166, 18)
-      .fill({ color: U.panel, alpha: 0.72 });
+      .fill({ color: U.panel, alpha: 0.86 });
     this.stats.scale.set(ui);
     this.list.scale.set(ui);
     // Toasts grow less (they're long), and wrap rather than run off a narrow screen.
     const toastUi = Math.min(ui, 1.25);
-    this.toastText.scale.set(toastUi);
-    this.toastText.style.wordWrap = true;
+    this.toastScale = toastUi;
     this.toastText.style.align = 'center';
     // Between the two top cards when there's room (wide screens), else below them.
     const gap = width - (BAR_W + 40 + 16 + LIST_W + 16) * ui;
     if (gap > width * 0.3) {
       // Up high, clear of her, centred in the gap (wrapping to fit it).
-      this.toastText.style.wordWrapWidth = Math.min(width * 0.62, gap - 40) / toastUi;
+      this.toastMaxW = Math.min(width * 0.62, gap - 40);
       const x = Math.min(width / 2, (BAR_W + 56) * ui + gap / 2);
       this.toastText.position.set(x, 100 * ui + 30 * toastUi);
     } else {
-      this.toastText.style.wordWrapWidth = (width * 0.9) / toastUi;
+      this.toastMaxW = width * 0.9;
       const cards = (16 + Math.max(166, LIST_TOP + 4 * LIST_ROW + 8)) * ui;
       this.toastText.position.set(width / 2, cards + 60 * toastUi);
     }
+    this.fitToast();
     this.listKey = ''; // re-lay out the list
     if (this.winShown) this.placeWin();
     const step = 104 * ui;
@@ -208,6 +210,10 @@ export class Hud {
     // (keeping a clear band of street, ~330 units, between them for the walk itself).
     const down = (height - 330) / (16 + LIST_TOP + 4 * LIST_ROW + 8 + 70 + BUTTON_R);
     return Math.max(1, Math.min(want, across, row, down, 2.4));
+  }
+
+  get scaleForTouch(): number {
+    return this.ui;
   }
 
   private placeWin(): void {
@@ -392,7 +398,7 @@ export class Hud {
       this.listBg
         .clear()
         .roundRect(0, 0, w, LIST_TOP + n * LIST_ROW + 8, 16)
-        .fill({ color: U.panel, alpha: 0.72 });
+        .fill({ color: U.panel, alpha: 0.86 });
       this.listIcons.clear();
       sim.list.forEach((e, i) => {
         const cy = LIST_TOP + i * LIST_ROW + LIST_ROW / 2;
@@ -487,6 +493,23 @@ export class Hud {
   toast(text: string, seconds = 1.8): void {
     this.toastText.text = text;
     this.toastTime = seconds;
+    this.fitToast();
+  }
+
+  /** One line if it fits (shrinking a little if need be), else wrapped. */
+  private fitToast(): void {
+    const t = this.toastText;
+    t.style.wordWrap = false;
+    const natural = t.width / t.scale.x; // (unscaled)
+    const s = Math.min(this.toastScale, this.toastMaxW / Math.max(1, natural));
+    const floor = this.toastScale * 0.8;
+    if (s >= floor) {
+      t.scale.set(s);
+    } else {
+      t.scale.set(floor);
+      t.style.wordWrap = true;
+      t.style.wordWrapWidth = this.toastMaxW / floor;
+    }
   }
 
   private makeButton(spec: ButtonSpec, isTouch: boolean) {
@@ -501,6 +524,9 @@ export class Hud {
     const cooldown = new Graphics();
     const title = label(spec.title, 19, U.text, '600');
     title.anchor.set(0.5);
+    // Shrink long names ("Scream") to sit inside the ring.
+    const room = BUTTON_R * 2 - 14;
+    if (title.width > room) title.scale.set(room / title.width);
     title.y = isTouch ? 0 : -6;
     c.addChild(ring, cooldown, title);
     if (!isTouch) {
@@ -525,6 +551,8 @@ export class Hud {
 }
 
 const DONE = 0x8fc6a8;
+/** HUD text runs a size up from the design sizes, for reading at a glance. */
+const HUD_TEXT = 1.15;
 const KEY_FONT = '"Avenir Next", "Segoe UI", system-ui, sans-serif';
 const WIN_W = 720;
 const WIN_H = 360;

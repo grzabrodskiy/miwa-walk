@@ -79,7 +79,10 @@ export function shade(color: number, amount: number): number {
   return (f(r) << 16) | (f(g) << 8) | f(b);
 }
 
-/** Soft, rounded and warm, self-hosted (@fontsource, loaded before the game starts in main.ts). */
-export const UI_FONT = '"Fredoka", "Avenir Next", "Segoe UI", system-ui, sans-serif';
+/**
+ * Lexend: designed for easy reading (open shapes, generous spacing), self-hosted
+ * (@fontsource, loaded before the game starts in main.ts).
+ */
+export const UI_FONT = '"Lexend", "Avenir Next", "Segoe UI", system-ui, sans-serif';
 /** All UI font sizes are scaled by this (room to tune the face without touching every label). */
 export const UI_FONT_SCALE = 1;
