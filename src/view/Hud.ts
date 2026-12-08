@@ -13,13 +13,13 @@ const BAR_H = 20;
 /** Action buttons (bottom right): radius. */
 const BUTTON_R = 42;
 
-const label = (text: string, size: number, color: number = U.text, weight = '700') =>
+const label = (text: string, size: number, color: number = U.text, weight = '600') =>
   new Text({
     text,
     style: {
       fontFamily: UI_FONT,
       fontSize: size * UI_FONT_SCALE,
-      fontWeight: weight as '700',
+      fontWeight: weight as '600',
       fill: color,
     },
   });
@@ -53,10 +53,10 @@ export class Hud {
   private readonly bondText = label('', 26);
   /** Miwa's mood: a bar that runs from grumpy (cool) to delighted (warm), and a word. */
   private readonly moodBar = new Graphics();
-  private readonly moodWord = label('', 22, U.text, '700');
+  private readonly moodWord = label('', 22, U.text, '600');
   private shownMood = -1;
   private moodNudge = 0;
-  private readonly moodNudgeText = label('', 22, U.text, '700');
+  private readonly moodNudgeText = label('', 22, U.text, '600');
   /** The shopping list (top centre): what to buy, ticked off as it goes in the basket. */
   private readonly list = new Container();
   private readonly listBg = new Graphics();
@@ -66,7 +66,7 @@ export class Hud {
   private readonly listPulse = new Graphics();
   private listW = LIST_W;
   /** How long the shopping's taken so far (stops when the list is done). */
-  private readonly timer = label('0:00', 20, U.text, '700');
+  private readonly timer = label('0:00', 20, U.text, '600');
   private tickKind: string | null = null;
   private tickPop = 0;
   /** The win card, once everything's in the basket. */
@@ -74,7 +74,7 @@ export class Hud {
   private winShown = false;
   /** Called when the player asks for a new walk from the win card. */
   onNewWalk: (() => void) | null = null;
-  private readonly toastText = label('', 40, U.text, '700');
+  private readonly toastText = label('', 40, U.text, '600');
   private readonly enterButton: { c: Container; ring: Graphics };
   private readonly buttons: {
     c: Container;
@@ -113,7 +113,7 @@ export class Hud {
     this.walkArea.on('pointerupoutside', holdEnd);
     this.walkArea.on('pointercancel', holdEnd);
 
-    const title = label('Strength', 17, U.textDim, '700');
+    const title = label('Strength', 17, U.textDim, '600');
     title.position.set(36, 22);
     this.treatText.position.set(36, 92);
     this.bondText.position.set(200, 92);
@@ -131,12 +131,12 @@ export class Hud {
 
     this.root.addChild(this.walkArea, this.stats);
     this.stats.addChild(this.panel, title, this.bar, this.treatText, this.bondText);
-    const moodTitle = label('Mood', 17, U.textDim, '700');
+    const moodTitle = label('Mood', 17, U.textDim, '600');
     moodTitle.position.set(36, 142);
     this.moodWord.position.set(BAR_W - 70, 134);
     this.moodNudgeText.position.set(BAR_W - 100, 134);
     this.moodNudgeText.alpha = 0;
-    const listTitle = label('Shopping list', 17, U.textDim, '700');
+    const listTitle = label('Shopping list', 17, U.textDim, '600');
     listTitle.position.set(18, 6);
     this.timer.anchor.set(1, 0);
     this.timer.position.set(LIST_W - 18, 10);
@@ -375,7 +375,7 @@ export class Hud {
       for (const r of this.listRows) r.destroy();
       this.listRows.length = 0;
       for (let i = 0; i < n; i++) {
-        const name = label('', 20, U.text, '700');
+        const name = label('', 20, U.text, '600');
         name.anchor.set(0, 0.5);
         this.list.addChild(name);
         this.listRows.push(name);
@@ -444,7 +444,7 @@ export class Hud {
       .fill({ color: U.panel, alpha: 0.94 })
       .roundRect(-W / 2, -H / 2, W, H, 28)
       .stroke({ width: 3, color: DONE, alpha: 0.8 });
-    const title = label('Shopping done!', 52, U.text, '700');
+    const title = label('Shopping done!', 52, U.text, '600');
     title.anchor.set(0.5);
     title.y = -H / 2 + 60;
     const items = new Graphics();
@@ -457,7 +457,7 @@ export class Hud {
       `${clock(sim.wonAt)}  ·  Miwa: ${moodWord(sim.shiba.mood).toLowerCase()}  ·  ♥ ${Math.round(sim.shiba.bond)}  ·  🦴 ${sim.treats} left`,
       26,
       U.textDim,
-      '700',
+      '600',
     );
     stats.anchor.set(0.5);
     stats.y = 62;
@@ -466,7 +466,7 @@ export class Hud {
     button.cursor = 'pointer';
     const bw = 300;
     button.addChild(new Graphics().roundRect(-bw / 2, -30, bw, 60, 30).fill(DONE));
-    const bl = label('New walk  (Enter)', 26, U.panel, '700');
+    const bl = label('New walk  (Enter)', 26, U.panel, '600');
     bl.anchor.set(0.5);
     button.addChild(bl);
     button.y = H / 2 - 62;
@@ -499,12 +499,12 @@ export class Hud {
       .circle(0, 0, BUTTON_R)
       .stroke({ width: 3, color: spec.color });
     const cooldown = new Graphics();
-    const title = label(spec.title, 19, U.text, '700');
+    const title = label(spec.title, 19, U.text, '600');
     title.anchor.set(0.5);
     title.y = isTouch ? 0 : -6;
     c.addChild(ring, cooldown, title);
     if (!isTouch) {
-      const key = label(spec.key, 12, U.textDim, '700');
+      const key = label(spec.key, 12, U.textDim, '600');
       key.style.fontFamily = KEY_FONT; // (tiny key hints stay legible in a plain face)
       key.anchor.set(0.5);
       key.y = 14;

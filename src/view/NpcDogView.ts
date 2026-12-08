@@ -76,7 +76,7 @@ export class NpcDogView {
       text: 'yap!',
       style: {
         fontFamily: UI_FONT,
-        fontWeight: '700',
+        fontWeight: '600',
         fontSize: 30 * UI_FONT_SCALE,
         fill: 0xf4ead8,
       },

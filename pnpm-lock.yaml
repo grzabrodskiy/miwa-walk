@@ -5,7 +5,7 @@ settings:
   excludeLinksFromLockfile: false
 
 dependencies:
-  '@fontsource/nunito':
+  '@fontsource/fredoka':
     specifier: ^5.3.1
     version: 5.3.1
   pixi.js:
@@ -127,8 +127,8 @@ packages:
       levn: 0.4.1
     dev: true
 
-  /@fontsource/nunito@5.3.1:
-    resolution: {integrity: sha512-3/rJbalkzyF1Hj6lXnS15AJc+B8fLWLmSGtseDLYFKaNyamJXz6fMNUMbvpnkAQShRaLiS+su5t7oap4UpvlIA==}
+  /@fontsource/fredoka@5.3.1:
+    resolution: {integrity: sha512-SlxQ/5ycMIup/ydXYrXJylo2b1Mw9h4efFKtbJQc2HsKtJDz0229qr5wY7McOiwIxpY5xJKBk6y+sLyOAf1E+g==}
     dev: false
 
   /@humanfs/core@0.19.2:

@@ -248,7 +248,7 @@ export class ShibaView {
       style: {
         fontFamily: UI_FONT,
         fontSize: 34 * UI_FONT_SCALE,
-        fontWeight: '700',
+        fontWeight: '600',
         fill: PALETTE.ui.text,
       },
     });

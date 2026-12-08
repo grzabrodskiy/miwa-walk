@@ -48,7 +48,7 @@ export class DoorView {
     text: '',
     style: {
       fontFamily: UI_FONT,
-      fontWeight: '700',
+      fontWeight: '600',
       fontSize: 24 * UI_FONT_SCALE,
       fill: PALETTE.ui.text,
     },

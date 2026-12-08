@@ -116,7 +116,7 @@ export class CatView {
   private readonly bubbleBg = new Graphics();
   private readonly bubbleText = new Text({
     text: '',
-    style: { fontFamily: UI_FONT, fontWeight: '700', fontSize: 28 * UI_FONT_SCALE, fill: 0xf4ead8 },
+    style: { fontFamily: UI_FONT, fontWeight: '600', fontSize: 28 * UI_FONT_SCALE, fill: 0xf4ead8 },
   });
   private readonly bubblePop = new Spring(0, 260, 16);
   private bubbleTimer = 0;

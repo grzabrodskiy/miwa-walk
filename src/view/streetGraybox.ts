@@ -217,7 +217,7 @@ function buildFacade(i: number, rng: Rng, w: number, layout: FacadeLayout): Cont
     style: {
       fontFamily: UI_FONT,
       fontSize: Math.round(signH * 0.42 * UI_FONT_SCALE),
-      fontWeight: '700',
+      fontWeight: '600',
       fill: SIGN_INK,
       letterSpacing: 1.5,
     },

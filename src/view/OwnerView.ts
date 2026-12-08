@@ -329,7 +329,7 @@ export class OwnerView {
     text: '',
     style: {
       fontFamily: UI_FONT,
-      fontWeight: '700',
+      fontWeight: '600',
       fontSize: 30 * UI_FONT_SCALE,
       fill: SPEECH_INK,
       // Longer lines wrap onto a second line rather than stretching across the street.
