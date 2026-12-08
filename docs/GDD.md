@@ -42,7 +42,7 @@ with the right verb (wait, call, tug, treat). Spend strength and
 treats wisely and keep moving.
 
 **Walk (2–5 min, built as the M1 loop):** a **shopping list** of four things, each
-from a different kind of shop on the street (a baguette, mixed tulips, a classic like Crime and Punishment, lamb kibble…).
+from a different kind of shop on the street (a baguette, mixed tulips, a classic like War and Peace, lamb kibble…).
 Find the shops, get Miwa through their doors, and buy each one: it goes into the
 basket on the owner's leash hand and is ticked off the list as they come back out.
 A timer on the list shows how long the shopping is taking. Coming out with something,

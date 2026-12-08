@@ -22,31 +22,30 @@ export const SHOP_ITEMS: Record<ShopKind, { name: string; shop: string }> = {
   pet: { name: 'Lamb kibble', shop: 'pet shop' },
 };
 
-/** Books on the list are real classics: one per walk, picked by its seed. */
+/** Books on the list are real classics (short titles, to fit the list): one per walk. */
 const BOOK_TITLES = [
-  'Crime and Punishment',
-  'Pride and Prejudice',
   'Moby-Dick',
   'Jane Eyre',
   'War and Peace',
   "Byron's poems",
   'Anna Karenina',
-  'Great Expectations',
   'Don Quixote',
   'The Odyssey',
-  'Wuthering Heights',
   'Little Women',
   'Frankenstein',
   'Madame Bovary',
-  'Les Misérables',
   'Middlemarch',
   'Persuasion',
   'Hamlet',
   "Keats' odes",
-  "Grimm's fairy tales",
   'Walden',
   'Emma',
-  'The Brothers Karamazov',
+  'Ivanhoe',
+  'Candide',
+  'Macbeth',
+  'Oliver Twist',
+  'The Iliad',
+  'Faust',
 ] as const;
 
 /** What's on this walk's list for `kind` (books get a title). */
