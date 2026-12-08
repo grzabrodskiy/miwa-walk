@@ -5,6 +5,10 @@ import type { ShopKind } from '@/sim/street';
 import { PALETTE } from './palette';
 import { drawBasket } from './shopItems';
 
+/** Most she'll lean (rad, from the ankles) toward a door she's holding. */
+const MAX_LEAN = 0.09;
+/** How much of an elbow bend shows on screen (the rest goes into depth). */
+const ELBOW_SCREEN = 0.45;
 const C = PALETTE.owner;
 const SKIN_SHADE = 0xdcae8e;
 const LIP = 0xe08d84;
@@ -88,6 +92,9 @@ export class OwnerFacing {
   }
 
   /** Screen x of a body point (lateral X, depth Z toward the viewer). */
+  /** Debug: shoulder→hand distance of the last reaching arm. */
+  reachProbe = 0;
+
   private px(X: number, Z: number): number {
     return X * this.c + Z * this.s;
   }
@@ -97,8 +104,9 @@ export class OwnerFacing {
     return Z * this.c - X * this.s;
   }
 
-  draw(p: FacingPose): void {
+  draw(pose: FacingPose): void {
     const g = this.g.clear();
+    const p = this.leanIntoReach(pose);
     const front = p.view === 'front';
     const turn = Math.max(-1, Math.min(1, p.turn ?? 0));
     const th = (turn * Math.PI) / 2;
@@ -124,6 +132,36 @@ export class OwnerFacing {
     if (front) this.drawFace(g, hy, p.blink, turn);
     else this.drawBackOfHead(g, hy, turn);
     this.mouth.set(this.px(0, 24), hy + 18);
+  }
+
+  /**
+   * Holding a door that's swung past arm's length, she leans into it from the ankles
+   * (as people do) rather than the arm stretching: the whole figure tips about her feet
+   * just enough to bring the shoulder within reach. Returns the pose with the hand
+   * target re-expressed in the leaned frame.
+   */
+  private leanIntoReach(p: FacingPose): FacingPose {
+    const r = p.reach;
+    // The target came in through root.toLocal with last frame's lean: undo that.
+    const prev = this.root.rotation;
+    if (!r || r.amount <= 0) {
+      this.root.rotation = 0;
+      return p;
+    }
+    const c0 = Math.cos(prev);
+    const s0 = Math.sin(prev);
+    const tx = r.x * c0 - r.y * s0;
+    const ty = r.x * s0 + r.y * c0;
+    const th = (Math.max(-1, Math.min(1, p.turn ?? 0)) * Math.PI) / 2;
+    const sx = r.side * SHOULDER_X * Math.cos(th);
+    const sy = SHOULDER_Y + 8;
+    const span = Math.hypot(tx - sx, ty - sy);
+    const excess = Math.max(0, span - (UPPER_ARM + FOREARM) * 0.97) * clamp01(r.amount);
+    const lean = Math.max(-MAX_LEAN, Math.min(MAX_LEAN, (Math.sign(tx - sx) * excess) / -sy));
+    this.root.rotation = lean;
+    const c1 = Math.cos(-lean);
+    const s1 = Math.sin(-lean);
+    return { ...p, reach: { ...r, x: tx * c1 - ty * s1, y: tx * s1 + ty * c1 } };
   }
 
   private drawLeg(
@@ -180,10 +218,23 @@ export class OwnerFacing {
       hx += (reach.x - hx) * a;
       hy += (reach.y - hy) * a;
     }
-    // Elbow bends outward (or back, toward profile).
-    solveTwoBone(sx, sy, hx, hy, UPPER_ARM, FOREARM, side > 0 ? -1 : 1, this.ik);
-    const ex = this.ik.jointX;
-    const ey = this.ik.jointY;
+    // Elbow: of the two ways the arm can bend, the one pointing out from her body and
+    // down. (A fixed bend per arm folds the elbow into her back when she's seen from
+    // behind, where the arms swap screen sides.)
+    if (reach) this.reachProbe = Math.hypot(hx - sx, hy - sy); // (debug: arm span)
+    const out = sx >= 0 ? 1 : -1;
+    solveTwoBone(sx, sy, hx, hy, UPPER_ARM, FOREARM, 1, this.ik);
+    const ax = this.ik.jointX;
+    const ay = this.ik.jointY;
+    solveTwoBone(sx, sy, hx, hy, UPPER_ARM, FOREARM, -1, this.ik);
+    const score = (x: number, y: number) => (x - sx) * out + 0.6 * (y - sy);
+    const first = score(ax, ay) >= score(this.ik.jointX, this.ik.jointY);
+    // A bent arm mostly bends back, away from the viewer: seen square on, the elbow
+    // sits much nearer the shoulder–hand line than a flat 2D bend would put it.
+    const mx = (sx + hx) / 2;
+    const my = (sy + hy) / 2;
+    const ex = mx + ((first ? ax : this.ik.jointX) - mx) * ELBOW_SCREEN;
+    const ey = my + ((first ? ay : this.ik.jointY) - my) * ELBOW_SCREEN;
     // The shopping basket hangs from the leash hand (as in profile): its handle in the
     // fist, which is drawn over it. Seen from the front it's end-on, so narrower.
     if (side === p.leashSide) {
