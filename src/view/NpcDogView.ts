@@ -3,7 +3,7 @@ import { clamp, clamp01 } from '@/core/math';
 import { Spring } from '@/core/Spring';
 import type { NpcDog } from '@/sim/NpcDog';
 import { BREED_LOOKS, COLLARS, type BreedLook, type DogCoat } from './dogBreeds';
-import { PALETTE, UI_FONT } from './palette';
+import { PALETTE, UI_FONT, UI_FONT_SCALE } from './palette';
 
 const POST_X = -80;
 const POST_RING_Y = -52;
@@ -74,7 +74,12 @@ export class NpcDogView {
 
     this.bubbleText = new Text({
       text: 'yap!',
-      style: { fontFamily: UI_FONT, fontWeight: '800', fontSize: 30, fill: 0xf4ead8 },
+      style: {
+        fontFamily: UI_FONT,
+        fontWeight: '700',
+        fontSize: 30 * UI_FONT_SCALE,
+        fill: 0xf4ead8,
+      },
     });
     this.bubbleText.anchor.set(0.5);
     const w = this.bubbleText.width + 28;

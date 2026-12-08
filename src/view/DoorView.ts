@@ -2,7 +2,7 @@ import { Container, Graphics, Text } from 'pixi.js';
 import { clamp01, lerp, smoothstep } from '@/core/math';
 import { Spring } from '@/core/Spring';
 import { DOOR_INSET, DOOR_W, facadeLayout, shopAt } from '@/sim/street';
-import { PALETTE, shade, UI_FONT } from './palette';
+import { PALETTE, shade, UI_FONT, UI_FONT_SCALE } from './palette';
 import { GROUND_Y, PX_PER_M } from './projection';
 import { drawShopInterior } from './shopInteriors';
 
@@ -46,7 +46,12 @@ export class DoorView {
   private readonly promptBg = new Graphics();
   private readonly promptText = new Text({
     text: '',
-    style: { fontFamily: UI_FONT, fontWeight: '800', fontSize: 24, fill: PALETTE.ui.text },
+    style: {
+      fontFamily: UI_FONT,
+      fontWeight: '700',
+      fontSize: 24 * UI_FONT_SCALE,
+      fill: PALETTE.ui.text,
+    },
   });
   private readonly promptPop = new Spring(0, 260, 18);
   /** Hinge on the side away from the handle (the art puts the handle on the far side). */

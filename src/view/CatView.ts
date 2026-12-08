@@ -3,7 +3,7 @@ import { clamp01 } from '@/core/math';
 import { Spring } from '@/core/Spring';
 import type { Cat } from '@/sim/Cat';
 import { TUNING } from '@/sim/tuning';
-import { PALETTE, UI_FONT } from './palette';
+import { PALETTE, UI_FONT, UI_FONT_SCALE } from './palette';
 
 interface Coat {
   fur: number;
@@ -116,7 +116,7 @@ export class CatView {
   private readonly bubbleBg = new Graphics();
   private readonly bubbleText = new Text({
     text: '',
-    style: { fontFamily: UI_FONT, fontWeight: '800', fontSize: 28, fill: 0xf4ead8 },
+    style: { fontFamily: UI_FONT, fontWeight: '700', fontSize: 28 * UI_FONT_SCALE, fill: 0xf4ead8 },
   });
   private readonly bubblePop = new Spring(0, 260, 16);
   private bubbleTimer = 0;

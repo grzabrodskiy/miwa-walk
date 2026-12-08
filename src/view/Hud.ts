@@ -4,7 +4,7 @@ import type { Action, InputManager } from '@/input/InputManager';
 import { TUNING } from '@/sim/tuning';
 import type { SimEvent } from '@/sim/types';
 import type { WalkSim } from '@/sim/WalkSim';
-import { PALETTE, UI_FONT } from './palette';
+import { PALETTE, UI_FONT, UI_FONT_SCALE } from './palette';
 import { drawItem, itemName } from './shopItems';
 
 const U = PALETTE.ui;
@@ -16,7 +16,12 @@ const BUTTON_R = 42;
 const label = (text: string, size: number, color: number = U.text, weight = '700') =>
   new Text({
     text,
-    style: { fontFamily: UI_FONT, fontSize: size, fontWeight: weight as '700', fill: color },
+    style: {
+      fontFamily: UI_FONT,
+      fontSize: size * UI_FONT_SCALE,
+      fontWeight: weight as '700',
+      fill: color,
+    },
   });
 
 interface ButtonSpec {
@@ -48,10 +53,10 @@ export class Hud {
   private readonly bondText = label('', 26);
   /** Miwa's mood: a bar that runs from grumpy (cool) to delighted (warm), and a word. */
   private readonly moodBar = new Graphics();
-  private readonly moodWord = label('', 22, U.text, '800');
+  private readonly moodWord = label('', 22, U.text, '700');
   private shownMood = -1;
   private moodNudge = 0;
-  private readonly moodNudgeText = label('', 22, U.text, '800');
+  private readonly moodNudgeText = label('', 22, U.text, '700');
   /** The shopping list (top centre): what to buy, ticked off as it goes in the basket. */
   private readonly list = new Container();
   private readonly listBg = new Graphics();
@@ -61,7 +66,7 @@ export class Hud {
   private readonly listPulse = new Graphics();
   private listW = LIST_W;
   /** How long the shopping's taken so far (stops when the list is done). */
-  private readonly timer = label('0:00', 20, U.text, '800');
+  private readonly timer = label('0:00', 20, U.text, '700');
   private tickKind: string | null = null;
   private tickPop = 0;
   /** The win card, once everything's in the basket. */
@@ -69,7 +74,7 @@ export class Hud {
   private winShown = false;
   /** Called when the player asks for a new walk from the win card. */
   onNewWalk: (() => void) | null = null;
-  private readonly toastText = label('', 40, U.text, '800');
+  private readonly toastText = label('', 40, U.text, '700');
   private readonly enterButton: { c: Container; ring: Graphics };
   private readonly buttons: {
     c: Container;
@@ -108,23 +113,31 @@ export class Hud {
     this.walkArea.on('pointerupoutside', holdEnd);
     this.walkArea.on('pointercancel', holdEnd);
 
-    const title = label('STRENGTH', 16, U.textDim, '700');
-    title.position.set(36, 30);
+    const title = label('Strength', 19, U.textDim, '700');
+    title.position.set(36, 22);
     this.treatText.position.set(36, 92);
     this.bondText.position.set(200, 92);
 
     this.toastText.anchor.set(0.5);
     this.toastText.alpha = 0;
+    // A soft shadow so the script reads against bright shopfronts and sky.
+    this.toastText.style.dropShadow = {
+      color: 0x1b1d21,
+      alpha: 0.7,
+      blur: 6,
+      distance: 2,
+      angle: Math.PI / 2,
+    };
 
     this.root.addChild(this.walkArea, this.stats);
     this.stats.addChild(this.panel, title, this.bar, this.treatText, this.bondText);
-    const moodTitle = label('MOOD', 16, U.textDim, '700');
+    const moodTitle = label('Mood', 19, U.textDim, '700');
     moodTitle.position.set(36, 142);
     this.moodWord.position.set(BAR_W - 70, 134);
     this.moodNudgeText.position.set(BAR_W - 100, 134);
     this.moodNudgeText.alpha = 0;
-    const listTitle = label('SHOPPING LIST', 16, U.textDim, '700');
-    listTitle.position.set(18, 14);
+    const listTitle = label('Shopping list', 19, U.textDim, '700');
+    listTitle.position.set(18, 6);
     this.timer.anchor.set(1, 0);
     this.timer.position.set(LIST_W - 18, 10);
     this.list.addChild(this.listBg, this.listIcons, this.listPulse, listTitle, this.timer);
@@ -149,15 +162,17 @@ export class Hud {
     this.stats.scale.set(ui);
     this.list.scale.set(ui);
     // Toasts grow less (they're long), and wrap rather than run off a narrow screen.
-    const toastUi = Math.min(ui, 1.5);
+    const toastUi = Math.min(ui, 1.25);
     this.toastText.scale.set(toastUi);
     this.toastText.style.wordWrap = true;
     this.toastText.style.align = 'center';
     // Between the two top cards when there's room (wide screens), else below them.
     const gap = width - (BAR_W + 40 + 16 + LIST_W + 16) * ui;
-    if (gap > width * 0.4) {
-      this.toastText.style.wordWrapWidth = (width * 0.62) / toastUi;
-      this.toastText.position.set(width / 2, 200 + 166 * (ui - 1) + 30 * toastUi);
+    if (gap > width * 0.3) {
+      // Up high, clear of her, centred in the gap (wrapping to fit it).
+      this.toastText.style.wordWrapWidth = Math.min(width * 0.62, gap - 40) / toastUi;
+      const x = Math.min(width / 2, (BAR_W + 56) * ui + gap / 2);
+      this.toastText.position.set(x, 100 * ui + 30 * toastUi);
     } else {
       this.toastText.style.wordWrapWidth = (width * 0.9) / toastUi;
       const cards = (16 + Math.max(166, LIST_TOP + 4 * LIST_ROW + 8)) * ui;
@@ -360,7 +375,7 @@ export class Hud {
       for (const r of this.listRows) r.destroy();
       this.listRows.length = 0;
       for (let i = 0; i < n; i++) {
-        const name = label('', 20, U.text, '800');
+        const name = label('', 20, U.text, '700');
         name.anchor.set(0, 0.5);
         this.list.addChild(name);
         this.listRows.push(name);
@@ -429,7 +444,7 @@ export class Hud {
       .fill({ color: U.panel, alpha: 0.94 })
       .roundRect(-W / 2, -H / 2, W, H, 28)
       .stroke({ width: 3, color: DONE, alpha: 0.8 });
-    const title = label('Shopping done!', 52, U.text, '800');
+    const title = label('Shopping done!', 52, U.text, '700');
     title.anchor.set(0.5);
     title.y = -H / 2 + 60;
     const items = new Graphics();
@@ -451,7 +466,7 @@ export class Hud {
     button.cursor = 'pointer';
     const bw = 300;
     button.addChild(new Graphics().roundRect(-bw / 2, -30, bw, 60, 30).fill(DONE));
-    const bl = label('New walk  (Enter)', 26, U.panel, '800');
+    const bl = label('New walk  (Enter)', 26, U.panel, '700');
     bl.anchor.set(0.5);
     button.addChild(bl);
     button.y = H / 2 - 62;
@@ -484,12 +499,13 @@ export class Hud {
       .circle(0, 0, BUTTON_R)
       .stroke({ width: 3, color: spec.color });
     const cooldown = new Graphics();
-    const title = label(spec.title, 19, U.text, '800');
+    const title = label(spec.title, 19, U.text, '700');
     title.anchor.set(0.5);
     title.y = isTouch ? 0 : -6;
     c.addChild(ring, cooldown, title);
     if (!isTouch) {
-      const key = label(spec.key, 12, U.textDim, '600');
+      const key = label(spec.key, 12, U.textDim, '700');
+      key.style.fontFamily = KEY_FONT; // (tiny key hints stay legible in a plain face)
       key.anchor.set(0.5);
       key.y = 14;
       c.addChild(key);
@@ -509,6 +525,7 @@ export class Hud {
 }
 
 const DONE = 0x8fc6a8;
+const KEY_FONT = '"Avenir Next", "Segoe UI", system-ui, sans-serif';
 const WIN_W = 720;
 const WIN_H = 360;
 /** Shopping list card: width, header height, row height. */

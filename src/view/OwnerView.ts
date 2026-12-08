@@ -6,7 +6,7 @@ import type { Owner } from '@/sim/Owner';
 import { createFootPose, footAt, STANCE, type FootGeometry, type FootPose } from './rig/gait';
 import { legFK, sampleGait, type GaitAngles, type LegFK } from './rig/humanGait';
 import { OwnerFacing, type FacingPose, type FacingView } from './OwnerFacing';
-import { PALETTE, UI_FONT } from './palette';
+import { PALETTE, UI_FONT, UI_FONT_SCALE } from './palette';
 import { drawBasket } from './shopItems';
 import type { ShopKind } from '@/sim/street';
 
@@ -329,8 +329,8 @@ export class OwnerView {
     text: '',
     style: {
       fontFamily: UI_FONT,
-      fontWeight: '800',
-      fontSize: 30,
+      fontWeight: '700',
+      fontSize: 30 * UI_FONT_SCALE,
       fill: SPEECH_INK,
       // Longer lines wrap onto a second line rather than stretching across the street.
       wordWrap: true,

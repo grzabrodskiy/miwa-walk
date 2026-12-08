@@ -4,7 +4,7 @@ import { Spring } from '@/core/Spring';
 import type { Shiba } from '@/sim/Shiba';
 import type { BehaviorId, Feeling, SimEvent } from '@/sim/types';
 import { PX_PER_M } from './projection';
-import { PALETTE, UI_FONT } from './palette';
+import { PALETTE, UI_FONT, UI_FONT_SCALE } from './palette';
 
 const C = PALETTE.shiba;
 const STRIDE_PX = 110;
@@ -245,7 +245,12 @@ export class ShibaView {
     this.emote.position.set(30, EMOTE_Y);
     this.emoteText = new Text({
       text: '',
-      style: { fontFamily: UI_FONT, fontSize: 34, fontWeight: '800', fill: PALETTE.ui.text },
+      style: {
+        fontFamily: UI_FONT,
+        fontSize: 34 * UI_FONT_SCALE,
+        fontWeight: '700',
+        fill: PALETTE.ui.text,
+      },
     });
     this.emoteText.anchor.set(0.5);
     this.emote.addChild(this.emoteBubble, this.emoteText);

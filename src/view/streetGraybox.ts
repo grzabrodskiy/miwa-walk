@@ -10,7 +10,7 @@ import {
   type FacadeLayout,
   type ShopKind,
 } from '@/sim/street';
-import { PALETTE, shade, UI_FONT } from './palette';
+import { PALETTE, shade, UI_FONT, UI_FONT_SCALE } from './palette';
 import { CURB_Y, GROUND_Y, PX_PER_M, ROAD_Y } from './projection';
 
 /**
@@ -216,8 +216,8 @@ function buildFacade(i: number, rng: Rng, w: number, layout: FacadeLayout): Cont
     text: shop.name,
     style: {
       fontFamily: UI_FONT,
-      fontSize: Math.round(signH * 0.42),
-      fontWeight: '800',
+      fontSize: Math.round(signH * 0.42 * UI_FONT_SCALE),
+      fontWeight: '700',
       fill: SIGN_INK,
       letterSpacing: 1.5,
     },
