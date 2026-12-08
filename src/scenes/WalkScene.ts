@@ -7,7 +7,7 @@ import { WalkSim } from '@/sim/WalkSim';
 import { itemName, itemPhrase, SHOP_ITEMS } from '@/view/shopItems';
 import { type ShopKind, doorAt, FACADE_CHUNK_M } from '@/sim/street';
 import { CatView } from '@/view/CatView';
-import { doorBeat, DOORSTEP } from '@/view/doorChoreo';
+import { doorBeat, DOORSTEP, INSIDE_BEATS } from '@/view/doorChoreo';
 import { DoorView } from '@/view/DoorView';
 import { RainView } from '@/view/RainView';
 import { Dust } from '@/view/Dust';
@@ -322,7 +322,16 @@ export class WalkScene implements Scene {
     }
     // Bought inside: into the basket there and then (you see it on her arm as she comes
     // out); the list ticks it off once they're back on the street.
-    if (visit?.buying && this.basket.at(-1) !== visit.kind && !this.basket.includes(visit.kind)) {
+    // Into the basket as her hand comes down from the shelf.
+    const dropped =
+      visit?.phase === 'out' ||
+      (visit?.phase === 'inside' && visit.t >= INSIDE_BEATS.drop[0] + 0.25);
+    if (
+      visit?.buying &&
+      dropped &&
+      this.basket.at(-1) !== visit.kind &&
+      !this.basket.includes(visit.kind)
+    ) {
       this.basket.push(visit.kind);
       this.owner.setBasket(this.basket);
     }
@@ -337,14 +346,15 @@ export class WalkScene implements Scene {
     const wd = this.door.windowDir;
     const mirrorYaw = (y: number) =>
       wd > 0 ? y : Math.atan2(Math.sin(Math.PI - y), Math.cos(Math.PI - y));
-    // Where they stand at the window: her in the middle, Miwa beside her (door side).
+    // Where they stand at the window: her in the far pane, Miwa in the near one (clear of
+    // the centre bar).
     const spot = Math.abs(this.door.windowOffsetPx);
     // Coming out she stands aside (behind where they're heading) to let Miwa past.
     const heading = sim.owner.heading;
     this.ownerShiftPx =
-      wd * (beat?.ownerShift ?? 0) * (spot + 0.2 * PX_PER_M) -
+      wd * (beat?.ownerShift ?? 0) * (spot + 0.45 * PX_PER_M) -
       heading * (beat?.ownerAside ?? 0) * OWNER_ASIDE_PX;
-    const shibaShiftPx = wd * (beat?.shibaShift ?? 0) * (spot - 0.5 * PX_PER_M);
+    const shibaShiftPx = wd * (beat?.shibaShift ?? 0) * (spot - 0.3 * PX_PER_M);
     this.ownerFacing = beat?.ownerFacing ? ((beat.ownerFacing * wd) as -1 | 1) : null;
     this.owner.root.x += this.ownerShiftPx;
     this.shiba.root.x += shibaShiftPx;
@@ -405,12 +415,18 @@ export class WalkScene implements Scene {
         this.door.root.toGlobal(this.door.handlePoint(beat.door), this.handleTmp),
         this.handleTmp,
       );
+      // Browsing, her free hand goes up to the shelf in front of her instead.
+      const shelf = beat.shelf ?? 0;
+      const reach =
+        shelf > 0
+          ? { side: doorHand, x: doorHand * SHELF_REACH.x, y: SHELF_REACH.y, amount: shelf }
+          : // (The grip sits a little below the wrist: see OwnerFacing's hand.)
+            { side: doorHand, x: handle.x, y: handle.y - 9, amount: beat.reach };
       this.owner.setFacingPose({
         view: beat.ownerView,
         phase: this.doorStepPhase,
         walk: beat.ownerWalk,
-        // (The grip sits a little below the wrist: see OwnerFacing's hand.)
-        reach: { side: doorHand, x: handle.x, y: handle.y - 9, amount: beat.reach },
+        reach,
         leashSide: -doorHand as -1 | 1,
         blink: false,
       });
@@ -670,6 +686,8 @@ const INSIDE_SCALE = 0.85;
 const INSIDE_TINT = 0xd6c2b0;
 /** How far she steps aside in the doorway to let Miwa out past her (px at the doorstep). */
 const OWNER_ASIDE_PX = 0.2 * PX_PER_M * DOORSTEP_SCALE;
+/** Her hand on a shelf just above eye level, in front of her (facing-figure px). */
+const SHELF_REACH = { x: 26, y: -392 } as const;
 /** Her steps per second walking into / out of a doorway (gait cycles of two steps). */
 const DOOR_STEPS_PER_S = 0.95;
 

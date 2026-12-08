@@ -10,8 +10,10 @@ import type { ShopVisit } from '@/sim/WalkSim';
  *
  * Going in:  turn to the door → step up → reach for the handle → push it open →
  *            walk in; Miwa turns and trots in after her; the door swings shut.
- * Inside:    they turn and walk over to the shop window (seen through the glass),
- *            browse a moment facing the street, and walk back to the door.
+ * Inside:    they turn and walk over to the shelves by the window (seen through the
+ *            glass) and face into the shop, browsing like a shopper: she takes the
+ *            thing off the shelf and drops it in the basket (or, sold out, looks
+ *            along the shelf for it), then they turn and walk back to the door.
  * Coming out: she takes the handle and pulls the door open → walks out toward the
  *            camera holding it while Miwa trots out → lets go → steps down → turns
  *            back to profile → it swings shut.
@@ -40,6 +42,8 @@ export interface DoorBeat {
   shibaShift: number;
   /** In profile (ownerView null) inside: +1 toward the window, −1 toward the door. */
   ownerFacing: 1 | -1 | null;
+  /** Inside, buying: her free hand up to the shelf (0..1). */
+  shelf?: number;
   /** Shop lights: the window shows the lit interior (0..1). */
   lit: number;
   /**
@@ -66,19 +70,27 @@ export const IN_BEATS = {
   miwaIn: [1.6, 2.55],
 } as const;
 
-/** Over to the window and back at a stroll (~2 m in 2.2 s, peaking near 1.4 m/s). */
+/**
+ * Over to the shelves and back at a stroll (~2 m in 1.8 s). At the shelves she faces
+ * into the shop: a look, then (buying) a reach up to the shelf, the thing comes down
+ * into the basket at `drop`; or (sold out) a second look further along.
+ */
 export const INSIDE_BEATS = {
   shut: [0.1, 0.6],
   turnAway: 0.7,
   miwaTurnAway: 0.8,
-  walkOver: [0.9, 3.1],
-  miwaOver: [1.0, 3.2],
-  browse: 3.2,
-  miwaBrowse: 3.3,
-  turnBack: 4.1,
-  miwaTurnBack: 4.2,
-  walkBack: [4.3, 6.5],
-  miwaBack: [4.4, 6.6],
+  walkOver: [0.9, 2.7],
+  miwaOver: [1.0, 2.8],
+  browse: 2.8,
+  miwaBrowse: 2.9,
+  /** Sold out: a step along the shelf, still looking. */
+  lookAlong: [3.3, 3.9],
+  pick: [3.35, 3.75],
+  drop: [4.0, 4.45],
+  turnBack: 4.75,
+  miwaTurnBack: 4.85,
+  walkBack: [4.85, 6.55],
+  miwaBack: [4.95, 6.6],
   faceOut: 6.6,
   miwaFaceOut: 6.7,
 } as const;
@@ -125,30 +137,35 @@ export function doorBeat(v: ShopVisit | null): DoorBeat | null {
     };
   }
   if (v.phase === 'inside') {
-    // The door shuts behind them; over to the window, a look out, and back.
+    // The door shuts behind them; over to the shelves, a browse, and back.
     const B = INSIDE_BEATS;
-    const ownerShift = ramp(t, ...B.walkOver) * (1 - ramp(t, ...B.walkBack));
+    const along = v.soldOut ? 0.18 * ramp(t, ...B.lookAlong) : 0;
+    const ownerShift = (ramp(t, ...B.walkOver) - along) * (1 - ramp(t, ...B.walkBack));
     const shibaShift = ramp(t, ...B.miwaOver) * (1 - ramp(t, ...B.miwaBack));
+    // Facing into the shop while she browses (back view), not posing at the window.
     const ownerView =
       t < B.turnAway
         ? 'back'
         : t < B.browse
           ? null
           : t < B.turnBack
-            ? 'front'
+            ? 'back'
             : t < B.faceOut
               ? null
               : 'front';
+    // Miwa sits by her looking at the shelves too (a dog waits facing where you face).
     const shibaYaw =
       t < B.miwaTurnAway
         ? -Math.PI / 2
         : t < B.miwaBrowse
           ? 0
           : t < B.miwaTurnBack
-            ? Math.PI / 2
+            ? -Math.PI / 2
             : t < B.miwaFaceOut
               ? Math.PI
               : Math.PI / 2;
+    // Buying: up to the shelf, hold, down to the basket.
+    const shelf = v.buying ? ramp(t, ...B.pick) * (1 - ramp(t, ...B.drop)) : 0;
     return {
       ownerView,
       ownerDepth: 1 + (WINDOW_DEPTH - 1) * ownerShift,
@@ -163,6 +180,7 @@ export function doorBeat(v: ShopVisit | null): DoorBeat | null {
       ownerFacing: ownerView ? null : t < B.browse ? 1 : -1,
       lit: 1,
       ownerAside: 0,
+      shelf,
     };
   }
   const B = OUT_BEATS;
