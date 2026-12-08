@@ -523,6 +523,8 @@ export class Hud {
       .stroke({ width: 3, color: spec.color });
     const cooldown = new Graphics();
     const title = label(spec.title, 19, U.text, '600');
+    title.style.fontFamily = KEY_FONT;
+    title.style.fontWeight = '700';
     title.anchor.set(0.5);
     // Shrink long names ("Scream") to sit inside the ring.
     const room = BUTTON_R * 2 - 14;
@@ -531,7 +533,8 @@ export class Hud {
     c.addChild(ring, cooldown, title);
     if (!isTouch) {
       const key = label(spec.key, 12, U.textDim, '600');
-      key.style.fontFamily = KEY_FONT; // (tiny key hints stay legible in a plain face)
+      key.style.fontFamily = KEY_FONT;
+      key.style.fontWeight = '700';
       key.anchor.set(0.5);
       key.y = 14;
       c.addChild(key);
@@ -553,7 +556,8 @@ export class Hud {
 const DONE = 0x8fc6a8;
 /** HUD text runs a size up from the design sizes, for reading at a glance. */
 const HUD_TEXT = 1.15;
-const KEY_FONT = '"Avenir Next", "Segoe UI", system-ui, sans-serif';
+/** Buttons and key hints: Quicksand, a soft rounded print face (loaded in main.ts). */
+const KEY_FONT = '"Quicksand", "Helvetica Neue", "Segoe UI", Roboto, Arial, sans-serif';
 const WIN_W = 720;
 const WIN_H = 360;
 /** Shopping list card: width, header height, row height. */

@@ -10,7 +10,8 @@ import {
   type FacadeLayout,
   type ShopKind,
 } from '@/sim/street';
-import { PALETTE, shade, UI_FONT, UI_FONT_SCALE } from './palette';
+import { PALETTE, shade, UI_FONT } from './palette';
+import { signFontFor } from './signFonts';
 import { CURB_Y, GROUND_Y, PX_PER_M, ROAD_Y } from './projection';
 
 /**
@@ -212,14 +213,17 @@ function buildFacade(i: number, rng: Rng, w: number, layout: FacadeLayout): Cont
     alpha: 0.35,
   });
 
+  // Each shop has its own lettering (neighbours never match).
+  const face = signFontFor(i);
   const label = new Text({
-    text: shop.name,
+    text: face.caps ? shop.name.toUpperCase() : shop.name,
     style: {
-      fontFamily: UI_FONT,
-      fontSize: Math.round(signH * 0.42 * UI_FONT_SCALE),
-      fontWeight: '600',
+      fontFamily: `"${face.family}", ${UI_FONT}`,
+      fontSize: Math.round(signH * 0.42 * face.size),
+      fontWeight: face.weight,
       fill: SIGN_INK,
-      letterSpacing: 1.5,
+      letterSpacing: face.spacing ?? 1,
+      padding: 8, // (script swashes reach past the box)
     },
   });
   label.anchor.set(0, 0.5);
