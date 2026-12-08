@@ -12,7 +12,7 @@ export const SHOP_ITEMS: Record<ShopKind, { name: string; shop: string }> = {
   bakery: { name: 'Baguette', shop: 'bakery' },
   cafe: { name: 'Espresso beans', shop: 'café' },
   flowers: { name: 'Mixed tulips', shop: 'florist' },
-  books: { name: 'Mystery novel', shop: 'bookshop' },
+  books: { name: 'A classic', shop: 'bookshop' }, // (the walk picks the title: itemName)
   ramen: { name: 'Miso cup ramen', shop: 'ramen bar' },
   tea: { name: 'Sencha tea', shop: 'tea house' },
   patisserie: { name: 'Blueberry cake', shop: 'patisserie' },
@@ -21,6 +21,29 @@ export const SHOP_ITEMS: Record<ShopKind, { name: string; shop: string }> = {
   bento: { name: 'Salmon bento', shop: 'bento shop' },
   pet: { name: 'Lamb kibble', shop: 'pet shop' },
 };
+
+/** Books on the list are real classics: one per walk, picked by its seed. */
+const BOOK_TITLES = [
+  'Crime and Punishment',
+  'Pride and Prejudice',
+  'Moby-Dick',
+  'Jane Eyre',
+  'War and Peace',
+  "Byron's poems",
+  'Anna Karenina',
+  'Great Expectations',
+] as const;
+
+/** What's on this walk's list for `kind` (books get a title). */
+export function itemName(kind: ShopKind, seed: number): string {
+  if (kind === 'books') return BOOK_TITLES[(seed >>> 0) % BOOK_TITLES.length]!;
+  return SHOP_ITEMS[kind].name;
+}
+
+/** The same, for the middle of a sentence ("out of sencha tea"; titles keep capitals). */
+export function itemPhrase(kind: ShopKind, seed: number): string {
+  return kind === 'books' ? itemName(kind, seed) : SHOP_ITEMS[kind].name.toLowerCase();
+}
 
 const CREAM = 0xf3ead8;
 const LEAF = 0x5f8a4a;

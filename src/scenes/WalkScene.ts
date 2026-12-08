@@ -4,7 +4,7 @@ import type { InputManager } from '@/input/InputManager';
 import { TUNING } from '@/sim/tuning';
 import { createSnapshot, type BehaviorId, type InputFrame, type SimEvent } from '@/sim/types';
 import { WalkSim } from '@/sim/WalkSim';
-import { SHOP_ITEMS } from '@/view/shopItems';
+import { itemName, itemPhrase, SHOP_ITEMS } from '@/view/shopItems';
 import { type ShopKind, doorAt, FACADE_CHUNK_M } from '@/sim/street';
 import { CatView } from '@/view/CatView';
 import { doorBeat, DOORSTEP } from '@/view/doorChoreo';
@@ -107,11 +107,12 @@ export class WalkScene implements Scene {
   private boughtThisVisit: ShopKind | null = null;
   private soldOutThisVisit: ShopKind | null = null;
   private readonly boughtBags = new Map<ShopKind, LineBag>();
+  /** Out of what she came for: never mind, it's an excuse for more walk. */
   private readonly soldOutBag = new LineBag([
-    'Oh, they were out of {item}.',
-    'No {item} today. Another {shop}, then.',
-    'Sold out of {item}! Of course.',
-    "They'd just sold the last {item}. Typical.",
+    "Out of {item}! No worries, we'll find another {shop}.",
+    'No {item} here. Another {shop}, Miwa. Onward!',
+    "They'd just sold the last {item}. That's fine, more walk for us!",
+    'No {item} today? Not to worry. Off we go!',
   ]);
   private winDelay = 0;
   private readonly onNewWalk: (() => void) | null;
@@ -328,7 +329,7 @@ export class WalkScene implements Scene {
     const beat = doorBeat(visit);
     const label = near
       ? this.sim.needs(near.kind)
-        ? `▲ Enter ${shopFor(near.chunk).name}  ·  ${SHOP_ITEMS[near.kind].name}`
+        ? `▲ Enter ${shopFor(near.chunk).name}  ·  ${itemName(near.kind, sim.seed)}`
         : `▲ Enter ${shopFor(near.chunk).name}`
       : null;
     if (frameDt > 0) this.door.update(beat?.door ?? 0, beat?.lit ?? 0, label, frameDt);
@@ -439,14 +440,14 @@ export class WalkScene implements Scene {
         this.winDelay = 1.8; // let her line land, then the card
       } else if (bought) {
         // Pleased with what she got (a fresh line each time).
-        this.owner.say(this.lineFor(this.boughtBags, bought, BOUGHT_LINES[bought]), 2.4);
+        const line = this.lineFor(this.boughtBags, bought, BOUGHT_LINES[bought]);
+        this.owner.say(line.replace('{item}', itemName(bought, this.sim.seed)), 2.4);
       } else if (soldOut) {
-        const item = SHOP_ITEMS[soldOut];
-        const line = this.soldOutBag.next();
-        this.owner.say(
-          line.replace('{item}', item.name.toLowerCase()).replace('{shop}', item.shop),
-          2.6,
-        );
+        const line = this.soldOutBag
+          .next()
+          .replace('{item}', itemPhrase(soldOut, this.sim.seed))
+          .replace('{shop}', SHOP_ITEMS[soldOut].shop);
+        this.owner.say(line, 2.6);
       } else {
         // A dig at whatever Miwa got up to in there (a fresh line each time).
         let bag = this.exitBags.get(e.kind);
@@ -456,9 +457,9 @@ export class WalkScene implements Scene {
       }
       const left = this.sim.list.filter((x) => !x.got).length;
       const gift = bought
-        ? `${SHOP_ITEMS[bought].name} in the basket · ${left > 0 ? `${left} to go` : 'list done!'}`
+        ? `${itemName(bought, this.sim.seed)} in the basket · ${left > 0 ? `${left} to go` : 'list done!'}`
         : soldOut
-          ? `Sold out of ${SHOP_ITEMS[soldOut].name.toLowerCase()}: find another ${SHOP_ITEMS[soldOut].shop}`
+          ? `No ${itemPhrase(soldOut, this.sim.seed)} here · another ${SHOP_ITEMS[soldOut].shop} will have it`
           : SHOP_TOASTS[e.gift];
       this.hud.toast(this.lastVisitEager ? `${gift} · she asked to go in (mood ↑)` : gift, 2.6);
     }
@@ -680,7 +681,7 @@ const BOUGHT_LINES: Record<ShopKind, readonly string[]> = {
   bakery: ['Still warm! Smell that baguette, Miwa.', 'A perfect baguette. Paws off.'],
   cafe: ['Freshly roasted. Smell those beans!', 'Good espresso beans, at last.'],
   flowers: ['Look at these tulips, Miwa! Lovely.', 'Fresh tulips. Not for eating.'],
-  books: ['A new mystery! I bet it was the butler.', "Can't wait to start this one."],
+  books: ['{item}! I always meant to read it.', '{item}. Cosy evenings ahead, Miwa.'],
   ramen: ['Miso ramen. Dinner, sorted.', 'Cup ramen: dinner of champions.'],
   tea: ['Proper sencha. So fragrant.', 'The good sencha, at last.'],
   patisserie: ['That blueberry cake looks unreal.', 'Cake! Not for dogs, Miwa.'],

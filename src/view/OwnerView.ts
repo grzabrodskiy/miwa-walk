@@ -327,7 +327,17 @@ export class OwnerView {
   private readonly speechBg = new Graphics();
   private readonly speechText = new Text({
     text: '',
-    style: { fontFamily: UI_FONT, fontWeight: '800', fontSize: 30, fill: SPEECH_INK },
+    style: {
+      fontFamily: UI_FONT,
+      fontWeight: '800',
+      fontSize: 30,
+      fill: SPEECH_INK,
+      // Longer lines wrap onto a second line rather than stretching across the street.
+      wordWrap: true,
+      wordWrapWidth: 560,
+      align: 'center',
+      lineHeight: 34,
+    },
   });
   private speechTimer = 0;
   private speechKey = '';
@@ -1088,16 +1098,18 @@ export class OwnerView {
     this.speechKey = key;
     const f = this.facing;
     const w = this.speechText.width + 34;
+    const h = Math.max(56, this.speechText.height + 20);
+    const bottom = -46; // above the mouth, clear of the nose (grows upward when it wraps)
     const cx = f * (w / 2 + 18); // ahead of her face
-    const cy = -74; // and above the mouth, clear of the nose
+    const cy = bottom - h / 2;
     const x0 = cx - f * (w / 2 - 16); // tail base, on the edge nearest her face
     const x1 = x0 + f * 20;
     this.speechBg
       .clear()
-      .roundRect(cx - w / 2, cy - 28, w, 56, 24)
+      .roundRect(cx - w / 2, bottom - h, w, h, 24)
       .fill(SPEECH_BG)
       .stroke({ width: 3, color: SPEECH_INK, alpha: 0.25 })
-      .poly([x0, cy + 24, x1, cy + 24, f * 6, -4])
+      .poly([x0, bottom - 4, x1, bottom - 4, f * 6, -4])
       .fill(SPEECH_BG);
     this.speechText.position.set(cx, cy);
   }

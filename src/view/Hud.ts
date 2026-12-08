@@ -5,7 +5,7 @@ import { TUNING } from '@/sim/tuning';
 import type { SimEvent } from '@/sim/types';
 import type { WalkSim } from '@/sim/WalkSim';
 import { PALETTE, UI_FONT } from './palette';
-import { drawItem, SHOP_ITEMS } from './shopItems';
+import { drawItem, itemName } from './shopItems';
 
 const U = PALETTE.ui;
 const BAR_W = 380;
@@ -327,7 +327,7 @@ export class Hud {
           .fill({ color: e.got ? 0x3d5a4a : 0x2a3236, alpha: 0.9 });
         drawItem(this.listIcons, e.kind, 34, cy + 15, 0.62);
         const name = this.listRows[i]!;
-        name.text = SHOP_ITEMS[e.kind].name;
+        name.text = itemName(e.kind, sim.seed);
         name.style.fill = e.got ? DONE : U.text;
         name.alpha = e.got ? 0.8 : 1;
         name.position.set(64, cy);
@@ -451,7 +451,7 @@ export class Hud {
 
 const DONE = 0x8fc6a8;
 /** Shopping list card: width, header height, row height. */
-const LIST_W = 250;
+const LIST_W = 300;
 const LIST_TOP = 40;
 const LIST_ROW = 44;
 const MOOD_GRUMPY = 0x7d8fa6;
