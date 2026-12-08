@@ -59,6 +59,7 @@ export class Hud {
   private readonly listRows: Text[] = [];
   private listKey = '';
   private readonly listPulse = new Graphics();
+  private listW = LIST_W;
   /** How long the shopping's taken so far (stops when the list is done). */
   private readonly timer = label('0:00', 20, U.text, '800');
   private tickKind: string | null = null;
@@ -300,7 +301,6 @@ export class Hud {
   private updateList(sim: WalkSim, dt: number): void {
     // A small card in the top-right corner: one row per thing, ticked off as it's bought.
     const n = sim.list.length;
-    const w = LIST_W;
     if (this.listRows.length !== n) {
       for (const r of this.listRows) r.destroy();
       this.listRows.length = 0;
@@ -311,10 +311,14 @@ export class Hud {
         this.listRows.push(name);
       }
     }
-    this.list.position.set(this.width - w - 16, 16);
     const key = sim.list.map((e) => `${e.kind}${e.got}`).join() + n;
     if (key !== this.listKey) {
       this.listKey = key;
+      // Wide enough for this walk's longest name ("The Brothers Karamazov").
+      sim.list.forEach((e, i) => (this.listRows[i]!.text = itemName(e.kind, sim.seed)));
+      const w = Math.max(LIST_W, 64 + Math.max(...this.listRows.map((r) => r.width)) + 18);
+      this.listW = w;
+      this.timer.x = w - 18;
       this.listBg
         .clear()
         .roundRect(0, 0, w, LIST_TOP + n * LIST_ROW + 8, 16)
@@ -346,6 +350,7 @@ export class Hud {
     const time = clock(sim.won ? sim.wonAt : sim.time);
     if (this.timer.text !== time) this.timer.text = time;
     this.timer.style.fill = sim.won ? DONE : U.text;
+    this.list.position.set(this.width - this.listW - 16, 16);
     // A ring that pops out from the item just ticked off.
     this.tickPop = Math.max(0, this.tickPop - dt / 0.6);
     this.listPulse.clear();
@@ -451,7 +456,7 @@ export class Hud {
 
 const DONE = 0x8fc6a8;
 /** Shopping list card: width, header height, row height. */
-const LIST_W = 300;
+const LIST_W = 260;
 const LIST_TOP = 40;
 const LIST_ROW = 44;
 const MOOD_GRUMPY = 0x7d8fa6;

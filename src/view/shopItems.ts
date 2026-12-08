@@ -32,6 +32,21 @@ const BOOK_TITLES = [
   "Byron's poems",
   'Anna Karenina',
   'Great Expectations',
+  'Don Quixote',
+  'The Odyssey',
+  'Wuthering Heights',
+  'Little Women',
+  'Frankenstein',
+  'Madame Bovary',
+  'Les Misérables',
+  'Middlemarch',
+  'Persuasion',
+  'Hamlet',
+  "Keats' odes",
+  "Grimm's fairy tales",
+  'Walden',
+  'Emma',
+  'The Brothers Karamazov',
 ] as const;
 
 /** What's on this walk's list for `kind` (books get a title). */

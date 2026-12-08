@@ -681,7 +681,12 @@ const BOUGHT_LINES: Record<ShopKind, readonly string[]> = {
   bakery: ['Still warm! Smell that baguette, Miwa.', 'A perfect baguette. Paws off.'],
   cafe: ['Freshly roasted. Smell those beans!', 'Good espresso beans, at last.'],
   flowers: ['Look at these tulips, Miwa! Lovely.', 'Fresh tulips. Not for eating.'],
-  books: ['{item}! I always meant to read it.', '{item}. Cosy evenings ahead, Miwa.'],
+  books: [
+    '{item}! I love to read it again.',
+    "{item}. I've missed this one, Miwa.",
+    'A fresh copy of {item}. Cosy evenings ahead!',
+    '{item}. What a perfect gift for my niece!',
+  ],
   ramen: ['Miso ramen. Dinner, sorted.', 'Cup ramen: dinner of champions.'],
   tea: ['Proper sencha. So fragrant.', 'The good sencha, at last.'],
   patisserie: ['That blueberry cake looks unreal.', 'Cake! Not for dogs, Miwa.'],
