@@ -1,0 +1,33 @@
+# Shiba Walk — working notes
+
+Quality bar: build every feature the way a polished studio game would. That
+means readable tells, juice, and accessibility from the start, and sim, data
+and presentation kept separate. Read docs/GDD.md (design), docs/TECH.md
+(architecture) and docs/ROADMAP.md (current milestone) before larger changes.
+
+**Top priority: visuals and physics.** Every change must meet docs/QUALITY.md
+(no teleports, no foot sliding, the leash behaves like a rope, verified
+visually in the browser). Fix flaws there before adding new scope.
+
+## Commands
+
+- `pnpm dev` — dev server on :5173. `?debug` shows the overlay; `?seed=N` makes randomness repeatable.
+- `pnpm check` — typecheck + lint + vitest. Run it before finishing any change.
+
+## Hard rules
+
+- `src/sim` and `src/core` stay deterministic and renderer-free: no pixi.js,
+  DOM, Math.random or Date.now (ESLint enforces this). Use `Rng`; time comes
+  from the fixed-step `dt`.
+- Gameplay numbers go in `src/sim/tuning.ts`, never inline.
+- Sim → presentation communication goes only through `SimEvent`s and
+  snapshots. Views never mutate the sim (debug hooks excepted).
+- Every new shiba behavior needs a tell (pose + glyph), counterplay for the
+  player, and a sim test.
+- Red is reserved for the owner's hair and the shiba (palette.ts).
+- TypeScript is pinned to ~6.0 until typescript-eslint supports TS 7.
+
+## Verifying visuals
+
+Run the dev server and check in the browser at /?debug&seed=42. Debug keys:
+1–4 force behaviors, 5 drops a cat ahead, 6/7 tie a friendly/yappy dog ahead, 8 toggles rain (also buttons in the overlay), `[` `]` time scale, `\` pause, `.` step.

@@ -1,0 +1,286 @@
+# Shiba Walk — Game Design Document
+
+Status: pre-production (M0 done). Names marked _(placeholder)_ are open.
+
+## 1. Pitch
+
+A cozy, physics-driven side-scroller about walking a spirited, stubborn shiba inu
+through a small town to run the day's errands. You never control the dog. You
+**negotiate** with her, using a leash, your voice, a few treats and your
+patience, while your own strength drains as the walk goes on.
+
+- **Genre:** side-view "treadmill" walker, similar to an auto-runner except the
+  player sets the pace. The characters stay near a fixed screen position and
+  the street scrolls past them in parallax layers.
+- **Platform:** web browser, desktop (keyboard/mouse) and touch (landscape).
+  Can later be packaged for desktop (Tauri) and mobile stores (Capacitor).
+- **Tone:** warm, funny and observational. There are mistakes but no game over.
+
+### Characters
+
+- **The owner**: a young woman with a short, asymmetric red bob and a teal
+  coat. Name _(placeholder: none yet)_.
+- **Miwa**: a red shiba inu with cream _urajiro_
+  markings. Spirited, proud, affectionate on her own terms. A drama queen.
+
+## 2. Design pillars
+
+1. **Negotiate, don't dominate.** Every system rewards reading and cooperating
+   with the shiba over brute force. Force works, but it costs strength, mood
+   and bond.
+2. **She's a character, not an obstacle.** Behavior is believable, readable
+   and every action has a _tell_. Personality shows in idle moments.
+3. **The leash is the controller.** You can see, hear and (on mobile) feel
+   tension. Most of the game's feel comes from the rope.
+4. **A living town.** Streets are designed by hand and have random events on
+   top (cats, dogs, rain, people), so no two walks play the same.
+
+## 3. Core loops
+
+**Moment to moment (seconds):** read her intent from the tell, then respond
+with the right verb (wait, call, tug, treat). Spend strength and
+treats wisely and keep moving.
+
+**Walk (2–5 min, built as the M1 loop):** a **shopping list** of four things, each
+from a different kind of shop on the street (a baguette, mixed tulips, a mystery novel, lamb kibble…).
+Find the shops, get Miwa through their doors, and buy each one: it goes into the
+basket on the owner's leash hand and is ticked off the list as they come back out.
+A timer on the list shows how long the shopping is taking.
+Everything ticked off wins the walk (a summary card: time, Miwa's mood, bond,
+treats left; then a new walk with a new list). The list only names shops within
+the first 200 m. Later: a **stop vignette** per destination (post office, café,
+pet shop, park).
+
+**Day (10–20 min):** the morning errand list → choose a route on the town map →
+walk the streets → return home → day summary (rating, bond change, coins,
+unlocks).
+
+**Meta (weeks):** bond grows, new locations and weather unlock, gear and
+cosmetics, a photo album.
+
+## 4. Controls
+
+One action layer; keyboard and touch from day one, gamepad later.
+
+| Verb   | Keyboard   | Touch         | Notes                                                                      |
+| ------ | ---------- | ------------- | -------------------------------------------------------------------------- |
+| Walk   | hold → / D | hold anywhere | Releasing = stop and wait. Waiting is often the right call.                |
+| Tug    | tap Space  | Tug button    | Short yank. Costs strength, hurts mood.                                    |
+| Brace  | hold Space | hold Tug      | Strong anchor, fast drain. For a cat chase.                                |
+| Scream | S          | Scream button | Miwa stops dead and does the shiba scream. Pure expression; 4 s cooldown.  |
+| Voice  | C          | Call button   | Context-sensitive: "Come on!" when she misbehaves, praise when she's good. |
+| Treat  | T          | Treat button  | Effect depends on timing (see §6).                                         |
+| Enter  | W / ↑ / E  | Enter button  | At a shop door: pop in with Miwa (not while she's fighting you). See §8.   |
+
+Every input is buffered so taps are never lost, keys are bound by physical
+position, and all controls will be remappable.
+
+## 5. The owner: strength and endurance
+
+A two-layer stamina model:
+
+- **Strength** is the meter you spend. It drains while the leash fights you
+  (strain) and drains faster while bracing. It regenerates after a short delay
+  once the leash goes slack.
+- **Endurance** is the cap on strength, and **it only goes down during a
+  walk**. Effort lowers it, and so does plain walking. This makes "her power
+  diminishes over time" concrete: a late-walk tug-of-war is weaker than an
+  early one.
+- **Exhausted** at 0 strength: no tugging, a weak anchor and slower walking
+  for a few seconds. The shiba effectively decides where you go.
+- Restoring endurance: a coffee at the café, a bench rest _(M4)_, home.
+
+HUD: a strength bar, with the endurance lost so far shown as a dark tail.
+Long-term, the owner's body shows it instead: posture, breathing, an arm
+tremble.
+
+## 6. The shiba
+
+### State
+
+- **Bond** (0–100, persists between walks): how much she trusts you. It raises
+  how often calls succeed and raises her baseline mood.
+- **Mood** (0–1, per walk, shown on the HUD as a bar and a word, Grumpy → Delighted):
+  drifts slowly toward a baseline set by bond, so good and bad turns linger. Up:
+  treats, praise, a finished sniff, greeting a dog, sharing the umbrella, every shop
+  visit (pet shop most, then food places), going in when she asked to. Down: dragging,
+  tugs, rain, big dogs. A happy Miwa is agreeable: calls land more often, she plants
+  and pulls back less, rarely balks at a door and asks to go into shops more; a
+  grumpy one balks at doors far more (×2.2 at mood 0, ×0.25 at mood 1).
+- **She never walks backward.** Moving under her own steam she turns to face where
+  she's going. Only when she's dug in (planting, pulling back, sniffing, screaming) or
+  dragged on the leash does she skid backward, and then that's the point.
+- **Energy** (0–1): high at the start (pulling, zoomies) and lower later.
+- **Drives** _(M1)_: needs for sniffing, socializing and chasing (prey drive),
+  plus fear and comfort. These feed the utility AI.
+- **Traits** _(M4)_: stubbornness, curiosity, bravery. They could be varied
+  per save to give each shiba a personality.
+
+### Behaviors
+
+Each behavior runs as **tell → active → recover**. The tell is a readable
+wind-up of 0.5–1.2 s (ears, head turn, body lean, plus an optional emote
+glyph). **Calling during the tell is the skill shot.**
+
+| Behavior                    | What happens                                                                                                      | Counterplay                                                                                                   |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Trot                        | Walks along at her preferred spot ahead of you                                                                    | Praise it                                                                                                     |
+| Pull ahead                  | Excited. Drags the pair faster than walking pace                                                                  | Call, brace                                                                                                   |
+| Sniff                       | Stops dead at a spot for a few seconds                                                                            | Wait (mood ↑) or call                                                                                         |
+| **Plant** (sit-down strike) | Full stop: she sits down, chin up, ears back. Very heavy; if dragged she skids along on her bottom                | Wait, call, treat. Dragging works but is very costly                                                          |
+| Pull back / go other way    | Turns around toward something, or toward home                                                                     | Call, treat                                                                                                   |
+| Lured                       | Follows a treat eagerly                                                                                           | —                                                                                                             |
+| _Flop (M1)_                 | Lies flat. Heaviest of all. Classic refusal near home                                                             | Treat, patience                                                                                               |
+| Chase                       | Spots a cat ahead: stalks (crouch, "!!"), then sprints for it until the cat bolts over the fence                  | Call during the stalk, brace, treat                                                                           |
+| Greet dog / snub            | Friendly dog: ears up, "♡", pulls over to sniff (mood and bond ↑ if allowed). Or a nose-up "hmph"                 | Wait (pays off) or call her on                                                                                |
+| Take cover                  | Rain: "brr!", ears flat, runs for the nearest awning (within 7 m) and sits tight until it stops; shakes off after | Share your umbrella (walk up to her: ♡, bond ↑, she heels under it); call, treat or tug her out (she retries) |
+| Wants in                    | Passing a pet shop (70%) or a food place (35%): "♡!", ears up, she pulls for the door and sits there, tail going  | Go in (▲): she's delighted (mood, bond ↑); or tug or call her on. She doesn't ask twice for the same door     |
+| Won't go in                 | At the door of a quieter shop (books, flowers… 35%): plants, turns away from it, "nope"                           | A treat coaxes her in; walk on (or wait 5 s) and the errand's off                                             |
+| _Shiba scream (M2)_         | Tugged too much while grumpy. Passers-by stare                                                                    | Stop tugging                                                                                                  |
+| _Snatch food (M4)_          | Grabs café crumbs                                                                                                 | "Leave it!" said at the right time                                                                            |
+| _Zoomies (M4)_              | Chaotic burst of energy                                                                                           | Hold on                                                                                                       |
+
+### How the verbs interact
+
+- **Call** chance = base + bond + mood + tell bonus − her resolve. Missed
+  calls show the percentage (for tuning now; it becomes diegetic later).
+- **Treat** timing matters:
+  - _Lure_: given mid-misbehavior. Works immediately, **no bond gained**
+    (it's a bribe).
+  - _Reward_: given within 2 s after she complies. **Large bond gain**.
+  - _Snack_: given while she's behaving. Small bond gain.
+  - Treats are scarce (start with 5) and are restocked at the pet shop.
+- **Tug** wears down her _resolve_ until the behavior breaks. Each tug costs
+  mood, and breaking a behavior by force costs bond. Tugging a slack leash
+  only costs mood and bond.
+
+## 7. Distractions and events
+
+These are placed by an **event director**, which manages pacing the way
+Left 4 Dead's AI director does. It tracks tension (strength, recent events)
+and alternates busy and calm stretches. Each street has authored _event slots_
+that the director fills based on day, weather and time of day.
+
+- **Cats** (built): sitting by the building line, in varied coats (never
+  ginger). Most tempt her into a chase, otherwise she snubs them. A cat bolts
+  forward or back past her, and she chases it for as long as it's on screen;
+  cats always run off screen rather than vanish. Her scream sends sitting cats
+  running from far away, which is a way to clear the road ahead.
+- **Dogs**: tied up outside shops (M1, built); later also walking the other
+  way with their owners. Thirteen breeds in several coats. She likes small
+  dogs (mostly greets them) and is a bit wary of big ones (a "grr" snub that
+  costs a little mood). A greet ends nose to nose; a big dog bends down to
+  her. Small breeds can be yappy: they bark and she may scream back.
+- **Reactions**: every distraction gets a feeling bubble over Miwa, decided
+  by the sim: ♡ love (small friendly dog), ? curious (a bigger dog to sniff),
+  !! excited (a cat to chase), "ignore / whatever / no care / meh / nope"
+  (beneath her), grr wary (big dog), ?! startled (a yappy dog's bark).
+- **Wildlife**: pigeons (café, post office) and squirrels (park).
+- **Food**: crumbs, a dropped ice cream.
+- **Scent spots**: lamp posts, hydrants, bushes. These are already placed in
+  the graybox street.
+- **Weather**: light and heavy rain (cover seeking, puddles, shaking off),
+  thunder (fear), wind (leaves to chase), snow later (shibas love snow).
+- **People**: kids who want to pet her, a neighbor with treats, cyclists
+  passing along the curb.
+
+## 8. Locations and stops
+
+| Stop        | Errand                                            | Systems                                                                        |
+| ----------- | ------------------------------------------------- | ------------------------------------------------------------------------------ |
+| Home        | Start and end                                     | Tutorial. She refuses to leave, then refuses to go back in.                    |
+| Post office | Post a parcel                                     | Shiba waits tied up outside (pigeons).                                         |
+| Café        | Coffee                                            | Restores endurance. Puppuccino gives bond. Crumbs.                             |
+| Pet shop    | Restock treats                                    | Spend coins: treats, treat pouch, harness, raincoat, umbrella, leash upgrades. |
+| Park        | Play                                              | Off-leash fetch: bond up, energy down. Squirrels.                              |
+| Later       | Vet (she _knows_), bakery, station, shrine, beach | —                                                                              |
+
+**Shop pop-ins (built, M1):** any shop on the street can be entered from its door.
+The owner walks to the door and turns to face it (a real turn, through three-quarter
+views), steps up, opens it by the handle and walks in away from the camera; Miwa
+turns and trots in after her on the leash, and the door swings shut behind them.
+The shop lights show through the door glass and the shop window, onto an interior
+that fits the shop (bread racks, a café counter and chalkboard, walls of books, buckets
+of flowers, a bento chiller, tea tins, kibble bags and collars…): they walk over to
+the window, browse a moment facing the street, and come back. They come back out
+toward the camera: her hand takes the handle and pulls the door open, she steps
+aside toward the hinge holding it, Miwa slips past on the open side (heading the
+way they're walking), she lets go, it swings shut and she turns back to the street. The umbrella is folded indoors. Inside, perspective is kept (heads
+stay level, feet climb toward the horizon as they go deeper). Coming out, she teases
+Miwa about whatever she got up to in there ("How was your puppuccino?", "You did not
+have to eat that book."): a rotating set of lines per kind of shop. Pet shop: treats back up to 5. Café or tea house:
+strength restored. Bakery, patisserie, bento or ramen: a biscuit for Miwa
+(mood and bond ↑). Anything else: just browsing. Inside counts as shelter from
+rain. Miwa won't come in while she's planting, chasing or pulling. She has opinions
+about shops too: see "Wants in" and "Won't go in" above.
+
+## 9. Structure and progression
+
+- **Day**: 2–4 errands, a clock (shops have opening hours), a forecast.
+- **Town map**: a graph of streets. Routes trade off against each other, for
+  example a short busy street with cats versus a long quiet one, or a park
+  shortcut full of squirrels.
+- **Rating** (1–3 paws per walk): errands done, time taken, _harmony_ (share
+  of time the leash was slack and she cooperated), bond change, treat
+  efficiency.
+- **Cozy, with consequences**: no game over. If you're slow or exhausted,
+  shops close (that errand moves to tomorrow), the rating drops, and bond and
+  mood suffer. Sometimes she wins and drags you to the park instead, which
+  should be funny rather than feel like a failure.
+- **Unlocks**: new streets, weather, bond milestones that make commands more
+  reliable ("Leave it", a short heel), cosmetics (bandanas, collars, leash
+  colors, owner outfits), a **photo mode** and an album.
+
+## 10. UI and feedback
+
+- Diegetic first: posture shows strength, a tag on her collar shows bond, the
+  treat pouch shows treats. The HUD fades out when nothing is changing.
+- Readability hierarchy: **red is reserved** for the owner's hair and the
+  shiba. Interactive props get rim light; background layers are desaturated
+  (atmospheric perspective).
+- Every important state change gets three channels: animation, sound, and
+  UI or haptics.
+
+## 11. Accessibility (all planned from the start)
+
+Assist tells (glyphs, on by default; already in M0), a game-speed slider, a
+strength-drain multiplier, hold or toggle for brace and walk, remapping, a
+one-handed layout, a reduced-motion option (no shake or bob), subtitles for
+voice and barks, and a colorblind-safe UI.
+
+## 12. Art direction
+
+Illustrated vector art: clean shapes, soft gradients, rim light, a light
+paper-grain overlay, soft contact shadows. Palette per time of day (warm
+morning, neutral noon, golden evening, cool desaturated rain). Characters are
+rigged in code with bones plus procedural layers: springs on ears, tail, hair
+and leash; look-at; reach toward the leash; breathing. The animation follows
+the classic principles: anticipation (the tells), follow-through, overlapping
+action, subtle squash.
+
+Camera: the owner stays at about 36% of screen width, with a slight look
+toward the shiba. Planned additions: a gentle zoom-out under strain,
+trauma-based shake, a punch-in for big moments, depth-of-field blur on the
+foreground (already in M0).
+
+## 13. Audio
+
+Adaptive music in layers (calm walk → distraction → chase); paw patter and
+collar jingle; leash creak driven by tension; shiba vocal set (huff, boof,
+grumble, _awoo_, the scream); ambience per location and weather. Built on the
+Web Audio API with mix buses (music, sfx, ambience, voice) and ducking.
+Haptics on mobile for leash tension.
+
+## 14. Open questions
+
+- The owner's name.
+- Miwa's gender: the current UI copy assumes female; confirm.
+- Story wrapper: does it have one (moving to a new town, a neighbor
+  storyline) or is it purely systemic?
+- Monetization or distribution: premium, free on the web, or a store release?
+- Whether voice lines for the owner are spoken or written as subtitles.
+
+## Decisions log
+
+- No lane changes: the owner and Miwa walk one line on the sidewalk. The
+  projection keeps depth lanes for props and passers-by.

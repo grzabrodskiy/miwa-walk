@@ -1,0 +1,304 @@
+import { clamp, clamp01, lerp } from '@/core/math';
+import type { Rng } from '@/core/Rng';
+import { BEHAVIORS, SELECTABLE_BEHAVIORS, type BehaviorDef, type MotionContext } from './behaviors';
+import { TUNING } from './tuning';
+import type { BehaviorId, BehaviorPhase, EndReason, SimEvent, TreatKind } from './types';
+
+const S = TUNING.shiba;
+const V = TUNING.voice;
+const T = TUNING.tug;
+const TR = TUNING.treats;
+const SC = TUNING.scream;
+
+/**
+ * The shiba: body state, drives, and the decision layer ("brain").
+ *
+ * Behaviors run as tell -> active. The tell is the readable wind-up the
+ * player can react to (ears, head turn, emote). Calling during a tell is the
+ * skill shot: it's the moment a real dog is easiest to redirect.
+ */
+export class Shiba {
+  x: number;
+  prevX: number;
+  velocity = 0;
+  /** External velocity (tugs, bumps) that decays on its own; added to velocity. */
+  kick = 0;
+  actualVelocity = 0;
+  facing: 1 | -1 = 1;
+  /** Mirrors the owner's heading; set by the sim each tick. */
+  heading: 1 | -1 = 1;
+
+  behavior: BehaviorId = 'trot';
+  /** World x she's heading for (a cat, a nose spot), or null. */
+  targetX: number | null = null;
+  /** World x she's looking at, when it differs from where she's going (the other dog). */
+  lookX: number | null = null;
+  phase: BehaviorPhase = 'active';
+  phaseTime = 0;
+  phaseDuration: number;
+  resolve = 0;
+
+  mood: number = S.startMood;
+  energy = 1;
+  /** 0..100, persistent across walks (saved in the meta layer). */
+  bond: number;
+
+  /** Seconds left in a scream (0 = not screaming), and until the next one is allowed. */
+  screamTime = 0;
+  screamCooldown = 0;
+
+  private lastComplianceAt = -Infinity;
+  private voiceCooldown = 0;
+  private praiseCooldown = 0;
+
+  constructor(
+    private readonly rng: Rng,
+    private readonly emit: (e: SimEvent) => void,
+    opts: { x: number; bond: number },
+  ) {
+    this.x = this.prevX = opts.x;
+    this.bond = opts.bond;
+    this.phaseDuration = this.rng.range(...BEHAVIORS.trot.duration);
+  }
+
+  get def(): BehaviorDef {
+    return BEHAVIORS[this.behavior];
+  }
+
+  get misbehaving(): boolean {
+    return !this.def.cooperative;
+  }
+
+  get screaming(): boolean {
+    return this.screamTime > 0;
+  }
+
+  /** Leash resistance; during a tell she's still trotting. A scream digs her in. */
+  get anchor(): number {
+    const base = this.phase === 'tell' ? BEHAVIORS.trot.anchor : this.def.anchor;
+    return this.screaming ? Math.max(base, SC.anchor) : base;
+  }
+
+  desiredVelocity(ctx: MotionContext): number {
+    if (this.screaming) return 0;
+    const trot = BEHAVIORS.trot.desiredVelocity(ctx);
+    if (this.phase === 'tell') return lerp(trot, this.def.desiredVelocity(ctx), S.tellMotionBlend);
+    return this.def.desiredVelocity(ctx);
+  }
+
+  // ---------------------------------------------------------------- brain
+
+  think(dt: number, strain: number, time: number): void {
+    this.voiceCooldown = Math.max(0, this.voiceCooldown - dt);
+    this.screamTime = Math.max(0, this.screamTime - dt);
+    this.screamCooldown = Math.max(0, this.screamCooldown - dt);
+    this.praiseCooldown = Math.max(0, this.praiseCooldown - dt);
+    this.energy = clamp01(this.energy - S.energyDecay * dt);
+
+    const baseline = S.moodBase + (this.bond / 100) * S.moodBondWeight;
+    this.mood += clamp(baseline - this.mood, -S.moodDrift * dt, S.moodDrift * dt);
+    if (this.misbehaving && this.phase === 'active' && strain > 0.4) {
+      this.mood -= S.dragMoodPenalty * strain * dt;
+    }
+    this.mood = clamp01(this.mood);
+
+    this.phaseTime += dt;
+    if (this.phase === 'tell') {
+      if (this.phaseTime >= this.def.tell) this.activate();
+    } else if (this.phaseTime >= this.phaseDuration) {
+      if (this.behavior === 'trot') this.chooseNext();
+      else this.end('finished', time);
+    }
+
+    const f = this.def.facing;
+    if (this.phase !== 'active') this.facing = this.heading;
+    else if (f === 'target') {
+      this.facing = (this.lookX ?? this.targetX ?? this.x) >= this.x ? 1 : -1;
+    } else this.facing = (f * this.heading) as 1 | -1;
+    this.restFacing = this.facing;
+  }
+
+  /** How she'd face standing still this tick (her behavior's choice). */
+  restFacing: 1 | -1 = 1;
+
+  /** Dug in: she skids backward on purpose when dragged instead of turning round. */
+  get dugIn(): boolean {
+    return (
+      this.screaming ||
+      this.behavior === 'plant' ||
+      this.behavior === 'pullBack' ||
+      this.behavior === 'sniff'
+    );
+  }
+
+  /** Set while she's trotting somewhere under her own steam (which way), else 0. */
+  private goingDir: -1 | 0 | 1 = 0;
+
+  /**
+   * She never walks backward: moving on her own, she turns to face where she's going
+   * (with hysteresis, so slowing down near a spot doesn't flicker her round).
+   * `rest` is how she'd face standing still; `free` = false while she's dug in.
+   */
+  faceWhereGoing(rest: 1 | -1, free = true): void {
+    const v = this.velocity;
+    if (!free) this.goingDir = 0;
+    else if (Math.abs(v) > S.faceMoveSpeed) this.goingDir = v > 0 ? 1 : -1;
+    else if (Math.abs(v) < S.faceRestSpeed || Math.sign(v) !== this.goingDir) this.goingDir = 0;
+    this.facing = this.goingDir !== 0 ? this.goingDir : rest;
+  }
+
+  /** Whether she reached her greet target and sniffed it (pays off when the greet finishes). */
+  sniffedTarget = false;
+
+  /** A stimulus grabbed her attention: tell first, then she goes for it. */
+  fixate(targetX: number, behavior: 'chase' | 'greet' | 'takeCover' | 'shopPull' = 'chase'): void {
+    this.targetX = targetX;
+    this.force(behavior, 'tell');
+  }
+
+  /** Her target vanished (the cat ran off screen): the chase fizzles out. */
+  loseTarget(time: number): void {
+    this.targetX = null;
+    if (this.behavior === 'chase' || this.behavior === 'takeCover' || this.behavior === 'shopPull')
+      this.end('finished', time);
+  }
+
+  /** Forces a behavior (debug hotkeys, tests, scripted moments). */
+  force(id: BehaviorId, phase: BehaviorPhase = 'tell'): void {
+    if (id === 'trot') return this.setTrot();
+    this.behavior = id;
+    this.phase = 'tell';
+    this.phaseTime = 0;
+    this.emit({ type: 'behaviorTell', behavior: id });
+    if (phase === 'active' || this.def.tell <= 0) this.activate();
+  }
+
+  // ---------------------------------------------------------- player verbs
+
+  /**
+   * Scream button: the infamous shiba scream. She stops dead and yells. It
+   * overlays whatever she's doing (it never cancels a strike), so it's pure
+   * expression, with a cooldown so it stays special.
+   */
+  scream(): boolean {
+    if (this.screaming || this.screamCooldown > 0) return false;
+    this.screamTime = SC.duration;
+    this.screamCooldown = SC.cooldown;
+    this.emit({ type: 'scream', duration: SC.duration });
+    return true;
+  }
+
+  /** Voice button: "Come on!" when she misbehaves, praise when she's good. */
+  voice(time: number): void {
+    if (this.voiceCooldown > 0) return;
+    this.voiceCooldown = V.cooldown;
+
+    if (!this.misbehaving) {
+      if (this.praiseCooldown <= 0 && this.behavior === 'trot') {
+        this.praiseCooldown = V.praiseCooldown;
+        this.bond = clamp(this.bond + V.praiseBond, 0, 100);
+        this.mood = clamp01(this.mood + V.praiseMood);
+        this.emit({ type: 'praise', bondGain: V.praiseBond });
+      }
+      return;
+    }
+
+    const chance = clamp(
+      V.callBase +
+        (this.bond / 100) * V.callBondWeight +
+        this.mood * V.callMoodWeight +
+        (this.phase === 'tell' ? V.callTellBonus : 0) -
+        this.resolve * V.callResolvePenalty,
+      0.05,
+      0.95,
+    );
+    const success = this.rng.chance(chance);
+    this.emit({ type: 'call', success, chance });
+    if (success) this.end('called', time);
+  }
+
+  /** Caller has already checked and decremented the treat supply. */
+  giveTreat(time: number): TreatKind {
+    this.mood = clamp01(this.mood + TR.mood);
+    if (this.misbehaving) {
+      this.end('treat', time);
+      this.behavior = 'lured';
+      this.phase = 'active';
+      this.phaseTime = 0;
+      this.phaseDuration = TR.lureDuration;
+      return 'lure';
+    }
+    const kind: TreatKind = time - this.lastComplianceAt <= TR.rewardWindow ? 'reward' : 'snack';
+    this.bond = clamp(this.bond + (kind === 'reward' ? TR.rewardBond : TR.snackBond), 0, 100);
+    return kind;
+  }
+
+  /** Returns whether the tug had any effect on her behavior. */
+  tugged(strengthRatio: number, taut: boolean, time: number): boolean {
+    if (!taut) {
+      this.mood = clamp01(this.mood - T.slackMoodCost);
+      this.bond = clamp(this.bond - T.slackBondCost, 0, 100);
+      return false;
+    }
+    if (!this.misbehaving) return true;
+
+    this.mood = clamp01(this.mood - T.moodCost);
+    if (this.phase === 'tell') {
+      if (this.rng.chance(T.tellCancelChance * strengthRatio)) this.end('tugged', time);
+      return true;
+    }
+    this.resolve -= T.resolveDamage * strengthRatio;
+    if (this.resolve <= 0) {
+      this.mood = clamp01(this.mood - T.breakMoodCost);
+      this.bond = clamp(this.bond - T.breakBondCost, 0, 100);
+      this.end('tugged', time);
+    }
+    return true;
+  }
+
+  // -------------------------------------------------------------- internals
+
+  private chooseNext(): void {
+    const ctx = { mood: this.mood, energy: this.energy, bond01: this.bond / 100 };
+    const weights = SELECTABLE_BEHAVIORS.map((id) => BEHAVIORS[id].utility(ctx));
+    const next = SELECTABLE_BEHAVIORS[this.rng.weightedIndex(weights)] ?? 'trot';
+    if (next === 'trot') this.setTrot();
+    else this.force(next, 'tell');
+  }
+
+  private activate(): void {
+    this.phase = 'active';
+    this.phaseTime = 0;
+    this.phaseDuration = this.rng.range(...this.def.duration);
+    this.resolve = this.def.resolve;
+    this.emit({ type: 'behaviorStart', behavior: this.behavior });
+  }
+
+  private end(reason: EndReason, time: number): void {
+    const ended = this.behavior;
+    this.emit({ type: 'behaviorEnd', behavior: ended, reason });
+    if (reason === 'finished' && ended === 'sniff') {
+      this.mood = clamp01(this.mood + S.sniffSatisfiedMood);
+    }
+    if (reason === 'finished' && ended === 'greet' && this.sniffedTarget) {
+      // You let her say hi: happier, and she trusts you a little more.
+      this.mood = clamp01(this.mood + TUNING.dogs.greetMood);
+      this.bond = clamp(this.bond + TUNING.dogs.greetBond, 0, 100);
+    }
+    if (reason === 'called' || (reason === 'finished' && this.def.cooperative === false)) {
+      this.lastComplianceAt = time;
+    }
+    this.setTrot();
+  }
+
+  private setTrot(): void {
+    this.behavior = 'trot';
+    this.targetX = null;
+    this.lookX = null;
+    this.sniffedTarget = false;
+    this.phase = 'active';
+    this.phaseTime = 0;
+    this.phaseDuration = this.rng.range(...BEHAVIORS.trot.duration);
+    this.resolve = 0;
+  }
+}

@@ -1,0 +1,1216 @@
+import { Container, Graphics, Point, Text, type PointData } from 'pixi.js';
+import { createTwoBoneSolution, solveTwoBone, type TwoBoneSolution } from '@/core/ik';
+import { clamp, clamp01, damp, lerp, sign, smoothstep } from '@/core/math';
+import { Spring } from '@/core/Spring';
+import type { Owner } from '@/sim/Owner';
+import { createFootPose, footAt, STANCE, type FootGeometry, type FootPose } from './rig/gait';
+import { legFK, sampleGait, type GaitAngles, type LegFK } from './rig/humanGait';
+import { OwnerFacing, type FacingPose, type FacingView } from './OwnerFacing';
+import { PALETTE, UI_FONT } from './palette';
+import { drawBasket } from './shopItems';
+import type { ShopKind } from '@/sim/street';
+
+const C = PALETTE.owner;
+/** Shadow-side tones and details (derived from the owner palette, kept local to the rig). */
+const SKIN_SHADE = 0xdcae8e;
+const LIP = 0xe08d84;
+const SMILE = 0xb05f55;
+const SCARF_SHADE = 0xdccdb0;
+/** Cream knit gloves (matching the scarf); shade for the far hand, rib for seams. */
+const GLOVE = 0xeee0c6;
+const GLOVE_SHADE = 0xd8c8a9;
+const GLOVE_RIB = 0xc9b893;
+/** Darker teal rim around the near sleeve so the arm reads against the coat. */
+const COAT_RIM = 0x1b373a;
+const SPEECH_BG = 0xfbf4e6;
+/** A quarter turn between profile and front/back (s). */
+const TURN_S = 0.34;
+/** Past this |turn| the side rig draws her (the turntable figure covers the rest). */
+const TURN_SWAP = 0.82;
+/** Umbrella: mustard canopy (red is reserved), dark shaft, wooden hook. */
+const UMB_CANOPY = 0xe2ae45;
+const UMB_SHADE = 0xbf8a2c;
+const UMB_RIB = 0x9c6d22;
+const UMB_SHAFT = 0x33373d;
+const UMB_HANDLE = 0x8a5a35;
+/** Shaft length (px), canopy half-width (px, ~0.5 m) and grip (body space, in front of the chest). */
+const UMBRELLA_SHAFT = 205;
+const UMBRELLA_R = 104;
+const UMBRELLA_GRIP = { x: 38, y: -98 } as const;
+/** Shaft tipped back so the canopy centres over her head rather than her hand. */
+const UMBRELLA_TILT = 0.13;
+/** Extra forward tip when she holds it out over Miwa (rad). */
+const SHARE_TILT = 0.42;
+/** Handle: wooden grip length, crook radius (px), and the palm's distance from the wrist. */
+const HANDLE_LEN = 26;
+const CROOK_R = 9;
+const GRIP_PALM = 11.5;
+/** Mouth corner in head space (see the face profile). */
+const MOUTH = { x: 33, y: -30 } as const;
+const SPEECH_INK = 0x2b2f3a;
+
+// Leg proportions (px). Standing, the leg is straight: hip = ankle + full leg length.
+const THIGH = 90;
+const SHIN = 90;
+const LEG = THIGH + SHIN;
+const FOOT: FootGeometry = { heel: 14, toe: 32, ankleHeight: 12 };
+const STAND_HIP = FOOT.ankleHeight + LEG - 0.5;
+const HIP_SPREAD = 4;
+
+// Real gait: stride ≈ 1.55 × leg length (Perry: ~70 cm step), cadence ≈ 1.9 steps/s.
+const STRIDE_PX = 280; // body travel per full gait cycle (two steps)
+/** Heel-strike reach comes from the data: ankle position at initial contact. */
+const REACH_AHEAD =
+  legFK(sampleGait(0, { thigh: 0, knee: 0, ankle: 0 }), THIGH, SHIN, { x: 0, y: 0, pitch: 0 }).x /
+  (STRIDE_PX * STANCE);
+const SWING_LIFT_PX = 17; // only used at the swing hand-off edges
+/**
+ * Pelvis travel per step. Real gait is ~5 cm (11 px), but on this stylised
+ * figure that reads as a deep dip; 4 px keeps the rhythm without the sink.
+ */
+const WALK_BOB_PX = 4;
+/** Legs may stretch this much at full stride (animator's stretchy IK) so the hips needn't drop. */
+const LEG_STRETCH = 0.045;
+/** Deliberate knee bend (px of hip drop) when bracing hard against the dog. */
+const BRACE_SQUAT_PX = 10;
+
+// Arms: two bones with an elbow.
+// Human proportions: shoulder→elbow ≈ 0.17 of height, elbow→wrist ≈ 0.14; the relaxed
+// hand hangs to the top of the thigh.
+const UPPER_ARM = 70;
+const FOREARM = 62;
+const ARM = UPPER_ARM + FOREARM;
+// Shoulder joints (humeral heads) sit just under the shoulder line, about mid-depth of
+// the chest in profile: a strip of the straight back always shows behind the arm, so
+// the sleeve never reads as the back line (which made her look hunched mid-stride).
+/** Top of the basket's handle (basket space), held in the fist; pendulum length (rig units). */
+const BASKET_HANDLE_TOP = 4;
+const BASKET_LEN = 45;
+/** Rig units per metre (she's ~410 tall for 1.65 m). */
+const BODY_PX_PER_M = 250;
+const NEAR_SHOULDER = { x: -6, y: -126 } as const; // body space (hip at origin)
+const FAR_SHOULDER = { x: -4, y: -127 } as const;
+/** Settle step when she stops or shifts stance: duration (s), trigger distance (px). */
+const SETTLE_STEP_S = 0.3;
+const SETTLE_TRIGGER_PX = 7;
+
+interface SettleFoot {
+  x: number;
+  lift: number;
+  pitch: number;
+  /** Step progress 0..1, or -1 when planted. */
+  t: number;
+  fromX: number;
+  fromLift: number;
+  fromPitch: number;
+}
+
+const createSettleFoot = (): SettleFoot => ({
+  x: 0,
+  lift: 0,
+  pitch: 0,
+  t: -1,
+  fromX: 0,
+  fromLift: 0,
+  fromPitch: 0,
+});
+
+/** While walking, remember where each foot is drawn so a stop starts from there. */
+function trackGait(s: SettleFoot, x: number, lift: number, pitch: number, planted: boolean): void {
+  s.x = x;
+  s.lift = lift;
+  s.pitch = pitch;
+  // A foot that's in the air (or rolled onto heel/toe) when she stops must finish its step.
+  s.t = planted && Math.abs(pitch) < 0.05 ? -1 : 0;
+  s.fromX = x;
+  s.fromLift = lift;
+  s.fromPitch = pitch;
+}
+
+/** One foot at a time steps to its stance spot; a planted foot never slides. */
+function settleFeet(a: SettleFoot, b: SettleFoot, ta: number, tb: number, dt: number): void {
+  const errA = Math.abs(a.x - ta);
+  const errB = Math.abs(b.x - tb);
+  // A step in progress finishes first.
+  let busy: SettleFoot | null = a.t > 0 ? a : b.t > 0 ? b : null;
+  if (!busy) {
+    const wantA = a.t === 0 || errA > SETTLE_TRIGGER_PX;
+    const wantB = b.t === 0 || errB > SETTLE_TRIGGER_PX;
+    // A foot in the air lands first (never balance on one leg); then the furthest from home.
+    const urgency = (f: SettleFoot, err: number) => f.lift * 10 + err;
+    if (wantA && (!wantB || urgency(a, errA) >= urgency(b, errB))) busy = a;
+    else if (wantB) busy = b;
+    if (busy && busy.t < 0) beginStep(busy);
+  }
+  if (busy) advanceStep(busy, busy === a ? ta : tb, dt);
+}
+
+function worldLock(s: SettleFoot, localMoved: number): void {
+  if (s.t < 0) s.x -= localMoved;
+  else s.fromX -= localMoved;
+}
+
+function beginStep(s: SettleFoot): void {
+  s.t = 0;
+  s.fromX = s.x;
+  s.fromLift = s.lift;
+  s.fromPitch = s.pitch;
+}
+
+function advanceStep(s: SettleFoot, target: number, dt: number): void {
+  s.t = Math.min(1, s.t + dt / SETTLE_STEP_S);
+  const e = smoothstep(s.t);
+  const arc = Math.sin(Math.PI * s.t) * Math.min(14, 4 + Math.abs(target - s.fromX) * 0.2);
+  s.x = lerp(s.fromX, target, e);
+  s.lift = lerp(s.fromLift, 0, e) + arc;
+  s.pitch = lerp(s.fromPitch, 0, e) + Math.sin(Math.PI * s.t) * 0.12;
+  if (s.t >= 1) {
+    s.t = -1;
+    s.x = target;
+    s.lift = 0;
+    s.pitch = 0;
+  }
+}
+
+const ARM_SWING = 0.34; // rad, far arm
+const LEASH_ARM_SWING = 0.16; // rad, leash hand swings less: it's holding something
+const RELAXED_ARM = 1.52; // rad below horizontal: hanging nearly straight down
+
+export interface OwnerPoseInput {
+  owner: Owner;
+  /** Screen-space px moved this frame (drives the gait so feet stay planted). */
+  movedPx: number;
+  /** Collar position in this view's parent space. */
+  collar: { x: number; y: number };
+  tension: number;
+  frameDt: number;
+  /** Face this way instead of her walking heading (scripted moments, e.g. inside a shop). */
+  facing?: -1 | 1;
+  /**
+   * Scripted walking the sim doesn't know about (inside a shop): her signed speed (m/s).
+   * Without it the legs think she's standing while she slides, and her hips sink.
+   */
+  scriptedVelocity?: number;
+}
+
+interface LimbShape {
+  /** Widths at root, joint and tip (px). */
+  widths: readonly [number, number, number];
+  /** Extra width on the +y side (calf, hamstring, forearm belly) of each segment. */
+  bulge: readonly [number, number];
+  color: number;
+  /** Rim drawn 2 px outside the limb so it reads against a same-coloured body. */
+  rim?: number;
+}
+
+/**
+ * One tapered segment along +x: round ends, straight top edge, the +y edge
+ * swelling by `bulge` a third of the way down (the back of a bent limb in
+ * facing-right space: hamstring, calf).
+ */
+function segment(
+  g: Graphics,
+  len: number,
+  w0: number,
+  w1: number,
+  bulge: number,
+  grow = 0,
+  rootCap = true,
+): Graphics {
+  const a = w0 / 2 + grow;
+  const b = w1 / 2 + grow;
+  g.moveTo(0, -a)
+    .lineTo(len, -b)
+    .lineTo(len, b)
+    .quadraticCurveTo(len * 0.35, Math.max(a, b) + bulge * 1.6, 0, a)
+    .closePath();
+  if (rootCap) g.circle(0, 0, a);
+  return g.circle(len, 0, b);
+}
+
+/** Two bones (drawn along +x) plus an end piece, posed by angles. */
+class Limb {
+  readonly root = new Container();
+  readonly upper = new Container();
+  readonly lower = new Container();
+  readonly end = new Container();
+
+  constructor(upperLen: number, lowerLen: number, shape: LimbShape) {
+    const [w0, w1, w2] = shape.widths;
+    const [b0, b1] = shape.bulge;
+    const up = new Graphics();
+    const low = new Graphics();
+    if (shape.rim !== undefined) {
+      // No rim around the shoulder ball: it melts into the coat (a rim there reads as a hump).
+      segment(up, upperLen, w0, w1, b0, 2, false).fill(shape.rim);
+      segment(low, lowerLen, w1, w2, b1, 2).fill(shape.rim);
+    }
+    segment(up, upperLen, w0, w1, b0).fill(shape.color);
+    segment(low, lowerLen, w1, w2, b1).fill(shape.color);
+    this.upper.addChild(up);
+    this.lower.addChild(low);
+    this.end.position.set(lowerLen, 0);
+    this.lower.addChild(this.end);
+    this.root.addChild(this.upper, this.lower);
+  }
+
+  set(ox: number, oy: number, s: TwoBoneSolution): void {
+    this.upper.position.set(ox, oy);
+    this.upper.rotation = s.upper;
+    this.lower.position.set(s.jointX, s.jointY);
+    this.lower.rotation = s.lower;
+  }
+}
+
+/**
+ * Placeholder rig for the owner: short asymmetric red bob, teal coat.
+ *
+ * Fully procedural, physically grounded locomotion:
+ * - legs: distance-driven gait (heel strike, flat foot, toe push-off, swing)
+ *   with two-bone IK knees and a pelvis that keeps both feet reachable;
+ * - arms: two bones with elbows; the free arm swings as a pendulum opposite
+ *   its leg, the leash arm swings less and reaches along the leash under
+ *   tension (IK);
+ * - springs for lean, hair and jolts.
+ * Everything is posed in a facing-right local space; `flip` mirrors it.
+ */
+export class OwnerView {
+  readonly root = new Container();
+  private readonly flip = new Container();
+  private readonly turnBox = new Container();
+  private readonly facingFig = new OwnerFacing();
+  /** Front/back pose requested by a scripted moment (shop doors), or null for the side view. */
+  private facingPose: FacingPose | null = null;
+  private shownView: 'side' | FacingView = 'side';
+  /** Turntable angle: 0 = square on, ±1 = profile facing right/left. */
+  private turnAngle = 1;
+  private lastFacingPose: FacingPose = {
+    view: 'back',
+    phase: 0,
+    walk: 0,
+    reach: null,
+    leashSide: 1,
+    blink: false,
+  };
+  private readonly body = new Container();
+  private readonly head = new Container();
+  private readonly hair = new Container();
+  // Tapered limbs: thigh 32→22 (hamstring), shin 22→15 (calf); sleeves 22→17→14.
+  private readonly nearLeg = new Limb(THIGH, SHIN, {
+    widths: [32, 22, 15],
+    bulge: [3, 4],
+    color: C.pants,
+  });
+  private readonly farLeg = new Limb(THIGH, SHIN, {
+    widths: [32, 22, 15],
+    bulge: [3, 4],
+    color: C.pantsShade,
+  });
+  private readonly nearShoe = new Container();
+  private readonly farShoe = new Container();
+  private readonly nearArm = new Limb(UPPER_ARM, FOREARM, {
+    widths: [23, 18, 15],
+    bulge: [1, 2],
+    color: C.coat,
+    rim: COAT_RIM,
+  });
+  private readonly farArm = new Limb(UPPER_ARM, FOREARM, {
+    widths: [22, 17, 14],
+    bulge: [1, 2],
+    color: C.coatShade,
+    rim: COAT_RIM, // so the far sleeve reads as an arm, not as part of her back
+  });
+  private readonly eyes = new Container();
+  private blinkClock = 0;
+  /** Speech bubble (light, so her words read apart from Miwa's dark feeling bubbles). */
+  private readonly speech = new Container();
+  private readonly speechBg = new Graphics();
+  private readonly speechText = new Text({
+    text: '',
+    style: { fontFamily: UI_FONT, fontWeight: '800', fontSize: 30, fill: SPEECH_INK },
+  });
+  private speechTimer = 0;
+  private speechKey = '';
+  private readonly speechAnchor = new Point();
+  private readonly speechPop = new Spring(0, 260, 16);
+  private time = 0;
+
+  private cycle = 0;
+  private walkWeight = 0;
+  private walking = false;
+  private prevSpeed = 0;
+  /** Per-foot gait weight: a planted foot hands over instantly (it's already there), a lifted one blends. */
+  private nearGaitW = 0;
+  private farGaitW = 0;
+  /** Feet while standing: world-locked, they only move by stepping (no sliding). */
+  private readonly nearSettle = createSettleFoot();
+  private readonly farSettle = createSettleFoot();
+  private braceWeight = 0;
+  private facing: 1 | -1 = 1;
+  private readonly ik = createTwoBoneSolution();
+  private readonly farIk = createTwoBoneSolution();
+  /** Umbrella: shaft (behind the head) and canopy (over it) share one transform. */
+  private readonly umbrellaShaft = new Container();
+  private readonly umbrellaCanopy = new Container();
+  /** Gloved fist closed around the handle (replaces the relaxed far hand while it's out). */
+  private readonly umbrellaFist = new Container();
+  private readonly canopyG = new Graphics();
+  /** 0 = put away, 1 = raised and open. Arm rises over the first half, canopy opens over the second. */
+  private readonly umbrella = new Spring(0, 40, 9);
+  private umbrellaWanted = false;
+  /** Holding it out over Miwa: tipped forward so it covers her too. */
+  private sharing = false;
+  private readonly shareTilt = new Spring(0, 30, 9);
+  private readonly umbrellaSway = new Spring(0, 60, 7);
+  private readonly nearFoot = createFootPose();
+  private readonly farFoot = createFootPose();
+  private readonly nearAngles: GaitAngles = { thigh: 0, knee: 0, ankle: 0 };
+  private readonly farAngles: GaitAngles = { thigh: 0, knee: 0, ankle: 0 };
+  private readonly fk: LegFK = { x: 0, y: 0, pitch: 0 };
+  private readonly lean = new Spring(0, 90, 14);
+  /** Shopping basket on her leash forearm: it swings as she walks and lags when she stops. */
+  private readonly basket = new Container();
+  private readonly basketArt = new Graphics();
+  private readonly basketSwing = new Spring(0, 64, 4); // a short pendulum: √(g/L) ≈ 8 rad/s
+  private basketItems: readonly ShopKind[] = [];
+  private lastHangX = Number.NaN;
+  private readonly gripPt = new Point();
+  private lastHangVX = 0;
+  private readonly armAngle = new Spring(RELAXED_ARM, 140, 16);
+  private readonly hairSway = new Spring(0, 60, 6);
+  private lastVelocity = 0;
+  private readonly scratch = new Point();
+
+  constructor() {
+    const shadow = new Graphics().ellipse(0, 0, 62, 10).fill({ color: 0x000000, alpha: 0.18 });
+
+    // Ankle boots (ankle at the origin, ground at y = ankleHeight).
+    for (const [shoe, color] of [
+      [this.nearShoe, C.shoe],
+      [this.farShoe, 0x141418],
+    ] as const) {
+      const g = FOOT.ankleHeight;
+      shoe.addChild(
+        new Graphics()
+          .moveTo(-FOOT.heel, g)
+          .lineTo(FOOT.toe - 4, g)
+          .quadraticCurveTo(FOOT.toe + 2, g, FOOT.toe + 1, g - 6)
+          .bezierCurveTo(FOOT.toe, g - 12, FOOT.toe - 12, g - 14, 10, -6)
+          .lineTo(9, -16)
+          .lineTo(-10, -16)
+          .quadraticCurveTo(-FOOT.heel - 2, -6, -FOOT.heel, g)
+          .closePath()
+          .fill(color)
+          .roundRect(-FOOT.heel - 1, g - 3, FOOT.heel + FOOT.toe + 2, 4, 2)
+          .fill(0x3d3d46), // sole edge
+      );
+    }
+    // Trouser hems sit over the boot tops (drawn on the shin, so they follow it).
+    for (const [leg, color] of [
+      [this.nearLeg, C.pants],
+      [this.farLeg, C.pantsShade],
+    ] as const) {
+      leg.end.addChild(new Graphics().roundRect(-10, -9.5, 12, 19, 5).fill(color));
+    }
+    this.nearLeg.root.addChild(this.nearShoe);
+    this.farLeg.root.addChild(this.farShoe);
+
+    // Gloved hands, drawn along the forearm (+x): sleeve cuff, ribbed knit glove cuff,
+    // then the hand. Cream knit, a set with the scarf.
+    // Near hand: a fist around the leash loop, thumb on top.
+    this.nearArm.end.addChild(
+      new Graphics()
+        .roundRect(-2, -8.5, 8, 17, 3)
+        .fill(GLOVE_SHADE) // glove cuff peeking out of the sleeve
+        .moveTo(0.5, -7)
+        .lineTo(0.5, 7)
+        .moveTo(3.5, -7)
+        .lineTo(3.5, 7)
+        .stroke({ width: 1, color: GLOVE_RIB }) // ribbing
+        .roundRect(-9, -9.5, 9, 19, 5)
+        .fill(COAT_RIM)
+        .roundRect(-8, -8.5, 7, 17, 4)
+        .fill(C.coatShade) // sleeve cuff
+        .roundRect(4, -8.5, 16, 17, 7.5)
+        .fill(GLOVE)
+        .ellipse(12, -8, 7, 4)
+        .fill(GLOVE) // thumb over the fist
+        .moveTo(8, 1)
+        .lineTo(17, 1)
+        .moveTo(8, 4.5)
+        .lineTo(16, 4.5)
+        .stroke({ width: 1.2, color: GLOVE_RIB, cap: 'round' }), // finger seams
+    );
+    // Far hand: relaxed and half open.
+    this.farArm.end.addChild(
+      new Graphics()
+        .roundRect(-2, -7.5, 7, 15, 3)
+        .fill(GLOVE_RIB)
+        .roundRect(-8, -8, 7, 16, 4)
+        .fill(0x1e3e42)
+        .roundRect(3, -7, 15, 14, 6)
+        .fill(GLOVE_SHADE)
+        .roundRect(12, -5.5, 9, 11, 4.5)
+        .fill(GLOVE_SHADE)
+        .ellipse(9, -6.5, 6, 3.4)
+        .fill(GLOVE_SHADE),
+    );
+
+    // Coat: a side-view silhouette (back, shoulder blade, waist, seat; collar, bust,
+    // waist, hip) flaring to a mid-thigh hem. Hip joint at the origin, facing right.
+    // The back is a long, gentle S, the way a person standing tall reads from the side:
+    // it slopes off the nape (no square shoulder standing up behind the neck), rounds
+    // very slightly over the shoulder blades, comes in at the small of the back and
+    // out over the seat.
+    const back = (g: Graphics) =>
+      g
+        .moveTo(-10, -147)
+        .bezierCurveTo(-17, -146, -22, -139, -24, -128) // nape → shoulder line
+        .bezierCurveTo(-26, -116, -26, -92, -24, -72) // shoulder blades
+        .bezierCurveTo(-23, -58, -25, -30, -31, -4) // small of the back → seat
+        .lineTo(-36, 40); // back hem
+    const torso = back(new Graphics())
+      .bezierCurveTo(-12, 45, 12, 45, 35, 41) // hem
+      .lineTo(25, -10) // front to hip
+      .bezierCurveTo(24, -34, 16, -50, 17, -66) // hip → waist
+      .bezierCurveTo(18, -82, 32, -88, 31, -104) // waist → bust
+      .bezierCurveTo(30, -122, 22, -140, 14, -146) // bust → collar
+      .bezierCurveTo(6, -150, -4, -150, -10, -147)
+      .closePath()
+      .fill(C.coat);
+    // Shade along the back: the coat turns away from the light.
+    back(torso)
+      .lineTo(-25, 42)
+      .bezierCurveTo(-22, -6, -17, -30, -16, -56)
+      .bezierCurveTo(-16, -80, -17, -110, -16, -128)
+      .bezierCurveTo(-15, -138, -13, -144, -10, -147)
+      .closePath()
+      .fill({ color: C.coatShade, alpha: 0.75 });
+    torso
+      // Front edge (placket) and toggles.
+      .moveTo(13, -138)
+      .bezierCurveTo(26, -118, 27, -96, 23, -86)
+      .bezierCurveTo(14, -70, 14, -40, 28, 40)
+      .stroke({ width: 2, color: C.coatShade })
+      .circle(25, -100, 2.8)
+      .circle(17, -48, 2.8)
+      .circle(20, -24, 2.8)
+      .fill(0x1c3a3d)
+      // Tie belt cinches the waist; pocket flap on the hip.
+      .poly([-24.5, -74, 17, -73, 17, -61, -23.5, -62])
+      .fill(C.coatShade)
+      .roundRect(8, -72, 9, 9, 2)
+      .fill(0x1c3a3d)
+      .moveTo(14, -63)
+      .quadraticCurveTo(20, -50, 15, -40)
+      .stroke({ width: 4, color: C.coatShade, cap: 'round' }) // belt tail
+      .roundRect(-6, -12, 24, 6, 2)
+      .fill(C.coatShade);
+
+    // Chunky knit scarf: one end hanging down the front (under the near arm)…
+    const scarf = new Graphics()
+      .poly([8, -142, 20, -142, 26, -104, 14, -100])
+      .fill(SCARF_SHADE)
+      .moveTo(16, -100)
+      .lineTo(15, -94)
+      .moveTo(20, -101)
+      .lineTo(20, -95)
+      .moveTo(24, -102)
+      .lineTo(25, -96)
+      .stroke({ width: 2, color: SCARF_SHADE, cap: 'round' }); // fringe
+    // …and wrapped at the neck, over the top of the near sleeve: the shoulder tucks
+    // under it instead of standing up behind the neck as a hump.
+    const scarfWrap = new Graphics()
+      .roundRect(-19, -154, 38, 20, 10)
+      .fill(C.scarf)
+      .moveTo(-9, -152)
+      .lineTo(-11, -136)
+      .moveTo(1, -153)
+      .lineTo(0, -135)
+      .moveTo(10, -152)
+      .lineTo(10, -136)
+      .stroke({ width: 1.5, color: SCARF_SHADE, cap: 'round' });
+
+    // Head in profile (head origin at the base of the neck).
+    this.head.position.set(0, -140); // neck over the spine, not ahead of it
+    const face = new Graphics()
+      .poly([-9, 4, 9, 4, 10, -24, -8, -25])
+      .fill(C.skin) // neck, upright
+      .poly([-9, 4, -3, 4, -2, -24, -8, -25])
+      .fill(SKIN_SHADE)
+      .ellipse(2, -50, 30, 32)
+      .fill(C.skin) // cranium
+      // Face profile: forehead, small upturned nose, smiling lips, soft round chin, jaw.
+      .moveTo(14, -78)
+      .bezierCurveTo(24, -76, 30, -68, 30, -60)
+      .bezierCurveTo(30, -55, 31, -52, 32, -49)
+      .bezierCurveTo(34, -46, 36.5, -44, 36.5, -42)
+      .bezierCurveTo(36.5, -39.5, 34.5, -38.5, 32.5, -39)
+      .bezierCurveTo(33, -37, 34, -35, 33.8, -33.6)
+      .lineTo(32.6, -32.2)
+      .bezierCurveTo(34, -31, 34.2, -28.6, 32.6, -27.6)
+      .bezierCurveTo(31.6, -25, 32.2, -21, 28.6, -19)
+      .bezierCurveTo(22, -16, 12, -18, 2, -24)
+      .lineTo(0, -50)
+      .closePath()
+      .fill(C.skin)
+      // Cheek lifted by the smile.
+      .ellipse(19, -37.5, 8, 5.2)
+      .fill({ color: C.blush, alpha: 0.5 })
+      // Lips: a soft tint, and the smile line curving back and up into a dimple.
+      .ellipse(33, -33, 1.4, 1.1)
+      .ellipse(32.6, -29.6, 1.8, 1.6)
+      .fill({ color: LIP, alpha: 0.7 })
+      .moveTo(32.8, -32)
+      .quadraticCurveTo(29.6, -30.2, 27.2, -33.6)
+      .stroke({ width: 1.7, color: SMILE, cap: 'round' })
+      .moveTo(26.6, -35)
+      .quadraticCurveTo(25.6, -33.6, 26.4, -32.2)
+      .stroke({ width: 1, color: SKIN_SHADE, cap: 'round' })
+      .moveTo(16, -61)
+      .quadraticCurveTo(22, -64, 28, -61)
+      .stroke({ width: 2.6, color: C.hairShade, cap: 'round' }) // brow
+      .ellipse(-1, -40, 5, 8)
+      .fill(SKIN_SHADE); // ear (mostly under the bob)
+    // Almond eye with lashes; its own container so it can blink.
+    this.eyes.position.set(22, -49);
+    // Warm, smiling eye: big dark iris with two highlights, lashes, and a lower lid
+    // pushed up by the cheek.
+    this.eyes.addChild(
+      new Graphics()
+        .ellipse(0.4, 0, 4.8, 3.6)
+        .fill(0xfbf6f0)
+        .ellipse(1.7, 0.3, 3, 3.4)
+        .fill(C.eye)
+        .circle(2.6, -1, 1.15)
+        .circle(1, 1.5, 0.55)
+        .fill(0xffffff)
+        .moveTo(-4.8, -0.4)
+        .quadraticCurveTo(0, -5.2, 5.2, -1.6)
+        .lineTo(7.6, -3.8)
+        .moveTo(5.2, -1.6)
+        .lineTo(7.8, -1.4)
+        .stroke({ width: 2, color: C.eye, cap: 'round', join: 'round' })
+        .moveTo(-3.6, 2.6)
+        .quadraticCurveTo(0.6, 4.6, 4.6, 2.2)
+        .stroke({ width: 1.1, color: 0xd29a7c, cap: 'round' }),
+    );
+
+    // Asymmetric bob: short at the nape, long angled strand at the front, swept fringe.
+    this.hair.position.set(0, -46);
+    const hair = new Graphics()
+      .moveTo(30, -28)
+      .bezierCurveTo(22, -54, -26, -52, -36, -16)
+      .bezierCurveTo(-42, 4, -36, 22, -24, 26)
+      .lineTo(-10, 18)
+      .bezierCurveTo(0, 24, 8, 34, 18, 42)
+      .bezierCurveTo(12, 20, 8, 2, 14, -12)
+      .bezierCurveTo(22, -6, 32, -10, 36, -16)
+      .bezierCurveTo(37, -22, 35, -26, 30, -28)
+      .fill(C.hair)
+      .moveTo(-30, -12)
+      .bezierCurveTo(-30, 8, -26, 18, -20, 22)
+      .stroke({ width: 5, color: C.hairShade, cap: 'round' })
+      .moveTo(-14, -40)
+      .bezierCurveTo(0, -46, 16, -42, 24, -32)
+      .stroke({ width: 4, color: C.hairHi, cap: 'round' });
+    this.hair.addChild(hair);
+    this.head.addChild(face, this.eyes, this.hair);
+
+    this.body.position.set(0, -STAND_HIP);
+    this.buildUmbrella();
+    // Umbrella in the far hand: the shaft passes behind her head, the canopy sits over it.
+    this.body.addChild(
+      this.farArm.root,
+      this.umbrellaShaft,
+      this.umbrellaFist,
+      torso,
+      this.head,
+      this.umbrellaCanopy,
+      scarf,
+      this.basket, // its handle loops over the forearm, which is drawn on top
+      this.nearArm.root,
+      scarfWrap,
+    );
+    this.basket.addChild(this.basketArt);
+    this.setBasket([]);
+    // Coat overlaps the tops of both legs.
+    this.flip.addChild(this.farLeg.root, this.nearLeg.root, this.body);
+    this.speechText.anchor.set(0.5);
+    this.speech.addChild(this.speechBg, this.speechText);
+    this.speech.scale.set(0);
+    // Side rig and the turntable figure (front/back and the angles in between).
+    this.facingFig.root.visible = false;
+    this.turnBox.addChild(this.flip, this.facingFig.root);
+    this.root.addChild(shadow, this.turnBox, this.speech);
+  }
+
+  update(p: OwnerPoseInput): void {
+    const { owner, frameDt: dt } = p;
+    const heading = p.facing ?? owner.heading;
+    if (heading !== this.facing) {
+      this.facing = heading;
+      this.flip.scale.x = this.facing;
+    }
+    const f = this.facing;
+    // Everything below is in local (facing-right) space.
+    const sx = this.root.scale.x || 1;
+    const localMoved = (p.movedPx / sx) * f;
+    const collarX = ((p.collar.x - this.root.x) / sx) * f;
+    const collarY = (p.collar.y - this.root.y) / (this.root.scale.y || 1);
+    const pullDir = sign(collarX) || 1; // +1 = dog in front of her
+
+    // Gait phase advances with distance (signed: dragged backward = stepping backward).
+    const velocity = p.scriptedVelocity ?? owner.actualVelocity;
+    const meansToWalk =
+      p.scriptedVelocity !== undefined ? Math.abs(velocity) > 0.05 : owner.walking;
+    const speed = Math.abs(velocity);
+    // Gait while travelling. When she means to stop and is slowing, hand over to
+    // braking/settle steps instead: a distance-driven swing would freeze mid-air.
+    const decelerating = speed <= this.prevSpeed + 1e-4;
+    this.prevSpeed = speed;
+    const moving = this.walking
+      ? speed > 0.04 && (meansToWalk || !decelerating || speed > 0.9)
+      : speed > 0.1 && (meansToWalk || (speed > 0.25 && !decelerating));
+    if (moving && !this.walking) this.cycle = this.bestStartPhase();
+    this.walking = moving;
+    this.cycle += localMoved / STRIDE_PX;
+    this.walkWeight = damp(this.walkWeight, moving ? 1 : 0, 10, dt);
+    // Knees bend only when she's really resisting, never when idle.
+    const bracing = !moving ? clamp01((p.tension - 0.4) * 2) : 0;
+    this.braceWeight = damp(this.braceWeight, bracing, 6, dt);
+    const w = this.walkWeight;
+    const b = this.braceWeight;
+
+    // ---- legs: driven by measured human gait data (rig/humanGait.ts).
+    //  stance: foot locked to the ground (heel -> flat -> toe rockers, rig/gait.ts);
+    //  pelvis: placed so each loaded knee follows the measured stance knee angle;
+    //  swing: hip/knee/ankle angles straight from the data (forward kinematics).
+    const pN = this.cycle;
+    const pF = this.cycle + 0.5;
+    footAt(pN, STRIDE_PX, SWING_LIFT_PX, this.nearFoot, REACH_AHEAD, FOOT);
+    footAt(pF, STRIDE_PX, SWING_LIFT_PX, this.farFoot, REACH_AHEAD, FOOT);
+    sampleGait(pN, this.nearAngles);
+    sampleGait(pF, this.farAngles);
+
+    // Standing / braced stance (lead foot toward the pull). Walking, the settle feet
+    // record the drawn feet; stopped, they stay put and step to the stance one at a time.
+    const nS = this.nearSettle;
+    const fS = this.farSettle;
+    if (moving) {
+      this.nearGaitW = this.nearFoot.planted ? 1 : damp(this.nearGaitW, 1, 10, dt);
+      this.farGaitW = this.farFoot.planted ? 1 : damp(this.farGaitW, 1, 10, dt);
+    } else {
+      this.nearGaitW = 0;
+      this.farGaitW = 0;
+      // Feet are world-locked: body travel slides them back in local space.
+      worldLock(nS, localMoved);
+      worldLock(fS, localMoved);
+      settleFeet(nS, fS, 10 + pullDir * 46 * b, -8 - pullDir * 30 * b, dt);
+    }
+    const wN = this.nearGaitW;
+    const wF = this.farGaitW;
+    const nearX = lerp(nS.x, HIP_SPREAD + this.nearFoot.x, wN);
+    const farX = lerp(fS.x, -HIP_SPREAD + this.farFoot.x, wF);
+    const nearLift = lerp(nS.lift, this.nearFoot.lift, wN);
+    const farLift = lerp(fS.lift, this.farFoot.lift, wF);
+    const nearPitch = lerp(nS.pitch, this.nearFoot.pitch, wN);
+    const farPitch = lerp(fS.pitch, this.farFoot.pitch, wF);
+    if (moving) {
+      trackGait(nS, nearX, nearLift, nearPitch, this.nearFoot.planted);
+      trackGait(fS, farX, farLift, farPitch, this.farFoot.planted);
+    }
+    const nearAnkle = FOOT.ankleHeight + nearLift;
+    const farAnkle = FOOT.ankleHeight + farLift;
+
+    const reachLen = (LEG - 0.5) * (1 + LEG_STRETCH * w);
+    const hipFor = (dx: number, ankle: number, span = reachLen) =>
+      ankle + Math.sqrt(Math.max(0, span * span - dx * dx));
+    // Centre of mass (Perry): a smooth double-humped path, lowest at each heel
+    // strike (onset of double support), highest at midstance, ~5 cm (= WALK_BOB_PX) travel.
+    const walkHip = STAND_HIP - 0.3 - WALK_BOB_PX * (0.5 + 0.5 * Math.cos(4 * Math.PI * pN));
+    let hipH = lerp(STAND_HIP, walkHip, w);
+    // Never higher than a planted (or about-to-land) foot can reach.
+    hipH = Math.min(
+      hipH,
+      this.reachLimit(pN, this.nearFoot.planted, w, hipH, hipFor(nearX - HIP_SPREAD, nearAnkle)),
+    );
+    hipH = Math.min(
+      hipH,
+      this.reachLimit(pF, this.farFoot.planted, w, hipH, hipFor(farX + HIP_SPREAD, farAnkle)),
+    );
+    const hipY = -hipH + BRACE_SQUAT_PX * b;
+    this.body.y = hipY;
+
+    this.poseWalkingLeg(
+      this.nearLeg,
+      this.nearShoe,
+      HIP_SPREAD,
+      hipY,
+      pN,
+      nearX,
+      nearAnkle,
+      this.nearFoot,
+      this.nearAngles,
+      nearPitch,
+      wN,
+    );
+    this.poseWalkingLeg(
+      this.farLeg,
+      this.farShoe,
+      -HIP_SPREAD,
+      hipY,
+      pF,
+      farX,
+      farAnkle,
+      this.farFoot,
+      this.farAngles,
+      farPitch,
+      wF,
+    );
+
+    // ---- torso: lean away from the pull, brace harder, slump when exhausted;
+    // a slight forward pitch at each heel strike while walking.
+    const swingPhase = Math.cos(this.cycle * Math.PI * 2); // +1 when the near foot strikes
+    // Upright posture: only a hint of forward lean while walking.
+    let leanTarget = meansToWalk ? 0.012 + 0.006 * Math.cos(this.cycle * Math.PI * 4) : 0;
+    leanTarget -= pullDir * p.tension * 0.2;
+    if (owner.bracing) leanTarget -= pullDir * 0.12;
+    if (owner.exhausted) leanTarget += 0.12;
+    const rot = this.lean.update(leanTarget, dt);
+    this.body.rotation = rot;
+    // Head stays level (vestibular stabilization): counter the torso lean and the bob pitch,
+    // with a glance down toward Miwa when she's close.
+    const look = clamp01(1 - Math.abs(collarX) / 260) * 0.12;
+    this.head.rotation = owner.exhausted ? 0.18 : -rot * 0.6 + look;
+    // Blinks every few seconds (irregular, from a hash of time; views may vary freely).
+    this.time += dt;
+    this.blinkClock -= dt;
+    if (this.blinkClock < -0.12)
+      this.blinkClock = 2.2 + 2.6 * fract(Math.sin(this.time * 12.9898) * 43758.5);
+    this.eyes.scale.y = this.blinkClock < 0 ? 0.15 : 1;
+    this.updateTurn(dt);
+    this.updateSpeech(dt);
+
+    // ---- far arm: pendulum opposite its leg (forward when the near foot strikes);
+    // elbow flexes more on the forward swing.
+    // Arms swing further forward than back; behind her, a full swing pokes the sleeve
+    // out past her back and the silhouette reads as a stoop.
+    const farSwing = ARM_SWING * swingPhase * w * (swingPhase < 0 ? 0.38 : 1);
+    const farUpper = Math.PI / 2 - farSwing + 0.05;
+    const farElbow = 0.22 + 0.35 * Math.max(0, swingPhase) * w;
+    this.farArm.upper.position.set(FAR_SHOULDER.x, FAR_SHOULDER.y);
+    this.farArm.upper.rotation = farUpper;
+    this.farArm.lower.position.set(
+      FAR_SHOULDER.x + Math.cos(farUpper) * UPPER_ARM,
+      FAR_SHOULDER.y + Math.sin(farUpper) * UPPER_ARM,
+    );
+    this.farArm.lower.rotation = farUpper - farElbow;
+    this.updateUmbrella(meansToWalk ? w : 0, rot, farUpper, farElbow, swingPhase, dt);
+
+    // ---- leash arm (IK): a gentle swing when slack, reaching along the leash as it tightens.
+    // Collar into body space (undo hip offset and torso rotation).
+    const cx = collarX;
+    const cy = collarY - hipY;
+    const bodyCX = cx * Math.cos(-rot) - cy * Math.sin(-rot);
+    const bodyCY = cx * Math.sin(-rot) + cy * Math.cos(-rot);
+    const toCollar = Math.atan2(bodyCY - NEAR_SHOULDER.y, bodyCX - NEAR_SHOULDER.x);
+    const relaxed = RELAXED_ARM + LEASH_ARM_SWING * swingPhase * w;
+    const reach = clamp01(p.tension * 1.4 + 0.1);
+    const angle = this.armAngle.update(lerp(relaxed, toCollar, reach), dt);
+    // Elbow only softly bent when relaxed: a deeper bend pokes it out past her back.
+    const dist = ARM * lerp(0.955, 0.985, reach);
+    solveTwoBone(
+      NEAR_SHOULDER.x,
+      NEAR_SHOULDER.y,
+      NEAR_SHOULDER.x + Math.cos(angle) * dist,
+      NEAR_SHOULDER.y + Math.sin(angle) * dist,
+      UPPER_ARM,
+      FOREARM,
+      -1, // elbow points back/down
+      this.ik,
+    );
+    this.nearArm.set(NEAR_SHOULDER.x, NEAR_SHOULDER.y, this.ik);
+
+    // ---- basket: its handle in her fist (with the leash), a pendulum that lags her
+    // accelerations. The hand is drawn over the handle, so her fingers close round it.
+    const grip = this.body.toLocal(this.scratch.set(12, 0.5), this.nearArm.end, this.gripPt);
+    const hx = grip.x;
+    this.basket.position.set(grip.x, grip.y - BASKET_HANDLE_TOP);
+    // Accelerations of the hang point: the arm's own swing (body space) plus hers.
+    const vx = Number.isNaN(this.lastHangX) ? 0 : (hx - this.lastHangX) / Math.max(dt, 1e-4);
+    this.lastHangX = hx;
+    const ownAccel = ((velocity - this.lastVelocity) / Math.max(dt, 1e-4)) * f * BODY_PX_PER_M;
+    const ax = (vx - this.lastHangVX) / Math.max(dt, 1e-4) + ownAccel;
+    this.lastHangVX = vx;
+    // A pendulum pushed at its pivot: angular acceleration = pivot acceleration / length.
+    this.basketSwing.impulse((ax / BASKET_LEN) * Math.min(dt, 0.05));
+    const sway = Math.sin(this.cycle * Math.PI * 4) * 0.05 * w;
+    // Hang plumb whatever her lean, plus the swing.
+    const swing = clamp(this.basketSwing.update(sway, dt), -0.5, 0.5);
+    this.basket.rotation = swing - this.body.rotation;
+
+    // ---- hair: reacts to acceleration (secondary motion).
+    const accel = (velocity - this.lastVelocity) / Math.max(dt, 1e-4);
+    this.lastVelocity = velocity;
+    this.hairSway.impulse(-accel * f * 0.002);
+    this.hair.rotation = this.hairSway.update(Math.sin(this.cycle * Math.PI * 4) * 0.03 * w, dt);
+  }
+
+  /**
+   * Scripted front/back view (walking into or out of a shop), or null to return to
+   * the side view. She turns to it with a quick squash-and-swap.
+   */
+  setFacingPose(pose: FacingPose | null): void {
+    this.facingPose = pose;
+  }
+
+  /** What's in her basket (shown standing out of it, in buying order). */
+  setBasket(items: readonly ShopKind[]): void {
+    this.basketItems = [...items];
+    this.basketArt.clear();
+    drawBasket(this.basketArt, this.basketItems);
+    this.facingFig.basket = this.basketItems;
+  }
+
+  /** Is she currently shown from the front or back (not in profile)? */
+  get facingShown(): boolean {
+    return this.shownView !== 'side';
+  }
+
+  /**
+   * Turning between profile and front/back is a real rotation: the turntable figure
+   * (OwnerFacing) is swung by its turn angle, and the side rig takes over only in the
+   * last stretch before profile (|turn| ≥ SWAP), where the two drawings agree.
+   */
+  private updateTurn(dt: number): void {
+    const pose = this.facingPose;
+    if (pose) {
+      if (this.shownView === 'side') this.turnAngle = this.facing * TURN_SWAP; // start turning
+      this.shownView = pose.view; // (front ↔ back flips happen out of sight, inside a shop)
+    }
+    const target = pose ? 0 : this.facing;
+    const step = dt / TURN_S;
+    this.turnAngle += Math.max(-step, Math.min(step, target - this.turnAngle));
+    if (!pose && this.shownView !== 'side' && Math.abs(this.turnAngle) >= TURN_SWAP) {
+      this.shownView = 'side';
+    }
+    const facing = this.shownView !== 'side';
+    this.flip.visible = !facing;
+    this.facingFig.root.visible = facing;
+    if (facing) {
+      const base = pose ?? this.lastFacingPose;
+      this.facingFig.draw({
+        ...base,
+        view: this.shownView as FacingView,
+        turn: this.turnAngle,
+        blink: this.blinkClock < 0,
+        // Walking out of profile: the legs settle as she squares up.
+        walk: base.walk,
+      });
+      if (pose) this.lastFacingPose = pose;
+    }
+  }
+
+  /** Rain on/off: she raises and opens her umbrella, or closes and lowers it. */
+  setRain(intensity: number, sharing = false): void {
+    this.sharing = sharing;
+    // Hysteresis so a drizzle at the edge of the shower doesn't make her fiddle with it.
+    if (intensity > 0.35) this.umbrellaWanted = true;
+    else if (intensity < 0.12) this.umbrellaWanted = false;
+  }
+
+  /** Canopy span for the rain (global coords): x0..x1 at height y. Null when not open. */
+  umbrellaCover(out: { x0: number; x1: number; y: number }): boolean {
+    if (this.umbrella.value < 0.8 || !this.umbrellaCanopy.visible) return false;
+    const b = this.canopyG.getBounds();
+    out.x0 = b.x;
+    out.x1 = b.x + b.width;
+    out.y = b.y + b.height * 0.35;
+    return true;
+  }
+
+  private buildUmbrella(): void {
+    const L = UMBRELLA_SHAFT;
+    // Shaft origin is the centre of her grip. Metal shaft above, a wooden handle through
+    // the fist, and the crook curling back below it.
+    const H0 = -HANDLE_LEN / 2;
+    const H1 = HANDLE_LEN / 2;
+    this.umbrellaShaft.addChild(
+      new Graphics()
+        .moveTo(0, H0)
+        .lineTo(0, -L)
+        .stroke({ width: 3.5, color: UMB_SHAFT, cap: 'round' })
+        .roundRect(-4.5, H0 - 2, 9, HANDLE_LEN + 4, 3)
+        .fill(UMB_HANDLE)
+        .moveTo(0, H1)
+        .arc(-CROOK_R, H1, CROOK_R, 0, Math.PI)
+        .lineTo(-2 * CROOK_R, H1 - 5)
+        .stroke({ width: 9, color: UMB_HANDLE, cap: 'round' })
+        .moveTo(-1.5, H0)
+        .lineTo(-1.5, H1)
+        .arc(-CROOK_R, H1, CROOK_R - 1.5, 0, Math.PI * 0.6)
+        .stroke({ width: 2, color: 0xb07a4c, alpha: 0.8, cap: 'round' }), // varnish highlight
+    );
+    // Fist in forearm space (x toward the fingers), like the hands in the rig. The handle
+    // runs through the palm at (GRIP_PALM, 0); fingers wrap over its front.
+    this.umbrellaFist.addChild(
+      new Graphics()
+        .roundRect(-8, -8, 7, 16, 4)
+        .fill(0x1e3e42) // sleeve end
+        .roundRect(-2, -7.5, 7, 15, 3)
+        .fill(GLOVE_RIB) // ribbed cuff
+        .roundRect(3, -8.5, 17, 17, 7.5)
+        .fill(GLOVE_SHADE) // closed hand
+        .circle(18.5, -4.5, 3.6)
+        .circle(19, 0, 3.6)
+        .circle(18.5, 4.5, 3.4)
+        .fill(GLOVE_SHADE) // knuckles
+        .ellipse(10, -8.5, 6.5, 3.4)
+        .fill(GLOVE) // thumb wrapped over the top
+        .moveTo(14, -6)
+        .lineTo(14, 6.5)
+        .moveTo(17.5, -5)
+        .lineTo(17.5, 6)
+        .stroke({ width: 1.1, color: GLOVE_RIB, cap: 'round' }), // finger seams
+    );
+    this.umbrellaCanopy.addChild(this.canopyG);
+    this.canopyG.position.set(0, -L);
+  }
+
+  /** Canopy at `open` (0 = furled, 1 = fully open), drawn around the shaft top (0,0). */
+  private drawCanopy(open: number): void {
+    const g = this.canopyG.clear();
+    const R = lerp(10, UMBRELLA_R, open); // half-width
+    const H = lerp(70, 56, open); // apex to rim
+    const top = -12; // ferrule pokes out above the dome
+    const rim = top + H;
+    // Dome silhouette with a scalloped hem (panels sag between the rib tips).
+    const ribs = [-1, -0.55, 0, 0.55, 1].map((k) => k * R);
+    g.moveTo(-R, rim).bezierCurveTo(-R, top + H * 0.15, -R * 0.45, top, 0, top);
+    g.bezierCurveTo(R * 0.45, top, R, top + H * 0.15, R, rim);
+    for (let i = ribs.length - 1; i > 0; i--) {
+      const a = ribs[i]!;
+      const b = ribs[i - 1]!;
+      g.quadraticCurveTo((a + b) / 2, rim - 10 * open, b, rim);
+    }
+    g.fill(UMB_CANOPY);
+    // Shading: the far half is darker, a light catch on the near shoulder.
+    g.moveTo(-R, rim)
+      .bezierCurveTo(-R, top + H * 0.15, -R * 0.45, top, 0, top)
+      .lineTo(0, rim - 8 * open)
+      .quadraticCurveTo(ribs[1]! * 0.5 + ribs[0]! * 0.5, rim - 10 * open, -R, rim)
+      .fill({ color: UMB_SHADE, alpha: 0.55 });
+    // Ribs from the crown to each tip, with the tips themselves.
+    for (const x of ribs) {
+      g.moveTo(0, top + 2)
+        .quadraticCurveTo(x * 0.7, top + H * 0.12, x, rim)
+        .stroke({ width: 1.6, color: UMB_RIB, alpha: 0.8 * open });
+      g.circle(x, rim + 1, 2.4 * open).fill(UMB_SHAFT);
+    }
+    g.ellipse(-R * 0.35, top + H * 0.3, R * 0.22, 5 * open).fill({
+      color: 0xffffff,
+      alpha: 0.25 * open,
+    });
+    g.roundRect(-2.5, top - 9, 5, 11, 2).fill(UMB_SHAFT); // ferrule
+  }
+
+  private updateUmbrella(
+    w: number,
+    rot: number,
+    farUpper: number,
+    farElbow: number,
+    swingPhase: number,
+    dt: number,
+  ): void {
+    const u = clamp01(this.umbrella.update(this.umbrellaWanted ? 1 : 0, dt));
+    const raise = smoothstep(clamp01(u / 0.55));
+    const open = smoothstep(clamp01((u - 0.45) / 0.55));
+    const show = raise > 0.04 && this.shownView === 'side';
+    this.umbrellaShaft.visible = this.umbrellaCanopy.visible = this.umbrellaFist.visible = show;
+    // Her relaxed hand becomes a fist around the handle while the umbrella is out.
+    this.farArm.end.visible = !show;
+    if (!show) return;
+
+    // Arm: from the swing pose to a fist in front of the chest (IK, elbow down by her side).
+    const swingHandX =
+      FAR_SHOULDER.x + Math.cos(farUpper) * UPPER_ARM + Math.cos(farUpper - farElbow) * FOREARM;
+    const swingHandY =
+      FAR_SHOULDER.y + Math.sin(farUpper) * UPPER_ARM + Math.sin(farUpper - farElbow) * FOREARM;
+    const bob = Math.sin(this.cycle * Math.PI * 4) * 2 * w;
+    const hx = lerp(swingHandX, UMBRELLA_GRIP.x, raise);
+    const hy = lerp(swingHandY, UMBRELLA_GRIP.y + bob, raise);
+    solveTwoBone(FAR_SHOULDER.x, FAR_SHOULDER.y, hx, hy, UPPER_ARM, FOREARM, -1, this.farIk);
+    this.farArm.set(FAR_SHOULDER.x, FAR_SHOULDER.y, this.farIk);
+
+    // Shaft: upright in the world (undo the torso lean), tipped back over her head,
+    // a touch forward into the rain while walking, with a little lag on each step.
+    const sway = this.umbrellaSway.update(-swingPhase * 0.025 * w, dt);
+    const share = this.shareTilt.update(this.sharing ? 1 : 0, dt);
+    const upright = -rot - UMBRELLA_TILT + 0.05 * w + sway + SHARE_TILT * share;
+    // Furled it hangs from the hand; raised it stands up.
+    const angle = lerp(Math.PI * 0.95, upright, raise);
+    // Fist follows the forearm; the handle passes through its palm.
+    const ik = this.farIk;
+    const wristX = ik.jointX + Math.cos(ik.lower) * FOREARM;
+    const wristY = ik.jointY + Math.sin(ik.lower) * FOREARM;
+    this.umbrellaFist.position.set(wristX, wristY);
+    this.umbrellaFist.rotation = ik.lower;
+    const palmX = wristX + Math.cos(ik.lower) * GRIP_PALM;
+    const palmY = wristY + Math.sin(ik.lower) * GRIP_PALM;
+    for (const c of [this.umbrellaShaft, this.umbrellaCanopy]) {
+      c.position.set(palmX, palmY);
+      c.rotation = angle;
+    }
+    this.drawCanopy(open);
+  }
+
+  /** She says something: a speech bubble in front of her face, its tail at her mouth. */
+  say(text: string, seconds = 1.4): void {
+    this.speechText.text = text;
+    if (this.speechTimer <= 0) this.speechPop.impulse(8);
+    this.speechTimer = seconds;
+  }
+
+  private updateSpeech(dt: number): void {
+    this.speechTimer = Math.max(0, this.speechTimer - dt);
+    const pop = Math.max(0, this.speechPop.update(this.speechTimer > 0 ? 1 : 0, dt));
+    this.speech.scale.set(pop);
+    if (pop <= 0) return;
+    // The bubble's origin is her mouth (tracked through the walk bob and head tilt), so it
+    // pops out of her mouth and the tail always points there.
+    if (this.facingShown)
+      this.root.toLocal(this.facingFig.mouth, this.facingFig.root, this.speechAnchor);
+    else this.root.toLocal(MOUTH, this.head, this.speechAnchor);
+    this.speech.position.copyFrom(this.speechAnchor);
+    const key = `${this.speechText.text}|${this.facing}`;
+    if (key === this.speechKey) return;
+    this.speechKey = key;
+    const f = this.facing;
+    const w = this.speechText.width + 34;
+    const cx = f * (w / 2 + 18); // ahead of her face
+    const cy = -74; // and above the mouth, clear of the nose
+    const x0 = cx - f * (w / 2 - 16); // tail base, on the edge nearest her face
+    const x1 = x0 + f * 20;
+    this.speechBg
+      .clear()
+      .roundRect(cx - w / 2, cy - 28, w, 56, 24)
+      .fill(SPEECH_BG)
+      .stroke({ width: 3, color: SPEECH_INK, alpha: 0.25 })
+      .poly([x0, cy + 24, x1, cy + 24, f * 6, -4])
+      .fill(SPEECH_BG);
+    this.speechText.position.set(cx, cy);
+  }
+
+  /** Leash snapped taut: arm is yanked toward the dog, body pitches after it. */
+  snapJolt(dogOnRight: boolean, intensity: number): void {
+    const ahead = (dogOnRight ? 1 : -1) * this.facing > 0;
+    this.armAngle.impulse((ahead ? -5 : 5) * intensity);
+    this.lean.impulse((ahead ? 1.6 : -1.6) * intensity);
+  }
+
+  /** Brief jolt when tugging: hand snaps back toward the body. */
+  tugKick(dogOnRight: boolean): void {
+    const ahead = (dogOnRight ? 1 : -1) * this.facing > 0;
+    this.armAngle.impulse(ahead ? 6 : -6);
+    this.lean.impulse(ahead ? -1.2 : 1.2);
+  }
+
+  /** Leash attach point (the near hand), in `space` coordinates. */
+  /** A global point in the turntable figure's own coordinates (for its reach targets). */
+  toFacingLocal(global: PointData, out: Point): Point {
+    return this.facingFig.root.toLocal(global, undefined, out);
+  }
+
+  handPosition(space: Container, out: Point): Point {
+    if (this.facingShown) return space.toLocal(this.facingFig.leashHand, this.facingFig.root, out);
+    return space.toLocal(this.scratch.set(0, 0), this.nearArm.end, out);
+  }
+
+  /**
+   * When she sets off, pick the gait phase whose foot layout best matches where
+   * her feet already are, so the first step starts from the real pose.
+   */
+  private bestStartPhase(): number {
+    const probe = createFootPose();
+    let best = this.cycle;
+    let bestCost = Infinity;
+    // A planted foot must match exactly (it can't move); a swinging one is free to travel.
+    const footCost = (dx: number, f: FootPose) =>
+      f.planted ? Math.abs(dx) + 40 * Math.abs(f.pitch) : 2 + 0.3 * Math.abs(dx);
+    for (let i = 0; i < 256; i++) {
+      const c = i / 256;
+      footAt(c, STRIDE_PX, SWING_LIFT_PX, probe, REACH_AHEAD, FOOT);
+      let cost = footCost(HIP_SPREAD + probe.x - this.nearSettle.x, probe);
+      footAt(c + 0.5, STRIDE_PX, SWING_LIFT_PX, probe, REACH_AHEAD, FOOT);
+      cost += footCost(-HIP_SPREAD + probe.x - this.farSettle.x, probe);
+      if (cost < bestCost) [best, bestCost] = [c, cost];
+    }
+    return Math.floor(this.cycle) + best;
+  }
+
+  /** Hip limit from one foot: always when planted/standing; phased in over the last 20% of swing. */
+  private reachLimit(
+    phase: number,
+    planted: boolean,
+    w: number,
+    hipH: number,
+    limit: number,
+  ): number {
+    if (planted || w < 1e-3) return limit;
+    const q = (phase - Math.floor(phase) - STANCE) / (1 - STANCE);
+    return lerp(hipH, Math.min(hipH, limit), smoothstep((q - 0.8) / 0.2));
+  }
+
+  /** Stance: IK to the locked foot. Swing: data FK, blended into the ground targets at both ends. */
+  private poseWalkingLeg(
+    leg: Limb,
+    shoe: Container,
+    hipX: number,
+    hipY: number,
+    phase: number,
+    groundX: number,
+    groundAnkle: number,
+    foot: FootPose,
+    angles: GaitAngles,
+    groundPitch: number,
+    w: number,
+  ): void {
+    let x = groundX;
+    let y = -groundAnkle;
+    let pitch = groundPitch;
+    if (!foot.planted) {
+      const q = (phase - Math.floor(phase) - STANCE) / (1 - STANCE);
+      const k = smoothstep(q / 0.2) * (1 - smoothstep((q - 0.8) / 0.2)) * w;
+      legFK(angles, THIGH, SHIN, this.fk);
+      x = lerp(groundX, hipX + this.fk.x, k);
+      y = lerp(y, hipY + this.fk.y, k);
+      pitch = lerp(pitch, this.fk.pitch * w, k);
+    }
+    this.poseLeg(leg, shoe, hipX, hipY, x, y, pitch);
+  }
+
+  private poseLeg(
+    leg: Limb,
+    shoe: Container,
+    hipX: number,
+    hipY: number,
+    ankleX: number,
+    ankleY: number,
+    pitch: number,
+  ): void {
+    // Stretch the bones slightly (never more than LEG_STRETCH) when the target is past reach.
+    const k = Math.min(
+      1 + LEG_STRETCH,
+      Math.max(1, Math.hypot(ankleX - hipX, ankleY - hipY) / (LEG - 0.5)),
+    );
+    const s = solveTwoBone(hipX, hipY, ankleX, ankleY, THIGH * k, SHIN * k, 1, this.ik);
+    leg.set(hipX, hipY, s);
+    leg.upper.scale.x = k;
+    leg.lower.scale.x = k;
+    shoe.position.set(s.endX, s.endY);
+    shoe.rotation = pitch;
+  }
+}
+
+const fract = (v: number): number => v - Math.floor(v);

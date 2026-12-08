@@ -1,0 +1,482 @@
+import { Container, Graphics, Rectangle, Text, type FederatedPointerEvent } from 'pixi.js';
+import { clamp01, damp, lerp } from '@/core/math';
+import type { Action, InputManager } from '@/input/InputManager';
+import { TUNING } from '@/sim/tuning';
+import type { SimEvent } from '@/sim/types';
+import type { WalkSim } from '@/sim/WalkSim';
+import { PALETTE, UI_FONT } from './palette';
+import { drawItem, SHOP_ITEMS } from './shopItems';
+
+const U = PALETTE.ui;
+const BAR_W = 380;
+const BAR_H = 20;
+/** Action buttons (bottom right): radius. */
+const BUTTON_R = 42;
+
+const label = (text: string, size: number, color: number = U.text, weight = '700') =>
+  new Text({
+    text,
+    style: { fontFamily: UI_FONT, fontSize: size, fontWeight: weight as '700', fill: color },
+  });
+
+interface ButtonSpec {
+  action: Action;
+  title: string;
+  key: string;
+  color: number;
+}
+
+const BUTTONS: ButtonSpec[] = [
+  { action: 'tug', title: 'Tug', key: 'Space', color: 0xe08a3d },
+  { action: 'call', title: 'Call', key: 'C', color: 0x8fc6a8 },
+  { action: 'treat', title: 'Treat', key: 'T', color: U.treat },
+  { action: 'scream', title: 'Scream', key: 'S', color: 0xa77bc8 },
+];
+/** Contextual: lit only while she's standing at a shop door. */
+const ENTER_BUTTON: ButtonSpec = { action: 'enter', title: 'Enter', key: 'W / ↑', color: 0xf2c46b };
+
+/**
+ * Minimal HUD. Long-term most of this goes diegetic (owner posture shows
+ * strength, collar tag shows bond); see docs/GDD.md "UI & feedback".
+ */
+export class Hud {
+  readonly root = new Container();
+  private readonly walkArea = new Container();
+  private readonly panel = new Graphics();
+  private readonly bar = new Graphics();
+  private readonly treatText = label('', 26);
+  private readonly bondText = label('', 26);
+  /** Miwa's mood: a bar that runs from grumpy (cool) to delighted (warm), and a word. */
+  private readonly moodBar = new Graphics();
+  private readonly moodWord = label('', 22, U.text, '800');
+  private shownMood = -1;
+  private moodNudge = 0;
+  private readonly moodNudgeText = label('', 22, U.text, '800');
+  /** The shopping list (top centre): what to buy, ticked off as it goes in the basket. */
+  private readonly list = new Container();
+  private readonly listBg = new Graphics();
+  private readonly listIcons = new Graphics();
+  private readonly listRows: Text[] = [];
+  private listKey = '';
+  private readonly listPulse = new Graphics();
+  /** How long the shopping's taken so far (stops when the list is done). */
+  private readonly timer = label('0:00', 20, U.text, '800');
+  private tickKind: string | null = null;
+  private tickPop = 0;
+  /** The win card, once everything's in the basket. */
+  private readonly win = new Container();
+  private winShown = false;
+  /** Called when the player asks for a new walk from the win card. */
+  onNewWalk: (() => void) | null = null;
+  private readonly toastText = label('', 40, U.text, '800');
+  private readonly enterButton: { c: Container; ring: Graphics };
+  private readonly buttons: {
+    c: Container;
+    spec: ButtonSpec;
+    ring: Graphics;
+    cooldown: Graphics;
+  }[] = [];
+
+  private shownStrength: number = TUNING.owner.maxStrength;
+  private toastTime = 0;
+  private catHintShown = false;
+  private greetHintShown = false;
+  private rainHintShown = false;
+  private flash = 0;
+  private width = 1920;
+
+  constructor(
+    private readonly input: InputManager,
+    isTouch: boolean,
+  ) {
+    // Hold anywhere (except buttons) to walk; the left quarter walks back toward home.
+    this.walkArea.eventMode = 'static';
+    const holdStart = (e: FederatedPointerEvent) => {
+      const local = this.root.toLocal(e.global);
+      const action = local.x < this.width * 0.25 ? 'walkBack' : 'walk';
+      input.press(action, `pointer:${e.pointerId}`);
+    };
+    const holdEnd = (e: FederatedPointerEvent) => input.releaseSource(`pointer:${e.pointerId}`);
+    this.walkArea.on('pointerdown', holdStart);
+    this.walkArea.on('pointerup', holdEnd);
+    this.walkArea.on('pointerupoutside', holdEnd);
+    this.walkArea.on('pointercancel', holdEnd);
+
+    const title = label('STRENGTH', 16, U.textDim, '700');
+    title.position.set(36, 30);
+    this.treatText.position.set(36, 92);
+    this.bondText.position.set(200, 92);
+
+    this.toastText.anchor.set(0.5);
+    this.toastText.alpha = 0;
+
+    this.root.addChild(this.walkArea, this.panel, title, this.bar, this.treatText, this.bondText);
+    const moodTitle = label('MOOD', 16, U.textDim, '700');
+    moodTitle.position.set(36, 142);
+    this.moodWord.position.set(BAR_W - 70, 134);
+    this.moodNudgeText.position.set(BAR_W - 100, 134);
+    this.moodNudgeText.alpha = 0;
+    const listTitle = label('SHOPPING LIST', 16, U.textDim, '700');
+    listTitle.position.set(18, 14);
+    this.timer.anchor.set(1, 0);
+    this.timer.position.set(LIST_W - 18, 10);
+    this.list.addChild(this.listBg, this.listIcons, this.listPulse, listTitle, this.timer);
+    this.win.visible = false;
+    this.root.addChild(moodTitle, this.moodBar, this.moodWord, this.moodNudgeText);
+    this.root.addChild(this.list, this.toastText, this.win);
+
+    for (const spec of BUTTONS) this.buttons.push(this.makeButton(spec, isTouch));
+    this.enterButton = this.makeButton(ENTER_BUTTON, isTouch);
+  }
+
+  resize(width: number, height: number): void {
+    this.width = width;
+    this.walkArea.hitArea = new Rectangle(0, 0, width, height);
+    this.panel
+      .clear()
+      .roundRect(16, 16, BAR_W + 40, 166, 18)
+      .fill({ color: U.panel, alpha: 0.72 });
+    this.toastText.position.set(width / 2, 230);
+    this.listKey = ''; // re-lay out the list
+    if (this.winShown) this.win.position.set(width / 2, height * 0.33);
+    this.buttons.forEach((b, i) => {
+      b.c.position.set(width - 64 - (BUTTONS.length - 1 - i) * 104, height - 70);
+    });
+    // Enter heads the row (dimmed until she's at a door), so the row never shifts.
+    this.enterButton.c.position.set(width - 64 - BUTTONS.length * 104, height - 70);
+  }
+
+  update(sim: WalkSim, frameDt: number): void {
+    const { owner } = sim;
+    const max = TUNING.owner.maxStrength;
+    this.shownStrength = damp(this.shownStrength, owner.strength, 14, frameDt);
+    this.flash = Math.max(0, this.flash - frameDt * 2);
+
+    const x = 36;
+    const y = 56;
+    const low = owner.strength < 25 || owner.exhausted;
+    const pulse = low ? 0.5 + 0.5 * Math.sin(performance.now() * 0.012) : 0;
+    const enduranceW = (owner.endurance / max) * BAR_W;
+    this.bar
+      .clear()
+      .roundRect(x, y, BAR_W, BAR_H, BAR_H / 2)
+      .fill(U.lost)
+      .roundRect(x, y, enduranceW, BAR_H, BAR_H / 2)
+      .fill({ color: 0x000000, alpha: 0.45 })
+      .roundRect(x, y, Math.max(BAR_H, (this.shownStrength / max) * BAR_W), BAR_H, BAR_H / 2)
+      .fill({ color: low ? U.strengthLow : U.strength, alpha: 0.75 + 0.25 * (1 - pulse) })
+      .roundRect(x + enduranceW - 2, y - 4, 4, BAR_H + 8, 2)
+      .fill({ color: U.text, alpha: 0.8 });
+    if (this.flash > 0) {
+      this.bar.roundRect(x - 4, y - 4, BAR_W + 8, BAR_H + 8, BAR_H).stroke({
+        width: 3,
+        color: U.strengthLow,
+        alpha: this.flash,
+      });
+    }
+
+    const treats = `🦴 ${sim.treats}`;
+    if (this.treatText.text !== treats) this.treatText.text = treats;
+    const bond = `♥ ${Math.round(sim.shiba.bond)}`;
+    if (this.bondText.text !== bond) this.bondText.text = bond;
+    this.bondText.style.fill = U.bond;
+
+    this.updateMood(sim.shiba.mood, frameDt);
+    this.updateList(sim, frameDt);
+
+    this.toastTime = Math.max(0, this.toastTime - frameDt);
+    this.toastText.alpha = clamp01(this.toastTime * 2);
+
+    const atDoor = sim.doorNearby !== null;
+    this.enterButton.c.alpha = damp(this.enterButton.c.alpha, atDoor ? 1 : 0.35, 10, frameDt);
+    this.enterButton.c.eventMode = atDoor ? 'static' : 'none';
+    this.enterButton.ring.scale.set(this.input.isDown('enter') ? 0.92 : 1);
+    for (const b of this.buttons) {
+      const down = this.input.isDown(b.spec.action);
+      b.ring.scale.set(down ? 0.92 : 1);
+      const cd =
+        b.spec.action === 'tug'
+          ? owner.exhausted
+            ? 1
+            : owner.tugCooldown / TUNING.owner.tugCooldown
+          : b.spec.action === 'treat' && sim.treats === 0
+            ? 1
+            : b.spec.action === 'scream'
+              ? sim.shiba.screamCooldown / TUNING.scream.cooldown
+              : 0;
+      b.cooldown.clear();
+      if (cd > 0) {
+        b.cooldown
+          .moveTo(0, 0)
+          .arc(0, 0, BUTTON_R - 3, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * cd)
+          .lineTo(0, 0)
+          .fill({ color: 0x000000, alpha: 0.4 });
+      }
+    }
+  }
+
+  onEvent(e: SimEvent): void {
+    switch (e.type) {
+      case 'catSpotted':
+        if (!e.ignored && !this.catHintShown) {
+          this.catHintShown = true;
+          this.toast('A cat! Call her while she stalks (C), or brace (hold Space)', 3);
+        }
+        break;
+      case 'dogSpotted':
+        if (e.temperament === 'friendly' && !this.greetHintShown) {
+          this.greetHintShown = true;
+          this.toast('A friendly dog. Let her say hi for a happier Miwa, or call her on', 3);
+        }
+        break;
+      case 'rainStart':
+        if (!this.rainHintShown) {
+          this.rainHintShown = true;
+          this.toast('Rain! Miwa runs for an awning. Walk up to her to share your umbrella', 3);
+        }
+        break;
+      case 'umbrellaShare':
+        this.toast('Sharing the umbrella (bond ↑) She sticks close now', 2.4);
+        break;
+      case 'ownerExhausted':
+        this.toast('Out of breath!');
+        this.flash = 1;
+        break;
+      case 'treatEmpty':
+        this.toast('Out of treats — the pet shop has more');
+        break;
+      case 'treat':
+        this.toast(
+          e.kind === 'reward'
+            ? 'Good girl! (bond ↑↑)'
+            : e.kind === 'lure'
+              ? 'Lured with a treat'
+              : 'Snack time',
+        );
+        break;
+      case 'call':
+        if (!e.success) this.toast(`She ignores you (${Math.round(e.chance * 100)}%)`, 1.2);
+        break;
+      case 'praise':
+        this.toast('Praise! (bond ↑)', 1.2);
+        break;
+      case 'bought':
+        // The tick lands with a pop (the scene's toast says what it was).
+        this.tickKind = e.kind;
+        this.tickPop = 1;
+        break;
+    }
+  }
+
+  private updateMood(mood: number, dt: number): void {
+    if (this.shownMood < 0) this.shownMood = mood;
+    const before = this.shownMood;
+    this.shownMood = damp(this.shownMood, mood, 6, dt);
+    // A visible change gets a little ▲/▼ next to the word.
+    if (Math.abs(mood - before) > 0.02 && Math.abs(mood - this.shownMood) > 0.015) {
+      this.moodNudge = 1.4;
+      this.moodNudgeText.text = mood > before ? '▲' : '▼';
+      this.moodNudgeText.style.fill = mood > before ? MOOD_HAPPY : MOOD_GRUMPY;
+    }
+    this.moodNudge = Math.max(0, this.moodNudge - dt);
+    this.moodNudgeText.alpha = clamp01(this.moodNudge);
+    const x = 110;
+    const y = 142;
+    const w = BAR_W - 190;
+    const m = clamp01(this.shownMood);
+    const color = lerpColor(MOOD_GRUMPY, MOOD_HAPPY, m);
+    this.moodBar
+      .clear()
+      .roundRect(x, y, w, 16, 8)
+      .fill(U.lost)
+      .roundRect(x, y, Math.max(16, w * m), 16, 8)
+      .fill(color);
+    const word = moodWord(mood);
+    if (this.moodWord.text !== word) this.moodWord.text = word;
+    this.moodWord.style.fill = color;
+  }
+
+  /** Shopping list: each thing to buy (a picture and its name), ticked off once bought. */
+  private updateList(sim: WalkSim, dt: number): void {
+    // A small card in the top-right corner: one row per thing, ticked off as it's bought.
+    const n = sim.list.length;
+    const w = LIST_W;
+    if (this.listRows.length !== n) {
+      for (const r of this.listRows) r.destroy();
+      this.listRows.length = 0;
+      for (let i = 0; i < n; i++) {
+        const name = label('', 20, U.text, '800');
+        name.anchor.set(0, 0.5);
+        this.list.addChild(name);
+        this.listRows.push(name);
+      }
+    }
+    this.list.position.set(this.width - w - 16, 16);
+    const key = sim.list.map((e) => `${e.kind}${e.got}`).join() + n;
+    if (key !== this.listKey) {
+      this.listKey = key;
+      this.listBg
+        .clear()
+        .roundRect(0, 0, w, LIST_TOP + n * LIST_ROW + 8, 16)
+        .fill({ color: U.panel, alpha: 0.72 });
+      this.listIcons.clear();
+      sim.list.forEach((e, i) => {
+        const cy = LIST_TOP + i * LIST_ROW + LIST_ROW / 2;
+        this.listIcons
+          .roundRect(16, cy - 18, 36, 36, 8)
+          .fill({ color: e.got ? 0x3d5a4a : 0x2a3236, alpha: 0.9 });
+        drawItem(this.listIcons, e.kind, 34, cy + 15, 0.62);
+        const name = this.listRows[i]!;
+        name.text = SHOP_ITEMS[e.kind].name;
+        name.style.fill = e.got ? DONE : U.text;
+        name.alpha = e.got ? 0.8 : 1;
+        name.position.set(64, cy);
+        if (e.got) {
+          // A tick, and the name struck through.
+          this.listIcons.circle(50, cy - 15, 9).fill(DONE);
+          this.listIcons
+            .moveTo(46, cy - 15)
+            .lineTo(49, cy - 12)
+            .lineTo(54, cy - 19)
+            .stroke({ width: 2.5, color: U.panel, cap: 'round', join: 'round' });
+          this.listIcons.rect(62, cy - 1, name.width + 4, 2.5).fill({ color: DONE, alpha: 0.8 });
+        }
+      });
+    }
+    const time = clock(sim.won ? sim.wonAt : sim.time);
+    if (this.timer.text !== time) this.timer.text = time;
+    this.timer.style.fill = sim.won ? DONE : U.text;
+    // A ring that pops out from the item just ticked off.
+    this.tickPop = Math.max(0, this.tickPop - dt / 0.6);
+    this.listPulse.clear();
+    const at = sim.list.findIndex((e) => e.kind === this.tickKind);
+    if (this.tickPop > 0 && at >= 0) {
+      const r = 22 + (1 - this.tickPop) * 18;
+      this.listPulse
+        .circle(34, LIST_TOP + at * LIST_ROW + LIST_ROW / 2, r)
+        .stroke({ width: 3, color: DONE, alpha: this.tickPop });
+    }
+  }
+
+  /** Everything's bought: a summary card and a new walk. */
+  showWin(sim: WalkSim): void {
+    if (this.winShown) return;
+    this.winShown = true;
+    const W = 720;
+    const H = 360;
+    const bg = new Graphics()
+      .roundRect(-W / 2, -H / 2, W, H, 28)
+      .fill({ color: U.panel, alpha: 0.94 })
+      .roundRect(-W / 2, -H / 2, W, H, 28)
+      .stroke({ width: 3, color: DONE, alpha: 0.8 });
+    const title = label('Shopping done!', 52, U.text, '800');
+    title.anchor.set(0.5);
+    title.y = -H / 2 + 60;
+    const items = new Graphics();
+    sim.list.forEach((e, i) => {
+      const x = (i - (sim.list.length - 1) / 2) * 110;
+      items.roundRect(x - 40, -60, 80, 84, 14).fill({ color: 0x3d5a4a, alpha: 0.9 });
+      drawItem(items, e.kind, x, 14, 1.4);
+    });
+    const stats = label(
+      `${clock(sim.wonAt)}  ·  Miwa: ${moodWord(sim.shiba.mood).toLowerCase()}  ·  ♥ ${Math.round(sim.shiba.bond)}  ·  🦴 ${sim.treats} left`,
+      26,
+      U.textDim,
+      '700',
+    );
+    stats.anchor.set(0.5);
+    stats.y = 62;
+    const button = new Container();
+    button.eventMode = 'static';
+    button.cursor = 'pointer';
+    const bw = 300;
+    button.addChild(new Graphics().roundRect(-bw / 2, -30, bw, 60, 30).fill(DONE));
+    const bl = label('New walk  (Enter)', 26, U.panel, '800');
+    bl.anchor.set(0.5);
+    button.addChild(bl);
+    button.y = H / 2 - 62;
+    button.on('pointerdown', (ev) => {
+      ev.stopPropagation();
+      this.onNewWalk?.();
+    });
+    this.win.addChild(bg, title, items, stats, button);
+    this.win.eventMode = 'static'; // (taps on the card don't walk her)
+    this.win.visible = true;
+    this.win.scale.set(0.9);
+    this.win.position.set(this.width / 2, (this.walkArea.hitArea as Rectangle).height * 0.33);
+  }
+
+  get winVisible(): boolean {
+    return this.winShown;
+  }
+
+  toast(text: string, seconds = 1.8): void {
+    this.toastText.text = text;
+    this.toastTime = seconds;
+  }
+
+  private makeButton(spec: ButtonSpec, isTouch: boolean) {
+    const c = new Container();
+    c.eventMode = 'static';
+    c.cursor = 'pointer';
+    const ring = new Graphics()
+      .circle(0, 0, BUTTON_R)
+      .fill({ color: U.button, alpha: 0.85 })
+      .circle(0, 0, BUTTON_R)
+      .stroke({ width: 3, color: spec.color });
+    const cooldown = new Graphics();
+    const title = label(spec.title, 19, U.text, '800');
+    title.anchor.set(0.5);
+    title.y = isTouch ? 0 : -6;
+    c.addChild(ring, cooldown, title);
+    if (!isTouch) {
+      const key = label(spec.key, 12, U.textDim, '600');
+      key.anchor.set(0.5);
+      key.y = 14;
+      c.addChild(key);
+    }
+    const source = (e: FederatedPointerEvent) => `pointer:${e.pointerId}:${spec.action}`;
+    c.on('pointerdown', (e) => {
+      e.stopPropagation();
+      this.input.press(spec.action, source(e));
+    });
+    const up = (e: FederatedPointerEvent) => this.input.release(spec.action, source(e));
+    c.on('pointerup', up);
+    c.on('pointerupoutside', up);
+    c.on('pointercancel', up);
+    this.root.addChild(c);
+    return { c, spec, ring, cooldown };
+  }
+}
+
+const DONE = 0x8fc6a8;
+/** Shopping list card: width, header height, row height. */
+const LIST_W = 250;
+const LIST_TOP = 40;
+const LIST_ROW = 44;
+const MOOD_GRUMPY = 0x7d8fa6;
+const MOOD_HAPPY = 0xf2c46b;
+
+function moodWord(m: number): string {
+  return m < 0.2
+    ? 'Grumpy'
+    : m < 0.4
+      ? 'Sulky'
+      : m < 0.6
+        ? 'Okay'
+        : m < 0.8
+          ? 'Happy'
+          : 'Delighted';
+}
+
+function lerpColor(a: number, b: number, t: number): number {
+  const ch = (c: number, s: number) => (c >> s) & 0xff;
+  const mix = (s: number) => Math.round(lerp(ch(a, s), ch(b, s), t)) << s;
+  return mix(16) | mix(8) | mix(0);
+}
+
+/** m:ss */
+function clock(seconds: number): string {
+  const t = Math.floor(seconds);
+  return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
+}

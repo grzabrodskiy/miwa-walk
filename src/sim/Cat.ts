@@ -1,0 +1,69 @@
+import { TUNING } from './tuning';
+
+const K = TUNING.cats;
+
+export type CatState = 'sitting' | 'fleeing' | 'gone';
+
+export interface CatTraits {
+  /** Whether Miwa takes the bait when she spots it (else she snubs it). */
+  tempting: boolean;
+  /** When a dog comes close it darts back past her instead of running on ahead. */
+  runsBack: boolean;
+}
+
+/**
+ * A street cat: the first distraction. It sits by the building line until a
+ * dog comes too close (or a shiba screams nearby), then bolts and runs off
+ * screen. Each cat can set Miwa off once (`noticed`). Traits are rolled at
+ * spawn so every encounter is repeatable per seed.
+ */
+export class Cat {
+  prevX: number;
+  state: CatState = 'sitting';
+  /** Seconds spent fleeing. */
+  fleeTime = 0;
+  dir: 1 | -1 = 1;
+  noticed = false;
+
+  constructor(
+    readonly id: number,
+    public x: number,
+    readonly traits: CatTraits = { tempting: true, runsBack: false },
+  ) {
+    this.prevX = x;
+  }
+
+  /** Bolts directly away from `fromX` (a scream, from afar). Returns true if it started running. */
+  scare(fromX: number): boolean {
+    if (this.state !== 'sitting') return false;
+    this.state = 'fleeing';
+    this.dir = this.x >= fromX ? 1 : -1;
+    return true;
+  }
+
+  /** Current running speed (m/s); 0 while sitting. */
+  get speed(): number {
+    if (this.state !== 'fleeing') return 0;
+    return this.fleeTime < K.burstTime ? K.burstSpeed : K.lopeSpeed;
+  }
+
+  /**
+   * Returns true on the tick the cat decides to run. `ownerX` is the camera's
+   * stand-in: a fleeing cat is gone only once it has run off screen.
+   */
+  step(dt: number, dogX: number, ownerX: number): boolean {
+    this.prevX = this.x;
+    if (this.state === 'sitting') {
+      if (Math.abs(dogX - this.x) >= K.fleeRadius) return false;
+      this.scare(dogX);
+      if (this.traits.runsBack) this.dir = -this.dir as 1 | -1; // dart back past her
+      return true;
+    }
+    if (this.state === 'fleeing') {
+      this.x += this.dir * this.speed * dt;
+      this.fleeTime += dt;
+      if (Math.abs(this.x - ownerX) > K.offscreen) this.state = 'gone';
+    }
+    return false;
+  }
+}

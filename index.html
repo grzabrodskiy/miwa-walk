@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no"
+    />
+    <meta name="theme-color" content="#1b1d21" />
+    <title>Shiba Walk</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+        background: #1b1d21;
+      }
+      #app {
+        position: fixed;
+        inset: 0;
+      }
+      #app canvas {
+        display: block;
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      #rotate {
+        display: none;
+        position: fixed;
+        inset: 0;
+        z-index: 10;
+        place-items: center;
+        background: #1b1d21;
+        color: #fff8ee;
+        font:
+          600 20px/1.4 system-ui,
+          sans-serif;
+        text-align: center;
+      }
+      @media (orientation: portrait) and (pointer: coarse) {
+        #rotate {
+          display: grid;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app"></div>
+    <div id="rotate">Turn your phone sideways<br />to go for a walk 🐕</div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

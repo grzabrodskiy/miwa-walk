@@ -1,0 +1,309 @@
+/**
+ * Every gameplay number lives here so designers can tune feel in one place
+ * (and, later, from a live tuning panel). Units: meters, seconds, strength points.
+ */
+export const TUNING = {
+  sim: { hz: 60 },
+
+  leash: {
+    length: 2.0,
+    /** Relative speed (m/s) that counts as full strain. */
+    strainVelocityRef: 1.6,
+    tensionResponse: 12,
+    /** Closing speed (m/s) above which slack -> taut counts as a snap. */
+    snapMinSpeed: 0.7,
+    /** Closing speed that maps to snap intensity 1. */
+    snapFullSpeed: 2.5,
+  },
+
+  owner: {
+    walkSpeed: 1.35,
+    accel: 3.2,
+    maxStrength: 100,
+    minEndurance: 35,
+    /** Strength/s drained at full strain. */
+    strainDrain: 20,
+    /** Endurance (max strength) permanently lost per strength point drained this walk. */
+    fatiguePerDrain: 0.1,
+    /** Endurance lost per second of walking, regardless of effort. */
+    passiveFatigue: 0.06,
+    regen: 10,
+    regenDelay: 0.7,
+    tugCost: 9,
+    tugCooldown: 0.35,
+    /**
+     * Velocity kick (m/s) a full-strength tug gives a light shiba. It decays at
+     * shiba.kickDecay, so total displacement is about kick / decay (≈ 0.35 m).
+     * A velocity, never a position change, so nothing pops.
+     */
+    tugKick: 3.5,
+    braceAfter: 0.2,
+    braceAnchorMul: 2.2,
+    braceDrainMul: 2.2,
+    anchorWalking: 1.0,
+    anchorStanding: 1.6,
+    exhaustedAnchorMul: 0.45,
+    exhaustedWalkMul: 0.6,
+    exhaustDuration: 2.5,
+    exhaustRecoverAt: 25,
+  },
+
+  shiba: {
+    accel: 7,
+    maxSpeed: 3.2,
+    /** Exponential decay rate (1/s) of external kicks such as tugs. */
+    kickDecay: 10,
+    trotOffset: 1.3,
+    followGain: 1.6,
+    startMood: 0.65,
+    moodBase: 0.45,
+    moodBondWeight: 0.35,
+    /** Mood creeps back toward its baseline this fast (/s): good and bad turns linger. */
+    moodDrift: 0.006,
+    dragMoodPenalty: 0.02,
+    energyDecay: 0.003,
+    sniffSatisfiedMood: 0.06,
+    /**
+     * She never walks backward: past faceMoveSpeed (m/s) she faces the way she's going,
+     * until she slows under faceRestSpeed. Not while dug in or dragged (leash strain over
+     * draggedStrain): then she skids, which is the point.
+     */
+    faceMoveSpeed: 0.4,
+    faceRestSpeed: 0.12,
+    draggedStrain: 0.15,
+    /** Motion blend toward the upcoming behavior during its tell (anticipation). */
+    tellMotionBlend: 0.3,
+  },
+
+  voice: {
+    cooldown: 1.2,
+    callBase: 0.25,
+    callBondWeight: 0.4,
+    callMoodWeight: 0.25,
+    callTellBonus: 0.25,
+    callResolvePenalty: 0.3,
+    praiseCooldown: 6,
+    praiseBond: 0.5,
+    praiseMood: 0.04,
+  },
+
+  tug: {
+    resolveDamage: 0.45,
+    moodCost: 0.03,
+    breakMoodCost: 0.04,
+    breakBondCost: 1,
+    slackMoodCost: 0.03,
+    slackBondCost: 0.3,
+    tellCancelChance: 0.5,
+  },
+
+  /** Street cats: the chase distraction. Distances in m, speeds in m/s. */
+  cats: {
+    /** Route positions: the first cat, then spacing between cats, and the chance each slot has one. */
+    firstAt: 16,
+    spacing: [26, 48] as const,
+    chance: 0.8,
+    /**
+     * Miwa spots a sitting cat this far ahead of her. Must stay inside the
+     * framing (~3.3 m ahead of her at the narrowest 4:3 view) so the player
+     * sees the cat before her tell.
+     */
+    perceive: 3.0,
+    /** The cat bolts when a dog gets this close (timed to land with the leash snap). */
+    fleeRadius: 1.8,
+    /**
+     * A sprint off the mark, then a fast gallop. Real cats flee at ~8 m/s; far
+     * faster than a leashed shiba (chaseSpeed), so she never catches one.
+     */
+    burstSpeed: 8.0,
+    burstTime: 0.6,
+    lopeSpeed: 5.5,
+    /**
+     * A fleeing cat is gone once it's this far from the owner: past the edge of
+     * the widest framing, so it always runs off screen rather than vanishing.
+     */
+    offscreen: 9,
+    /** Miwa's sprint speed toward the cat. */
+    chaseSpeed: 3.0,
+    /** Chance a cat tempts her into a chase; otherwise she snubs it. */
+    temptChance: 0.75,
+    /** Chance a cat darts back past her when it bolts (else it runs on ahead). */
+    runsBackChance: 0.4,
+    /** Her scream sends sitting cats running from this far away (m). */
+    screamScare: 9,
+  },
+
+  /** Dogs tied up outside shops: greet, snub, or get barked at. */
+  dogs: {
+    firstAt: 34,
+    spacing: [36, 62] as const,
+    chance: 0.7,
+    /** Keep dog spots clear of cat spots (m) so encounters don't overlap. */
+    minGapToCat: 7,
+    /** Relative size per breed (1 = medium). Drives looks, nose reach and her opinion. */
+    breeds: {
+      chihuahua: 0.5,
+      pomeranian: 0.52,
+      pug: 0.6,
+      dachshund: 0.6,
+      terrier: 0.62,
+      beagle: 0.78,
+      spaniel: 0.85,
+      poodle: 0.95,
+      collie: 1.0,
+      lab: 1.15,
+      husky: 1.15,
+      shepherd: 1.22,
+      dane: 1.5,
+    },
+    /** Only small dogs (size below this) are ever yappy, and this often. */
+    yappyMaxSize: 0.7,
+    yappyChance: 0.5,
+    /** Same framing rule as cats: the dog must be on screen before her tell. */
+    perceive: 3.0,
+    /**
+     * Chance she asks to greet a friendly dog (else she snubs it): rises with
+     * mood, and she likes small dogs: + (sizeRef - size) * sizeWeight.
+     */
+    greetBase: 0.4,
+    greetMoodWeight: 0.4,
+    sizeRef: 0.9,
+    sizeWeight: 0.9,
+    /** Dogs smaller than this she greets with love; bigger ones with curiosity. */
+    loveMaxSize: 0.75,
+    /** Dogs this size and up make her wary: a snub costs a little mood. */
+    bigAt: 1.1,
+    waryMood: 0.04,
+    approachSpeed: 1.8,
+    /** Nose reach ahead of body centre (m): hers, and a dog's per unit size. Noses meet. */
+    shibaNoseReach: 0.5,
+    noseReachPerSize: 0.34,
+    /** Close enough to the nose spot to count as sniffing (m). */
+    noseTolerance: 0.08,
+    greetMood: 0.12,
+    greetBond: 0.6,
+    barkRadius: 2.4,
+    barkCooldown: 1.4,
+    screamBackChance: 0.6,
+  },
+
+  /** Rain: at most one shower a walk. Miwa hates getting wet and runs for an awning. */
+  rain: {
+    /** Chance a walk gets a shower, when it starts (s) and how long it lasts (s). */
+    chance: 0.7,
+    startAt: [25, 70] as const,
+    duration: [24, 40] as const,
+    /** Fade in/out (s). */
+    ramp: 4,
+    /** Intensity at which she wants cover (and below which the shower counts as over). */
+    coverAt: 0.45,
+    /** She'll only run for an awning this close (m); otherwise she trudges on, grumbling. */
+    seekRange: 7,
+    seekSpeed: 2.0,
+    /** After being pulled out of shelter (or finding none), wait this long before trying again (s). */
+    recheck: 3.5,
+    /** Must be this far inside an awning (m) to count as dry. */
+    shelterMargin: 0.3,
+    /** Mood lost per second while out in full rain (outpaces the natural recovery drift). */
+    wetMood: 0.03,
+    /**
+     * The owner's umbrella covers this far (m) either side of its centre, which sits
+     * `umbrellaAhead` m in front of her. Walk up to Miwa in the rain and she's covered:
+     * she loves it, and walks close (`umbrellaHeel` m ahead) for the rest of the shower.
+     */
+    umbrellaAhead: 0.1,
+    umbrellaReach: 0.55,
+    umbrellaHeel: 0.35,
+    shareMood: 0.1,
+    shareBond: 0.8,
+    /** Seconds of soaking before she bothers to shake off when it stops. */
+    shakeAfter: 0.6,
+  },
+
+  /** Shop visits: step in through a door with Miwa, come back out a few seconds later. */
+  shops: {
+    /** How close to a door (m) she must be to go in. */
+    enterRange: 0.9,
+    /** Miwa waits this far behind her at the door (m). */
+    doorGap: 0.45,
+    /** Owner walks to the door at this speed (m/s); Miwa follows at up to followSpeed. */
+    approachSpeed: 1.2,
+    followSpeed: 1.8,
+    /**
+     * Going in (turn, step up, open the door, walk in, Miwa follows), time inside, coming
+     * out (s). The view's beats (view/doorChoreo.ts) are laid out inside these windows.
+     */
+    inTime: 2.6,
+    insideTime: 7.2,
+    outTime: 2.8,
+    /** Miwa leaves her spot behind the owner and lines up on the door this far into going in (s). */
+    followAt: 1.3,
+    /**
+     * Coming out she holds the door on its hinge side, so Miwa squeezes past on the
+     * other (toward the way they're walking) instead of through her: this far aside
+     * (m) from `outAsideAt` s, then out ahead of her from `outAheadAt` s.
+     */
+    outAsideAt: 0.85,
+    outAside: 0.24,
+    outAheadAt: 1.7,
+    outAhead: 0.8,
+    /** Food shops slip Miwa a biscuit. */
+    biscuitMood: 0.1,
+    biscuitBond: 0.5,
+    /** Pet shop: refill treats to this many. */
+    treatsMax: 5,
+    /**
+     * Wanting in: walking past a shop she loves, she may lock onto its door and pull for
+     * it. Chance per door (rolled once, as it comes within `pullPerceive` m ahead).
+     */
+    pullChance: { pet: 0.7, food: 0.35, other: 0 },
+    pullPerceive: 2.2,
+    pullSpeed: 1.5,
+    /** Going in when she asked to: a happier Miwa. */
+    eagerMood: 0.08,
+    eagerBond: 0.6,
+    /**
+     * Refusing: at the door she may balk (plants, looks away). Chance by shop; never when
+     * she asked to go in. A treat coaxes her in; walking off (or `balkTime` s) gives up.
+     */
+    balkChance: { pet: 0.05, food: 0.08, other: 0.35 },
+    balkTime: 5,
+    /**
+     * Her mood scales both whims: × lerp(atMood0, atMood1, mood). A grumpy Miwa balks far
+     * more and rarely asks to go in; a happy one goes along with almost anything.
+     */
+    balkMood: [2.2, 0.25] as const,
+    pullMood: [0.5, 1.3] as const,
+    /** Every visit cheers her up a little (once inside): the pet shop most, food next. */
+    visitMood: { pet: 0.12, food: 0.06, other: 0.02 },
+  },
+
+  /** The shiba scream, on command: she plants and yells. */
+  scream: {
+    duration: 1.4,
+    cooldown: 4,
+    /** Leash resistance while screaming: she digs in. */
+    anchor: 2.2,
+    /** How fast she brakes to a stop (m/s²). */
+    brake: 9,
+  },
+
+  treats: {
+    start: 5,
+    rewardWindow: 2.0,
+    rewardBond: 3,
+    snackBond: 0.5,
+    mood: 0.1,
+    lureDuration: 4,
+  },
+
+  /** The street: cats and dogs are placed along this much of it (m). */
+  route: { length: 260 },
+
+  /** The morning's shopping list: one thing each from different kinds of shop. */
+  errands: {
+    count: 4,
+    /** Only shops within this far along the street go on the list (m). */
+    within: 200,
+  },
+} as const;

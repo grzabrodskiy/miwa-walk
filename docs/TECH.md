@@ -1,0 +1,171 @@
+# Shiba Walk — Technical Design
+
+## Stack
+
+TypeScript (strict) · PixiJS v8 (WebGL, WebGPU later) · Vite · Vitest · ESLint
+
+- Prettier · pnpm. TypeScript is pinned to 6.0.x until typescript-eslint
+  supports 7.
+
+## Architecture at a glance
+
+```
+src/
+  app/      composition root: Pixi app, fixed-step loop, layout, debug keys
+  core/     engine-agnostic utilities: FixedStepLoop, Rng, Spring, EventBus, math
+  input/    action layer: keyboard / pointer / (gamepad) -> InputFrame
+  sim/      deterministic gameplay: WalkSim, Owner, Shiba, behaviors, tuning
+  scenes/   Scene interface, SceneManager, WalkScene (sim + presentation glue)
+  view/     presentation: parallax, street kits, character rigs, leash, HUD
+  debug/    overlay and tools
+```
+
+### Rule 1: the simulation is deterministic and has no renderer dependencies
+
+`sim/` and `core/` never import PixiJS, the DOM, `Math.random` or the wall
+clock; ESLint enforces this. The sim advances in fixed 60 Hz ticks driven by
+`InputFrame`s, and any randomness comes from a seeded `Rng`. That gives us:
+
+- **Unit-testable gameplay**: `WalkSim.test.ts` checks the leash limit, drain,
+  regen, lures and determinism.
+- **Replays**: record `(seed, InputFrame[])` to reproduce any bug exactly
+  _(M1: recorder and replay viewer)_.
+- **Automated tuning**: run thousands of simulated walks with scripted
+  players and compare harmony, time and strength curves across tuning changes
+  _(M4)_.
+
+### Rule 2: presentation reads the sim and never writes to it
+
+Each frame, `WalkScene.render` interpolates between the last two sim
+snapshots (`alpha` from the accumulator) and drains **sim events**
+(`behaviorTell`, `tug`, `treat`, `ownerExhausted`, …). Views, the HUD and
+(later) audio, VFX, haptics and analytics react to those events. The sim knows
+nothing about them.
+
+### Game loop
+
+`FixedStepLoop` uses an accumulator with a cap on steps per frame, so the game
+can't fall into a "spiral of death" on slow devices. Pixi's ticker drives
+frames. Debug time scale, pause and single-step all happen at this level, so
+the sim is unaware of them.
+
+## The street model
+
+- 1D street coordinate `x` in meters. The owner and Miwa share one walking
+  line (no lane changes); depth lanes remain in the projection for props and
+  passers-by.
+- Projection (`view/projection.ts`): 200 px/m, a lane maps to a screen y
+  position and a slight scale.
+- The camera follows the owner (anchor at 36% of screen width), with damped
+  look-ahead toward the shiba.
+- **Parallax layers** are infinite strips of chunks. Each chunk is generated
+  from `hash(seed, chunkIndex)`, so walking backward rebuilds exactly the same
+  street. Graybox builders live in `view/streetGraybox.ts`.
+- _(M3)_ Authored **street segments**: data listing length, building kit,
+  props, scent spots, cover spots (awnings, trees) and event slots. The chunk
+  builders then read segment data instead of pure randomness.
+
+## The leash and tug-of-war physics
+
+Gameplay leash (`WalkSim.solveLeash`): an inextensible rope of length L
+between the owner and the collar, measured along x. When it's
+over-extended, the excess is split by **anchor weights**:
+
+- Owner anchor = walking or standing base × (0.35 + 0.65 × strength ratio),
+  × brace multiplier, × exhaustion penalty.
+- Shiba anchor = per behavior (trot 0.35 … plant 3.2).
+- **Strain** = excess this tick / (dt × reference speed), roughly the relative
+  speed the rope had to cancel. It drives strength drain. Smoothed **tension**
+  drives visuals and audio.
+
+Visual leash (`view/LeashView.ts`): an 18-point Verlet rope pinned to the hand
+and collar, with constraints that only resist stretching. It sags, swings and
+straightens on its own. A small tremble on top shows high tension.
+
+## Shiba AI
+
+M0 picks the next behavior with a weighted random draw over hand-written
+utilities. The target design for **M1**:
+
+1. **Perception**: stimuli (cat, dog, scent, food, rain, noise), each with a
+   type, position, intensity and decay, inside a view cone and radius.
+2. **Drives**: sniff, social, prey, fear, comfort, energy and mood, each a 0–1
+   value that rises and falls over time.
+3. **Utility selection**: each behavior scores itself from response curves
+   (drives × stimuli × bond), with hysteresis and cooldowns so she doesn't
+   twitch between choices. The top score wins, with a weighted random pick
+   among near ties to keep her characterful.
+4. **Execution**: each behavior is a small state machine, tell → active →
+   recover, with data-driven timings (tell length scales with difficulty
+   settings).
+5. **Debugger**: a live utility-score table, perception gizmos and a behavior
+   timeline in the overlay. AI that designers can't see into can't be tuned.
+
+## Event director (M4)
+
+Keeps a running _intensity_ estimate (strain, low strength, recent events)
+and an event budget per street, and fills authored event slots in a pattern of
+build-up, peak and relief. It never stacks two big distractions unless the
+difficulty setting allows it.
+
+## Rig system (M2)
+
+The current characters are Container hierarchies whose pivots already sit
+where the bones will go. M2 formalizes this:
+
+- `RigDef`: a bone tree, with vector parts attached to bones (path data plus
+  fills, so parts can be swapped for artist-made SVG).
+- `Clip`: keyframed channels (rotation, position, scale, part swaps) with
+  blending and additive layers.
+- Procedural modifiers on top of clips: springs (ears, tail, hair, leash
+  hand), look-at, two-bone reach (the arm holding the leash), breathing, gait
+  phase driven by distance walked (so feet don't slide).
+- If painted art ever arrives, there's an import path to the Spine runtime
+  (`@esotericsoftware/spine-pixi-v8`). Same bone names, same procedural
+  layers.
+
+## Rendering and post-processing
+
+Layer stack: sky → clouds → far → mid → facades → ground → actors (sorted by
+lane) → foreground (blurred) → weather → post-processing → HUD.
+
+Planned post-processing: color grading per time of day (LUT), vignette (M0
+uses a texture), bloom on lights, rain on the lens, paper grain, a wet-ground
+reflection (mirrored render texture) during rain.
+
+## Input
+
+`InputManager` maps physical key codes and pointer sources to actions,
+**latches edges until the next sim tick** (so taps are never lost at 144 Hz),
+tracks which sources hold each action (so two devices never fight), and
+releases everything when the window loses focus. HUD buttons and the
+hold-to-walk area are just more sources.
+
+## Saves (M4)
+
+Versioned JSON in `localStorage` (IndexedDB if it grows), with a migration
+chain. Contents: bond, unlocks, inventory, settings, album metadata.
+
+## Performance budgets
+
+- 60 fps on a mid-range 2022 phone. Sim under 1 ms per tick; under 150 draw
+  calls.
+- No allocations in hot paths (pooled chunks and particles, typed arrays for
+  the rope).
+- The art pass moves chunk content from runtime-built Graphics to baked
+  textures and atlases (Graphics → `RenderTexture` at load time).
+
+## Debug tools (in M0)
+
+`?debug` shows the overlay (it's always available in dev, via the `key);`?seed=N`replays a walk's randomness. Keys:`[`/`]`time scale,`\` pause,
+`.` step one tick, `1`–`4` force a behavior, `0` trot. The dev build exposes
+`window.game`.
+
+## Testing and CI
+
+- Vitest for core, input and sim (`pnpm test`).
+- _(M1)_ Golden replay tests: recorded input → expected end state.
+- _(M3)_ Playwright smoke test: boot, walk 10 s, no console errors,
+  screenshot diff.
+- `pnpm check` = typecheck + lint + test. GitHub Actions once the project
+  has a remote.

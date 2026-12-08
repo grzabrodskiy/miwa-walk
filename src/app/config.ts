@@ -1,0 +1,23 @@
+/** Logical design height; the world is laid out in a 1080-tall space and scaled to fit. */
+export const DESIGN_HEIGHT = 1080;
+/** Narrowest aspect we lay out for (4:3); narrower screens get more sky, not less street. */
+export const MIN_DESIGN_WIDTH = 1440;
+
+export interface LaunchFlags {
+  /** Debug hotkeys available (always in dev builds). */
+  debugTools: boolean;
+  /** Debug overlay visible at launch. */
+  showOverlay: boolean;
+  seed: number;
+}
+
+/** URL flags: `?debug` opens the overlay (and enables tools in prod), `?seed=123` pins randomness. */
+export function readLaunchFlags(search = window.location.search): LaunchFlags {
+  const params = new URLSearchParams(search);
+  const seedParam = Number(params.get('seed'));
+  return {
+    debugTools: params.has('debug') || import.meta.env.DEV,
+    showOverlay: params.has('debug'),
+    seed: Number.isFinite(seedParam) && seedParam > 0 ? seedParam : (Date.now() & 0x7fffffff) >>> 0,
+  };
+}

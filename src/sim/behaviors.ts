@@ -1,0 +1,192 @@
+import { TUNING } from './tuning';
+import type { BehaviorId } from './types';
+
+export interface UtilityContext {
+  mood: number;
+  energy: number;
+  bond01: number;
+}
+
+export interface MotionContext {
+  ownerVelocity: number;
+  /** Owner's walking direction; "ahead" for the shiba means this way. */
+  heading: 1 | -1;
+  /** shiba.x - owner.x */
+  offset: number;
+  /** target.x - shiba.x for stimulus-driven behaviors (0 = no target). */
+  toTarget: number;
+  /** Where she trots relative to the owner (m, along heading): normally S.trotOffset, closer under a shared umbrella. */
+  trotOffset: number;
+}
+
+export interface BehaviorDef {
+  id: BehaviorId;
+  /** Cooperative behaviors don't fight the owner; the rest can be called off, lured or tugged out of. */
+  cooperative: boolean;
+  /** Seconds of readable anticipation before the behavior takes effect. */
+  tell: number;
+  duration: readonly [number, number];
+  /** Leash resistance weight: how hard this behavior is to move. */
+  anchor: number;
+  /** How much tugging it takes to break (0..1). */
+  resolve: number;
+  /** Facing relative to the owner's heading (-1 = turned around), or toward her target. */
+  facing: 1 | -1 | 'target';
+  /** Selection score; 0 = never chosen by the brain on its own. */
+  utility(ctx: UtilityContext): number;
+  /** Desired absolute velocity along the street (m/s). Relative behaviors scale by heading. */
+  desiredVelocity(ctx: MotionContext): number;
+}
+
+const S = TUNING.shiba;
+
+const follow = (ctx: MotionContext, targetOffset: number, gain: number): number =>
+  ctx.ownerVelocity + gain * (targetOffset - ctx.offset);
+
+/**
+ * Placeholder behavior catalog. M1 replaces the hand-written utilities with
+ * response curves over drives + stimuli (cats, dogs, rain); see docs/TECH.md.
+ */
+export const BEHAVIORS: Record<BehaviorId, BehaviorDef> = {
+  trot: {
+    id: 'trot',
+    cooperative: true,
+    tell: 0,
+    duration: [3, 7],
+    anchor: 0.35,
+    resolve: 0,
+    facing: 1,
+    utility: (c) => 1.2 + c.bond01 * 1.6 + c.mood * 0.8,
+    desiredVelocity: (c) => follow(c, c.trotOffset * c.heading, S.followGain),
+  },
+  lured: {
+    id: 'lured',
+    cooperative: true,
+    tell: 0,
+    duration: [TUNING.treats.lureDuration, TUNING.treats.lureDuration],
+    anchor: 0.2,
+    resolve: 0,
+    facing: 1,
+    utility: () => 0,
+    desiredVelocity: (c) => follow(c, 0.9 * c.heading, S.followGain * 1.5),
+  },
+  pullAhead: {
+    id: 'pullAhead',
+    cooperative: false,
+    tell: 0.6,
+    duration: [2, 4.5],
+    anchor: 1.0,
+    resolve: 0.5,
+    facing: 1,
+    utility: (c) => 0.2 + c.energy * 1.0,
+    desiredVelocity: (c) => c.ownerVelocity + 1.1 * c.heading,
+  },
+  sniff: {
+    id: 'sniff',
+    cooperative: false,
+    tell: 0.7,
+    duration: [2, 4],
+    anchor: 1.4,
+    resolve: 0.4,
+    facing: 1,
+    utility: () => 0.8,
+    desiredVelocity: () => 0,
+  },
+  plant: {
+    id: 'plant',
+    cooperative: false,
+    tell: 0.9,
+    duration: [3, 6],
+    anchor: 3.2,
+    resolve: 1.0,
+    facing: 1,
+    utility: (c) => 0.2 + (1 - c.mood) * 1.2,
+    desiredVelocity: () => 0,
+  },
+  chase: {
+    id: 'chase',
+    cooperative: false,
+    // Stimulus-driven only: the tell is the stalk (crouch, ears up, stare).
+    tell: 0.8,
+    // A cap only: she keeps after the cat while it's on screen (ends when it's gone).
+    duration: [7, 9],
+    anchor: 1.5,
+    resolve: 0.7,
+    facing: 'target',
+    utility: () => 0,
+    desiredVelocity: (c) => Math.sign(c.toTarget || c.heading) * TUNING.cats.chaseSpeed,
+  },
+  greet: {
+    id: 'greet',
+    cooperative: false,
+    // Tell: ears up, tail going, "♡". Then she pulls over and sniffs.
+    tell: 0.6,
+    duration: [3.5, 4.5],
+    anchor: 1.1,
+    resolve: 0.4,
+    facing: 'target',
+    utility: () => 0,
+    // Walk up to the nose spot, easing in over the last few cm so she doesn't bump noses.
+    desiredVelocity: (c) =>
+      Math.sign(c.toTarget) * Math.min(TUNING.dogs.approachSpeed, Math.abs(c.toTarget) * 4),
+  },
+  snub: {
+    id: 'snub',
+    // The shiba snub: nose in the air, walks right past. Cosmetic, costs nothing.
+    cooperative: true,
+    tell: 0,
+    duration: [1.4, 1.8],
+    anchor: 0.35,
+    resolve: 0,
+    facing: 1,
+    utility: () => 0,
+    desiredVelocity: (c) => follow(c, c.trotOffset * c.heading, S.followGain),
+  },
+  takeCover: {
+    id: 'takeCover',
+    cooperative: false,
+    // Tell: ears flat, a shiver, "brr!". Then she trots to the awning and sits tight.
+    tell: 0.7,
+    // A cap only: it ends when the rain stops (or you call / lure / drag her out).
+    duration: [90, 90],
+    anchor: 2.4,
+    resolve: 0.8,
+    facing: 'target',
+    utility: () => 0,
+    desiredVelocity: (c) =>
+      Math.sign(c.toTarget) * Math.min(TUNING.rain.seekSpeed, Math.abs(c.toTarget) * 4),
+  },
+  shopPull: {
+    id: 'shopPull',
+    cooperative: false,
+    // Tell: ears up, nose to the door, tail going. Then she pulls for it and waits there,
+    // tail wagging, until you go in (Enter), call or tug her on, or she gives up.
+    tell: 0.5,
+    duration: [5, 5],
+    anchor: 1.6,
+    resolve: 0.55,
+    facing: 'target',
+    utility: () => 0,
+    desiredVelocity: (c) =>
+      Math.sign(c.toTarget) * Math.min(TUNING.shops.pullSpeed, Math.abs(c.toTarget) * 4),
+  },
+  pullBack: {
+    id: 'pullBack',
+    cooperative: false,
+    tell: 0.8,
+    duration: [2, 4],
+    anchor: 1.3,
+    resolve: 0.6,
+    facing: -1,
+    utility: (c) => 0.15 + (1 - c.mood) * 0.6,
+    desiredVelocity: (c) => -1.2 * c.heading,
+  },
+};
+
+export const SELECTABLE_BEHAVIORS: readonly BehaviorId[] = [
+  'trot',
+  'pullAhead',
+  'sniff',
+  'plant',
+  'pullBack',
+];

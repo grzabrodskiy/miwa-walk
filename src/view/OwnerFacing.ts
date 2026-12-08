@@ -1,0 +1,458 @@
+import { Container, Graphics, Point } from 'pixi.js';
+import { createTwoBoneSolution, solveTwoBone } from '@/core/ik';
+import { clamp01, lerp } from '@/core/math';
+import type { ShopKind } from '@/sim/street';
+import { PALETTE } from './palette';
+import { drawBasket } from './shopItems';
+
+const C = PALETTE.owner;
+const SKIN_SHADE = 0xdcae8e;
+const LIP = 0xe08d84;
+const SMILE = 0xb05f55;
+const SCARF_SHADE = 0xdccdb0;
+const GLOVE = 0xeee0c6;
+const GLOVE_SHADE = 0xd8c8a9;
+const GLOVE_RIB = 0xc9b893;
+const TOGGLE = 0x1c3a3d;
+const PANTS_SHADE = 0x31344a; // the far leg: a touch darker, not black
+
+/**
+ * The owner as a turntable figure: seen from the front (walking out of a shop
+ * toward the camera) or from behind (walking in), at any angle between that and
+ * profile. Every part has a lateral position X and a depth Z (toward the side
+ * we're looking at), and is projected with the turn angle θ:
+ *
+ *   screen x = X·cos θ + Z·sin θ,   depth = Z·cos θ − X·sin θ
+ *
+ * so as she turns the coat front swings round, the far arm and leg slip behind
+ * her, her face slides to the edge and her nose comes into profile. The side rig
+ * in OwnerView takes over for the last few degrees, where the two views match.
+ *
+ * Same proportions, palette and costume as the side rig: red bob, teal coat with
+ * tie belt, knit scarf, cream gloves, ankle boots. Feet on the ground at y = 0.
+ */
+
+// Body landmarks (px above the ground), matching the side rig's body space.
+const HIP_Y = -191;
+const KNEE_Y = -101;
+const ANKLE_Y = -12;
+const HEM_Y = -149;
+const BELT_Y = -259;
+const SHOULDER_Y = -323;
+const COLLAR_Y = -341;
+const HEAD_Y = -385; // face centre
+const LEG_X = 12;
+const SHOULDER_X = 33;
+const UPPER_ARM = 70;
+const FOREARM = 62;
+/** Torso depth relative to its width (the coat is ~0.85 as deep as it is wide). */
+const TORSO_DEPTH = 0.85;
+const HEAD_R = 25;
+
+export type FacingView = 'front' | 'back';
+
+export interface FacingPose {
+  view: FacingView;
+  /** Walk cycle phase (0..1 per two steps) and how much she's walking (0..1). */
+  phase: number;
+  walk: number;
+  /** A hand reaching for something (the door handle / holding the door), or null. */
+  reach: { side: -1 | 1; x: number; y: number; amount: number } | null;
+  /** Which hand holds the leash (screen side: -1 left, 1 right). */
+  leashSide: -1 | 1;
+  /** Eyes shut this frame (blink). */
+  blink: boolean;
+  /**
+   * Turn toward profile: 0 = square on, +1 = profile facing screen-right, −1 = facing
+   * left. (From behind, facing right means her back swings round to the left.)
+   */
+  turn?: number;
+}
+
+export class OwnerFacing {
+  readonly root = new Container();
+  /** Leash hand and mouth, in root space (updated by `draw`). */
+  readonly leashHand = new Point();
+  readonly mouth = new Point(0, HEAD_Y + 18);
+  /** What's in the shopping basket on her leash arm. */
+  basket: readonly ShopKind[] = [];
+
+  private readonly g = new Graphics();
+  private readonly ik = createTwoBoneSolution();
+  // Per-draw projection.
+  private c = 1;
+  private s = 0;
+
+  constructor() {
+    this.root.addChild(this.g);
+  }
+
+  /** Screen x of a body point (lateral X, depth Z toward the viewer). */
+  private px(X: number, Z: number): number {
+    return X * this.c + Z * this.s;
+  }
+
+  /** Depth of a body point after the turn (positive = toward the viewer). */
+  private pz(X: number, Z: number): number {
+    return Z * this.c - X * this.s;
+  }
+
+  draw(p: FacingPose): void {
+    const g = this.g.clear();
+    const front = p.view === 'front';
+    const turn = Math.max(-1, Math.min(1, p.turn ?? 0));
+    const th = (turn * Math.PI) / 2;
+    // From behind, turning to face right swings the visible (back) surface left.
+    this.c = Math.cos(th);
+    this.s = (front ? 1 : -1) * Math.sin(th);
+    const w = p.walk;
+    const ph = Math.sin(p.phase * Math.PI * 2);
+    const y0 = -Math.abs(Math.cos(p.phase * Math.PI * 2)) * 3 * w; // walking bob
+    const sway = ph * 1.5 * w * this.c;
+
+    // Draw order by depth: far limbs, torso, near limbs, head.
+    const near: -1 | 1 = this.pz(1, 0) >= this.pz(-1, 0) ? 1 : -1;
+    const far = -near as -1 | 1;
+
+    this.drawLeg(g, far, true, front, ph, w, y0, sway);
+    this.drawArm(g, far, true, p, ph, w, y0);
+    this.drawLeg(g, near, false, front, ph, w, y0, sway);
+    this.drawTorso(g, front, y0, turn);
+    this.drawArm(g, near, false, p, ph, w, y0);
+    this.drawNeckAndScarf(g, front, y0);
+    const hy = HEAD_Y + y0;
+    if (front) this.drawFace(g, hy, p.blink, turn);
+    else this.drawBackOfHead(g, hy, turn);
+    this.mouth.set(this.px(0, 24), hy + 18);
+  }
+
+  private drawLeg(
+    g: Graphics,
+    side: -1 | 1,
+    isFar: boolean,
+    front: boolean,
+    ph: number,
+    w: number,
+    y0: number,
+    sway: number,
+  ): void {
+    // The swinging leg bends and its foot lifts; seen end-on a step reads as the foot
+    // rising, and as she turns toward profile the stride opens up sideways.
+    const k = side * ph; // >0: this leg is swinging
+    const lift = Math.max(0, k) * 11 * w;
+    const stride = k * 16 * w; // fore/aft (Z) travel of the foot
+    const hx = this.px(side * LEG_X, 0) + sway;
+    const fx = this.px(side * (LEG_X + 1), (front ? 1 : -1) * stride) + sway * 0.4;
+    const fy = ANKLE_Y - lift + (front ? 1 : -1) * k * 4 * w * this.c;
+    const kx = (hx + fx) / 2 + side * lift * 0.25 * this.c;
+    const ky = KNEE_Y + y0 - lift * 0.45;
+    const col = isFar ? PANTS_SHADE : C.pants;
+    this.limb(g, hx, HIP_Y + y0, kx, ky, 12, 10, col);
+    this.limb(g, kx, ky, fx, fy, 10, 8, col);
+    // Pant hem and ankle boot; the toe points toward her front.
+    const toe = (front ? 1 : -1) * this.s; // the toe's screen direction as she turns
+    g.roundRect(fx - 9, fy - 6, 18, 8, 3).fill(isFar ? PANTS_SHADE : C.pantsShade);
+    g.roundRect(fx - 10 + Math.min(0, toe) * 14, fy - 2, 20 + Math.abs(toe) * 14, 16, 6).fill(
+      isFar ? 0x141418 : C.shoe,
+    );
+    if (front && this.c > 0.3) g.ellipse(fx, fy + 12, 10 * this.c, 4).fill(0x2b2b33);
+  }
+
+  private drawArm(
+    g: Graphics,
+    side: -1 | 1,
+    isFar: boolean,
+    p: FacingPose,
+    ph: number,
+    w: number,
+    y0: number,
+  ): void {
+    const front = p.view === 'front';
+    const sx = this.px(side * SHOULDER_X, 0);
+    const sy = SHOULDER_Y + 8 + y0;
+    const reach = p.reach && p.reach.side === side ? p.reach : null;
+    // Arms swing opposite the legs: fore/aft in Z, foreshortened square on.
+    const swing = -side * ph * w;
+    let hx = this.px(side * 37, (front ? 1 : -1) * swing * 22);
+    let hy = HIP_Y + 8 + y0 - Math.abs(swing) * 8 * this.c;
+    if (reach) {
+      const a = clamp01(reach.amount);
+      hx += (reach.x - hx) * a;
+      hy += (reach.y - hy) * a;
+    }
+    // Elbow bends outward (or back, toward profile).
+    solveTwoBone(sx, sy, hx, hy, UPPER_ARM, FOREARM, side > 0 ? -1 : 1, this.ik);
+    const ex = this.ik.jointX;
+    const ey = this.ik.jointY;
+    // The shopping basket hangs from the leash hand (as in profile): its handle in the
+    // fist, which is drawn over it. Seen from the front it's end-on, so narrower.
+    if (side === p.leashSide) {
+      g.save().transform(0.94, 0, 0, 0.94, hx, hy + 9 - 4); // (composes in local space)
+      drawBasket(g, this.basket, 0.55 + 0.45 * Math.abs(this.s));
+      g.restore();
+    }
+    const sleeve = isFar ? C.coatShade : C.coat;
+    this.limb(g, sx, sy, ex, ey, 11, 9.5, sleeve);
+    this.limb(g, ex, ey, hx, hy, 9.5, 8, sleeve);
+    g.roundRect(hx - 6, hy - 4, 12, 7, 3).fill(GLOVE_RIB); // ribbed cuff
+    g.ellipse(hx, hy + 9, 7.5, 10).fill(isFar ? GLOVE_SHADE : GLOVE); // gloved hand
+    if (side === p.leashSide) this.leashHand.set(hx, hy + 12);
+  }
+
+  private drawTorso(g: Graphics, front: boolean, y0: number, turn: number): void {
+    // Silhouette: an elliptical cross-section seen at angle θ.
+    const k = Math.hypot(this.c, TORSO_DEPTH * this.s);
+    const X = (x: number) => x * k;
+    g.moveTo(X(-10), COLLAR_Y + y0)
+      .bezierCurveTo(
+        X(-22),
+        COLLAR_Y + 2 + y0,
+        X(-SHOULDER_X),
+        SHOULDER_Y - 8 + y0,
+        X(-SHOULDER_X),
+        SHOULDER_Y + 6 + y0,
+      )
+      .bezierCurveTo(X(-31), -290 + y0, X(-23), -275 + y0, X(-23), BELT_Y + y0)
+      .bezierCurveTo(X(-24), -235 + y0, X(-30), -215 + y0, X(-30), -195 + y0)
+      .lineTo(X(-38), HEM_Y + y0)
+      .bezierCurveTo(X(-14), HEM_Y + 5 + y0, X(14), HEM_Y + 5 + y0, X(38), HEM_Y + y0)
+      .lineTo(X(30), -195 + y0)
+      .bezierCurveTo(X(30), -215 + y0, X(24), -235 + y0, X(23), BELT_Y + y0)
+      .bezierCurveTo(X(23), -275 + y0, X(31), -290 + y0, X(SHOULDER_X), SHOULDER_Y + 6 + y0)
+      .bezierCurveTo(
+        X(SHOULDER_X),
+        SHOULDER_Y - 8 + y0,
+        X(22),
+        COLLAR_Y + 2 + y0,
+        X(10),
+        COLLAR_Y + y0,
+      )
+      .closePath()
+      .fill(C.coat);
+    // Shade: the side away from the light (screen-left) and, as she turns, the far flank.
+    const shadeW = 14 + 22 * Math.abs(turn);
+    const sx = turn >= 0 ? -1 : 1;
+    g.moveTo(X(sx * SHOULDER_X), SHOULDER_Y + 6 + y0)
+      .lineTo(X(sx * 23), BELT_Y + y0)
+      .lineTo(X(sx * 30), -195 + y0)
+      .lineTo(X(sx * 38), HEM_Y + y0)
+      .lineTo(X(sx * 38) - sx * shadeW * 0.9, HEM_Y + 3 + y0)
+      .lineTo(X(sx * 23) - sx * shadeW * 0.5, BELT_Y + y0)
+      .lineTo(X(sx * SHOULDER_X) - sx * shadeW * 0.5, SHOULDER_Y + y0)
+      .closePath()
+      .fill({ color: C.coatShade, alpha: 0.8 });
+    g.rect(X(-24), BELT_Y - 6 + y0, X(48), 12).fill(C.coatShade); // belt
+    // Surface details ride round with the turn (and slip over the edge).
+    const D = 22; // surface depth of the front/back centre line
+    const vis = (Xs: number) => this.pz(Xs, D) > 2;
+    if (front) {
+      if (vis(3)) {
+        const cx = this.px(4, D);
+        g.moveTo(cx - 1, COLLAR_Y + 4 + y0)
+          .lineTo(cx + 1, HEM_Y + 2 + y0)
+          .stroke({ width: 2, color: C.coatShade });
+        for (const ty of [-305, -232, -205]) g.circle(this.px(9, D), ty + y0, 3).fill(TOGGLE);
+        g.roundRect(this.px(9, D), BELT_Y - 7 + y0, 9 * this.c + 3, 14, 2).fill(TOGGLE);
+      }
+      for (const pxl of [-19, 19]) {
+        if (vis(pxl)) {
+          g.roundRect(this.px(pxl, D) - 9 * this.c, -218 + y0, 18 * this.c + 1, 6, 2).fill(
+            C.coatShade,
+          );
+        }
+      }
+    } else if (vis(0)) {
+      const cx = this.px(0, D);
+      g.moveTo(cx, COLLAR_Y + 6 + y0)
+        .lineTo(cx, HEM_Y + 2 + y0)
+        .stroke({ width: 2, color: C.coatShade });
+      g.moveTo(cx, -180 + y0)
+        .lineTo(cx, HEM_Y + 3 + y0)
+        .stroke({ width: 3, color: 0x1e3e42 }); // vent
+    }
+  }
+
+  private drawNeckAndScarf(g: Graphics, front: boolean, y0: number): void {
+    // A real neck: a column from inside the scarf up into the head (under the bob).
+    const nk = 10 * Math.hypot(this.c, 0.9 * this.s);
+    const nx = this.px(0, front ? 2 : -2);
+    g.roundRect(nx - nk, HEAD_Y + 8 + y0, nk * 2, COLLAR_Y - HEAD_Y - 2, 6).fill(
+      front ? C.skin : SKIN_SHADE,
+    );
+    // Scarf wrapped round the neck (its width follows the turn like the torso).
+    const sw = 21 * Math.hypot(this.c, 0.95 * this.s);
+    g.roundRect(-sw, COLLAR_Y - 14 + y0, sw * 2, 24, 11).fill(C.scarf);
+    for (const kx of [-0.6, -0.2, 0.2, 0.6]) {
+      g.moveTo(kx * sw, COLLAR_Y - 11 + y0).lineTo(kx * sw + 1, COLLAR_Y + 7 + y0);
+    }
+    g.stroke({ width: 1.5, color: SCARF_SHADE, cap: 'round' });
+    // The scarf's tail hangs down her front.
+    if (front && this.pz(-10, 22) > 0) {
+      const tx = this.px(-10, 22);
+      g.roundRect(tx - 6 * this.c - 2, COLLAR_Y + 4 + y0, 12 * this.c + 4, 52, 4).fill(C.scarf);
+      g.rect(tx - 6 * this.c - 2, COLLAR_Y + 46 + y0, 12 * this.c + 4, 10).fill(SCARF_SHADE);
+    }
+  }
+
+  /** Tapered limb segment with round ends. */
+  private limb(
+    g: Graphics,
+    x0: number,
+    y0: number,
+    x1: number,
+    y1: number,
+    w0: number,
+    w1: number,
+    color: number,
+  ): void {
+    const dx = x1 - x0;
+    const dy = y1 - y0;
+    const len = Math.hypot(dx, dy) || 1;
+    const nx = -dy / len;
+    const ny = dx / len;
+    g.poly([
+      x0 + nx * w0,
+      y0 + ny * w0,
+      x1 + nx * w1,
+      y1 + ny * w1,
+      x1 - nx * w1,
+      y1 - ny * w1,
+      x0 - nx * w0,
+      y0 - ny * w0,
+    ])
+      .fill(color)
+      .circle(x0, y0, w0)
+      .circle(x1, y1, w1)
+      .fill(color);
+  }
+
+  /** Front view of the head, turned: features ride round the skull and foreshorten. */
+  private drawFace(g: Graphics, y: number, blink: boolean, turn: number): void {
+    const { c } = this;
+    const sgn = Math.sign(this.s) || 1;
+    const back = -this.s * 12; // the bob's mass sits behind the face
+    g.moveTo(back - 36, y - 6)
+      .bezierCurveTo(back - 40, y - 52, back + 40, y - 52, back + 36, y - 6)
+      .bezierCurveTo(back + 36, y + 10, back + 32, y + 20, back + 26, y + 24)
+      .lineTo(back - 30, y + 30)
+      .bezierCurveTo(back - 36, y + 22, back - 37, y + 10, back - 36, y - 6)
+      .fill(C.hair);
+    // Face: the skull's front half; its outline shifts toward where she's facing.
+    const fx = this.px(0, 6);
+    const fw = 24 * (0.75 + 0.25 * c);
+    g.moveTo(fx - fw, y - 8)
+      .bezierCurveTo(fx - fw - 1, y - 40, fx + fw + 1, y - 40, fx + fw, y - 8)
+      .bezierCurveTo(fx + fw, y + 14, fx + fw * 0.5, y + 30, fx + this.s * 6, y + 31)
+      .bezierCurveTo(fx - fw * 0.5, y + 30, fx - fw, y + 14, fx - fw, y - 8)
+      .fill(C.skin);
+    for (const side of [-1, 1] as const) {
+      if (this.pz(side * HEAD_R, 0) > -6) {
+        g.ellipse(this.px(side * HEAD_R, 0), y + 2, 4 * (0.5 + 0.5 * Math.abs(this.s)), 7).fill(
+          SKIN_SHADE,
+        );
+      }
+    }
+    // Side strands frame the face (the far one hides behind as she turns).
+    for (const side of [-1, 1] as const) {
+      if (this.pz(side * 27, 4) < -14) continue;
+      const sx = this.px(side * 27, 4);
+      const len = side < 0 ? 30 : 22;
+      g.moveTo(sx - side * 3, y - 22)
+        .bezierCurveTo(sx - side * 2, y, sx - side * 1, y + len - 8, sx, y + len)
+        .lineTo(sx + side * 8, y + len)
+        .bezierCurveTo(sx + side * 10, y + 6, sx + side * 8, y - 12, sx + side * 4, y - 26)
+        .fill(C.hair);
+    }
+    // Swept fringe across the forehead.
+    const fr = this.px(0, 12);
+    g.moveTo(fr - 30 * c - 2, y - 20)
+      .bezierCurveTo(fr - 28 * c, y - 46, fr + 26 * c, y - 48, fr + 31 * c + 2, y - 20)
+      .bezierCurveTo(fr + 22 * c, y - 24, fr + 6 * c, y - 30, fr - 8 * c, y - 18)
+      .bezierCurveTo(fr - 14 * c, y - 24, fr - 22 * c, y - 24, fr - 30 * c - 2, y - 20)
+      .fill(C.hair);
+    g.moveTo(fr - 14 * c, y - 38)
+      .bezierCurveTo(fr, y - 44, fr + 14 * c, y - 42, fr + 22 * c, y - 34)
+      .stroke({ width: 3, color: C.hairHi, cap: 'round' });
+    // Eyes and brows on the front of the skull: foreshortened, the far one hides.
+    for (const ex of [-10, 10]) {
+      const z = this.pz(ex, 21);
+      if (z < 3) continue;
+      const k = clamp01(z / 21);
+      const x = this.px(ex, 21);
+      g.moveTo(x - 6 * k, y - 13)
+        .quadraticCurveTo(x, y - 16, x + 6 * k, y - 13)
+        .stroke({ width: 2, color: C.hairShade, cap: 'round' });
+      if (blink) {
+        g.moveTo(x - 5 * k, y - 4)
+          .quadraticCurveTo(x, y - 1, x + 5 * k, y - 4)
+          .stroke({ width: 2, color: C.eye, cap: 'round' });
+      } else {
+        g.ellipse(x, y - 4, 3.8 * lerp(0.45, 1, k), 4.6).fill(C.eye);
+        g.circle(x + 1.3 * k, y - 5.8, 1.4).fill(0xffffff);
+        const out = Math.sign(x - fx) || 1;
+        g.moveTo(x + out * 3.5 * k, y - 7)
+          .lineTo(x + out * 6.5 * k, y - 9)
+          .stroke({ width: 1.6, color: C.eye, cap: 'round' });
+      }
+    }
+    // Nose: a small curve square on; turned, it pokes past the cheek.
+    const nx = this.px(0, 26);
+    if (Math.abs(turn) < 0.35) {
+      g.moveTo(nx - 1, y + 2)
+        .quadraticCurveTo(nx + 2, y + 7, nx - 1, y + 9)
+        .stroke({ width: 1.6, color: SKIN_SHADE, cap: 'round' });
+    } else {
+      g.poly([nx - sgn * 3, y - 2, nx + sgn * 5, y + 7, nx - sgn * 2, y + 9]).fill(C.skin);
+    }
+    // Smile and lips (foreshortened), blush on the cheeks.
+    const mx = this.px(0, 24);
+    const mw = 7 * lerp(0.5, 1, c);
+    g.moveTo(mx - mw, y + 15)
+      .quadraticCurveTo(mx, y + 21, mx + mw, y + 15)
+      .stroke({ width: 2.4, color: SMILE, cap: 'round' });
+    g.ellipse(mx, y + 17.5, 4 * lerp(0.5, 1, c), 1.6).fill({ color: LIP, alpha: 0.8 });
+    for (const bx of [-15, 15]) {
+      if (this.pz(bx, 18) > 2) {
+        g.ellipse(this.px(bx, 18), y + 8, 6 * lerp(0.5, 1, c), 3.5).fill({
+          color: C.blush,
+          alpha: 0.45,
+        });
+      }
+    }
+  }
+
+  /** The back of her head, turned: the near ear and a sliver of cheek come round the edge. */
+  private drawBackOfHead(g: Graphics, y: number, turn: number): void {
+    const a = Math.abs(turn);
+    const lead = Math.sign(turn) || 1; // the side her face is turning toward
+    if (a > 0.35) {
+      const k = clamp01((a - 0.35) / 0.65);
+      g.ellipse(lead * (22 + 6 * k), y + 8, 6 + 10 * k, 18).fill(C.skin);
+    }
+    for (const side of [-1, 1] as const) {
+      if (this.pz(side * HEAD_R, 0) > -6) {
+        g.ellipse(this.px(side * HEAD_R, 0), y + 2, 4 * (0.5 + 0.5 * Math.abs(this.s)), 7).fill(
+          SKIN_SHADE,
+        );
+      }
+    }
+    // The bob from behind: round crown, short at the nape; it shifts back as she turns.
+    const bx = -lead * 8 * a;
+    g.moveTo(bx - 36, y - 4)
+      .bezierCurveTo(bx - 40, y - 54, bx + 40, y - 54, bx + 36, y - 4)
+      .bezierCurveTo(bx + 36, y + 16, bx + 30, y + 26, bx + 20, y + 27)
+      .bezierCurveTo(bx + 8, y + 25, bx - 8, y + 25, bx - 20, y + 28)
+      .lineTo(bx - 34, y + 32)
+      .bezierCurveTo(bx - 38, y + 18, bx - 37, y + 6, bx - 36, y - 4)
+      .fill(C.hair);
+    g.moveTo(bx - 26, y - 26)
+      .bezierCurveTo(bx - 30, y - 4, bx - 26, y + 16, bx - 20, y + 24)
+      .stroke({ width: 4, color: C.hairShade, cap: 'round' });
+    g.moveTo(bx - 4, y - 40)
+      .bezierCurveTo(bx + 4, y - 20, bx + 4, y, bx, y + 22)
+      .stroke({ width: 3, color: C.hairShade, cap: 'round' });
+    g.moveTo(bx + 10, y - 42)
+      .bezierCurveTo(bx + 20, y - 38, bx + 26, y - 30, bx + 28, y - 20)
+      .stroke({ width: 3, color: C.hairHi, cap: 'round' });
+  }
+}

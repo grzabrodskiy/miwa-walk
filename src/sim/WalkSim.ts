@@ -1,0 +1,758 @@
+import { approach, clamp, clamp01, damp, lerp, sign } from '@/core/math';
+import { Rng } from '@/core/Rng';
+import { Cat, type CatTraits } from './Cat';
+import { NpcDog, type Breed, type Temperament } from './NpcDog';
+import { Owner } from './Owner';
+import { Shiba } from './Shiba';
+import {
+  FACADE_CHUNK_M,
+  nearestDoor,
+  nearestShelter,
+  shopAt,
+  shopClass,
+  underAwning,
+  type ShopKind,
+} from './street';
+import { TUNING } from './tuning';
+import { Weather } from './Weather';
+import type { Feeling, InputFrame, ShopGift, SimEvent, SimSnapshot } from './types';
+
+export interface WalkSimOptions {
+  seed: number;
+  bond?: number;
+  treats?: number;
+  routeLength?: number;
+  /** The shopping list (kinds of shop to buy from). Default: rolled from the seed. */
+  list?: readonly ShopKind[];
+  mood?: number;
+  /** Miwa's feelings about shops (pulling for doors, balking at them). Default on. */
+  shopWhims?: boolean;
+}
+
+export interface LeashState {
+  /** Current owner-to-collar distance (m). */
+  distance: number;
+  taut: boolean;
+  /** Raw 0..1 strain this tick (drives stamina). */
+  strain: number;
+  /** Smoothed 0..1 tension (drives visuals, audio, haptics). */
+  tension: number;
+}
+
+/**
+ * Deterministic simulation of one walk. Pure TypeScript: no renderer, no DOM,
+ * no wall clock. Same seed + same input frames = same walk, which is what
+ * makes replays, bug repros and automated tuning tests possible.
+ */
+const BREEDS = Object.keys(TUNING.dogs.breeds) as Breed[];
+
+export class WalkSim {
+  readonly rng: Rng;
+  readonly owner = new Owner();
+  readonly shiba: Shiba;
+  readonly leash: LeashState = { distance: 0, taut: false, strain: 0, tension: 0 };
+  readonly routeLength: number;
+  /** The morning's shopping list: buy one thing at each kind of shop; all done = won. */
+  readonly list: { kind: ShopKind; got: boolean }[];
+  readonly cats: Cat[] = [];
+  readonly dogs: NpcDog[] = [];
+  readonly weather: Weather;
+  /** A shop errand in progress (scripted: walk to the door, in, a moment inside, out). */
+  visit: ShopVisit | null = null;
+  /** Street layout seed (awnings = rain shelters; see street.ts). */
+  readonly seed: number;
+
+  treats: number;
+  time = 0;
+  tick = 0;
+  /** Everything on the list is in the basket (and when: sim seconds). */
+  won = false;
+  wonAt = 0;
+
+  private events: SimEvent[] = [];
+  private wasTaut = false;
+  private chasing: Cat | null = null;
+  private greeting: NpcDog | null = null;
+  /** Rain bookkeeping: seconds soaked this shower, retry time, last tick's cover state. */
+  private soaked = 0;
+  /** This shower she's walking under the owner's umbrella (trots close beside her). */
+  sharingUmbrella = false;
+  private coverRetryAt = 0;
+  private wasTakingCover = false;
+  /** Cat placement and traits come from their own stream (keeps the shiba's rolls stable). */
+  private readonly catRng: Rng;
+  /** Separate random stream for dog placement and reactions (keeps the shiba's rolls stable). */
+  private readonly dogRng: Rng;
+  /** Wanting into / refusing shops. */
+  private readonly shopRng: Rng;
+  private readonly shopWhims: boolean;
+  /** Doors she's already had her feelings about (chunk indices): one roll per door. */
+  private readonly doorsSeen = new Set<number>();
+  /** The door she's pulling for (shopPull), if any. */
+  private pullDoor: { chunk: number; x: number; kind: ShopKind } | null = null;
+
+  constructor(opts: WalkSimOptions) {
+    this.rng = new Rng(opts.seed);
+    this.seed = opts.seed;
+    this.weather = new Weather(new Rng(opts.seed ^ 0x7a17));
+    this.shopRng = new Rng(opts.seed ^ 0x5409);
+    this.shopWhims = opts.shopWhims ?? true;
+    this.treats = opts.treats ?? TUNING.treats.start;
+    this.routeLength = opts.routeLength ?? TUNING.route.length;
+    this.list = (opts.list ?? rollList(opts.seed)).map((kind) => ({ kind, got: false }));
+    this.shiba = new Shiba(this.rng, (e) => this.events.push(e), {
+      x: TUNING.shiba.trotOffset,
+      bond: opts.bond ?? 30,
+    });
+    if (opts.mood !== undefined) this.shiba.mood = opts.mood;
+    // Cats come from their own stream so they don't shift the shiba's random choices.
+    this.catRng = new Rng(opts.seed ^ 0xca7ca7);
+    const K = TUNING.cats;
+    for (let x = K.firstAt; x < this.routeLength - 8; x += this.catRng.range(...K.spacing)) {
+      if (this.catRng.chance(K.chance)) {
+        this.cats.push(new Cat(this.cats.length, x, this.rollCatTraits()));
+      }
+    }
+    this.dogRng = new Rng(opts.seed ^ 0xd06d06);
+    const D = TUNING.dogs;
+    for (let x = D.firstAt; x < this.routeLength - 8; x += this.dogRng.range(...D.spacing)) {
+      if (!this.dogRng.chance(D.chance)) continue;
+      if (this.cats.some((c) => Math.abs(c.x - x) < D.minGapToCat)) continue;
+      const breed = this.dogRng.pick(BREEDS);
+      const temperament =
+        D.breeds[breed] < D.yappyMaxSize && this.dogRng.chance(D.yappyChance)
+          ? 'yappy'
+          : 'friendly';
+      this.dogs.push(new NpcDog(this.dogs.length, x, temperament, breed));
+    }
+  }
+
+  /** Debug hook: tie a dog up `ahead` m in front of Miwa. */
+  spawnDog(
+    ahead: number,
+    temperament: Temperament = 'friendly',
+    breed: Breed = temperament === 'yappy' ? 'terrier' : this.dogRng.pick(BREEDS),
+  ): NpcDog {
+    const dog = new NpcDog(
+      1000 + this.dogs.length,
+      this.shiba.x + ahead * this.owner.heading,
+      temperament,
+      breed,
+    );
+    this.dogs.push(dog);
+    return dog;
+  }
+
+  private rollCatTraits(): CatTraits {
+    const K = TUNING.cats;
+    return {
+      tempting: this.catRng.chance(K.temptChance),
+      runsBack: this.catRng.chance(K.runsBackChance),
+    };
+  }
+
+  /** Debug hook: drop a sitting cat `ahead` m in front of Miwa (traits rolled unless given). */
+  spawnCat(ahead: number, traits: Partial<CatTraits> = {}): Cat {
+    const cat = new Cat(1000 + this.cats.length, this.shiba.x + ahead * this.owner.heading, {
+      ...this.rollCatTraits(),
+      ...traits,
+    });
+    this.cats.push(cat);
+    return cat;
+  }
+
+  /** Is this kind of shop still on the list? */
+  needs(kind: ShopKind): boolean {
+    return this.list.some((e) => e.kind === kind && !e.got);
+  }
+
+  step(dt: number, input: InputFrame): void {
+    const { owner, shiba, leash } = this;
+    this.time += dt;
+    this.tick++;
+    owner.prevX = owner.x;
+    shiba.prevX = shiba.x;
+
+    if (this.visit) {
+      // On a shop errand the walk is scripted: no verbs, no decisions, no leash fight.
+      shiba.heading = owner.heading;
+      this.stepRain(dt);
+      this.stepVisit(dt, input);
+    } else {
+      this.stepWalk(dt, input);
+    }
+    this.stepCats(dt);
+    this.stepDogs(dt);
+
+    owner.actualVelocity = (owner.x - owner.prevX) / dt;
+    shiba.actualVelocity = (shiba.x - shiba.prevX) / dt;
+
+    // 5. Stamina.
+    const change = owner.applyEffort(dt, leash.strain);
+    if (change === 'exhausted') this.events.push({ type: 'ownerExhausted' });
+    if (change === 'recovered') this.events.push({ type: 'ownerRecovered' });
+  }
+
+  private stepWalk(dt: number, input: InputFrame): void {
+    const { owner, shiba, leash } = this;
+    // 1. Player intent and verbs.
+    owner.updateIntent(dt, input);
+    if (input.callPressed) shiba.voice(this.time);
+    if (input.treatPressed) this.giveTreat();
+    if (input.screamPressed) shiba.scream();
+    if (input.tugPressed) this.tug();
+    if (input.enterPressed) this.tryEnter();
+
+    // 2. Shiba perceives and decides.
+    shiba.heading = owner.heading;
+    this.stepRain(dt);
+    if (this.visit) return; // just started an errand: the visit takes over next tick
+    this.perceive();
+    this.perceiveShops();
+    if (this.pullDoor && shiba.behavior !== 'shopPull') this.pullDoor = null; // she let it go
+    shiba.think(dt, leash.strain, this.time);
+
+    // 3. Free motion.
+    const desired = shiba.desiredVelocity({
+      ownerVelocity: owner.velocity,
+      heading: owner.heading,
+      offset: shiba.x - owner.x,
+      toTarget: shiba.targetX === null ? 0 : shiba.targetX - shiba.x,
+      trotOffset: this.sharingUmbrella ? TUNING.rain.umbrellaHeel : TUNING.shiba.trotOffset,
+    });
+    const maxV = TUNING.shiba.maxSpeed;
+    const accel = shiba.screaming ? TUNING.scream.brake : TUNING.shiba.accel;
+    shiba.velocity = approach(shiba.velocity, clamp(desired, -maxV, maxV), accel * dt);
+    shiba.kick *= Math.exp(-TUNING.shiba.kickDecay * dt);
+    owner.x += owner.velocity * dt;
+    shiba.x += (shiba.velocity + shiba.kick) * dt;
+
+    // 4. Leash: inextensible rope, resolved as a weighted tug-of-war.
+    this.solveLeash(dt);
+
+    // 5. Facing, once this tick's motion is settled: she never walks backward. (Dug in or
+    // dragged on the leash she skids backward, which is the point.)
+    shiba.faceWhereGoing(
+      shiba.restFacing,
+      !shiba.dugIn && leash.strain <= TUNING.shiba.draggedStrain,
+    );
+  }
+
+  /** The shop door she's standing at (she can go in), or null. */
+  get doorNearby(): { chunk: number; x: number; kind: ShopKind } | null {
+    if (this.visit) return null;
+    // Miwa pulling for a door: that's the one (within the leash), even if you're nearer another.
+    const p = this.pulling ? this.pullDoor : null;
+    if (p && Math.abs(p.x - this.owner.x) <= TUNING.leash.length + 0.3) return p;
+    return nearestDoor(this.seed, this.owner.x, TUNING.shops.enterRange);
+  }
+
+  /** She's locked onto a shop door and wants in. */
+  get pulling(): boolean {
+    return this.shiba.behavior === 'shopPull' && this.pullDoor !== null;
+  }
+
+  private tryEnter(): void {
+    const door = this.doorNearby;
+    const { shiba } = this;
+    if (!door) return;
+    // She comes along only when she isn't busy fighting you over something.
+    const willing =
+      !shiba.screaming &&
+      (shiba.behavior === 'trot' ||
+        shiba.behavior === 'lured' ||
+        shiba.behavior === 'snub' ||
+        shiba.behavior === 'takeCover' ||
+        shiba.behavior === 'shopPull');
+    if (!willing) {
+      this.events.push({ type: 'enterBlocked', behavior: shiba.behavior });
+      return;
+    }
+    // Going in because she asked to: she's delighted. Otherwise she may balk at the door.
+    const eager = this.pulling && this.pullDoor!.chunk === door.chunk;
+    if (shiba.behavior === 'takeCover' || shiba.behavior === 'shopPull')
+      shiba.loseTarget(this.time);
+    if (shiba.behavior !== 'trot') shiba.force('trot');
+    this.chasing = null;
+    this.greeting = null;
+    this.pullDoor = null;
+    this.doorsSeen.add(door.chunk);
+    const S = TUNING.shops;
+    const balk =
+      this.shopWhims &&
+      !eager &&
+      this.shopRng.chance(
+        S.balkChance[shopClass(door.kind)] * lerp(S.balkMood[0], S.balkMood[1], shiba.mood),
+      );
+    this.visit = {
+      phase: 'approach',
+      t: 0,
+      doorX: door.x,
+      chunk: door.chunk,
+      kind: door.kind,
+      eager,
+      balk,
+      // She waits on whichever side of the door she's already on (no doubling back).
+      side: shiba.x >= door.x ? 1 : -1,
+    };
+  }
+
+  /** Walk to the door; going in, a moment inside, coming out (beats: view/doorChoreo.ts). */
+  private stepVisit(dt: number, input: InputFrame): void {
+    const v = this.visit!;
+    const { owner, shiba, leash } = this;
+    const S = TUNING.shops;
+    v.t += dt;
+    shiba.phaseDuration = Math.max(shiba.phaseDuration, shiba.phaseTime + 1); // no new whims
+    // Owner: to the door. Miwa: just behind her, then through the door after her.
+    const ownerV = clamp((v.doorX - owner.x) * 4, -S.approachSpeed, S.approachSpeed);
+    owner.velocity = v.phase === 'approach' ? ownerV : 0;
+    owner.walking = Math.abs(owner.velocity) > 0.05;
+    if (owner.walking) owner.heading = owner.velocity > 0 ? 1 : -1;
+    owner.bracing = false;
+    // Miwa waits just behind her, then lines up on the door to follow her in.
+    const atDoor =
+      v.phase === 'inside' || v.phase === 'out' || (v.phase === 'in' && v.t >= S.followAt);
+    const outSide =
+      v.phase === 'out' && v.t >= S.outAsideAt
+        ? v.t >= S.outAheadAt
+          ? S.outAhead
+          : S.outAside
+        : 0;
+    const shibaTarget = atDoor ? v.doorX + owner.heading * outSide : v.doorX + v.side * S.doorGap;
+    const wantV = clamp((shibaTarget - shiba.x) * 3, -S.followSpeed, S.followSpeed);
+    shiba.velocity = approach(shiba.velocity, wantV, TUNING.shiba.accel * dt);
+    shiba.kick = 0;
+    owner.x += owner.velocity * dt;
+    shiba.x += shiba.velocity * dt;
+    shiba.faceWhereGoing(owner.heading);
+    leash.distance = Math.abs(shiba.x - owner.x);
+    leash.taut = false;
+    leash.strain = 0;
+    leash.tension = 0;
+
+    switch (v.phase) {
+      case 'approach': {
+        const settled =
+          Math.abs(owner.x - v.doorX) < 0.03 &&
+          Math.abs(shiba.x - shibaTarget) < 0.1 &&
+          Math.abs(shiba.velocity) < 0.4;
+        if (settled || v.t > 6) {
+          v.t = 0;
+          if (v.balk) {
+            // She won't: plants her feet and looks away from the door.
+            v.phase = 'balk';
+            shiba.force('plant', 'active');
+            this.events.push({ type: 'shopBalk', kind: v.kind });
+            this.react('nope');
+          } else {
+            v.phase = 'in';
+            this.events.push({ type: 'shopEnter', kind: v.kind });
+          }
+        }
+        break;
+      }
+      case 'balk': {
+        shiba.facing = v.side; // turned away from the door
+        shiba.phaseTime = 0; // (held for as long as the standoff lasts)
+        if (input.treatPressed && this.treats > 0) {
+          // Counterplay: a treat changes her mind.
+          this.giveTreat();
+          shiba.force('trot');
+          v.phase = 'in';
+          v.t = 0;
+          this.events.push({ type: 'shopEnter', kind: v.kind });
+        } else if (
+          input.move !== 0 ||
+          input.enterPressed ||
+          input.tugPressed ||
+          v.t >= S.balkTime
+        ) {
+          // Walk on (or wait her out): the errand's off. You can come back later.
+          if (input.treatPressed) this.giveTreat(); // (no treats left: say so)
+          shiba.force('trot');
+          this.visit = null;
+          this.events.push({ type: 'shopGiveUp', kind: v.kind });
+        } else if (input.treatPressed) {
+          this.giveTreat(); // out of treats: the HUD says so
+        }
+        break;
+      }
+      case 'in':
+        if (v.t >= S.inTime) {
+          v.phase = 'inside';
+          v.t = 0;
+          v.gift = this.shopGift(v.kind);
+          shiba.mood = Math.min(1, shiba.mood + S.visitMood[shopClass(v.kind)]);
+          // Bought in here (into the basket); it's ticked off the list once they're out.
+          v.buying = this.needs(v.kind);
+          if (v.eager) {
+            shiba.mood = Math.min(1, shiba.mood + S.eagerMood);
+            shiba.bond = Math.min(100, shiba.bond + S.eagerBond);
+          }
+        }
+        break;
+      case 'inside':
+        if (v.t >= S.insideTime) {
+          v.phase = 'out';
+          v.t = 0;
+        }
+        break;
+      case 'out':
+        if (v.t >= S.outTime) {
+          if (v.buying) this.buy(v.kind);
+          this.events.push({ type: 'shopExit', kind: v.kind, gift: v.gift ?? 'browse' });
+          this.visit = null;
+          shiba.force('trot');
+        }
+        break;
+    }
+  }
+
+  /** Back out of a shop on the list: tick it off; the last one wins the walk. */
+  private buy(kind: ShopKind): void {
+    const entry = this.list.find((e) => e.kind === kind && !e.got);
+    if (!entry) return;
+    entry.got = true;
+    const left = this.list.filter((e) => !e.got).length;
+    this.events.push({ type: 'bought', kind, left });
+    if (left === 0 && !this.won) {
+      this.won = true;
+      this.wonAt = this.time;
+      this.events.push({ type: 'listDone', time: this.time });
+    }
+  }
+
+  /** What the shop does for them (applied once they're inside). */
+  private shopGift(kind: ShopKind): ShopGift {
+    const S = TUNING.shops;
+    switch (kind) {
+      case 'pet':
+        this.treats = Math.max(this.treats, S.treatsMax);
+        return 'treats';
+      case 'cafe':
+      case 'tea':
+        this.owner.strength = this.owner.endurance; // a hot drink: back on her feet
+        return 'coffee';
+      case 'bakery':
+      case 'patisserie':
+      case 'bento':
+      case 'ramen':
+        this.shiba.mood = Math.min(1, this.shiba.mood + S.biscuitMood);
+        this.shiba.bond = Math.min(100, this.shiba.bond + S.biscuitBond);
+        return 'biscuit';
+      default:
+        return 'browse';
+    }
+  }
+
+  /** Walking past a shop she loves, she may lock onto its door (shopPull). */
+  private perceiveShops(): void {
+    const { shiba } = this;
+    const S = TUNING.shops;
+    if (!this.shopWhims || shiba.behavior !== 'trot' || shiba.screaming || this.weather.raining)
+      return;
+    const door = nearestDoor(
+      this.seed,
+      shiba.x + shiba.heading * S.pullPerceive * 0.5,
+      S.pullPerceive * 0.5,
+    );
+    if (!door || this.doorsSeen.has(door.chunk)) return;
+    if ((door.x - shiba.x) * shiba.heading <= 0) return;
+    this.doorsSeen.add(door.chunk);
+    const moodK = lerp(S.pullMood[0], S.pullMood[1], this.shiba.mood);
+    if (!this.shopRng.chance(S.pullChance[shopClass(door.kind)] * moodK)) return;
+    this.pullDoor = door;
+    shiba.fixate(door.x, 'shopPull');
+    this.events.push({ type: 'shopPull', kind: door.kind, chunk: door.chunk });
+    this.react('excited');
+  }
+
+  /** Returns and clears events produced since the last call. */
+  drainEvents(): SimEvent[] {
+    const out = this.events;
+    this.events = [];
+    return out;
+  }
+
+  snapshotInto(s: SimSnapshot): SimSnapshot {
+    s.ownerX = this.owner.x;
+    s.shibaX = this.shiba.x;
+    return s;
+  }
+
+  /** Sitting cats ahead of her (in the walking direction) can set her off. */
+  private perceive(): void {
+    const { shiba } = this;
+    if (shiba.behavior !== 'trot' || shiba.screaming) return;
+    for (const cat of this.cats) {
+      if (cat.state !== 'sitting' || cat.noticed) continue;
+      const ahead = (cat.x - shiba.x) * shiba.heading;
+      if (ahead > 0 && ahead < TUNING.cats.perceive) {
+        cat.noticed = true;
+        if (cat.traits.tempting) {
+          shiba.fixate(cat.x);
+          this.chasing = cat;
+        } else {
+          shiba.force('snub', 'active'); // a cat? beneath her
+        }
+        this.events.push({ type: 'catSpotted', id: cat.id, ignored: !cat.traits.tempting });
+        this.react(cat.traits.tempting ? 'excited' : 'ignore');
+        return;
+      }
+    }
+    for (const dog of this.dogs) {
+      if (dog.noticed) continue;
+      const ahead = (dog.x - shiba.x) * shiba.heading;
+      if (ahead <= 0 || ahead >= TUNING.dogs.perceive) continue;
+      dog.noticed = true;
+      this.events.push({ type: 'dogSpotted', id: dog.id, temperament: dog.temperament });
+      if (dog.temperament === 'friendly') {
+        const D = TUNING.dogs;
+        const like =
+          D.greetBase + shiba.mood * D.greetMoodWeight + (D.sizeRef - dog.size) * D.sizeWeight;
+        if (this.dogRng.chance(like)) {
+          shiba.fixate(dog.noseSpot(shiba.x), 'greet');
+          shiba.lookX = dog.x;
+          this.greeting = dog;
+          this.react(dog.size < D.loveMaxSize ? 'love' : 'curious');
+        } else {
+          shiba.force('snub', 'active');
+          if (dog.big) {
+            // Big dogs make her uneasy: ears back, a grumble, a little mood lost.
+            shiba.mood = Math.max(0, shiba.mood - D.waryMood);
+            this.react('wary');
+          } else {
+            this.react('ignore');
+          }
+        }
+      }
+      return;
+    }
+  }
+
+  /** Is Miwa out of the rain right now (under an awning or the owner's umbrella, or in a shop)? */
+  get sheltered(): boolean {
+    return (
+      underAwning(this.seed, this.shiba.x, TUNING.rain.shelterMargin) ||
+      this.underUmbrella ||
+      this.visit?.phase === 'inside'
+    );
+  }
+
+  /** The owner's umbrella is up and Miwa is beneath it. */
+  get underUmbrella(): boolean {
+    const R = TUNING.rain;
+    const centre = this.owner.x + this.owner.heading * R.umbrellaAhead;
+    return this.weather.raining && Math.abs(this.shiba.x - centre) <= R.umbrellaReach;
+  }
+
+  /**
+   * Rain: she runs for the nearest awning and sits tight until it stops. Pulled
+   * out (call, treat, tug), she tries again after a beat while it's still pouring.
+   */
+  private stepRain(dt: number): void {
+    const { weather, shiba } = this;
+    const R = TUNING.rain;
+    const wasRaining = weather.raining;
+    weather.step(this.time);
+    if (weather.raining && !wasRaining) this.events.push({ type: 'rainStart' });
+    if (!weather.raining && wasRaining) {
+      this.events.push({ type: 'rainStop' });
+      this.sharingUmbrella = false;
+      if (shiba.behavior === 'takeCover') shiba.loseTarget(this.time);
+      if (this.soaked >= R.shakeAfter) this.events.push({ type: 'shakeOff' });
+      this.soaked = 0;
+    }
+    if (!weather.raining) return;
+    // Walk up to her with the umbrella: she's covered, she loves it, and she sticks close.
+    if (!this.sharingUmbrella && this.underUmbrella && !shiba.screaming) {
+      this.sharingUmbrella = true;
+      if (shiba.behavior === 'takeCover') shiba.loseTarget(this.time);
+      shiba.mood = Math.min(1, shiba.mood + R.shareMood);
+      shiba.bond = Math.min(100, shiba.bond + R.shareBond);
+      this.events.push({ type: 'umbrellaShare' });
+      this.react('love');
+    }
+    const exposed = !this.sheltered;
+    if (exposed) {
+      this.soaked += dt * weather.intensity;
+      shiba.mood = Math.max(0, shiba.mood - R.wetMood * weather.intensity * dt);
+    }
+    if (this.wasTakingCover && shiba.behavior !== 'takeCover')
+      this.coverRetryAt = this.time + R.recheck;
+    this.wasTakingCover = shiba.behavior === 'takeCover';
+    if (
+      this.visit ||
+      shiba.behavior !== 'trot' ||
+      shiba.screaming ||
+      this.sharingUmbrella || // she heads back under the umbrella instead (close trot)
+      !exposed ||
+      this.time < this.coverRetryAt
+    )
+      return;
+    const spot = nearestShelter(this.seed, shiba.x, R.seekRange);
+    if (spot === null) {
+      this.coverRetryAt = this.time + R.recheck; // nowhere to hide: she trudges on
+      return;
+    }
+    shiba.fixate(spot, 'takeCover');
+    this.wasTakingCover = true;
+    this.react('wet');
+  }
+
+  private react(feeling: Feeling): void {
+    this.events.push({ type: 'reaction', feeling });
+  }
+
+  private stepDogs(dt: number): void {
+    const { shiba } = this;
+    const D = TUNING.dogs;
+    for (const dog of this.dogs) {
+      if (dog.temperament !== 'yappy') continue;
+      dog.barkCooldown = Math.max(0, dog.barkCooldown - dt);
+      if (Math.abs(shiba.x - dog.x) > D.barkRadius || dog.barkCooldown > 0) continue;
+      dog.barkCooldown = D.barkCooldown;
+      this.events.push({ type: 'dogBark', id: dog.id });
+      if (!dog.answered) {
+        dog.answered = true;
+        // Shibas don't take that lying down: she screams back, or is at least startled.
+        if (!(this.dogRng.chance(D.screamBackChance) && shiba.scream())) this.react('startled');
+      }
+    }
+    const dog = this.greeting;
+    if (!dog) return;
+    if (shiba.behavior !== 'greet') {
+      this.greeting = null; // finished, called off, lured or tugged away
+      return;
+    }
+    shiba.targetX = dog.noseSpot(shiba.x);
+    shiba.lookX = dog.x;
+    if (!shiba.sniffedTarget && Math.abs(shiba.x - shiba.targetX) < D.noseTolerance) {
+      shiba.sniffedTarget = true;
+      this.events.push({ type: 'greetSniff', id: dog.id });
+    }
+  }
+
+  private stepCats(dt: number): void {
+    const { shiba } = this;
+    const scareR = TUNING.cats.screamScare;
+    for (const cat of this.cats) {
+      if (cat.state === 'gone') continue;
+      // A shiba scream carries: every sitting cat in earshot bolts away from the noise.
+      const scared = shiba.screaming && Math.abs(cat.x - shiba.x) < scareR && cat.scare(shiba.x);
+      if (cat.step(dt, shiba.x, this.owner.x) || scared)
+        this.events.push({ type: 'catFled', id: cat.id });
+    }
+    const cat = this.chasing;
+    if (!cat) return;
+    if (shiba.behavior !== 'chase') {
+      this.chasing = null; // called off, lured or tugged out of it
+    } else if (cat.state === 'gone') {
+      shiba.loseTarget(this.time);
+      this.chasing = null;
+    } else {
+      shiba.targetX = cat.x;
+    }
+  }
+
+  private solveLeash(dt: number): void {
+    const { owner, shiba, leash } = this;
+    const L = TUNING.leash.length;
+    const dx = shiba.x - owner.x;
+    const excess = Math.abs(dx) - L;
+
+    if (excess > 0) {
+      const wo = owner.anchor();
+      const ws = shiba.anchor;
+      const dir = sign(dx);
+      if (!this.wasTaut) {
+        const closing = (shiba.velocity + shiba.kick - owner.velocity) * dir;
+        const { snapMinSpeed, snapFullSpeed } = TUNING.leash;
+        if (closing > snapMinSpeed) {
+          this.events.push({
+            type: 'leashSnap',
+            intensity: clamp01((closing - snapMinSpeed) / (snapFullSpeed - snapMinSpeed)),
+            shibaAhead: dir > 0,
+          });
+        }
+      }
+      owner.x += (dir * excess * ws) / (wo + ws);
+      shiba.x -= (dir * excess * wo) / (wo + ws);
+      leash.strain = clamp01(excess / (dt * TUNING.leash.strainVelocityRef));
+    } else {
+      leash.strain = 0;
+    }
+
+    this.wasTaut = excess > 0;
+    leash.distance = Math.abs(shiba.x - owner.x);
+    leash.taut = leash.distance >= L * 0.97;
+    const target = leash.taut ? Math.max(0.3, leash.strain) : 0;
+    leash.tension = damp(leash.tension, target, TUNING.leash.tensionResponse, dt);
+  }
+
+  private giveTreat(): void {
+    if (this.treats <= 0) {
+      this.events.push({ type: 'treatEmpty' });
+      return;
+    }
+    this.treats--;
+    const kind = this.shiba.giveTreat(this.time);
+    this.events.push({ type: 'treat', kind, left: this.treats });
+  }
+
+  private tug(): void {
+    const { owner, shiba, leash } = this;
+    if (!owner.canTug()) return;
+    const ratio = owner.strengthRatio;
+    owner.spendTug();
+    const taut = leash.distance >= TUNING.leash.length * 0.9;
+    if (taut) {
+      // Yank as a velocity kick: heavier (more resistant) behaviors move less.
+      const kick = (TUNING.owner.tugKick * ratio) / (1 + shiba.anchor * 0.5);
+      shiba.kick -= sign(shiba.x - owner.x) * kick;
+    }
+    const effective = shiba.tugged(ratio, taut, this.time);
+    this.events.push({ type: 'tug', effective, strengthRatio: ratio });
+  }
+}
+
+export interface ShopVisit {
+  /** balk: at the door she won't go in (treat → in; walk on → the errand's off). */
+  phase: 'approach' | 'balk' | 'in' | 'inside' | 'out';
+  /** Seconds in the current phase. */
+  t: number;
+  doorX: number;
+  chunk: number;
+  kind: ShopKind;
+  gift?: ShopGift;
+  /** She asked to go in (pulled for the door): extra happy about it. */
+  eager?: boolean;
+  /** She'll refuse at the door. */
+  balk?: boolean;
+  /** Inside, she's buying something on the list (ticked off on the way out). */
+  buying?: boolean;
+  /** Which side of the door she waits on (where she was when you went for it). */
+  side: 1 | -1;
+}
+
+/**
+ * The morning's list: TUNING.errands.count different kinds of shop, each with a shop
+ * within TUNING.errands.within m of home (so every list can be done on this street).
+ * Its own random stream, so it doesn't shift anything else the seed decides.
+ */
+export function rollList(seed: number): ShopKind[] {
+  const E = TUNING.errands;
+  const kinds: ShopKind[] = [];
+  for (let i = 1; i * FACADE_CHUNK_M < E.within; i++) {
+    const k = shopAt(i).kind;
+    if (!kinds.includes(k)) kinds.push(k);
+  }
+  const rng = new Rng(seed ^ 0x115715);
+  const list: ShopKind[] = [];
+  while (list.length < Math.min(E.count, kinds.length)) {
+    const k = kinds.splice(rng.int(0, kinds.length - 1), 1)[0]!;
+    list.push(k);
+  }
+  return list;
+}

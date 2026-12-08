@@ -1,0 +1,112 @@
+import type { ShopKind } from './street';
+/** One fixed tick of player intent. Produced by the input layer, consumed by the sim. */
+export interface InputFrame {
+  /** Walk direction: 1 = on along the street, -1 = back toward home, 0 = stand. */
+  move: -1 | 0 | 1;
+  tugHeld: boolean;
+  tugPressed: boolean;
+  callPressed: boolean;
+  treatPressed: boolean;
+  screamPressed: boolean;
+  /** Go into the shop whose door she's standing at. */
+  enterPressed: boolean;
+}
+
+export const EMPTY_INPUT: Readonly<InputFrame> = Object.freeze({
+  move: 0,
+  tugHeld: false,
+  tugPressed: false,
+  callPressed: false,
+  treatPressed: false,
+  screamPressed: false,
+  enterPressed: false,
+});
+
+export type BehaviorId =
+  | 'trot'
+  | 'pullAhead'
+  | 'sniff'
+  | 'plant'
+  | 'pullBack'
+  | 'lured'
+  | 'chase'
+  | 'greet'
+  | 'snub'
+  | 'takeCover'
+  | 'shopPull';
+
+/** Every non-trivial behavior has a readable wind-up ("tell") before it takes effect. */
+export type BehaviorPhase = 'tell' | 'active';
+
+export type EndReason = 'finished' | 'called' | 'treat' | 'tugged';
+
+/** lure = bribe mid-misbehaviour, reward = right after compliance, snack = for no reason. */
+export type TreatKind = 'lure' | 'reward' | 'snack';
+
+/**
+ * Her reaction to a distraction: love (small friendly dog), curious (a dog to
+ * sniff), excited (a cat to chase), ignore (beneath her), wary (a big dog),
+ * startled (a yappy dog's bark), wet (rain: she wants cover), nope (won't go
+ * through that door).
+ */
+export type Feeling =
+  'love' | 'curious' | 'excited' | 'ignore' | 'wary' | 'startled' | 'wet' | 'nope';
+
+/** Sim -> presentation messages (audio, VFX, HUD toasts, analytics). */
+export type SimEvent =
+  | { type: 'behaviorTell'; behavior: BehaviorId }
+  /** `ignored`: she noticed it but couldn't care less (a snub instead of a chase). */
+  | { type: 'catSpotted'; id: number; ignored: boolean }
+  | { type: 'catFled'; id: number }
+  | { type: 'dogSpotted'; id: number; temperament: 'friendly' | 'yappy' }
+  | { type: 'dogBark'; id: number }
+  /** How she feels about a distraction she just met (drives her reaction bubble). */
+  | { type: 'reaction'; feeling: Feeling }
+  | { type: 'rainStart' }
+  | { type: 'rainStop' }
+  /** The owner got Miwa under her umbrella: she loves it and sticks close. */
+  | { type: 'umbrellaShare' }
+  /** The rain's over and she was soaked: a full-body shake. */
+  | { type: 'shakeOff' }
+  | { type: 'greetSniff'; id: number }
+  | { type: 'behaviorStart'; behavior: BehaviorId }
+  | { type: 'behaviorEnd'; behavior: BehaviorId; reason: EndReason }
+  | { type: 'call'; success: boolean; chance: number }
+  | { type: 'praise'; bondGain: number }
+  | { type: 'tug'; effective: boolean; strengthRatio: number }
+  /** Slack leash went taut at speed. `intensity` 0..1 drives jolt, shake, twang. */
+  | { type: 'leashSnap'; intensity: number; shibaAhead: boolean }
+  | { type: 'treat'; kind: TreatKind; left: number }
+  | { type: 'treatEmpty' }
+  | { type: 'scream'; duration: number }
+  | { type: 'ownerExhausted' }
+  | { type: 'ownerRecovered' }
+  /** Back out of a shop with something on the list: ticked off (`left` still to get). */
+  | { type: 'bought'; kind: ShopKind; left: number }
+  /** The last thing on the list: the walk is won. */
+  | { type: 'listDone'; time: number }
+  /** Owner and Miwa head into a shop / come back out (with what the visit gave them). */
+  | { type: 'shopEnter'; kind: ShopKind }
+  | { type: 'shopExit'; kind: ShopKind; gift: ShopGift }
+  /** Tried to go in, but Miwa is busy with something (sort her out first). */
+  | { type: 'enterBlocked'; behavior: BehaviorId }
+  /** She's locked onto a shop door and wants in. */
+  | { type: 'shopPull'; kind: ShopKind; chunk: number }
+  /** At the door she won't go in (a treat might change her mind). */
+  | { type: 'shopBalk'; kind: ShopKind }
+  /** She held out: the errand is off. */
+  | { type: 'shopGiveUp'; kind: ShopKind };
+
+/** What a shop visit did: restocked treats, a coffee for her, a biscuit for Miwa, or nothing. */
+export type ShopGift = 'treats' | 'coffee' | 'biscuit' | 'browse';
+
+/** Interpolatable state, copied every tick so rendering can blend prev -> current. */
+export interface SimSnapshot {
+  ownerX: number;
+  shibaX: number;
+}
+
+export const createSnapshot = (): SimSnapshot => ({
+  ownerX: 0,
+  shibaX: 0,
+});
