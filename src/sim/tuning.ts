@@ -305,5 +305,10 @@ export const TUNING = {
     count: 4,
     /** Only shops within this far along the street go on the list (m). */
     within: 200,
+    /**
+     * Sometimes a shop's out of what you came for: try another of that kind. Each thing
+     * on the list can be sold out once at most (and that shop stays out of it).
+     */
+    soldOutChance: 0.2,
   },
 } as const;

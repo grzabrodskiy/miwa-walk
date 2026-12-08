@@ -83,6 +83,8 @@ export type SimEvent =
   | { type: 'ownerRecovered' }
   /** Back out of a shop with something on the list: ticked off (`left` still to get). */
   | { type: 'bought'; kind: ShopKind; left: number }
+  /** Came out empty-handed: the shop was out of the thing on the list. */
+  | { type: 'soldOut'; kind: ShopKind }
   /** The last thing on the list: the walk is won. */
   | { type: 'listDone'; time: number }
   /** Owner and Miwa head into a shop / come back out (with what the visit gave them). */

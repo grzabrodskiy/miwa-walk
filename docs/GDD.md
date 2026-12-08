@@ -45,7 +45,10 @@ treats wisely and keep moving.
 from a different kind of shop on the street (a baguette, mixed tulips, a mystery novel, lamb kibble…).
 Find the shops, get Miwa through their doors, and buy each one: it goes into the
 basket on the owner's leash hand and is ticked off the list as they come back out.
-A timer on the list shows how long the shopping is taking.
+A timer on the list shows how long the shopping is taking. Coming out with something,
+she's pleased with it ("What a nice fresh basil!", rotating lines per item). Now and
+then (20%) a shop is out of it ("Oh, they were out of sencha tea."): find another of that
+kind. Each thing can be sold out once at most, and that shop stays out of it.
 Everything ticked off wins the walk (a summary card: time, Miwa's mood, bond,
 treats left; then a new walk with a new list). The list only names shops within
 the first 200 m. Later: a **stop vignette** per destination (post office, café,

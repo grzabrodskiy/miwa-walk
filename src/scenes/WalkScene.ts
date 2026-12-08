@@ -105,6 +105,14 @@ export class WalkScene implements Scene {
   /** What's in her basket, in the order she bought it. */
   private readonly basket: ShopKind[] = [];
   private boughtThisVisit: ShopKind | null = null;
+  private soldOutThisVisit: ShopKind | null = null;
+  private readonly boughtBags = new Map<ShopKind, LineBag>();
+  private readonly soldOutBag = new LineBag([
+    'Oh, they were out of {item}.',
+    'No {item} today. Another {shop}, then.',
+    'Sold out of {item}! Of course.',
+    "They'd just sold the last {item}. Typical.",
+  ]);
   private winDelay = 0;
   private readonly onNewWalk: (() => void) | null;
   private readonly doneBag = new LineBag([
@@ -161,8 +169,7 @@ export class WalkScene implements Scene {
   }
 
   enter(): void {
-    const items = this.sim.list.map((e) => SHOP_ITEMS[e.kind].name);
-    this.hud.toast(`Today's list: ${items.join(', ')}`, 4);
+    this.hud.toast(`Shopping day! ${this.sim.list.length} things on the list`, 3.5);
     this.owner.say('Right, Miwa. Shopping!', 2.2);
   }
 
@@ -422,12 +429,24 @@ export class WalkScene implements Scene {
     if (e.type === 'enterBlocked')
       this.hud.toast("Miwa won't come in right now. Settle her first", 2);
     if (e.type === 'bought') this.boughtThisVisit = e.kind; // (ticked off as they come out)
+    if (e.type === 'soldOut') this.soldOutThisVisit = e.kind;
     if (e.type === 'shopExit') {
       const bought = this.boughtThisVisit;
-      this.boughtThisVisit = null;
+      const soldOut = this.soldOutThisVisit;
+      this.boughtThisVisit = this.soldOutThisVisit = null;
       if (this.sim.won && !this.hud.winVisible) {
         this.owner.say(this.doneBag.next(), 2.4);
         this.winDelay = 1.8; // let her line land, then the card
+      } else if (bought) {
+        // Pleased with what she got (a fresh line each time).
+        this.owner.say(this.lineFor(this.boughtBags, bought, BOUGHT_LINES[bought]), 2.4);
+      } else if (soldOut) {
+        const item = SHOP_ITEMS[soldOut];
+        const line = this.soldOutBag.next();
+        this.owner.say(
+          line.replace('{item}', item.name.toLowerCase()).replace('{shop}', item.shop),
+          2.6,
+        );
       } else {
         // A dig at whatever Miwa got up to in there (a fresh line each time).
         let bag = this.exitBags.get(e.kind);
@@ -438,7 +457,9 @@ export class WalkScene implements Scene {
       const left = this.sim.list.filter((x) => !x.got).length;
       const gift = bought
         ? `${SHOP_ITEMS[bought].name} in the basket · ${left > 0 ? `${left} to go` : 'list done!'}`
-        : SHOP_TOASTS[e.gift];
+        : soldOut
+          ? `Sold out of ${SHOP_ITEMS[soldOut].name.toLowerCase()}: find another ${SHOP_ITEMS[soldOut].shop}`
+          : SHOP_TOASTS[e.gift];
       this.hud.toast(this.lastVisitEager ? `${gift} · she asked to go in (mood ↑)` : gift, 2.6);
     }
     if (e.type === 'shopPull') {
@@ -450,6 +471,13 @@ export class WalkScene implements Scene {
       this.hud.toast("Miwa won't go in. A treat (T) might change her mind, or walk on", 3);
     }
     if (e.type === 'shopGiveUp') this.owner.say(this.giveUpBag.next());
+  }
+
+  /** The next line from a per-kind rotating set. */
+  private lineFor(bags: Map<ShopKind, LineBag>, kind: ShopKind, lines: readonly string[]): string {
+    let bag = bags.get(kind);
+    if (!bag) bags.set(kind, (bag = new LineBag(lines)));
+    return bag.next();
   }
 
   /** The owner's spoken verbs get her speech bubble (Miwa answers in hers). */
@@ -647,6 +675,21 @@ function lerpColor(a: number, b: number, t: number): number {
   return ch(16) | ch(8) | ch(0);
 }
 /** Coming out of a shop she teases Miwa about what she got up to in there (rotating). */
+/** Coming out with something off the list: she's pleased with it. */
+const BOUGHT_LINES: Record<ShopKind, readonly string[]> = {
+  bakery: ['Still warm! Smell that baguette, Miwa.', 'A perfect baguette. Paws off.'],
+  cafe: ['Freshly roasted. Smell those beans!', 'Good espresso beans, at last.'],
+  flowers: ['Look at these tulips, Miwa! Lovely.', 'Fresh tulips. Not for eating.'],
+  books: ['A new mystery! I bet it was the butler.', "Can't wait to start this one."],
+  ramen: ['Miso ramen. Dinner, sorted.', 'Cup ramen: dinner of champions.'],
+  tea: ['Proper sencha. So fragrant.', 'The good sencha, at last.'],
+  patisserie: ['That blueberry cake looks unreal.', 'Cake! Not for dogs, Miwa.'],
+  garden: ['What a nice fresh basil!', 'Smell that basil. Pesto tonight.'],
+  stationery: ['A new notebook. So many lists to make.', 'Such a nice notebook.'],
+  bento: ['Salmon bento for lunch. Perfect.', 'Lunch is sorted, Miwa.'],
+  pet: ['Lamb kibble, your favourite!', 'Look, Miwa: your kibble!'],
+};
+
 const EXIT_LINES: Record<ShopKind, readonly string[]> = {
   cafe: [
     'How was your puppuccino?',

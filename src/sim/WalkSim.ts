@@ -27,6 +27,8 @@ export interface WalkSimOptions {
   mood?: number;
   /** Miwa's feelings about shops (pulling for doors, balking at them). Default on. */
   shopWhims?: boolean;
+  /** Shops sometimes out of what's on the list. Default on. */
+  soldOuts?: boolean;
 }
 
 export interface LeashState {
@@ -88,6 +90,11 @@ export class WalkSim {
   private readonly shopWhims: boolean;
   /** Doors she's already had her feelings about (chunk indices): one roll per door. */
   private readonly doorsSeen = new Set<number>();
+  /** Running out of stock: its own stream; which doors are out, which things have been. */
+  private readonly stockRng: Rng;
+  private readonly soldOuts: boolean;
+  private readonly soldOutDoors = new Set<number>();
+  private readonly soldOutKinds = new Set<ShopKind>();
   /** The door she's pulling for (shopPull), if any. */
   private pullDoor: { chunk: number; x: number; kind: ShopKind } | null = null;
 
@@ -97,6 +104,8 @@ export class WalkSim {
     this.weather = new Weather(new Rng(opts.seed ^ 0x7a17));
     this.shopRng = new Rng(opts.seed ^ 0x5409);
     this.shopWhims = opts.shopWhims ?? true;
+    this.stockRng = new Rng(opts.seed ^ 0x501d0);
+    this.soldOuts = opts.soldOuts ?? true;
     this.treats = opts.treats ?? TUNING.treats.start;
     this.routeLength = opts.routeLength ?? TUNING.route.length;
     this.list = (opts.list ?? rollList(opts.seed)).map((kind) => ({ kind, got: false }));
@@ -385,7 +394,19 @@ export class WalkSim {
           v.gift = this.shopGift(v.kind);
           shiba.mood = Math.min(1, shiba.mood + S.visitMood[shopClass(v.kind)]);
           // Bought in here (into the basket); it's ticked off the list once they're out.
-          v.buying = this.needs(v.kind);
+          // Unless they're out of it: then it's another shop of this kind.
+          const needed = this.needs(v.kind);
+          v.soldOut =
+            needed &&
+            this.soldOuts &&
+            (this.soldOutDoors.has(v.chunk) ||
+              (!this.soldOutKinds.has(v.kind) &&
+                this.stockRng.chance(TUNING.errands.soldOutChance)));
+          if (v.soldOut) {
+            this.soldOutDoors.add(v.chunk);
+            this.soldOutKinds.add(v.kind);
+          }
+          v.buying = needed && !v.soldOut;
           if (v.eager) {
             shiba.mood = Math.min(1, shiba.mood + S.eagerMood);
             shiba.bond = Math.min(100, shiba.bond + S.eagerBond);
@@ -401,6 +422,7 @@ export class WalkSim {
       case 'out':
         if (v.t >= S.outTime) {
           if (v.buying) this.buy(v.kind);
+          if (v.soldOut) this.events.push({ type: 'soldOut', kind: v.kind });
           this.events.push({ type: 'shopExit', kind: v.kind, gift: v.gift ?? 'browse' });
           this.visit = null;
           shiba.force('trot');
@@ -732,6 +754,8 @@ export interface ShopVisit {
   balk?: boolean;
   /** Inside, she's buying something on the list (ticked off on the way out). */
   buying?: boolean;
+  /** …or they're out of it. */
+  soldOut?: boolean;
   /** Which side of the door she waits on (where she was when you went for it). */
   side: 1 | -1;
 }

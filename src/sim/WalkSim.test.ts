@@ -885,7 +885,7 @@ describe('WalkSim', () => {
 
     it('buying at each shop on the list ticks it off; the last one wins the walk', () => {
       const list = ['bakery', 'books'] as const;
-      const sim = new WalkSim({ seed: 3, list, shopWhims: false });
+      const sim = new WalkSim({ seed: 3, list, shopWhims: false, soldOuts: false });
       sim.cats.length = 0;
       sim.dogs.length = 0;
       sim.weather.start = Infinity;
@@ -915,6 +915,41 @@ describe('WalkSim', () => {
       expect(events).toEqual(['bakery:1', 'books:0', 'done']);
       expect(sim.won).toBe(true);
       expect(sim.list.every((e) => e.got)).toBe(true);
+    });
+
+    it('a shop can be out of what you need: that shop stays out, the next one has it', () => {
+      /** Visit door `i` (a bakery) and report what came of it. */
+      const visit = (sim: WalkSim, i: number) => {
+        const door = doorAt(sim.seed, i).x;
+        sim.owner.x = sim.owner.prevX = door - 0.3;
+        sim.shiba.x = sim.shiba.prevX = door - 0.3 - TUNING.shiba.trotOffset;
+        sim.shiba.force('trot', 'active');
+        run(sim, 0.3, () => input());
+        sim.drainEvents();
+        sim.step(DT, input({ enterPressed: true }));
+        run(sim, 20, () => input());
+        const types = sim.drainEvents().map((e) => e.type);
+        return types.includes('soldOut') ? 'out' : types.includes('bought') ? 'bought' : 'none';
+      };
+      let soldOutSeen = 0;
+      for (let seed = 1; seed <= 30; seed++) {
+        const sim = new WalkSim({ seed, list: ['bakery', 'books'], shopWhims: false });
+        sim.cats.length = 0;
+        sim.dogs.length = 0;
+        sim.weather.start = Infinity;
+        const bakeries: number[] = [];
+        for (let i = 2; bakeries.length < 2; i++) if (shopAt(i).kind === 'bakery') bakeries.push(i);
+        const first = visit(sim, bakeries[0]!);
+        if (first === 'bought') continue;
+        soldOutSeen++;
+        expect(first).toBe('out');
+        expect(sim.needs('bakery')).toBe(true); // not ticked off
+        expect(visit(sim, bakeries[0]!)).toBe('out'); // still out
+        expect(visit(sim, bakeries[1]!)).toBe('bought'); // never out twice for one thing
+        expect(sim.needs('bakery')).toBe(false);
+      }
+      expect(soldOutSeen).toBeGreaterThan(1); // ~20% of 30 walks
+      expect(soldOutSeen).toBeLessThan(15);
     });
 
     it('a happy Miwa goes along with shops; a grumpy one balks far more', () => {

@@ -243,6 +243,8 @@ const ITEM_ART: Record<ShopKind, (g: Graphics) => void> = {
   },
 };
 
+/** Where things stand in the basket (× its half width), in buying order. */
+const BASKET_SLOTS = [-0.55, 0.55, -0.22, 0.25, 0];
 const WICKER = 0xc49a62;
 const WICKER_DARK = 0x9a7448;
 const WICKER_LIGHT = 0xdcb57e;
@@ -263,11 +265,12 @@ export function drawBasket(g: Graphics, items: readonly ShopKind[], width = 1): 
   // Back rim (the far edge of the opening).
   g.ellipse(0, rimY, w, 7).fill(WICKER_DARK);
   // What's inside, standing up out of the opening.
-  const n = items.length;
-  items.forEach((kind, i) => {
-    const u = n === 1 ? 0 : (i / (n - 1) - 0.5) * w * 1.15;
-    drawItem(g, kind, u, rimY + 10, 0.95, (u / w) * 0.35);
-  });
+  // Fixed slots, outer ones first: the hand holding the handle is over the middle, so
+  // nothing should stand dead centre. Inner (later) slots are drawn behind the outer.
+  for (let i = items.length - 1; i >= 0; i--) {
+    const u = (BASKET_SLOTS[i % BASKET_SLOTS.length] ?? 0) * w;
+    drawItem(g, items[i]!, u, rimY + 10, 0.95, (u / w) * 0.35);
+  }
   // Body: tapering a little toward the base, woven bands, a lighter rim in front.
   g.poly([-w, rimY, w, rimY, w * 0.82, rimY + depth, -w * 0.82, rimY + depth]).fill(WICKER);
   for (let v = rimY + 9; v < rimY + depth - 3; v += 8) {
