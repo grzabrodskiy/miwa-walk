@@ -1,5 +1,5 @@
 import { Container, Graphics, Point, Text, type PointData } from 'pixi.js';
-import { clamp, clamp01, lerp } from '@/core/math';
+import { clamp, clamp01, lerp, smoothstep } from '@/core/math';
 import { Spring } from '@/core/Spring';
 import type { Shiba } from '@/sim/Shiba';
 import type { BehaviorId, Feeling, SimEvent } from '@/sim/types';
@@ -159,7 +159,14 @@ export class ShibaView {
   private readonly pose = new Container({ sortableChildren: true });
   private readonly shadow = new Graphics();
   private readonly bodyG = new Graphics();
+  /** Chest fur seen head-on: a cream shield under the chin. */
   private readonly bib = new Graphics();
+  /**
+   * The same chest fur in profile: a crescent along the front of the chest (its edge
+   * is the body's own outline), running down into the cream belly, under the near
+   * front leg, so it reads as fur on the body rather than a patch stuck on it.
+   */
+  private readonly bibSide = new Graphics();
   /** Neck pivot: nods; holds the 2.5D head parts. */
   private readonly head = new Container({ sortableChildren: true });
   private readonly headParts: HeadPart[] = [];
@@ -238,6 +245,20 @@ export class ShibaView {
     this.bodyG.ellipse(0, -74, 72, 32).fill(C.fur).ellipse(6, -54, 54, 14).fill(C.cream);
     this.bib.ellipse(0, 0, 22, 26).fill(C.cream);
     this.bib.y = -70;
+    // (Torso ellipse: centre (0, −74), radii 72 × 32. In bibSide's frame, origin (48, −70).)
+    const edge = (deg: number) => {
+      const a = (deg * Math.PI) / 180;
+      return [-48 + 72 * Math.cos(a), -4 + 32 * Math.sin(a)] as const;
+    };
+    const side = this.bibSide;
+    const [x0, y0] = edge(-62);
+    side.moveTo(-20, -34).lineTo(x0, y0);
+    for (let d = -55; d <= 76; d += 7) side.lineTo(...edge(d));
+    side
+      .bezierCurveTo(-26, 18, 4, 10, 2, -8) // back up the inside of the chest…
+      .bezierCurveTo(0, -20, -10, -30, -20, -34) // …to the throat under the jaw
+      .fill(C.cream);
+    side.y = -70;
 
     this.collar.position.set(48, -96);
     this.collar.addChild(
@@ -247,7 +268,7 @@ export class ShibaView {
     this.head.position.set(46, -92);
     this.buildHead();
 
-    this.pose.addChild(this.tail, this.bodyG, this.bib, this.collar, this.head);
+    this.pose.addChild(this.tail, this.bodyG, this.bibSide, this.bib, this.collar, this.head);
     this.pose.pivot.set(HIP.x, HIP.y);
     this.pose.position.set(HIP.x, HIP.y);
 
@@ -374,10 +395,19 @@ export class ShibaView {
     // ---- 2.5D projection of every part: screen x = u·cos − v·sin, depth = u·sin + v·cos.
     this.bodyG.scale.x = flipSign * Math.hypot(cy, BODY_WIDTH_RATIO * sy);
     this.bodyG.zIndex = 0;
+    // Chest fur: the crescent in profile, the shield as she turns to face the camera.
+    const facingCam = smoothstep(clamp01((sy - 0.35) / 0.5));
     this.bib.x = 48 * cy;
     this.bib.scale.x = flipSign * lerp(1, 1.15, sy);
-    // Chest fur hangs over the tops of the front legs from every angle.
-    this.bib.zIndex = 48 * sy + LEG_V * Math.abs(cy) + 1;
+    this.bib.alpha = facingCam;
+    this.bib.visible = facingCam > 0.01;
+    this.bib.zIndex = 48 * sy + 1; // (head-on, over the tops of the front legs)
+    this.bibSide.x = 48 * cy;
+    this.bibSide.scale.x = flipSign * Math.max(Math.abs(cy), 0.3);
+    this.bibSide.alpha = 1 - facingCam;
+    this.bibSide.visible = facingCam < 0.99 && sy > -0.6;
+    // Part of the torso's surface: over the body, under the near front leg.
+    this.bibSide.zIndex = 0.5;
     this.tail.x = -60 * cy;
     this.tail.scale.x = flipSign * Math.max(Math.abs(cy), 0.55);
     this.tail.zIndex = -60 * sy - 6;
@@ -594,6 +624,10 @@ export class ShibaView {
     if (leg.state.front) {
       bone(j.top, j.mid, 9, 7.5, fur); // upper arm, up into the chest
       bone(j.mid, j.low, 7, 6, fur); // forearm
+      // The chest's cream runs on down the front of the leg (the outside stays red).
+      const fwd = (p: Vec, d: number): Vec => ({ u: p.u + d, y: p.y });
+      bone(fwd(j.top, 4), fwd(j.mid, 3.3), 5, 4.2, cream);
+      bone(fwd(j.mid, 3.1), fwd(j.low, 2.7), 3.9, 3.3, cream);
       // Cream sock from low on the forearm down (urajiro).
       bone(along(j.mid, j.low, 0.55), j.low, 6.6, 6, cream);
       bone(j.low, j.paw, 6, 6, cream); // pastern
