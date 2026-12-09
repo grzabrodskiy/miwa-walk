@@ -208,7 +208,10 @@ export class Gait {
       leg.prevQ = q;
     });
 
-    if (input.pin && !hold) this.stepIfSlipping(legs, input.pin, rest);
+    // (Walking, a paw lands up to half a stride from its rest spot and is carried back
+    // past it: that's the gait, not a turn. Only standing does the tighter limit apply.)
+    const outLimit = moving ? reach * 0.5 + 22 : TURN_REACH;
+    if (input.pin && !hold) this.stepIfSlipping(legs, input.pin, rest, outLimit);
     else if (input.pin) for (const leg of legs) leg.groundX = NaN;
 
     // Standing: settle steps, one paw at a time, for any paw left out of place.
@@ -256,6 +259,7 @@ export class Gait {
     legs: LegState[],
     pin: NonNullable<GaitInput['pin']>,
     rest: readonly number[],
+    outLimit: number,
   ): void {
     const c = Math.cos(pin.yaw);
     const sn = Math.sin(pin.yaw);
@@ -270,7 +274,7 @@ export class Gait {
       }
       if (Number.isNaN(leg.groundX)) leg.groundX = x;
       const slip = Math.abs(x - leg.groundX);
-      const out = Math.abs(leg.footU - rest[i]!) - TURN_REACH;
+      const out = Math.abs(leg.footU - rest[i]!) - outLimit;
       if (slip > SLIP_PX || out > 0) need.push({ leg, bad: Math.max(slip, out) });
       // (A paw waiting its turn goes with the body: the ground spot follows it.)
       leg.groundX = x;

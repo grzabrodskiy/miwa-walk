@@ -63,4 +63,38 @@ describe('shiba legs', () => {
       });
     }
   });
+  it('trotting along, every leg strides: real stance time, and each swing travels forward', () => {
+    for (const speed of [0.5, 1.35, 2.2]) {
+      const legs = makeLegs(0, 0);
+      const rest = legs.map((l) => restU(l.front, l.u));
+      const gait = new Gait();
+      const px = (speed * 200) / 60;
+      const planted = [0, 0, 0, 0];
+      const swings: number[][] = [[], [], [], []];
+      const from = [NaN, NaN, NaN, NaN]; // (a swing already under way isn't measured)
+      for (let f = 0; f < 600; f++) {
+        const was = legs.map((l) => l.swing >= 0);
+        gait.step(legs, {
+          forwardPx: px,
+          speed,
+          dt: 1 / 60,
+          hold: false,
+          rest,
+          pin: { screenDx: px, depthPx: 0, yaw: 0, v: V, fast: speed > 1.2 }, // (as the view sets it)
+        });
+        if (f < 120) continue;
+        legs.forEach((l, i) => {
+          if (l.swing < 0) planted[i]!++;
+          if (!was[i] && l.swing >= 0) from[i] = l.footU;
+          if (was[i] && l.swing < 0 && !Number.isNaN(from[i]!)) swings[i]!.push(l.footU - from[i]!);
+        });
+      }
+      legs.forEach((_, i) => {
+        // (Duty factor: ~0.45 at a trot, ~0.6 at a walk.)
+        expect(planted[i]! / 480, `leg ${i} at ${speed} m/s`).toBeGreaterThan(0.35);
+        expect(swings[i]!.length).toBeGreaterThan(2);
+        for (const d of swings[i]!) expect(d, `leg ${i} swing at ${speed} m/s`).toBeGreaterThan(10);
+      });
+    }
+  });
 });
