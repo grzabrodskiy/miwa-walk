@@ -16,11 +16,6 @@ export interface MenuChoice {
 /** What the player asked for: start / resume the walk, or a new walk with this level. */
 export type MenuAction = 'start' | 'resume' | 'newWalk';
 
-/** One line under each owner on their card (no names: the picture says who). */
-const OWNER_LINES: Record<OwnerId, string> = {
-  woman: 'Warm, chatty, a little teasing',
-  samurai: 'Few words. The Art of War. Soft on Miwa',
-};
 const LEVEL_NAMES: Record<Level, string> = { easy: 'Easy', normal: 'Normal', hard: 'Hard' };
 const LEVEL_LINES: Record<Level, string> = {
   easy: `${TUNING.levels.easy.count} errands · plenty of time · fewer animals`,
@@ -29,9 +24,9 @@ const LEVEL_LINES: Record<Level, string> = {
 };
 
 const PANEL_W = 1060;
-const PANEL_H = 900;
+const PANEL_H = 890;
 const CARD_W = 400;
-const CARD_H = 430;
+const CARD_H = 370;
 const PILL_W = 210;
 const PILL_H = 64;
 const BTN_W = 330;
@@ -111,13 +106,11 @@ export class OptionsMenu {
       const c = new Container();
       const cardBg = new Graphics();
       const view = new OwnerView(id);
-      view.root.position.set(CARD_W / 2 - 20, CARD_H - 66);
+      view.root.position.set(CARD_W / 2 - 20, CARD_H - 34);
       view.root.scale.set(0.74);
-      const line = label(OWNER_LINES[id], 20, U.textDim, '400');
-      line.anchor.set(0.5, 0);
-      line.position.set(CARD_W / 2, CARD_H - 46);
-      c.addChild(cardBg, view.root, line);
-      c.position.set((i === 0 ? -1 : 1) * (CARD_W / 2 + 14) - CARD_W / 2, 168);
+      // (Just the figure: no name or description, the picture says who.)
+      c.addChild(cardBg, view.root);
+      c.position.set((i === 0 ? -1 : 1) * (CARD_W / 2 + 14) - CARD_W / 2, 164);
       c.eventMode = 'static';
       c.cursor = 'pointer';
       c.hitArea = new Rectangle(0, 0, CARD_W, CARD_H);
@@ -128,7 +121,7 @@ export class OptionsMenu {
 
     const levelTitle = label('Level', 24, U.textDim, '600');
     levelTitle.anchor.set(0.5, 0);
-    levelTitle.y = 628;
+    levelTitle.y = 566;
     this.panel.addChild(levelTitle);
     LEVELS.forEach((id, i) => {
       const c = new Container();
@@ -137,7 +130,7 @@ export class OptionsMenu {
       text.anchor.set(0.5);
       text.position.set(PILL_W / 2, PILL_H / 2);
       c.addChild(pillBg, text);
-      c.position.set((i - 1) * (PILL_W + 18) - PILL_W / 2, 664);
+      c.position.set((i - 1) * (PILL_W + 18) - PILL_W / 2, 602);
       c.eventMode = 'static';
       c.cursor = 'pointer';
       c.hitArea = new Rectangle(0, 0, PILL_W, PILL_H);
@@ -146,15 +139,15 @@ export class OptionsMenu {
       this.pills.push({ id, c, bg: pillBg, text });
     });
     this.levelLine.anchor.set(0.5, 0);
-    this.levelLine.y = 740;
+    this.levelLine.y = 678;
     this.note.anchor.set(0.5, 0);
-    this.note.y = 772;
+    this.note.y = 710;
     this.panel.addChild(this.levelLine, this.note);
 
     this.primary = this.button(true, () => this.confirm());
     this.secondary = this.button(false, () => this.done('newWalk'));
     this.hint.anchor.set(0.5, 0);
-    this.hint.y = PANEL_H + 14;
+    this.hint.y = PANEL_H - 48; // (inside the panel, under the buttons)
     this.panel.addChild(this.primary.c, this.secondary.c, this.hint);
   }
 
@@ -196,9 +189,9 @@ export class OptionsMenu {
   resize(width: number, height: number): void {
     this.dim.clear().rect(0, 0, width, height).fill({ color: 0x0e1214, alpha: 0.62 });
     this.root.hitArea = new Rectangle(0, 0, width, height);
-    this.baseScale = Math.min(1, (height - 40) / (PANEL_H + 60), (width - 40) / PANEL_W);
+    this.baseScale = Math.min(1, (height - 32) / PANEL_H, (width - 40) / PANEL_W);
     this.panel.scale.set(this.baseScale);
-    this.panel.pivot.set(0, (PANEL_H + 40) / 2);
+    this.panel.pivot.set(0, PANEL_H / 2);
     this.panel.position.set(width / 2, height / 2);
   }
 
@@ -300,7 +293,7 @@ export class OptionsMenu {
     this.primary.text.text = pausing ? 'Resume' : 'Start walk';
     this.secondary.text.text = 'New walk now (N)';
     this.secondary.c.visible = changed;
-    const y = 818;
+    const y = 750;
     if (changed) {
       this.primary.c.position.set(-BTN_W - 12, y);
       this.secondary.c.position.set(12, y);
