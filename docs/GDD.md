@@ -24,10 +24,15 @@ patience, while your own strength drains as the walk goes on.
   clean-shaven man, broad in the shoulders and narrow at the waist, with browline
   glasses (dark brow bar, dark-blue rims), a white hachimaki, an indigo kimono
   with the sleeves tied back over big bare arms, a charcoal hakama, tabi and
-  straw sandals, and a katana through his ochre obi. He talks in short,
-  warrior-ish lines ("Victory, Miwa! Just in time for your nap.") and is
-  plainly soft on Miwa. Same body, gait and strength
-  as hers; only the look and the voice differ. Tap the owner's portrait on the
+  straw sandals, and a katana through his ochre obi. He talks like The Art of
+  War ("The best battle is the one never fought." as a dog goes by; "Swift as
+  the wind, Miwa!") and is plainly soft on Miwa: when she's good (praised,
+  comes when called, lets an animal pass) he gives her a slight bow. His walk
+  is squeezed in before his training, so the clock counts down to shodo
+  practice, kumite, kata training and the like, and the book on his list is
+  one of his (The Art of War, Hagakure, Go Rin no Sho…). The rest of the list
+  is the same. Same body, gait and strength as hers; only the look, the voice
+  and the bow differ. Tap the owner's portrait on the
   strength card (or press O) to hand over the leash at any moment. A puff of
   dust covers the swap and the newcomer says hello. The choice is remembered
   for the next walks; `?owner=samurai` forces it.

@@ -79,6 +79,9 @@ export class Hud {
   /** Folded down to its header ("Shopping list 2/6 ▸"): tap / click the card to toggle. */
   private listCollapsed = false;
   private readonly listCount = label('', 17, U.text, '600');
+  private readonly listTitle = label('Shopping list', 17, U.textDim, '600');
+  /** Whose walk it is (his book on the list is to his taste). */
+  private ownerId: OwnerId = 'woman';
   /** The clock, in its own pill bottom left: story minutes till she must be home. */
   private readonly clockPill = new Container();
   private readonly clockBg = new Graphics();
@@ -182,8 +185,8 @@ export class Hud {
     this.moodWord.anchor.set(1, 0.5);
     this.moodNudgeText.anchor.set(1, 0.5);
     this.moodNudgeText.alpha = 0;
-    const listTitle = label('Shopping list', 17, U.textDim, '600');
-    listTitle.position.set(18, 10);
+    const listTitle = this.listTitle;
+    listTitle.position.set(18, 10); // ("Shopping list")
     this.timer.anchor.set(0, 0.5);
     this.timer.x = 18;
     this.clockPill.addChild(this.clockBg, this.timer);
@@ -207,6 +210,8 @@ export class Hud {
 
   /** Whose portrait is on the strength card (with a small ⇄ badge: tap to switch). */
   setOwner(id: OwnerId): void {
+    this.ownerId = id;
+    this.listKey = ''; // (re-lay out the list: his choice of book)
     const g = this.ownerFace.clear();
     if (id === 'samurai') drawSamuraiFace(g, 0, 0);
     else drawOwnerFace(g, 0, 0);
@@ -481,9 +486,11 @@ export class Hud {
       for (const r of this.listRows) r.visible = !folded;
       this.listIcons.visible = !folded;
       // Wide enough for this walk's longest name ("The Brothers Karamazov").
-      sim.list.forEach((e, i) => (this.listRows[i]!.text = itemName(e.kind, sim.seed)));
+      sim.list.forEach(
+        (e, i) => (this.listRows[i]!.text = itemName(e.kind, sim.seed, this.ownerId)),
+      );
       const w = folded
-        ? 18 + LIST_TITLE_W + 22 + this.listCount.width + 16
+        ? 18 + this.listTitle.width + 22 + this.listCount.width + 16
         : Math.max(LIST_W, 66 + Math.max(...this.listRows.map((r) => r.width)) + 24);
       this.listW = w;
       this.listCount.x = w - 16;
@@ -499,7 +506,7 @@ export class Hud {
           .fill({ color: e.got ? 0x3d5a4a : 0x2a3236, alpha: 0.9 });
         drawItem(this.listIcons, e.kind, 34, cy + 15, 0.62);
         const name = this.listRows[i]!;
-        name.text = itemName(e.kind, sim.seed);
+        name.text = itemName(e.kind, sim.seed, this.ownerId);
         name.style.fill = e.got ? DONE : U.text;
         name.alpha = e.got ? 0.8 : 1;
         name.position.set(64, cy);
@@ -575,7 +582,16 @@ export class Hud {
       .fill({ color: U.panel, alpha: 0.94 })
       .roundRect(-W / 2, -H / 2, W, H, 28)
       .stroke({ width: 3, color: ok ? DONE : HURRY, alpha: 0.8 });
-    const title = label(ok ? 'Shopping done!' : 'Time to go home', 52, U.text, '600');
+    const title = label(
+      ok
+        ? this.ownerId === 'samurai'
+          ? 'Training complete!'
+          : 'Shopping done!'
+        : 'Time to go home',
+      52,
+      U.text,
+      '600',
+    );
     title.anchor.set(0.5);
     title.y = -H / 2 + 60;
     const items = new Graphics();
@@ -705,13 +721,11 @@ const WIN_H = 360;
 const LIST_W = 260;
 const LIST_TOP = 46;
 const LIST_ROW = 46;
-/** The list card's height (a full list); the clock pill's. */
 /** The list card at its longest (the hardest level's list), for laying out round it. */
 const LIST_H =
   LIST_TOP + Math.max(...Object.values(TUNING.levels).map((l) => l.count)) * LIST_ROW + 12;
-/** Folded: just the header row (the "Shopping list" title is about this wide). */
-const LIST_TITLE_W = 116;
 const LIST_FOLDED_H = 42;
+/** The clock pill's height. */
 const CLOCK_H = 46;
 const MOOD_GRUMPY = 0x7d8fa6;
 const MOOD_HAPPY = 0xf2c46b;

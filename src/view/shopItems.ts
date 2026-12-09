@@ -1,4 +1,5 @@
 import type { Graphics } from 'pixi.js';
+import type { OwnerId } from '@/scenes/voices';
 import type { ShopKind } from '@/sim/street';
 import { shade } from './palette';
 
@@ -47,15 +48,30 @@ const BOOK_TITLES = [
   "Keats' odes",
 ] as const;
 
-/** What's on this walk's list for `kind` (books get a title). */
-export function itemName(kind: ShopKind, seed: number): string {
-  if (kind === 'books') return `“${BOOK_TITLES[(seed >>> 0) % BOOK_TITLES.length]!}”`;
+/** The samurai's books: strategy, the warrior's code and old Japanese classics. */
+const SAMURAI_BOOKS = [
+  'The Art of War',
+  'Hagakure',
+  'Go Rin no Sho',
+  'Bushido',
+  'Tao Te Ching',
+  'The Analects',
+  'Tsurezuregusa',
+  'Tale of Heike',
+  "Bashō's haiku",
+  'Musashi',
+] as const;
+
+/** What's on this walk's list for `kind` (books get a title, to this owner's taste). */
+export function itemName(kind: ShopKind, seed: number, owner: OwnerId = 'woman'): string {
+  const books = owner === 'samurai' ? SAMURAI_BOOKS : BOOK_TITLES;
+  if (kind === 'books') return `“${books[(seed >>> 0) % books.length]!}”`;
   return SHOP_ITEMS[kind].name;
 }
 
 /** The same, for the middle of a sentence ("out of sencha tea"; titles keep capitals). */
-export function itemPhrase(kind: ShopKind, seed: number): string {
-  return kind === 'books' ? itemName(kind, seed) : SHOP_ITEMS[kind].name.toLowerCase();
+export function itemPhrase(kind: ShopKind, seed: number, owner: OwnerId = 'woman'): string {
+  return kind === 'books' ? itemName(kind, seed, owner) : SHOP_ITEMS[kind].name.toLowerCase();
 }
 
 const CREAM = 0xf3ead8;

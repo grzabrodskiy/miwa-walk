@@ -120,7 +120,7 @@ export class WalkScene implements Scene {
   private heldLine: string | null = null;
   private readonly onNewWalk: (() => void) | null;
   /** What they have to be home for (picked per walk): "25 minutes till your nap". */
-  private readonly reason: (typeof DEADLINE_REASONS)[number];
+  private reason: DeadlineReason;
   private readonly cover = { x0: 0, x1: 0, y: 0 };
 
   constructor(opts: WalkSceneOptions) {
@@ -129,7 +129,7 @@ export class WalkScene implements Scene {
     this.voice = VOICES[this.ownerId];
     this.owner = new OwnerView(this.ownerId);
     this.onOwnerChange = opts.onOwnerChange ?? null;
-    this.reason = DEADLINE_REASONS[Math.abs(opts.seed) % DEADLINE_REASONS.length]!;
+    this.reason = deadlineReason(this.ownerId, opts.seed);
     this.sim.snapshotInto(this.prev);
     this.sim.snapshotInto(this.curr);
 
@@ -498,11 +498,11 @@ export class WalkScene implements Scene {
       } else if (bought) {
         // Pleased with what she got (a fresh line each time).
         const line = this.line(`bought:${bought}`, this.voice.bought[bought]);
-        this.owner.say(line.replace('{item}', itemName(bought, this.sim.seed)), 2.4);
+        this.owner.say(line.replace('{item}', itemName(bought, this.sim.seed, this.ownerId)), 2.4);
         if (fedLine) this.nextLine = { text: fedLine, wait: 2.6 };
       } else if (soldOut) {
         const line = this.line('soldOut', this.voice.soldOut)
-          .replace('{item}', itemPhrase(soldOut, this.sim.seed))
+          .replace('{item}', itemPhrase(soldOut, this.sim.seed, this.ownerId))
           .replace('{shop}', SHOP_ITEMS[soldOut].shop);
         this.owner.say(line, 2.6);
         if (fedLine) this.nextLine = { text: fedLine, wait: 2.8 };
@@ -516,9 +516,9 @@ export class WalkScene implements Scene {
       }
       const left = this.sim.list.filter((x) => !x.got).length;
       const gift = bought
-        ? `${itemName(bought, this.sim.seed)} in the basket · ${left > 0 ? `${left} to go` : 'list done!'}`
+        ? `${itemName(bought, this.sim.seed, this.ownerId)} in the basket · ${left > 0 ? `${left} to go` : 'list done!'}`
         : soldOut
-          ? `No ${itemPhrase(soldOut, this.sim.seed)} here · another ${SHOP_ITEMS[soldOut].shop} will have it`
+          ? `No ${itemPhrase(soldOut, this.sim.seed, this.ownerId)} here · another ${SHOP_ITEMS[soldOut].shop} will have it`
           : e.fed && e.gift === 'browse'
             ? null
             : SHOP_TOASTS[e.gift];
@@ -773,6 +773,8 @@ export class WalkScene implements Scene {
     this.owner = next;
     this.ownerId = id;
     this.voice = VOICES[id];
+    this.reason = deadlineReason(id, this.sim.seed);
+    this.hud.reason = this.reason.shown;
     this.bags.clear();
     this.heldLine = null;
     this.nextLine = null;
@@ -868,13 +870,37 @@ function lerpColor(a: number, b: number, t: number): number {
  * What they have to be home in time for (one per walk): as she says it to Miwa, and
  * as the HUD puts it to the player.
  */
-const DEADLINE_REASONS = [
-  { said: 'your nap', shown: "Miwa's nap" },
-  { said: 'lunch', shown: 'lunch' },
-  { said: 'your playdate', shown: "Miwa's playdate" },
-  { said: "Grandma's visit", shown: "Grandma's visit" },
-  { said: 'teatime', shown: 'teatime' },
-] as const;
+/**
+ * What the walk's clock counts down to: said in the owner's lines ({reason}), shown on
+ * the clock. The samurai's walk is squeezed in before his training.
+ */
+interface DeadlineReason {
+  said: string;
+  shown: string;
+}
+const DEADLINE_REASONS: Readonly<Record<OwnerId, readonly DeadlineReason[]>> = {
+  woman: [
+    { said: 'your nap', shown: "Miwa's nap" },
+    { said: 'lunch', shown: 'lunch' },
+    { said: 'your playdate', shown: "Miwa's playdate" },
+    { said: "Grandma's visit", shown: "Grandma's visit" },
+    { said: 'teatime', shown: 'teatime' },
+  ],
+  samurai: [
+    { said: 'shodo practice', shown: 'shodo practice' },
+    { said: 'bushido practice', shown: 'bushido practice' },
+    { said: 'kumite', shown: 'kumite' },
+    { said: 'kata training', shown: 'kata training' },
+    { said: 'zazen', shown: 'zazen' },
+    { said: 'kendo class', shown: 'kendo class' },
+  ],
+};
+
+/** This walk's reason for this owner (the seed picks the same slot for either). */
+function deadlineReason(owner: OwnerId, seed: number): DeadlineReason {
+  const xs = DEADLINE_REASONS[owner];
+  return xs[Math.abs(seed) % xs.length]!;
+}
 
 const pick = <T>(xs: readonly T[]): T => xs[Math.floor(Math.random() * xs.length)]!;
 
