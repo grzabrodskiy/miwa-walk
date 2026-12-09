@@ -318,6 +318,9 @@ about shops too: see "Wants in" and "Won't go in" above.
 - Every important state change gets three channels: animation, sound, and
   UI or haptics.
 
+**About.** An About button on the options screen opens Miwa's story, how to
+walk her (worded for keys or touch), and credits.
+
 **Full screen.** A button beside the gear (or F) toggles full screen; on a
 phone, tapping Start on the options screen goes full screen too, in landscape.
 iPhone Safari can't do full screen for a page, so there the button explains

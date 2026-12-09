@@ -3,6 +3,7 @@ import { damp } from '@/core/math';
 import { OWNER_IDS, type OwnerId } from '@/scenes/voices';
 import { Owner } from '@/sim/Owner';
 import { LEVELS, TUNING, type Level } from '@/sim/tuning';
+import { AboutPanel } from './AboutPanel';
 import { OwnerView } from './OwnerView';
 import { PALETTE, UI_FONT, UI_FONT_SCALE } from './palette';
 
@@ -48,6 +49,8 @@ interface Layout {
   one: Spot;
   pair: [Spot, Spot];
   hint: Spot | null;
+  /** The About button, top right: its top-left corner. */
+  about: Spot & { w: number; h: number; size: number };
   /** The vibration switch (touch screens that can vibrate): its top-left corner. */
   vib: Spot & { w: number; h: number; size: number };
 }
@@ -75,6 +78,7 @@ const COLUMN: Layout = {
   ],
   hint: { x: 0, y: 842 },
   vib: { x: -150, y: 830, w: 300, h: 50, size: 22 },
+  about: { x: 1060 / 2 - 36 - 150, y: 36, w: 150, h: 54, size: 22 },
 };
 
 /**
@@ -103,6 +107,7 @@ const WIDE: Layout = {
   ],
   hint: null,
   vib: { x: -563, y: 860, w: 470, h: 100, size: 36 }, // (centred under the cards)
+  about: { x: 2000 / 2 - 50 - 250, y: 46, w: 250, h: 100, size: 38 },
 };
 
 const label = (text: string, size: number, color: number = U.text, weight = '600') =>
@@ -159,6 +164,8 @@ export class OptionsMenu {
   /** The vibration switch, when the app offers one (phones that can vibrate). */
   private vibration: { get: () => boolean; set: (on: boolean) => void } | null = null;
   private readonly vib = { c: new Container(), bg: new Graphics(), text: label('', 22) };
+  private readonly aboutBtn = { c: new Container(), bg: new Graphics(), text: label('About', 22) };
+  private readonly about = new AboutPanel();
   private L: Layout = COLUMN;
   private touch = false;
   private choice: MenuChoice = { owner: 'woman', level: 'normal' };
@@ -236,7 +243,22 @@ export class OptionsMenu {
       this.refresh();
     });
     this.panel.addChild(this.vib.c);
+
+    // About Miwa: her story and how to walk her (a panel in place of this one).
+    this.aboutBtn.text.anchor.set(0.5);
+    this.aboutBtn.c.addChild(this.aboutBtn.bg, this.aboutBtn.text);
+    this.aboutBtn.c.eventMode = 'static';
+    this.aboutBtn.c.cursor = 'pointer';
+    this.aboutBtn.c.on('pointertap', () => this.showAbout(true));
+    this.panel.addChild(this.aboutBtn.c);
+    this.about.onClose = () => this.showAbout(false);
+    this.root.addChild(this.about.root);
     this.layout();
+  }
+
+  private showAbout(on: boolean): void {
+    this.about.show(on);
+    this.panel.visible = !on;
   }
 
   /** Offer the vibration switch (only shown on touch screens). */
@@ -294,6 +316,18 @@ export class OptionsMenu {
     }
     this.hint.visible = L.hint !== null && !this.touch;
     if (L.hint) this.hint.position.set(L.hint.x, L.hint.y);
+    const A = L.about;
+    this.aboutBtn.c.position.set(A.x, A.y);
+    this.aboutBtn.c.hitArea = new Rectangle(0, 0, A.w, A.h);
+    this.aboutBtn.text.style.fontSize = A.size * UI_FONT_SCALE;
+    this.aboutBtn.text.position.set(A.w / 2, A.h / 2);
+    this.aboutBtn.bg
+      .clear()
+      .roundRect(0, 0, A.w, A.h, A.h / 2)
+      .fill({ color: U.button, alpha: 1 })
+      .roundRect(0, 0, A.w, A.h, A.h / 2)
+      .stroke({ width: 2, color: U.textDim, alpha: 0.25 });
+    this.about.setMode(this.touch, L === WIDE);
     this.vib.c.position.set(L.vib.x, L.vib.y);
     this.vib.c.hitArea = new Rectangle(0, 0, L.vib.w, L.vib.h);
     this.vib.text.style.fontSize = L.vib.size * UI_FONT_SCALE;
@@ -315,6 +349,7 @@ export class OptionsMenu {
     this.wanted = 1;
     this.root.visible = true;
     this.root.eventMode = 'static';
+    this.showAbout(false);
     window.addEventListener('keydown', this.keys, true);
     this.refresh();
   }
@@ -350,6 +385,10 @@ export class OptionsMenu {
     this.panel.scale.set(this.baseScale);
     this.panel.pivot.set(0, L.panelH / 2);
     this.panel.position.set(width / 2, height / 2);
+    const ah = this.about.height;
+    this.about.root.scale.set(Math.min(1, (height - 32) / ah, (width - 40) / L.panelW));
+    this.about.root.pivot.set(0, ah / 2);
+    this.about.root.position.set(width / 2, height / 2);
   }
 
   private pickOwner(id: OwnerId): void {
@@ -382,6 +421,10 @@ export class OptionsMenu {
     e.stopPropagation();
     e.preventDefault();
     if (e.repeat) return;
+    if (this.about.root.visible) {
+      if (['Escape', 'Enter', 'Space', 'Backspace', 'KeyO'].includes(e.code)) this.showAbout(false);
+      return;
+    }
     const owners = OWNER_IDS;
     const oi = owners.indexOf(this.choice.owner);
     const li = LEVELS.indexOf(this.choice.level);

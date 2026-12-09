@@ -996,7 +996,7 @@ function drawSamuraiFace(g: Graphics, x: number, y: number): void {
 }
 
 /** …and of Miwa for hers: red head, pointed ears, cream cheeks. */
-function drawMiwaFace(g: Graphics, x: number, y: number): void {
+export function drawMiwaFace(g: Graphics, x: number, y: number): void {
   g.poly([x - 12, y - 4, x - 9, y - 17, x - 2, y - 8])
     .fill(PALETTE.shiba.fur)
     .poly([x + 12, y - 4, x + 9, y - 17, x + 2, y - 8])

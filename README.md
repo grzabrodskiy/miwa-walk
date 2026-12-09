@@ -3,6 +3,12 @@
 A cozy side-scrolling game about walking a spirited, stubborn shiba inu
 through town. You don't control the dog; you negotiate with her.
 
+Miwa is a lovely Shiba Inu with a mind of her own. She is sweet, curious and
+completely sure of what she wants: the lamp post that smells of yesterday, the
+cat on the wall, the café that once gave her a biscuit. Some days she trots
+beside you like a dream. Other days she plants all four paws and won't budge,
+flops over in the middle of the sidewalk, or lets out the famous shiba scream.
+
 **Play it:** https://grzabrodskiy.github.io/miwa-walk/
 
 Each walk starts with a shopping list. Find the shops, get Miwa through their
