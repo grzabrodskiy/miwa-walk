@@ -415,13 +415,24 @@ export class WalkScene implements Scene {
         this.door.root.toGlobal(this.door.handlePoint(beat.door), this.handleTmp),
         this.handleTmp,
       );
+      // Going in, the door swings inward and the handle sweeps across toward the
+      // hinge, past her middle. People don't follow it round: they push and let go,
+      // so the hand stays on its own side (never crossing behind her back) and lets
+      // go as the handle passes in front of her.
+      let grip = beat.reach;
+      let gripX = handle.x;
+      if (visit?.phase === 'in') {
+        const across = doorHand * handle.x; // + on her door-hand side
+        grip *= smoothstep(clamp01(across / PUSH_LET_GO));
+        gripX = doorHand * Math.max(across, PUSH_HAND_MIN_X);
+      }
       // Browsing, her free hand goes up to the shelf in front of her instead.
       const shelf = beat.shelf ?? 0;
       const reach =
         shelf > 0
           ? { side: doorHand, x: doorHand * SHELF_REACH.x, y: SHELF_REACH.y, amount: shelf }
           : // (The grip sits a little below the wrist: see OwnerFacing's hand.)
-            { side: doorHand, x: handle.x, y: handle.y - 9, amount: beat.reach };
+            { side: doorHand, x: gripX, y: handle.y - 9, amount: grip };
       this.owner.setFacingPose({
         view: beat.ownerView,
         phase: this.doorStepPhase,
@@ -688,6 +699,10 @@ const INSIDE_TINT = 0xd6c2b0;
 const OWNER_ASIDE_PX = 0.2 * PX_PER_M * DOORSTEP_SCALE;
 /** Her hand on a shelf just above eye level, in front of her (facing-figure px). */
 const SHELF_REACH = { x: 26, y: -392 } as const;
+/** Pushing the door in: the hand lets go over the last this-many px before her middle… */
+const PUSH_LET_GO = 45;
+/** …and stays at least this far out on its own side (px, facing-rig space). */
+const PUSH_HAND_MIN_X = 22;
 /** Her steps per second walking into / out of a doorway (gait cycles of two steps). */
 const DOOR_STEPS_PER_S = 0.95;
 
