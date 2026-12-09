@@ -1,3 +1,4 @@
+import { GameAudio } from '@/audio/GameAudio';
 import { Haptics } from './haptics';
 import {
   enterFullscreen,
@@ -35,6 +36,9 @@ const OWNER_KEY = 'shiba-walk.owner';
 const LEVEL_KEY = 'shiba-walk.level';
 /** Phone vibration on or off ('on' / 'off'). */
 const VIBRATION_KEY = 'shiba-walk.vibration';
+/** Sound and music on or off ('on' / 'off'). */
+const SOUND_KEY = 'shiba-walk.sound';
+const MUSIC_KEY = 'shiba-walk.music';
 
 function saved<T extends string>(key: string, ids: readonly T[]): T | null {
   try {
@@ -65,6 +69,7 @@ export class Game {
   private readonly overlayRoot = new Container();
   private readonly menu = new OptionsMenu();
   private readonly haptics = new Haptics();
+  private readonly audio = new GameAudio();
   private scenes!: SceneManager;
   private walk!: WalkScene;
   private debug: DebugOverlay | null = null;
@@ -98,6 +103,35 @@ export class Game {
     this.app.stage.addChild(this.designRoot, this.overlayRoot);
     this.overlayRoot.addChild(this.menu.root);
     this.menu.onChoose = (choice, action) => this.onMenu(choice, action);
+    // Sound: the browser only starts audio from a tap or a key, so the first one does.
+    const unlock = () => this.audio.engine.unlock();
+    window.addEventListener('pointerdown', unlock, true);
+    window.addEventListener('keydown', unlock, true);
+    document.addEventListener('visibilitychange', () => this.audio.engine.suspend(document.hidden));
+    const engine = this.audio.engine;
+    engine.setSound(saved(SOUND_KEY, ['on', 'off'] as const) !== 'off');
+    engine.setMusic(saved(MUSIC_KEY, ['on', 'off'] as const) !== 'off');
+    this.menu.setAudio({
+      sound: {
+        get: () => engine.sound,
+        set: (on) => {
+          engine.setSound(on);
+          save(SOUND_KEY, on ? 'on' : 'off');
+        },
+      },
+      music: {
+        get: () => engine.music && engine.sound,
+        set: (on) => {
+          if (on && !engine.sound) {
+            engine.setSound(true); // (music on means sound on)
+            save(SOUND_KEY, 'on');
+          }
+          engine.setMusic(on);
+          save(MUSIC_KEY, on ? 'on' : 'off');
+        },
+      },
+    });
+    this.menu.onTick = () => this.audio.ui();
     this.haptics.enabled = saved(VIBRATION_KEY, ['on', 'off'] as const) !== 'off';
     if (this.haptics.supported) {
       this.menu.setVibration({
@@ -131,6 +165,11 @@ export class Game {
       if ((e.code === 'KeyO' || e.code === 'Escape') && !e.repeat && !this.menu.isOpen)
         this.openMenu(false);
       if (e.code === 'KeyF' && !e.repeat && fullscreenSupported()) toggleFullscreen();
+      if (e.code === 'KeyM' && !e.repeat) {
+        const on = !this.audio.engine.sound;
+        this.audio.engine.setSound(on);
+        save(SOUND_KEY, on ? 'on' : 'off');
+      }
     });
 
     if (this.flags.debugTools) {
@@ -170,6 +209,7 @@ export class Game {
         if (!this.menu.isOpen) this.openMenu(false);
       },
       onSimEvent: (e) => this.haptics.onEvent(e),
+      audio: this.audio,
       // (No button once it's launched from the home screen: it's full screen already.)
       fullscreen: isStandalone() ? undefined : { toggle: toggleFullscreen, isOn: isFullscreen },
     });
@@ -180,6 +220,7 @@ export class Game {
   private openMenu(first: boolean): void {
     this.input.releaseAll();
     this.walk.hudVisible = !first; // (a title screen over the street, before the walk)
+    this.walk.paused = true;
     this.menu.open({ owner: this.owner, level: this.level }, first ? null : this.walk.sim.level);
   }
 
@@ -193,6 +234,7 @@ export class Game {
     if (this.isTouch && fullscreenSupported() && !isFullscreen() && !isStandalone())
       enterFullscreen();
     this.walk.hudVisible = true;
+    this.walk.paused = false;
     if (action === 'newWalk') {
       this.owner = choice.owner;
       save(OWNER_KEY, choice.owner);

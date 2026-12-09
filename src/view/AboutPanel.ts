@@ -33,7 +33,7 @@ const howTo = (touch: boolean): string[] =>
         'Call (C) when she winds up to something (ears up, a "!"), and when she’s good, to praise her.',
         'Tug (Space) for a short yank. Hold it to brace: braced before she bolts, the chase is over.',
         'Treats (T) lure her, reward her, or talk her into a shop.',
-        'At a shop door: ↑, W or E, or click the door, to go in. F: full screen. O or Esc: options.',
+        'At a shop door: ↑, W or E, or click the door, to go in. F: full screen. M: sound. O or Esc: options.',
       ];
 
 const CREDITS =

@@ -1,3 +1,4 @@
+import type { GameAudio } from '@/audio/GameAudio';
 import { BlurFilter, Container, Graphics, Point, Sprite } from 'pixi.js';
 import { clamp, clamp01, damp, lerp, smoothstep } from '@/core/math';
 import type { InputManager } from '@/input/InputManager';
@@ -48,6 +49,8 @@ export interface WalkSceneOptions {
   level?: Level;
   /** The options button was pressed: open the options screen (else: hand over). */
   onOptions?: () => void;
+  /** The game's sound (the scene feeds it events, footfalls and where things are). */
+  audio?: GameAudio;
   /** Every sim event, for the app's own listeners (vibration). */
   onSimEvent?: (e: SimEvent) => void;
   /** Full screen (the app owns the DOM side); a message to show if it can't be done. */
@@ -96,6 +99,9 @@ export class WalkScene implements Scene {
   private shakeTime = 0;
   private readonly hud: Hud;
   private readonly onSimEvent: ((e: SimEvent) => void) | null;
+  private readonly audio: GameAudio | null;
+  /** The options screen is up over this walk (no street sounds start). */
+  paused = false;
 
   private readonly prev = createSnapshot();
   private readonly curr = createSnapshot();
@@ -140,6 +146,10 @@ export class WalkScene implements Scene {
     this.voice = VOICES[this.ownerId];
     this.owner = new OwnerView(this.ownerId);
     this.onOwnerChange = opts.onOwnerChange ?? null;
+    this.audio = opts.audio ?? null;
+    this.owner.onFootfall = () => this.audio?.footfall('owner');
+    this.shiba.onFootfall = () => this.audio?.footfall('shiba');
+    this.audio?.setOwner(this.ownerId === 'samurai');
     this.reason = deadlineReason(this.ownerId, opts.seed);
     this.sim.snapshotInto(this.prev);
     this.sim.snapshotInto(this.curr);
@@ -227,8 +237,27 @@ export class WalkScene implements Scene {
   }
 
   render(frameDt: number, alpha: number): void {
+    const audio = this.audio;
+    if (audio) {
+      const at = (v: { root: { x: number } } | undefined) => (v ? this.panX(v.root.x) : 0);
+      audio.setPans({
+        owner: this.panX(this.owner.root.x),
+        shiba: this.panX(this.shiba.root.x),
+        dog: (id) => at(this.dogViews.get(id)),
+        cat: (id) => at(this.catViews.get(id)),
+        birds: (id) => at(this.birdViews.get(id)),
+      });
+      const phase = this.sim.visit?.phase;
+      audio.update({
+        rain: this.sim.weather.intensity,
+        inside: phase === 'inside' || phase === 'in',
+        paused: this.paused,
+        dt: frameDt,
+      });
+    }
     for (const e of this.sim.drainEvents()) {
       this.onSimEvent?.(e);
+      audio?.onEvent(e);
       this.hud.onEvent(e);
       this.shiba.onEvent(e);
       if (e.type === 'dogBark') this.dogViews.get(e.id)?.onBark();
@@ -667,6 +696,8 @@ export class WalkScene implements Scene {
       }
       if (!view) {
         view = new CatView(cat.id);
+        const v = view;
+        view.onMeow = () => this.audio?.meow(this.panX(v.root.x));
         this.catViews.set(cat.id, view);
         this.actors.addChild(view.root);
       }
@@ -837,6 +868,12 @@ export class WalkScene implements Scene {
       this.viewH - 1080 + 10 * k * (Math.sin(t * 59 + 2.1) * 0.6 + Math.sin(t * 97) * 0.4);
   }
 
+  /** Stereo position of a world x on screen (-0.7 left … 0.7 right). */
+  private panX(x: number): number {
+    const w = this.viewW || 1920;
+    return Math.max(-1, Math.min(1, (x / w) * 2 - 1)) * 0.7;
+  }
+
   resize(width: number, height: number): void {
     this.viewW = width;
     this.viewH = height;
@@ -875,6 +912,8 @@ export class WalkScene implements Scene {
     old.root.destroy({ children: true });
     this.actors.addChild(next.root);
     this.owner = next;
+    next.onFootfall = () => this.audio?.footfall('owner');
+    this.audio?.setOwner(id === 'samurai');
     this.ownerId = id;
     this.voice = VOICES[id];
     this.reason = deadlineReason(id, this.sim.seed);

@@ -121,6 +121,8 @@ export class CatView {
   private readonly bubblePop = new Spring(0, 260, 16);
   private bubbleTimer = 0;
   private nextMeow: number;
+  /** She just meowed (for the sound). */
+  onMeow: (() => void) | null = null;
   private meowCount: number;
 
   constructor(seed: number) {
@@ -226,6 +228,7 @@ export class CatView {
     }
     if (!fleeing && this.time >= this.nextMeow) {
       this.say(MEOWS[this.meowCount++ % MEOWS.length]!, 1.1);
+      this.onMeow?.();
       this.nextMeow = this.time + 3.2 + ((this.meowCount * 7919) % 100) / 40; // every ~3–6 s
     }
     this.updateBubble(fleeing, dt);

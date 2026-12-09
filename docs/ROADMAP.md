@@ -46,7 +46,8 @@ Goal: a 3-minute graybox walk that playtesters want to replay.
 - Stop vignettes for the post office and café.
 - Rain with lighting, puddles and a wet-ground reflection; morning time of
   day.
-- Audio: music layers, foley, the shiba vocal set, ambience.
+- Audio: music layers, foley, the shiba vocal set, ambience. First pass ✅
+  (all synthesized; see GDD §13). Next: layered music that reacts to chases.
 - Final HUD/UI pass; title screen; day summary; font licensing (e.g. an
   OFL-licensed rounded typeface).
 - Post-processing: color grade, bloom, paper grain.

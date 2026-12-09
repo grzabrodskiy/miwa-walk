@@ -1,0 +1,214 @@
+import type { SimEvent } from '@/sim/types';
+import { AudioEngine } from './AudioEngine';
+import { Music, type MusicStyle } from './music';
+import * as S from './sfx';
+
+/** The street's background hum (a quiet bed under everything). */
+const STREET = 0.18;
+
+/** Where things are on screen (stereo pans, -1 … 1), refreshed every frame by the scene. */
+export interface Pans {
+  owner: number;
+  shiba: number;
+  /** A dog's or cat's pan by its id (0 if it's off screen). */
+  dog: (id: number) => number;
+  cat: (id: number) => number;
+  birds: (id: number) => number;
+}
+
+/** What the street sounds like this frame. */
+export interface AudioFrame {
+  /** Rain, 0 (dry) … 1 (a full shower). */
+  rain: number;
+  /** Inside a shop: the street muffled. */
+  inside: boolean;
+  /** The walk is paused (options screen): no new street sounds. */
+  paused: boolean;
+  dt: number;
+}
+
+/**
+ * The game's sound: sim events → sound effects, footfalls from the rigs, the street
+ * and rain beds, and the music. Presentation only (it never touches the sim).
+ */
+export class GameAudio {
+  readonly engine = new AudioEngine();
+  private readonly music = new Music(this.engine);
+  private street: GainNode | null = null;
+  private rainHiss: GainNode | null = null;
+  private rainLow: GainNode | null = null;
+  private samurai = false;
+  private wet = false;
+  private nextBirds = 6;
+  private nextCar = 4;
+  private pans: Pans = {
+    owner: 0,
+    shiba: 0,
+    dog: () => 0,
+    cat: () => 0,
+    birds: () => 0,
+  };
+
+  constructor() {
+    this.engine.onReady.push(() => {
+      this.street = this.engine.loop(true, 'lowpass', 420, 'amb');
+      this.rainHiss = this.engine.loop(false, 'highpass', 1600, 'amb');
+      this.rainLow = this.engine.loop(true, 'lowpass', 900, 'amb');
+      this.engine.setLevel(this.street, STREET, 2);
+      this.music.start();
+    });
+  }
+
+  /** Who's walking her: his footfalls and his music. */
+  setOwner(samurai: boolean): void {
+    this.samurai = samurai;
+    this.music.setStyle((samurai ? 'koto' : 'cozy') satisfies MusicStyle);
+  }
+
+  setPans(p: Pans): void {
+    this.pans = p;
+  }
+
+  /** A foot (or paw) just took weight. */
+  footfall(who: 'owner' | 'shiba'): void {
+    if (!this.engine.ready) return;
+    if (who === 'owner') S.ownerStep(this.engine, this.pans.owner, this.samurai, this.wet);
+    else S.pawStep(this.engine, this.pans.shiba, this.wet);
+  }
+
+  meow(pan: number): void {
+    if (this.engine.ready) S.meow(this.engine, pan);
+  }
+
+  ui(): void {
+    if (this.engine.ready) S.uiTick(this.engine);
+  }
+
+  update(f: AudioFrame): void {
+    const e = this.engine;
+    if (!e.ready) return;
+    this.wet = f.rain > 0.2;
+    const muffle = f.inside ? 0.35 : 1;
+    e.setLevel(this.street, STREET * muffle, 0.5);
+    e.setLevel(this.rainHiss, 0.1 * f.rain * muffle, 0.5);
+    e.setLevel(this.rainLow, 0.12 * f.rain * muffle, 0.5);
+    this.music.setQuiet(f.rain);
+    if (f.paused || f.inside) return;
+    // Life on the street: birds now and then (not in the rain), a car going by.
+    this.nextBirds -= f.dt;
+    this.nextCar -= f.dt;
+    if (this.nextBirds <= 0) {
+      this.nextBirds = 5 + Math.random() * 9;
+      if (f.rain < 0.1)
+        S.chirps(e, Math.random() * 1.6 - 0.8, 2 + Math.floor(Math.random() * 3), 'amb');
+    }
+    if (this.nextCar <= 0) {
+      this.nextCar = 9 + Math.random() * 12;
+      e.noise({
+        attack: 1.1,
+        dur: 2.4,
+        gain: 0.07,
+        filter: 'bandpass',
+        freq: 380,
+        freq1: 900,
+        q: 0.7,
+        bus: 'amb',
+        brown: true,
+      });
+    }
+  }
+
+  onEvent(ev: SimEvent): void {
+    const e = this.engine;
+    if (!e.ready) return;
+    const { owner, shiba } = this.pans;
+    switch (ev.type) {
+      case 'leashSnap':
+        if (ev.intensity > 0.08) S.leashSnap(e, (owner + shiba) / 2, ev.intensity);
+        break;
+      case 'tug':
+        S.tug(e, (owner + shiba) / 2, ev.effective);
+        break;
+      case 'perfectBrace':
+        S.perfectBrace(e, shiba);
+        break;
+      case 'scream':
+        S.scream(e, shiba, ev.duration);
+        break;
+      case 'call':
+        S.call(e, owner, this.samurai);
+        if (ev.success) S.yip(e, shiba, 0.55);
+        break;
+      case 'praise':
+        S.call(e, owner, this.samurai);
+        S.praise(e);
+        S.yip(e, shiba, 0.5);
+        break;
+      case 'treat':
+        S.treat(e, shiba);
+        break;
+      case 'treatEmpty':
+        S.treatEmpty(e);
+        break;
+      case 'behaviorTell':
+        S.tellBlip(e, shiba);
+        break;
+      case 'recover':
+        if (ev.kind === 'huff') S.snort(e, shiba);
+        else if (ev.kind === 'deflated') S.whine(e, shiba);
+        else if (ev.kind === 'shake') S.shake(e, shiba);
+        else if (ev.kind === 'content') S.boof(e, shiba);
+        break;
+      case 'shakeOff':
+        S.shake(e, shiba);
+        break;
+      case 'scentSpotted':
+      case 'greetSniff':
+        S.sniff(e, shiba);
+        break;
+      case 'doorRefused':
+      case 'shopBalk':
+        S.grumble(e, shiba);
+        break;
+      case 'catFled':
+        S.catBolt(e, this.pans.cat(ev.id));
+        break;
+      case 'dogBark':
+        S.bark(e, this.pans.dog(ev.id), true);
+        break;
+      case 'dogSpotted':
+        if (ev.temperament === 'friendly') S.bark(e, this.pans.dog(ev.id), false);
+        break;
+      case 'birdsSpotted':
+        S.chirps(e, this.pans.birds(ev.id), 4);
+        break;
+      case 'birdsFlew':
+        S.flutter(e, this.pans.birds(ev.id));
+        break;
+      case 'umbrellaShare':
+        S.umbrella(e, owner);
+        break;
+      case 'ownerExhausted':
+        S.puff(e, owner);
+        break;
+      case 'shopEnter':
+      case 'shopExit':
+        S.doorBell(e, owner);
+        break;
+      case 'bought':
+        S.bought(e);
+        break;
+      case 'timeWarn':
+        S.timeWarn(e);
+        break;
+      case 'timeUp':
+        S.timeUp(e);
+        break;
+      case 'listDone':
+        S.fanfare(e);
+        break;
+      default:
+        break;
+    }
+  }
+}

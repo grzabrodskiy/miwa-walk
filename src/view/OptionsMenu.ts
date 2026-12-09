@@ -49,6 +49,8 @@ interface Layout {
   one: Spot;
   pair: [Spot, Spot];
   hint: Spot | null;
+  /** Sound and music switches, top left: the first one's centre, radius, spacing. */
+  sound: { x: number; y: number; r: number; gap: number };
   /** The About button, top right: its top-left corner. */
   about: Spot & { w: number; h: number; size: number };
   /** The vibration switch (touch screens that can vibrate): its top-left corner. */
@@ -79,6 +81,7 @@ const COLUMN: Layout = {
   hint: { x: 0, y: 842 },
   vib: { x: -150, y: 830, w: 300, h: 50, size: 22 },
   about: { x: 1060 / 2 - 36 - 150, y: 36, w: 150, h: 54, size: 22 },
+  sound: { x: -1060 / 2 + 36 + 27, y: 36 + 27, r: 27, gap: 66 },
 };
 
 /**
@@ -108,6 +111,7 @@ const WIDE: Layout = {
   hint: null,
   vib: { x: -563, y: 860, w: 470, h: 100, size: 36 }, // (centred under the cards)
   about: { x: 2000 / 2 - 50 - 250, y: 46, w: 250, h: 100, size: 38 },
+  sound: { x: -1000 + 50 + 50, y: 46 + 50, r: 50, gap: 122 },
 };
 
 const label = (text: string, size: number, color: number = U.text, weight = '600') =>
@@ -120,6 +124,12 @@ const label = (text: string, size: number, color: number = U.text, weight = '600
       fill: color,
     },
   });
+
+/** An on/off setting the app owns. */
+export interface Switch {
+  get: () => boolean;
+  set: (on: boolean) => void;
+}
 
 interface Card {
   id: OwnerId;
@@ -166,6 +176,14 @@ export class OptionsMenu {
   private readonly vib = { c: new Container(), bg: new Graphics(), text: label('', 22) };
   private readonly aboutBtn = { c: new Container(), bg: new Graphics(), text: label('About', 22) };
   private readonly about = new AboutPanel();
+  /** Sound and music on/off (set by the app). */
+  private audio: { sound: Switch; music: Switch } | null = null;
+  private readonly soundBtn = new Container();
+  private readonly musicBtn = new Container();
+  private readonly soundIcon = new Graphics();
+  private readonly musicIcon = new Graphics();
+  /** A tap landed on something (for the click sound). */
+  onTick: (() => void) | null = null;
   private L: Layout = COLUMN;
   private touch = false;
   private choice: MenuChoice = { owner: 'woman', level: 'normal' };
@@ -249,11 +267,41 @@ export class OptionsMenu {
     this.aboutBtn.c.addChild(this.aboutBtn.bg, this.aboutBtn.text);
     this.aboutBtn.c.eventMode = 'static';
     this.aboutBtn.c.cursor = 'pointer';
-    this.aboutBtn.c.on('pointertap', () => this.showAbout(true));
+    this.aboutBtn.c.on('pointertap', () => {
+      this.onTick?.();
+      this.showAbout(true);
+    });
     this.panel.addChild(this.aboutBtn.c);
-    this.about.onClose = () => this.showAbout(false);
+    this.about.onClose = () => {
+      this.onTick?.();
+      this.showAbout(false);
+    };
+    for (const [btn, icon, which] of [
+      [this.soundBtn, this.soundIcon, 'sound'],
+      [this.musicBtn, this.musicIcon, 'music'],
+    ] as const) {
+      btn.addChild(icon);
+      btn.eventMode = 'static';
+      btn.cursor = 'pointer';
+      btn.visible = false;
+      btn.on('pointertap', () => {
+        const sw = this.audio?.[which];
+        if (!sw) return;
+        sw.set(!sw.get());
+        this.onTick?.();
+        this.refresh();
+      });
+      this.panel.addChild(btn);
+    }
     this.root.addChild(this.about.root);
     this.layout();
+  }
+
+  /** Offer the sound and music switches (top left). */
+  setAudio(a: { sound: Switch; music: Switch } | null): void {
+    this.audio = a;
+    this.soundBtn.visible = this.musicBtn.visible = a !== null;
+    this.refresh();
   }
 
   private showAbout(on: boolean): void {
@@ -328,6 +376,13 @@ export class OptionsMenu {
       .roundRect(0, 0, A.w, A.h, A.h / 2)
       .stroke({ width: 2, color: U.textDim, alpha: 0.25 });
     this.about.setMode(this.touch, L === WIDE);
+    const So = L.sound;
+    this.soundBtn.position.set(So.x, So.y);
+    this.musicBtn.position.set(So.x + So.gap, So.y);
+    for (const b of [this.soundBtn, this.musicBtn]) {
+      const h = So.r + 8;
+      b.hitArea = new Rectangle(-h, -h, h * 2, h * 2);
+    }
     this.vib.c.position.set(L.vib.x, L.vib.y);
     this.vib.c.hitArea = new Rectangle(0, 0, L.vib.w, L.vib.h);
     this.vib.text.style.fontSize = L.vib.size * UI_FONT_SCALE;
@@ -391,12 +446,79 @@ export class OptionsMenu {
     this.about.root.position.set(width / 2, height / 2);
   }
 
+  /** A speaker and a note in round buttons; switched off: dimmed, with a slash. */
+  private drawAudioIcons(): void {
+    const r = this.L.sound.r;
+    const k = r / 27;
+    const draw = (g: Graphics, on: boolean, art: (g: Graphics, c: number) => void) => {
+      const c = on ? U.text : U.textDim;
+      g.clear()
+        .circle(0, 0, r)
+        .fill({ color: U.button, alpha: 1 })
+        .circle(0, 0, r)
+        .stroke({ width: 2, color: on ? PICK : U.textDim, alpha: on ? 0.9 : 0.25 });
+      art(g, c);
+      if (!on)
+        g.moveTo(-13 * k, 13 * k)
+          .lineTo(13 * k, -13 * k)
+          .stroke({ width: 3.2 * k, color: c, cap: 'round' });
+    };
+    draw(this.soundIcon, this.audio?.sound.get() ?? false, (g, c) => {
+      g.poly([
+        -12 * k,
+        -5 * k,
+        -6 * k,
+        -5 * k,
+        2 * k,
+        -12 * k,
+        2 * k,
+        12 * k,
+        -6 * k,
+        5 * k,
+        -12 * k,
+        5 * k,
+      ]).fill(c);
+      g.arc(4 * k, 0, 6 * k, -0.9, 0.9).stroke({ width: 2.6 * k, color: c, cap: 'round' });
+      g.arc(4 * k, 0, 11 * k, -0.9, 0.9).stroke({ width: 2.6 * k, color: c, cap: 'round' });
+    });
+    draw(
+      this.musicIcon,
+      (this.audio?.music.get() ?? false) && (this.audio?.sound.get() ?? false),
+      (g, c) => {
+        g.circle(-6 * k, 8 * k, 5 * k)
+          .fill(c)
+          .circle(8 * k, 5 * k, 5 * k)
+          .fill(c);
+        g.poly([
+          -2 * k,
+          8 * k,
+          -2 * k,
+          -11 * k,
+          12 * k,
+          -14 * k,
+          12 * k,
+          5 * k,
+          10 * k,
+          5 * k,
+          10 * k,
+          -9 * k,
+          0,
+          -7 * k,
+          0,
+          8 * k,
+        ]).fill(c);
+      },
+    );
+  }
+
   private pickOwner(id: OwnerId): void {
+    this.onTick?.();
     this.choice.owner = id;
     this.refresh();
   }
 
   private pickLevel(id: Level): void {
+    this.onTick?.();
     this.choice.level = id;
     this.refresh();
   }
@@ -504,6 +626,7 @@ export class OptionsMenu {
     }
     this.note.visible = changed;
     this.levelLine.visible = true;
+    this.drawAudioIcons();
     const vibOn = this.vibration?.get() ?? false;
     this.vib.c.visible = this.vibration !== null && this.touch;
     this.vib.text.text = `Vibration: ${vibOn ? 'On' : 'Off'}`;

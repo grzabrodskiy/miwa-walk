@@ -350,11 +350,37 @@ foreground (already in M0).
 
 ## 13. Audio
 
-Adaptive music in layers (calm walk → distraction → chase); paw patter and
-collar jingle; leash creak driven by tension; shiba vocal set (huff, boof,
-grumble, _awoo_, the scream); ambience per location and weather. Built on the
-Web Audio API with mix buses (music, sfx, ambience, voice) and ducking.
-Haptics on mobile for leash tension.
+Everything is synthesized with the Web Audio API (no audio files): oscillators,
+filtered noise and envelopes, through three buses (sound effects, ambience,
+music) and a compressor. Code: `src/audio` (engine, recipes, music, and the
+event-to-sound mapping). The sim knows nothing about it: sounds come from sim
+events, footfalls reported by the rigs, and per-frame weather.
+
+- **Footsteps** in time with the animation: her crisp heels, his soft tabi,
+  Miwa's claws ticking on the pavement, all splashier in the rain.
+- **The leash:** a rope thwap when it snaps taut (harder the faster it
+  snaps), a creak and swish on a tug, a solid thunk plus a sparkle on a
+  perfect brace, and her collar tag jingling.
+- **Miwa's voice:** a happy yip when she comes, a "boof" when she's content,
+  a snort for "hmph", a whine when the cat gets away, a grumble for "nope",
+  sniffing, the shake-off, and the shiba scream (which ducks the music).
+- **Owner:** a two-note whistle to call (lower for him), a chime on praise,
+  breathless puffs when exhausted, the umbrella opening.
+- **The street:** cats meow with their bubbles and hiss as they bolt, dogs
+  bark (yappy or deep), birds chirp and flutter off, shop doors have a bell,
+  the till dings for a buy. Underneath: a soft city hum, birds now and then,
+  a car going by, and rain that fades in with the shower (muffled inside a
+  shop).
+- **Tells are heard as well as seen:** a tiny rising blip with every wind-up.
+- **The clock:** a two-note chime as time runs low, a falling phrase when
+  it's out, and a fanfare when the list is done.
+- **Music**, generated as it plays: a warm, jazzy F major with a walking bass
+  for her; a sparse, koto-like Japanese scale over a drone for him. It thins
+  out in the rain.
+
+Sound and music switches are at the top left of the options screen (M mutes
+everything). Audio starts on the first tap or key (browsers require it) and
+pauses while the tab is hidden.
 
 ## 14. Open questions
 

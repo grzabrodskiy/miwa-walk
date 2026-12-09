@@ -214,6 +214,8 @@ export class ShibaView {
   private yawOverride: number | null = null;
   private depthWalk = 0;
   private shakeT = 0;
+  /** A paw just landed (for footstep sounds). */
+  onFootfall: (() => void) | null = null;
   /** A leap up after pigeons as they take off: seconds into it (−1 = on the ground). */
   private jumpT = -1;
   private jumpWanted = false;
@@ -487,10 +489,13 @@ export class ShibaView {
         : lerp(restU(false, l.u), l.u + 22, sit);
       return base - Math.sin(l.front ? front : back) * LEG_REACH;
     });
+    const swinging = this.legs.map((l) => l.state.swing >= 0);
     this.gaitModel.step(
       this.legs.map((l) => l.state),
       { forwardPx, speed: groundSpeed, dt, hold: skidding || sit > 0.05 || jumpY > 0, rest },
     );
+    // A paw just landed (one tick per frame, however many touched down together).
+    if (this.legs.some((l, i) => swinging[i] && l.state.swing < 0)) this.onFootfall?.();
     if (jumpY > 0 || this.airborne) {
       // Airborne: every paw leaves the ground with her, legs folding up under her (and
       // planted again, flat, the moment she lands).

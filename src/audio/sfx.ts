@@ -1,0 +1,390 @@
+import type { AudioEngine } from './AudioEngine';
+
+/**
+ * Sound recipes. Each is a few oscillators and noise bursts; `pan` places it where it
+ * happens on screen. Levels are relative (the buses and compressor do the rest).
+ */
+const rnd = (a: number, b: number) => a + Math.random() * (b - a);
+
+// ------------------------------------------------------------------ steps
+
+/** The owner's footfall: hers a crisp heel, his a soft tabi. */
+export function ownerStep(e: AudioEngine, pan: number, samurai: boolean, wet: boolean): void {
+  if (samurai) {
+    e.noise({ dur: 0.09, gain: 0.3, filter: 'lowpass', freq: 900, freq1: 300, pan });
+    e.tone({ f0: 95, f1: 55, dur: 0.07, gain: 0.1, pan });
+  } else {
+    e.noise({ dur: 0.05, gain: 0.2, filter: 'bandpass', freq: rnd(2200, 2800), q: 2.2, pan });
+    e.tone({ f0: rnd(110, 130), f1: 60, dur: 0.07, gain: 0.12, pan });
+  }
+  if (wet) e.noise({ dur: 0.14, gain: 0.09, filter: 'highpass', freq: 2500, pan, at: 0.01 });
+}
+
+/** A paw landing: the tick of claws on pavement (quiet: four of them per stride). */
+export function pawStep(e: AudioEngine, pan: number, wet: boolean): void {
+  e.noise({ dur: 0.025, gain: 0.119, filter: 'bandpass', freq: rnd(4200, 5600), q: 4, pan });
+  if (wet) e.noise({ dur: 0.07, gain: 0.068, filter: 'highpass', freq: 3000, pan });
+}
+
+// ------------------------------------------------------------------ leash
+
+/** The leash snapping taut: a rope thwap, harder with `k` (0–1). */
+export function leashSnap(e: AudioEngine, pan: number, k: number): void {
+  e.noise({
+    dur: 0.12,
+    gain: 0.12 + 0.25 * k,
+    filter: 'bandpass',
+    freq: 1400,
+    freq1: 500,
+    q: 1.4,
+    pan,
+  });
+  e.tone({ f0: 180 + 60 * k, f1: 70, dur: 0.12, gain: 0.12 + 0.18 * k, pan });
+  collarJingle(e, pan, 0.25 + 0.5 * k, 0.02);
+}
+
+/** A tug: a quick creak and swish of the lead. */
+export function tug(e: AudioEngine, pan: number, effective: boolean): void {
+  e.noise({ dur: 0.16, gain: 0.24, filter: 'bandpass', freq: 700, freq1: 1800, q: 1.2, pan });
+  e.tone({ type: 'triangle', f0: 240, f1: 150, dur: 0.1, gain: 0.105, pan, at: 0.02 });
+  if (effective) collarJingle(e, pan, 0.45, 0.06);
+}
+
+/** Her collar tag: two little bright pings. */
+export function collarJingle(e: AudioEngine, pan: number, k: number, at = 0): void {
+  for (let i = 0; i < 2; i++) {
+    e.tone({ f0: rnd(4100, 4700), dur: 0.18, gain: 0.04 * k, pan, at: at + i * rnd(0.04, 0.07) });
+    e.tone({ f0: rnd(6100, 6600), dur: 0.12, gain: 0.02 * k, pan, at: at + i * 0.05 });
+  }
+}
+
+/** A perfect brace: a solid thunk, then a little sparkle. */
+export function perfectBrace(e: AudioEngine, pan: number): void {
+  e.tone({ f0: 140, f1: 55, dur: 0.22, gain: 0.32, pan });
+  e.noise({ dur: 0.08, gain: 0.18, filter: 'lowpass', freq: 600, pan });
+  [1046, 1318, 1568].forEach((f, i) =>
+    e.tone({ type: 'triangle', f0: f, dur: 0.35, gain: 0.07, at: 0.12 + i * 0.06 }),
+  );
+}
+
+// ------------------------------------------------------------------ Miwa's voice
+
+const SHIBA_FORMANTS: [number, number][] = [
+  [900, 5],
+  [2100, 7],
+];
+
+/** A happy little yip ("♪"). */
+export function yip(e: AudioEngine, pan: number, at = 0): void {
+  e.voice({ f: [700, 1150, 900], dur: 0.13, gain: 0.32, formants: SHIBA_FORMANTS, pan, at });
+}
+
+/** A low, unimpressed "boof". */
+export function boof(e: AudioEngine, pan: number, at = 0): void {
+  e.voice({
+    f: [260, 300, 210],
+    dur: 0.16,
+    gain: 0.4,
+    formants: [
+      [500, 4],
+      [1300, 6],
+    ],
+    pan,
+    at,
+    breath: 0.3,
+  });
+}
+
+/** A sad little whine ("…"). */
+export function whine(e: AudioEngine, pan: number): void {
+  e.voice({
+    f: [1100, 1250, 820],
+    dur: 0.6,
+    gain: 0.256,
+    formants: SHIBA_FORMANTS,
+    vib: [7, 25],
+    pan,
+    attack: 0.06,
+  });
+}
+
+/** "Hmph": a short snort through the nose. */
+export function snort(e: AudioEngine, pan: number): void {
+  e.noise({ dur: 0.14, gain: 0.45, filter: 'bandpass', freq: 900, freq1: 500, q: 2, pan });
+  e.noise({ dur: 0.1, gain: 0.27, filter: 'bandpass', freq: 800, q: 2, pan, at: 0.16 });
+}
+
+/** A grumbly "nope": low, wobbly, unconvinced. */
+export function grumble(e: AudioEngine, pan: number): void {
+  e.voice({
+    f: [330, 380, 290, 340],
+    dur: 0.5,
+    gain: 0.308,
+    formants: [
+      [600, 4],
+      [1500, 6],
+    ],
+    vib: [18, 30],
+    pan,
+    breath: 0.25,
+  });
+}
+
+/** Sniff-sniff-sniff. */
+export function sniff(e: AudioEngine, pan: number, n = 3): void {
+  for (let i = 0; i < n; i++)
+    e.noise({
+      dur: 0.07,
+      gain: 0.224,
+      filter: 'bandpass',
+      freq: rnd(2600, 3400),
+      q: 2.5,
+      pan,
+      at: i * 0.11,
+    });
+}
+
+/**
+ * The shiba scream: a high, warbling, outraged "AAAAH" that rises, wobbles and
+ * cracks, for as long as it lasts.
+ */
+export function scream(e: AudioEngine, pan: number, seconds: number): void {
+  const d = Math.min(seconds, 2.4);
+  const f: number[] = [820];
+  for (let i = 0; i < 6; i++) f.push(rnd(1050, 1350));
+  f.push(900);
+  e.voice({
+    f,
+    dur: d,
+    gain: 0.34,
+    formants: [
+      [1100, 4],
+      [2500, 5],
+      [3600, 8],
+    ],
+    vib: [9, 70],
+    pan,
+    attack: 0.04,
+    breath: 0.35,
+  });
+  e.duck(d, 0.25);
+}
+
+/** The shake-off: a flappy whirr, and the tag rattling. */
+export function shake(e: AudioEngine, pan: number): void {
+  for (let i = 0; i < 7; i++)
+    e.noise({
+      dur: 0.06,
+      gain: 0.192,
+      filter: 'bandpass',
+      freq: rnd(900, 1500),
+      q: 1.2,
+      pan,
+      at: i * 0.07,
+    });
+  collarJingle(e, pan, 1, 0.05);
+  collarJingle(e, pan, 0.8, 0.25);
+}
+
+/** A treat: crunch-crunch, and a warm two-note "yes". */
+export function treat(e: AudioEngine, pan: number): void {
+  for (let i = 0; i < 3; i++)
+    e.noise({
+      dur: 0.05,
+      gain: 0.16,
+      filter: 'bandpass',
+      freq: rnd(1800, 2600),
+      q: 1.5,
+      pan,
+      at: 0.08 + i * 0.12,
+    });
+  e.tone({ type: 'triangle', f0: 784, dur: 0.25, gain: 0.08 });
+  e.tone({ type: 'triangle', f0: 1046, dur: 0.35, gain: 0.08, at: 0.1 });
+}
+
+/** Out of treats: a soft, empty pat of the pocket. */
+export function treatEmpty(e: AudioEngine): void {
+  e.noise({ dur: 0.08, gain: 0.15, filter: 'lowpass', freq: 500 });
+  e.tone({ type: 'triangle', f0: 330, f1: 250, dur: 0.2, gain: 0.06, at: 0.05 });
+}
+
+// ------------------------------------------------------------------ the owner
+
+/** Calling her: a two-note whistle (hers bright, his lower and plainer). */
+export function call(e: AudioEngine, pan: number, samurai: boolean): void {
+  const base = samurai ? 1180 : 1500;
+  e.tone({ f0: base, f1: base * 1.32, dur: 0.16, gain: 0.08, pan, vib: [6, 8] });
+  e.tone({ f0: base * 1.12, f1: base * 1.5, dur: 0.2, gain: 0.08, pan, at: 0.2, vib: [6, 8] });
+}
+
+/** Praise: a warm little rising chime. */
+export function praise(e: AudioEngine): void {
+  [659, 880, 1046].forEach((f, i) =>
+    e.tone({ type: 'triangle', f0: f, dur: 0.4, gain: 0.07, at: i * 0.07 }),
+  );
+}
+
+/** Out of breath: two heavy breaths. */
+export function puff(e: AudioEngine, pan: number): void {
+  for (let i = 0; i < 2; i++)
+    e.noise({
+      attack: 0.08,
+      dur: 0.4,
+      gain: 0.12,
+      filter: 'bandpass',
+      freq: 1100,
+      freq1: 700,
+      q: 0.8,
+      pan,
+      at: i * 0.55,
+    });
+}
+
+/** The umbrella opening: a fwump. */
+export function umbrella(e: AudioEngine, pan: number): void {
+  e.noise({ attack: 0.02, dur: 0.25, gain: 0.25, filter: 'lowpass', freq: 400, freq1: 1500, pan });
+}
+
+// ------------------------------------------------------------------ the street
+
+/** A cat: "meow" (a gliding nasal vowel). */
+export function meow(e: AudioEngine, pan: number): void {
+  const p = rnd(0.9, 1.15);
+  e.voice({
+    f: [620 * p, 900 * p, 700 * p],
+    dur: rnd(0.45, 0.6),
+    gain: 0.16,
+    formants: [
+      [1300, 5],
+      [2900, 6],
+    ],
+    vib: [5, 12],
+    pan,
+    attack: 0.05,
+  });
+}
+
+/** A cat bolting: a hiss and a scrabble of claws. */
+export function catBolt(e: AudioEngine, pan: number): void {
+  e.noise({ attack: 0.01, dur: 0.3, gain: 0.07, filter: 'highpass', freq: 3500, pan });
+  for (let i = 0; i < 5; i++)
+    e.noise({
+      dur: 0.03,
+      gain: 0.07,
+      filter: 'bandpass',
+      freq: rnd(3500, 5000),
+      q: 3,
+      pan,
+      at: 0.2 + i * 0.05,
+    });
+}
+
+/** Another dog: a bark (yappy ones high and sharp, big friendly ones deep). */
+export function bark(e: AudioEngine, pan: number, yappy: boolean): void {
+  const f = yappy ? rnd(650, 780) : rnd(300, 360);
+  e.voice({
+    f: [f, f * 1.25, f * 0.8],
+    dur: yappy ? 0.12 : 0.2,
+    gain: 0.3,
+    formants: yappy
+      ? [
+          [1100, 4],
+          [2500, 6],
+        ]
+      : [
+          [550, 4],
+          [1400, 5],
+        ],
+    pan,
+    attack: 0.01,
+    breath: 0.4,
+  });
+}
+
+/** Birds: a few quick chirps. */
+export function chirps(e: AudioEngine, pan: number, n = 3, bus: 'sfx' | 'amb' = 'sfx'): void {
+  let t = 0;
+  for (let i = 0; i < n; i++) {
+    const f = rnd(3200, 4600);
+    e.tone({
+      f0: f,
+      f1: f * rnd(1.2, 1.5),
+      dur: rnd(0.05, 0.09),
+      gain: bus === 'amb' ? 0.035 : 0.06,
+      pan,
+      at: t,
+      bus,
+    });
+    t += rnd(0.08, 0.16);
+  }
+}
+
+/** Birds taking off: a flutter of wings. */
+export function flutter(e: AudioEngine, pan: number): void {
+  for (let i = 0; i < 9; i++)
+    e.noise({
+      dur: 0.04,
+      gain: 0.1 * (1 - i / 10),
+      filter: 'bandpass',
+      freq: rnd(700, 1100),
+      q: 1.5,
+      pan,
+      at: i * 0.045,
+    });
+  chirps(e, pan, 2);
+}
+
+/** A shop door: the bell over it. */
+export function doorBell(e: AudioEngine, pan: number): void {
+  for (let i = 0; i < 2; i++) {
+    const at = i * 0.13;
+    e.tone({ f0: 2093, dur: 0.9, gain: 0.07, pan, at });
+    e.tone({ f0: 2093 * 2.76, dur: 0.4, gain: 0.025, pan, at });
+    e.tone({ f0: 2093 * 5.4, dur: 0.2, gain: 0.012, pan, at });
+  }
+}
+
+/** Bought it: a cheerful till "ding". */
+export function bought(e: AudioEngine): void {
+  e.tone({ type: 'triangle', f0: 1318, dur: 0.5, gain: 0.08 });
+  e.tone({ type: 'triangle', f0: 1760, dur: 0.6, gain: 0.07, at: 0.09 });
+}
+
+// ------------------------------------------------------------------ the clock
+
+/** Time's getting short: a soft two-note chime. */
+export function timeWarn(e: AudioEngine): void {
+  e.tone({ f0: 988, dur: 0.6, gain: 0.07 });
+  e.tone({ f0: 784, dur: 0.8, gain: 0.07, at: 0.3 });
+}
+
+/** Out of time: a gentle falling phrase. */
+export function timeUp(e: AudioEngine): void {
+  [784, 659, 587, 523].forEach((f, i) =>
+    e.tone({ type: 'triangle', f0: f, dur: 0.5, gain: 0.08, at: i * 0.22 }),
+  );
+}
+
+/** Everything on the list: a happy little fanfare. */
+export function fanfare(e: AudioEngine): void {
+  [523, 659, 784, 1046, 784, 1046].forEach((f, i) =>
+    e.tone({
+      type: 'triangle',
+      f0: f,
+      dur: i === 5 ? 0.9 : 0.25,
+      gain: 0.09,
+      at: [0, 0.12, 0.24, 0.36, 0.56, 0.68][i],
+    }),
+  );
+  e.duck(1.6, 0.4);
+}
+
+/** A soft tick for menu taps. */
+export function uiTick(e: AudioEngine): void {
+  e.tone({ type: 'triangle', f0: 1400, f1: 1100, dur: 0.05, gain: 0.05 });
+}
+
+/** The "!" of a wind-up: a tiny rising blip, so the tell is heard as well as seen. */
+export function tellBlip(e: AudioEngine, pan: number): void {
+  e.tone({ type: 'triangle', f0: 880, f1: 1320, dur: 0.09, gain: 0.06, pan });
+}

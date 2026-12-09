@@ -290,6 +290,8 @@ export class OwnerView {
   private time = 0;
 
   private cycle = 0;
+  /** A foot just took weight (for footstep sounds). */
+  onFootfall: (() => void) | null = null;
   private walkWeight = 0;
   private walking = false;
   private prevSpeed = 0;
@@ -659,7 +661,10 @@ export class OwnerView {
       : speed > 0.1 && (meansToWalk || (speed > 0.25 && !decelerating));
     if (moving && !this.walking) this.cycle = this.bestStartPhase();
     this.walking = moving;
+    const halfBefore = Math.floor(this.cycle * 2);
     this.cycle += localMoved / STRIDE_PX;
+    // A foot takes weight at every half cycle (each foot's stance starts at phase 0).
+    if (moving && Math.floor(this.cycle * 2) !== halfBefore) this.onFootfall?.();
     this.walkWeight = damp(this.walkWeight, moving ? 1 : 0, 10, dt);
     // Knees bend only when she's really resisting, never when idle.
     const bracing = !moving ? clamp01((p.tension - 0.4) * 2) : 0;
