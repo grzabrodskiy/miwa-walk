@@ -389,40 +389,40 @@ export class SamuraiFacing extends OwnerFacing {
     g.moveTo(mx - 3 * lerp(0.5, 1, c), y + 30)
       .quadraticCurveTo(mx, y + 31.5, mx + 3 * lerp(0.5, 1, c), y + 30)
       .stroke({ width: 1, color: S.skinShade, alpha: 0.8, cap: 'round' }); // chin
-    // Round wire-rimmed glasses, riding round the face like the eyes; the arms run
-    // back to the ears.
-    const lens: { x: number; k: number }[] = [];
-    for (const ex of [-11, 11]) {
+    // Business glasses: rectangular lenses in dark frames with a heavier top rim,
+    // riding round the face like the eyes; the arms run back to the ears.
+    const LW = 8.5; // half the lens width (square on)
+    const lens: { x: number; hw: number }[] = [];
+    for (const ex of [-11.5, 11.5]) {
       const z = this.pz(ex, 24);
       if (z < 3) continue;
       const k = clamp01(z / 24);
       const x = this.px(ex, 24);
-      lens.push({ x, k });
-      g.ellipse(x, y - 1, 7 * lerp(0.4, 1, k), 6.8)
+      const hw = LW * lerp(0.35, 1, k);
+      lens.push({ x, hw });
+      g.roundRect(x - hw, y - 6.5, hw * 2, 11, 2.5)
         .fill({ color: 0xe4eef2, alpha: 0.2 })
-        .ellipse(x, y - 1, 7 * lerp(0.4, 1, k), 6.8)
-        .stroke({ width: 1.7, color: S.glasses });
-      g.moveTo(x - 4 * k, y - 5)
-        .quadraticCurveTo(x - 2 * k, y - 6.5, x, y - 6.3)
-        .stroke({ width: 1, color: 0xffffff, alpha: 0.7, cap: 'round' }); // glint
-      // The arm, from the lens's outer edge back to the ear.
+        .roundRect(x - hw, y - 6.5, hw * 2, 11, 2.5)
+        .stroke({ width: 1.8, color: S.glasses })
+        .roundRect(x - hw - 0.8, y - 7.6, hw * 2 + 1.6, 3.4, 1.4)
+        .fill(S.glasses); // top rim
+      g.moveTo(x - hw * 0.55, y - 2.5)
+        .lineTo(x - hw * 0.15, y - 4)
+        .stroke({ width: 1, color: 0xffffff, alpha: 0.6, cap: 'round' }); // glint
+      // The arm, from the lens's outer top corner back to the ear.
       const side = ex < 0 ? -1 : 1;
       if (this.pz(side * HEAD_W, 0) > -6) {
         const out = Math.sign(this.px(side * HEAD_W, 0) - x) || side;
-        g.moveTo(x + out * 7 * lerp(0.4, 1, k), y - 2)
-          .lineTo(this.px(side * HEAD_W, 0), y - 3)
-          .stroke({ width: 1.5, color: S.glasses, cap: 'round' });
+        g.moveTo(x + out * hw, y - 5.5)
+          .lineTo(this.px(side * HEAD_W, 0), y - 4.5)
+          .stroke({ width: 2.2, color: S.glasses, cap: 'round' });
       }
     }
     if (lens.length === 2) {
-      const [a, b] = lens as [{ x: number; k: number }, { x: number; k: number }];
-      const l = Math.min(a.x, b.x);
-      const r = Math.max(a.x, b.x);
-      const w = (l === a.x ? a : b).k;
-      const v = (r === a.x ? a : b).k;
-      g.moveTo(l + 7 * lerp(0.4, 1, w), y - 2)
-        .quadraticCurveTo((l + r) / 2, y - 5, r - 7 * lerp(0.4, 1, v), y - 2)
-        .stroke({ width: 1.6, color: S.glasses, cap: 'round' }); // bridge
+      const [a, b] = lens[0]!.x < lens[1]!.x ? [lens[0]!, lens[1]!] : [lens[1]!, lens[0]!];
+      g.moveTo(a.x + a.hw, y - 4.5)
+        .lineTo(b.x - b.hw, y - 4.5)
+        .stroke({ width: 2.2, color: S.glasses, cap: 'round' }); // bridge
     }
   }
 
@@ -443,9 +443,9 @@ export class SamuraiFacing extends OwnerFacing {
     for (const side of [-1, 1] as const) {
       if (this.pz(side * HEAD_W, 0) <= -6) continue;
       const x = this.px(side * HEAD_W, 0);
-      g.moveTo(x + side * 2, y - 4)
-        .quadraticCurveTo(x - side * 1, y - 7, x - side * 4, y + 2)
-        .stroke({ width: 1.5, color: S.glasses, cap: 'round' });
+      g.moveTo(x + side * 2, y - 5)
+        .quadraticCurveTo(x - side * 1, y - 8, x - side * 4, y + 2)
+        .stroke({ width: 2.2, color: S.glasses, cap: 'round' });
     }
     // Headband round the back, knotted off-centre, its tails falling by the nape.
     g.moveTo(bx - HEAD_W - 1, y - 14)
