@@ -17,8 +17,8 @@ const CARD_H = 92;
 const CARD2_Y = CARD1_Y + CARD_H + 10;
 /** Action buttons (bottom right): radius. */
 const BUTTON_R = 42;
-/** The options (gear) button, top right beside the list: radius. */
-const OPTIONS_R = 25;
+/** The options (gear) button, bottom-left corner beside the clock: radius (the pill's height). */
+const OPTIONS_R = 23;
 
 const label = (text: string, size: number, color: number = U.text, weight = '600') =>
   new Text({
@@ -151,7 +151,7 @@ export class Hud {
     this.treatText.position.set(BAR_W + 36, CARD1_Y + 10);
     this.ownerButton.position.set(48, CARD1_Y + 28);
     this.ownerButton.addChild(this.ownerFace);
-    // The options button: a gear in the top corner, left of the list (also O / Esc).
+    // The options button: a gear in the bottom-left corner, by the clock (also O / Esc).
     const gear = new Graphics().circle(0, 0, OPTIONS_R).fill({ color: U.panel, alpha: 0.86 });
     for (let i = 0; i < 8; i++) {
       const a = (i / 8) * Math.PI * 2;
@@ -164,13 +164,6 @@ export class Hud {
     }
     gear.circle(0, 0, 12).fill(U.text).circle(0, 0, 5).fill(U.panel);
     this.optionsButton.addChild(gear);
-    if (!isTouch) {
-      const key = label('O', 13, U.textDim, '600');
-      key.style.fontFamily = KEY_FONT;
-      key.anchor.set(0.5, 0);
-      key.y = OPTIONS_R + 3;
-      this.optionsButton.addChild(key);
-    }
     this.optionsButton.eventMode = 'static';
     this.optionsButton.cursor = 'pointer';
     this.optionsButton.hitArea = new Rectangle(
@@ -263,13 +256,15 @@ export class Hud {
     this.optionsButton.scale.set(ui);
     // The clock sits in the bottom-left corner (the buttons are bottom right).
     this.clockPill.scale.set(ui);
-    this.clockPill.position.set(16 * ui, height - (16 + CLOCK_H / 2) * ui);
+    // The options gear in the very corner, the clock beside it (both out of the action).
+    this.optionsButton.position.set((16 + OPTIONS_R) * ui, height - (16 + CLOCK_H / 2) * ui);
+    this.clockPill.position.set((16 + OPTIONS_R * 2 + 10) * ui, height - (16 + CLOCK_H / 2) * ui);
     // Toasts grow less (they're long), and wrap rather than run off a narrow screen.
     const toastUi = Math.min(ui, 1.25);
     this.toastScale = toastUi;
     this.toastText.style.align = 'center';
     // Between the two top cards when there's room (wide screens), else below them.
-    const gap = width - (BAR_W + 40 + 16 + LIST_W + 16 + OPTIONS_R * 2 + 14) * ui;
+    const gap = width - (BAR_W + 40 + 16 + LIST_W + 16) * ui;
     if (gap > width * 0.3) {
       // Up high, clear of her, centred in the gap (wrapping to fit it).
       this.toastMaxW = Math.min(width * 0.62, gap - 40);
@@ -306,7 +301,7 @@ export class Hud {
     const want = 30 / (BUTTON_R * cssPerUnit);
     // Room: the panel and the list side by side across the top, the six buttons in a
     // row, and the top cards plus the buttons down the height.
-    const across = (width - 48) / (BAR_W + 40 + LIST_W + 16 + OPTIONS_R * 2 + 14);
+    const across = (width - 48) / (BAR_W + 40 + LIST_W + 16);
     const row = (width - 32) / ((BUTTONS.length + 1) * 104 + 24);
     // (keeping a clear band of street, ~330 units, between them for the walk itself).
     const down = (height - 330) / (16 + LIST_H + 70 + BUTTON_R);
@@ -577,10 +572,6 @@ export class Hud {
     const beat = hurry && !sim.timeUp ? Math.max(0, 1 - (Math.ceil(left) - left) * 4) : 0;
     this.clockPill.scale.set(this.ui * (1 + (level === 'late' ? 0.1 : 0.05) * beat));
     this.list.position.set(this.width - (this.listW + 16) * this.ui, 16 * this.ui);
-    this.optionsButton.position.set(
-      this.list.x - (14 + OPTIONS_R) * this.ui,
-      (16 + LIST_FOLDED_H / 2) * this.ui,
-    );
     // A ring that pops out from the item just ticked off.
     this.tickPop = Math.max(0, this.tickPop - dt / 0.6);
     this.listPulse.clear();
