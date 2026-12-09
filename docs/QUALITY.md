@@ -1,6 +1,6 @@
 # Visual and Physics Quality Bar
 
-**Visuals and physics are the top priority for Shiba Walk.** A feature isn't
+**Visuals and physics are the top priority for Miwa Walk.** A feature isn't
 done when it works. It's done when it _looks and feels_ right in motion.
 Fix flaws in this area before adding new scope.
 

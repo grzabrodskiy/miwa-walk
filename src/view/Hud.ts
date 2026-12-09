@@ -1,4 +1,11 @@
-import { Container, Graphics, Rectangle, Text, type FederatedPointerEvent } from 'pixi.js';
+import {
+  Container,
+  Graphics,
+  Rectangle,
+  Text,
+  type FederatedPointerEvent,
+  type PointData,
+} from 'pixi.js';
 import { clamp01, damp, lerp } from '@/core/math';
 import type { Action, InputManager } from '@/input/InputManager';
 import { TUNING } from '@/sim/tuning';
@@ -137,6 +144,11 @@ export class Hud {
     // Hold anywhere (except buttons) to walk; the left quarter walks back toward home.
     this.walkArea.eventMode = 'static';
     const holdStart = (e: FederatedPointerEvent) => {
+      // A tap on the shop door you're at (or its "Enter" sign) goes in.
+      if (this.hitDoor?.(e.global)) {
+        input.press('enter', `pointer:${e.pointerId}`);
+        return;
+      }
       const local = this.root.toLocal(e.global);
       const action = local.x < this.width * 0.25 ? 'walkBack' : 'walk';
       input.press(action, `pointer:${e.pointerId}`);
@@ -232,6 +244,9 @@ export class Hud {
     for (const spec of BUTTONS) this.buttons.push(this.makeButton(spec, isTouch));
     this.enterButton = this.makeButton(ENTER_BUTTON, isTouch);
   }
+
+  /** Set by the scene: whether a screen point is on the door you can enter right now. */
+  hitDoor: ((global: PointData) => boolean) | null = null;
 
   /** A button in a tip: its name on touch screens, with its key on a keyboard. */
   private key(name: string, key: string): string {

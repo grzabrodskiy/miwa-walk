@@ -147,7 +147,7 @@ export class OptionsMenu {
   private readonly primary: { c: Container; text: Text };
   private readonly secondary: { c: Container; text: Text };
   private readonly bg = new Graphics();
-  private readonly title = label('Shiba Walk', 60);
+  private readonly title = label('Miwa Walk', 60);
   private readonly ask = label("Who's walking Miwa today?", 26, U.textDim, '400');
   private readonly levelTitle = label('Level', 24, U.textDim, '600');
   private readonly mainBg = new Graphics();

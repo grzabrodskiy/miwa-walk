@@ -1,4 +1,4 @@
-# Shiba Walk
+# Miwa Walk
 
 A cozy side-scrolling game about walking a spirited, stubborn shiba inu
 through town. You don't control the dog; you negotiate with her.

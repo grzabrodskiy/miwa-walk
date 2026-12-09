@@ -1,4 +1,4 @@
-# Shiba Walk — Roadmap
+# Miwa Walk — Roadmap
 
 Milestones follow the usual studio sequence: find the fun in graybox, lock the
 feel, then build one shippable-quality vertical slice before scaling up

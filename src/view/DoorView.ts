@@ -1,4 +1,4 @@
-import { Container, Graphics, Text } from 'pixi.js';
+import { Container, Graphics, Text, type PointData } from 'pixi.js';
 import { clamp01, lerp, smoothstep } from '@/core/math';
 import { Spring } from '@/core/Spring';
 import { DOOR_INSET, DOOR_W, facadeLayout, shopAt } from '@/sim/street';
@@ -9,6 +9,8 @@ import { drawShopInterior } from './shopInteriors';
 /** Door geometry (px), matching the facade art in streetGraybox.ts. */
 export const DOOR_W_PX = DOOR_W * PX_PER_M;
 export const DOOR_H_PX = 2.1 * PX_PER_M;
+/** Slack around the door for a tap (design px): doors are narrow for a thumb. */
+const DOOR_TAP_MARGIN_PX = 30;
 /** Shop window glass, matching streetGraybox.ts: 0.3 m to 1.95 m above the ground. */
 const WIN_Y0 = -1.95 * PX_PER_M;
 const WIN_Y1 = -0.3 * PX_PER_M;
@@ -116,6 +118,17 @@ export class DoorView {
     this.root.position.set(screenX, GROUND_Y);
     this.panel.position.set(screenX, GROUND_Y);
     this.prompt.position.set(screenX + DOOR_W_PX / 2, GROUND_Y - DOOR_H_PX - 46);
+  }
+
+  /**
+   * Whether a screen point is on the door (with a finger's worth of margin) or its
+   * "Enter" sign. Only meaningful while the sign is up (a door you can enter).
+   */
+  hit(global: PointData): boolean {
+    const p = this.root.toLocal(global);
+    const m = DOOR_TAP_MARGIN_PX;
+    if (p.x >= -m && p.x <= DOOR_W_PX + m && p.y >= -DOOR_H_PX - m && p.y <= m) return true;
+    return this.prompt.getBounds().containsPoint(global.x, global.y);
   }
 
   /** Which side of the door the handle is on (screen: -1 left, 1 right). */

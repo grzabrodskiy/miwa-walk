@@ -33,7 +33,7 @@ fontsReady
   .then(() => game.start(host))
   .catch((err: unknown) => {
     console.error(err);
-    host.textContent = 'Shiba Walk failed to start. Check the console for details.';
+    host.textContent = 'Miwa Walk failed to start. Check the console for details.';
   });
 
 if (import.meta.env.DEV) {

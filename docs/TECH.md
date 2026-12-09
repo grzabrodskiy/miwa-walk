@@ -1,4 +1,4 @@
-# Shiba Walk — Technical Design
+# Miwa Walk — Technical Design
 
 ## Stack
 

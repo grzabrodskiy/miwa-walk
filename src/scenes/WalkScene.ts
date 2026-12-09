@@ -181,6 +181,8 @@ export class WalkScene implements Scene {
     this.hud.setOwner(this.ownerId);
     this.hud.onOptions = opts.onOptions ?? (() => this.switchOwner());
     this.hud.reason = this.reason.shown;
+    // Tap the door you're at (the one with the "Enter" sign) to go in.
+    this.hud.hitDoor = (g) => !this.sim.visit && this.sim.doorNearby !== null && this.door.hit(g);
     this.onNewWalk = opts.onNewWalk ?? null;
     this.root.addChild(this.sky, this.rain.sky, this.world, this.vignette, this.hud.root);
   }

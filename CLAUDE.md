@@ -1,4 +1,4 @@
-# Shiba Walk — working notes
+# Miwa Walk — working notes
 
 Quality bar: build every feature the way a polished studio game would. That
 means readable tells, juice, and accessibility from the start, and sim, data

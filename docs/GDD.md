@@ -1,4 +1,4 @@
-# Shiba Walk — Game Design Document
+# Miwa Walk — Game Design Document
 
 Status: pre-production (M0 done). Names marked _(placeholder)_ are open.
 
@@ -106,8 +106,8 @@ One action layer; keyboard and touch from day one, gamepad later.
 | Scream  | S          | Scream button | Miwa stops dead and does the shiba scream. Pure expression; 4 s cooldown.  |
 | Voice   | C          | Call button   | Context-sensitive: "Come on!" when she misbehaves, praise when she's good. |
 | Treat   | T          | Treat button  | Effect depends on timing (see §6).                                         |
-| Enter   | W / ↑ / E  | Enter button  | At a shop door: pop in with Miwa (not while she's fighting you). See §8.   |
-| Options | O / Esc    | tap portrait  | Options screen (pauses): who walks Miwa, and the level.                    |
+| Enter   | W / ↑ / E  | tap the door  | At a shop door: pop in (also the Enter button, or click the door). See §8. |
+| Options | O / Esc    | gear button   | Options screen (pauses): who walks Miwa, and the level.                    |
 
 Every input is buffered so taps are never lost, keys are bound by physical
 position, and all controls will be remappable.
