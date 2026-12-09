@@ -339,8 +339,8 @@ export class SamuraiFacing extends OwnerFacing {
       const k = clamp01(z / 22);
       const x = this.px(ex, 22);
       const out = Math.sign(x - fx) || 1;
-      g.moveTo(x - out * 5 * k, y - 8.5)
-        .quadraticCurveTo(x + out * 1.5 * k, y - 11.5, x + out * 7.5 * k, y - 8.5)
+      g.moveTo(x - out * 5 * k, y - 10)
+        .quadraticCurveTo(x + out * 1.5 * k, y - 13, x + out * 7.5 * k, y - 10)
         .stroke({ width: 4.4, color: S.brow, cap: 'round' });
       if (blink) {
         g.moveTo(x - 5 * k, y - 1)
@@ -389,9 +389,11 @@ export class SamuraiFacing extends OwnerFacing {
     g.moveTo(mx - 3 * lerp(0.5, 1, c), y + 30)
       .quadraticCurveTo(mx, y + 31.5, mx + 3 * lerp(0.5, 1, c), y + 30)
       .stroke({ width: 1, color: S.skinShade, alpha: 0.8, cap: 'round' }); // chin
-    // Business glasses: rectangular lenses in dark frames with a heavier top rim,
-    // riding round the face like the eyes; the arms run back to the ears.
-    const LW = 8.5; // half the lens width (square on)
+    // Browline glasses: soft, slightly upswept lenses in thin gold rims under a dark
+    // brow bar that flicks up at the outer corners; gold rivets and bridge. They ride
+    // round the face like the eyes; the arms run back to the ears.
+    const gy = y + 1.5; // (sitting a little below the brows)
+    const LW = 9; // half the lens width (square on)
     const lens: { x: number; hw: number }[] = [];
     for (const ex of [-11.5, 11.5]) {
       const z = this.pz(ex, 24);
@@ -399,30 +401,47 @@ export class SamuraiFacing extends OwnerFacing {
       const k = clamp01(z / 24);
       const x = this.px(ex, 24);
       const hw = LW * lerp(0.35, 1, k);
-      lens.push({ x, hw });
-      g.roundRect(x - hw, y - 6.5, hw * 2, 11, 2.5)
-        .fill({ color: 0xe4eef2, alpha: 0.2 })
-        .roundRect(x - hw, y - 6.5, hw * 2, 11, 2.5)
-        .stroke({ width: 1.8, color: S.glasses })
-        .roundRect(x - hw - 0.8, y - 7.6, hw * 2 + 1.6, 3.4, 1.4)
-        .fill(S.glasses); // top rim
-      g.moveTo(x - hw * 0.55, y - 2.5)
-        .lineTo(x - hw * 0.15, y - 4)
-        .stroke({ width: 1, color: 0xffffff, alpha: 0.6, cap: 'round' }); // glint
-      // The arm, from the lens's outer top corner back to the ear.
       const side = ex < 0 ? -1 : 1;
+      const o = Math.sign(this.px(side * HEAD_W, 0) - x) || side; // toward his temple
+      lens.push({ x, hw });
+      const xi = x - o * hw; // inner (nose) edge
+      const xo = x + o * hw; // outer edge
+      g.moveTo(xi, gy - 5.5)
+        .lineTo(xo, gy - 6.5)
+        .bezierCurveTo(xo + o * 0.6, gy - 1, xo - o * hw * 0.25, gy + 5, x + o * hw * 0.1, gy + 6.2)
+        .bezierCurveTo(x - o * hw * 0.6, gy + 6.4, xi - o * 0.4, gy + 1, xi, gy - 5.5)
+        .fill({ color: 0xe4eef2, alpha: 0.2 })
+        .stroke({ width: 1.7, color: S.glassesGold });
+      g.moveTo(xi - o * 0.6, gy - 4.6)
+        .bezierCurveTo(
+          x - o * hw * 0.2,
+          gy - 6.8,
+          x + o * hw * 0.6,
+          gy - 7.6,
+          xo + o * 1.6,
+          gy - 9.4,
+        )
+        .lineTo(xo + o * 1.2, gy - 6.4)
+        .bezierCurveTo(x + o * hw * 0.5, gy - 5.4, x - o * hw * 0.2, gy - 5, xi - o * 0.4, gy - 3.8)
+        .closePath()
+        .fill(S.glasses); // brow bar
+      g.circle(xo - o * hw * 0.25, gy - 6.4, 0.9 * lerp(0.6, 1, k))
+        .circle(xi + o * hw * 0.25, gy - 4.9, 0.8 * lerp(0.6, 1, k))
+        .fill(S.glassesGold); // rivets
+      g.moveTo(x - hw * 0.5, gy - 1.5)
+        .lineTo(x - hw * 0.1, gy - 3)
+        .stroke({ width: 1, color: 0xffffff, alpha: 0.6, cap: 'round' }); // glint
       if (this.pz(side * HEAD_W, 0) > -6) {
-        const out = Math.sign(this.px(side * HEAD_W, 0) - x) || side;
-        g.moveTo(x + out * hw, y - 5.5)
-          .lineTo(this.px(side * HEAD_W, 0), y - 4.5)
-          .stroke({ width: 2.2, color: S.glasses, cap: 'round' });
+        g.moveTo(xo + o * 1, gy - 7)
+          .lineTo(this.px(side * HEAD_W, 0), gy - 5)
+          .stroke({ width: 2, color: S.glasses, cap: 'round' });
       }
     }
     if (lens.length === 2) {
       const [a, b] = lens[0]!.x < lens[1]!.x ? [lens[0]!, lens[1]!] : [lens[1]!, lens[0]!];
-      g.moveTo(a.x + a.hw, y - 4.5)
-        .lineTo(b.x - b.hw, y - 4.5)
-        .stroke({ width: 2.2, color: S.glasses, cap: 'round' }); // bridge
+      g.moveTo(a.x + a.hw, gy - 3.5)
+        .quadraticCurveTo((a.x + b.x) / 2, gy - 6.5, b.x - b.hw, gy - 3.5)
+        .stroke({ width: 1.4, color: S.glassesGold, cap: 'round' }); // bridge
     }
   }
 

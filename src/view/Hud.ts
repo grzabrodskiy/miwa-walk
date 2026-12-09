@@ -739,7 +739,7 @@ function drawOwnerFace(g: Graphics, x: number, y: number): void {
     .fill(PALETTE.owner.hair);
 }
 
-/** …or of him: bald head, white headband, business glasses, a square jaw. */
+/** …or of him: bald head, white headband, browline glasses, a square jaw. */
 function drawSamuraiFace(g: Graphics, x: number, y: number): void {
   const S = PALETTE.samurai;
   g.ellipse(x - 11.5, y + 1, 3, 4.5)
@@ -751,14 +751,15 @@ function drawSamuraiFace(g: Graphics, x: number, y: number): void {
     .fill(S.skin) // the jaw, square
     .roundRect(x - 12, y - 8, 24, 5, 2.5)
     .fill(S.band)
-    .rect(x - 6.5, y - 2.5, 5, 2)
-    .rect(x + 1.5, y - 2.5, 5, 2)
+    .rect(x - 6.5, y - 4, 5, 2)
+    .rect(x + 1.5, y - 4, 5, 2)
     .fill(S.brow) // brows
-    .roundRect(x - 8, y - 0.5, 7, 5, 1)
-    .roundRect(x + 1, y - 0.5, 7, 5, 1)
-    .moveTo(x - 1, y + 0.5)
-    .lineTo(x + 1, y + 0.5)
-    .stroke({ width: 1.4, color: S.glasses }) // glasses
+    .ellipse(x - 4.3, y + 2.4, 3.5, 3)
+    .ellipse(x + 4.3, y + 2.4, 3.5, 3)
+    .stroke({ width: 1.3, color: S.glassesGold })
+    .poly([x - 8.6, y - 1.2, x - 1, y + 0.2, x - 1, y + 1.4, x - 8, y + 1])
+    .poly([x + 8.6, y - 1.2, x + 1, y + 0.2, x + 1, y + 1.4, x + 8, y + 1])
+    .fill(S.glasses) // browline glasses
     .moveTo(x - 3.5, y + 8)
     .quadraticCurveTo(x, y + 10, x + 3.5, y + 8)
     .stroke({ width: 1.4, color: 0x8a4f3d, cap: 'round' });
