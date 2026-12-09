@@ -849,6 +849,43 @@ describe('WalkSim', () => {
       }
       expect(balked).toBeGreaterThanOrEqual(3); // ~35% at a bookshop
     });
+    it("once she's refused a door she sticks to it until she's been to another shop", () => {
+      let checked = 0;
+      for (let seed = 1; seed <= 60 && checked < 3; seed++) {
+        const { sim, door } = atShop(seed, 'books', true);
+        sim.shiba.mood = 0; // (grumpy: likelier to refuse)
+        sim.step(DT, input({ enterPressed: true }));
+        run(sim, 3.5, () => input());
+        if (sim.visit?.phase !== 'balk') continue;
+        sim.step(DT, input({ move: 1 })); // walk on: errand's off
+        expect(sim.visit).toBeNull();
+        checked++;
+        // Straight back to the same door: the same answer, however her mood swings.
+        sim.shiba.mood = 1;
+        for (let k = 0; k < 4; k++) {
+          sim.owner.x = sim.owner.prevX = door - 0.4;
+          sim.shiba.x = sim.shiba.prevX = door - 0.4 + TUNING.shiba.trotOffset;
+          sim.shiba.force('trot', 'active');
+          sim.step(DT, input({ enterPressed: true }));
+          run(sim, 3.5, () => input());
+          expect(sim.visit?.phase).toBe('balk');
+          sim.step(DT, input({ move: 1 }));
+        }
+        // Past another shop's door and back: she's open to it again (happy: goes in).
+        let i = 2;
+        while (doorAt(seed, i).x <= door + 1) i++;
+        const other = doorAt(seed, i).x;
+        sim.owner.x = sim.owner.prevX = other;
+        sim.step(DT, input());
+        sim.owner.x = sim.owner.prevX = door - 0.4;
+        sim.shiba.x = sim.shiba.prevX = door - 0.4 + TUNING.shiba.trotOffset;
+        sim.shiba.force('trot', 'active');
+        sim.step(DT, input({ enterPressed: true }));
+        run(sim, 3.5, () => input());
+        expect(sim.visit?.phase).not.toBe('balk');
+      }
+      expect(checked).toBeGreaterThanOrEqual(3);
+    });
     it('never walks backward: she turns round to drop back behind you at a door', () => {
       for (const seed of [4, 9, 17]) {
         const { sim, door } = atShop(seed);

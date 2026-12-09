@@ -112,6 +112,11 @@ export class WalkSim {
   private readonly soldOutKinds = new Set<ShopKind>();
   /** Whether somebody in a shop feeds Miwa: its own stream. */
   private readonly feedRng: Rng;
+  /**
+   * The door she last refused: her mind's made up about it until she's been to another
+   * shop's door (asking again right away gets the same "nope"; a treat still works).
+   */
+  private refusedDoor: number | null = null;
   /** The door she's pulling for (shopPull), if any. */
   private pullDoor: { chunk: number; x: number; kind: ShopKind } | null = null;
 
@@ -283,6 +288,11 @@ export class WalkSim {
     if (input.treatPressed) this.giveTreat();
     if (input.screamPressed) shiba.scream();
     if (input.tugPressed) this.tug();
+    // Walking up to another shop's door: the one she refused is open to her again.
+    if (this.refusedDoor !== null) {
+      const near = this.doorNearby;
+      if (near && near.chunk !== this.refusedDoor) this.refusedDoor = null;
+    }
     if (input.enterPressed) this.tryEnter();
 
     // 2. Shiba perceives and decides.
@@ -364,9 +374,10 @@ export class WalkSim {
     const balk =
       this.shopWhims &&
       !eager &&
-      this.shopRng.chance(
-        S.balkChance[shopClass(door.kind)] * lerp(S.balkMood[0], S.balkMood[1], shiba.mood),
-      );
+      (this.refusedDoor === door.chunk ||
+        this.shopRng.chance(
+          S.balkChance[shopClass(door.kind)] * lerp(S.balkMood[0], S.balkMood[1], shiba.mood),
+        ));
     this.visit = {
       phase: 'approach',
       t: 0,
@@ -455,6 +466,7 @@ export class WalkSim {
           if (input.treatPressed) this.giveTreat(); // (no treats left: say so)
           shiba.force('trot');
           this.visit = null;
+          this.refusedDoor = v.chunk;
           this.events.push({ type: 'shopGiveUp', kind: v.kind });
         } else if (input.treatPressed) {
           this.giveTreat(); // out of treats: the HUD says so
