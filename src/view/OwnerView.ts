@@ -267,6 +267,12 @@ export class OwnerView {
   private streetLeash: -1 | 1 = 1;
   /** The pivot step she takes as she turns (facing-figure walk phase). */
   private streetTurnPhase = 0;
+  /** Leash hand hand-over between figures (root space): see handPosition. */
+  private readonly handRaw = new Point();
+  private readonly handLast = new Point();
+  private readonly handOffset = new Point();
+  private handWasFacing = false;
+  private handSeen = false;
   private lastFacingPose: FacingPose = {
     view: 'back',
     phase: 0,
@@ -656,6 +662,8 @@ export class OwnerView {
 
   update(p: OwnerPoseInput): void {
     const { owner, frameDt: dt } = p;
+    const melt = Math.exp(-dt * 16);
+    this.handOffset.set(this.handOffset.x * melt, this.handOffset.y * melt);
     const heading = p.facing ?? owner.heading;
     if (heading !== this.facing) {
       // In the street she turns round through the front view (toward us), like a real
@@ -960,7 +968,8 @@ export class OwnerView {
               view: 'front',
               // One pivot step through the turn (a half cycle over the ~0.25 s turn).
               phase: (this.streetTurnPhase += dt * 2),
-              walk: 1,
+              // (Strongest square on; the arms hang again by the hand-over to the side.)
+              walk: 1 - smoothstep(clamp01((Math.abs(this.turnAngle) - 0.35) / 0.4)),
               reach: null,
               leashSide: this.streetLeash,
               blink: false,
@@ -1204,8 +1213,21 @@ export class OwnerView {
   }
 
   handPosition(space: Container, out: Point): Point {
-    if (this.facingShown) return space.toLocal(this.facingFig.leashHand, this.facingFig.root, out);
-    return space.toLocal(this.scratch.set(0, 0), this.nearArm.end, out);
+    // The leash hand in her own (root) space, from whichever figure is drawn.
+    const facing = this.facingShown;
+    const raw = facing
+      ? this.root.toLocal(this.facingFig.leashHand, this.facingFig.root, this.handRaw)
+      : this.root.toLocal(this.scratch.set(0, 0), this.nearArm.end, this.handRaw);
+    // Where the side and turntable figures hand over, their leash hands don't quite
+    // agree: carry the difference and let it melt away, so the rope never whips.
+    if (facing !== this.handWasFacing && this.handSeen) {
+      this.handOffset.x += this.handLast.x - raw.x;
+      this.handOffset.y += this.handLast.y - raw.y;
+    }
+    this.handWasFacing = facing;
+    this.handSeen = true;
+    this.handLast.set(raw.x + this.handOffset.x, raw.y + this.handOffset.y);
+    return space.toLocal(this.handLast, this.root, out);
   }
 
   /**
