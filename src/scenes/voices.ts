@@ -25,6 +25,11 @@ export interface Voice {
   giveUp: readonly string[];
   /** She's flopped flat on the pavement. */
   flop: readonly string[];
+  /** Her mood turned happy, or grumpy. */
+  moodHappy: readonly string[];
+  moodGrumpy: readonly string[];
+  /** Out of breath: Miwa's leading, back the way they came. */
+  ledBack: readonly string[];
   /** Trying the door she refused again: still no. */
   refused: readonly string[];
   /** A treat at that door, and she's changed her mind. */
@@ -119,6 +124,17 @@ const WOMAN: Voice = {
     'Pancake mode. Great.',
     'The pavement is not a bed!',
     "Oh no, she's melted.",
+  ],
+  moodHappy: ["Someone's in a good mood!", 'Look at that happy tail!', 'Happy girl, happy walk!'],
+  moodGrumpy: [
+    "Uh-oh, someone's grumpy.",
+    'Okay, okay, I hear you, Miwa.',
+    "I'll make it up to you, Miwa.",
+  ],
+  ledBack: [
+    'Miwa, wait, I need a minute!',
+    'Wrong way, Miwa! Okay, you lead…',
+    'Puff… where are we going?',
   ],
   soldOut: [
     "Out of {item}! No worries, we'll find another {shop}.",
@@ -366,6 +382,21 @@ const SAMURAI: Voice = {
     'A perfect defence. Now rise.',
     'A warrior does not lie down, Miwa.',
     'The flop. Again.',
+  ],
+  moodHappy: [
+    'A light heart walks far.',
+    'Your spirit is high today, little one.',
+    'Harmony. Good.',
+  ],
+  moodGrumpy: [
+    'A storm gathers in a small dog.',
+    'I have offended the general.',
+    'Anger passes. Patience, little one.',
+  ],
+  ledBack: [
+    'Breath first. Then the road.',
+    'Lead on, then. Briefly.',
+    'The student leads… for now.',
   ],
   soldOut: [
     'No {item}. Water finds another way. Another {shop}!',

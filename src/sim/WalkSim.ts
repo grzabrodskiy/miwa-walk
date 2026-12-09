@@ -109,6 +109,8 @@ export class WalkSim {
   private soaked = 0;
   /** This shower she's walking under the owner's umbrella (trots close beside her). */
   sharingUmbrella = false;
+  /** Out of breath, Miwa leads: back the way you came (set when it happens). */
+  private ledHeading: 1 | -1 = -1;
   private coverRetryAt = 0;
   private wasTakingCover = false;
   /** Cat placement and traits come from their own stream (keeps the shiba's rolls stable). */
@@ -173,8 +175,13 @@ export class WalkSim {
     this.shiba = new Shiba(this.rng, (e) => this.events.push(e), {
       x: TUNING.shiba.trotOffset,
       bond: opts.bond ?? 30,
+      moodBase: TUNING.levels[this.level].moodBase,
+      whims: TUNING.levels[this.level].whims,
     });
-    if (opts.mood !== undefined) this.shiba.mood = opts.mood;
+    if (opts.mood !== undefined) {
+      this.shiba.mood = opts.mood;
+      this.shiba.syncMoodState();
+    }
     // Scent spots: every lamp post and hydrant; which are fresh, from their own stream.
     const scentRng = new Rng(opts.seed ^ 0x5ce47);
     for (let i = 0; i * GROUND_CHUNK_M < this.routeLength; i++) {
@@ -298,7 +305,10 @@ export class WalkSim {
 
     // 5. Stamina.
     const change = owner.applyEffort(dt, leash.strain);
-    if (change === 'exhausted') this.events.push({ type: 'ownerExhausted' });
+    if (change === 'exhausted') {
+      this.ledHeading = -owner.heading as 1 | -1; // (she takes you back the way you came)
+      this.events.push({ type: 'ownerExhausted' });
+    }
     if (change === 'recovered') this.events.push({ type: 'ownerRecovered' });
     this.stepClock();
   }
@@ -360,24 +370,28 @@ export class WalkSim {
       this.tryEnter();
     }
 
-    // 2. Shiba perceives and decides.
-    shiba.heading = owner.heading;
+    // 2. Shiba perceives and decides. (Out of breath, you follow her: her way, not yours.)
+    shiba.heading = owner.exhausted ? this.ledHeading : owner.heading;
     this.stepRain(dt);
     if (this.visit) return; // just started an errand: the visit takes over next tick
     this.perceive();
     this.perceiveShops();
     this.perceiveScents();
     if (this.pullDoor && shiba.behavior !== 'shopPull') this.pullDoor = null; // she let it go
-    shiba.think(dt, leash.strain, this.time);
+    // (Dragged: the owner walking her through it. Pulling against you standing isn't.)
+    shiba.think(dt, owner.walking ? leash.strain : 0, this.time);
 
     // 3. Free motion.
-    const desired = shiba.desiredVelocity({
+    let desired = shiba.desiredVelocity({
       ownerVelocity: owner.velocity,
-      heading: owner.heading,
+      heading: shiba.heading,
       offset: shiba.x - owner.x,
       toTarget: shiba.targetX === null ? 0 : shiba.targetX - shiba.x,
       trotOffset: this.sharingUmbrella ? TUNING.rain.umbrellaHeel : TUNING.shiba.trotOffset,
     });
+    // Out of breath: nobody's stopping her, so off she goes back the way you came.
+    if (owner.exhausted && shiba.behavior === 'trot' && !shiba.screaming)
+      desired = this.ledHeading * TUNING.owner.ledSpeed;
     const maxV = TUNING.shiba.maxSpeed;
     const accel = shiba.screaming ? TUNING.scream.brake : TUNING.shiba.accel;
     shiba.velocity = approach(shiba.velocity, clamp(desired, -maxV, maxV), accel * dt);
@@ -646,6 +660,7 @@ export class WalkSim {
       shiba.behavior !== 'trot' ||
       shiba.recovering ||
       shiba.screaming ||
+      shiba.focused ||
       this.weather.raining
     )
       return;
@@ -686,7 +701,7 @@ export class WalkSim {
       const ahead = (spot.x - shiba.x) * shiba.heading;
       if (ahead <= 0 || ahead >= K.perceive) continue;
       spot.read = true; // (noticed: she reads it now, or lets it go)
-      if (this.time - this.lastScentAt < K.rest) return;
+      if (this.time - this.lastScentAt < K.rest || shiba.focused) return;
       this.lastScentAt = this.time;
       shiba.fixate(spot.x - shiba.heading * K.noseGap, 'scent');
       this.events.push({ type: 'scentSpotted', x: spot.x });
@@ -717,14 +732,16 @@ export class WalkSim {
       const ahead = (cat.x - shiba.x) * shiba.heading;
       if (ahead > 0 && ahead < TUNING.cats.perceive) {
         cat.noticed = true;
-        if (cat.traits.tempting) {
+        // (Just had a treat: she only has eyes for your pocket.)
+        const tempting = cat.traits.tempting && !shiba.focused;
+        if (tempting) {
           shiba.fixate(cat.x);
           this.chasing = cat;
         } else {
           shiba.force('snub', 'active'); // a cat? beneath her
         }
-        this.events.push({ type: 'catSpotted', id: cat.id, ignored: !cat.traits.tempting });
-        this.react(cat.traits.tempting ? 'excited' : 'ignore');
+        this.events.push({ type: 'catSpotted', id: cat.id, ignored: !tempting });
+        this.react(tempting ? 'excited' : 'ignore');
         return;
       }
     }
@@ -733,12 +750,13 @@ export class WalkSim {
       const ahead = (birds.x - shiba.x) * shiba.heading;
       if (ahead <= 0 || ahead >= TUNING.birds.perceive) continue;
       birds.noticed = true;
-      if (birds.traits.tempting) {
+      const tempting = birds.traits.tempting && !shiba.focused;
+      if (tempting) {
         shiba.fixate(birds.x); // a lunge: the same chase, cut short once they're up
         this.chasingBirds = birds;
       }
-      this.events.push({ type: 'birdsSpotted', id: birds.id, ignored: !birds.traits.tempting });
-      this.react(birds.traits.tempting ? 'excited' : 'ignore');
+      this.events.push({ type: 'birdsSpotted', id: birds.id, ignored: !tempting });
+      this.react(tempting ? 'excited' : 'ignore');
       return;
     }
     for (const dog of this.dogs) {
@@ -751,14 +769,14 @@ export class WalkSim {
         const D = TUNING.dogs;
         const like =
           D.greetBase + shiba.mood * D.greetMoodWeight + (D.sizeRef - dog.size) * D.sizeWeight;
-        if (this.dogRng.chance(like)) {
+        if (this.dogRng.chance(like) && !shiba.focused) {
           shiba.fixate(dog.noseSpot(shiba.x), 'greet');
           shiba.lookX = dog.x;
           this.greeting = dog;
           this.react(dog.size < D.loveMaxSize ? 'love' : 'curious');
         } else {
           shiba.force('snub', 'active');
-          if (dog.big) {
+          if (dog.big && !shiba.focused) {
             // Big dogs make her uneasy: ears back, a grumble, a little mood lost.
             shiba.mood = Math.max(0, shiba.mood - D.waryMood);
             this.react('wary');

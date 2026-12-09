@@ -278,6 +278,14 @@ export class WalkScene implements Scene {
       if (e.type === 'shakeOff') this.rain.shakeSpray(this.sim.shiba.x, this.shiba.root.y - 70);
       if (e.type === 'scentSpotted') this.speak(this.line('scent', this.voice.scent), 2);
       if (e.type === 'perfectBrace') this.speak(this.line('brace', this.voice.brace), 1.8);
+      if (e.type === 'moodShift' && e.state !== 'okay')
+        this.speak(
+          e.state === 'happy'
+            ? this.line('moodHappy', this.voice.moodHappy)
+            : this.line('moodGrumpy', this.voice.moodGrumpy),
+          2,
+        );
+      if (e.type === 'ownerExhausted') this.speak(this.line('ledBack', this.voice.ledBack), 2);
       if (e.type === 'behaviorStart' && e.behavior === 'flop') {
         this.speak(this.line('flop', this.voice.flop), 2);
       }

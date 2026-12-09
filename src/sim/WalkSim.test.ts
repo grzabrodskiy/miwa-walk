@@ -89,7 +89,7 @@ describe('WalkSim', () => {
   });
 
   describe('out of breath', () => {
-    it('Miwa leads: the owner follows her at a slack lead, whatever you press', () => {
+    it('Miwa leads, back the way you came: the owner follows her, whatever you press', () => {
       const sim = walk({ seed: 41, shopWhims: false });
       sim.cats.length = 0;
       sim.dogs.length = 0;
@@ -101,16 +101,16 @@ describe('WalkSim', () => {
       for (let t = 0; t < 10 && !sim.owner.exhausted; t += DT) sim.step(DT, input());
       expect(sim.owner.exhausted).toBe(true);
       const x0 = sim.owner.x;
-      run(sim, 1.5, () => input({ move: -1 })); // (walking back: ignored)
-      expect(sim.owner.x).toBeGreaterThan(x0 + 0.8); // (following her forward)
-      expect(sim.owner.heading).toBe(1);
+      run(sim, 5, () => input({ move: 1 })); // (walking on: ignored; she turns, passes you, leads)
+      expect(sim.owner.x).toBeLessThan(x0 - 0.8); // (following her back: lost ground)
+      expect(sim.owner.heading).toBe(-1);
       expect(sim.owner.walking).toBe(true);
       // Caught her breath: you're back in charge.
-      run(sim, 12, () => input());
+      run(sim, 20, () => input());
       expect(sim.owner.exhausted).toBe(false);
       const x1 = sim.owner.x;
-      run(sim, 1, () => input({ move: -1 }));
-      expect(sim.owner.x).toBeLessThan(x1 + 0.3);
+      run(sim, 1.5, () => input({ move: 1 }));
+      expect(sim.owner.x).toBeGreaterThan(x1 + 0.5);
     });
   });
 
@@ -313,6 +313,7 @@ describe('WalkSim', () => {
     it('letting her finish makes her happier; she reads each spot once', () => {
       const { sim } = scentWalk(4, 1.8); // (in reach: the owner stands still)
       sim.shiba.mood = 0.5;
+      sim.shiba.bond = 43; // (her baseline mood: 0.5, so only the scent moves it)
       let ended: string | null = null;
       for (let t = 0; t < 12 && !ended; t += DT) {
         sim.step(DT, input());
@@ -400,7 +401,7 @@ describe('WalkSim', () => {
     it('and so does waiting: she gets up on her own', () => {
       const sim = walk({ seed: 6 });
       sim.shiba.force('flop', 'active');
-      run(sim, 8, () => input());
+      run(sim, BEHAVIORS.flop.duration[1] * TUNING.mood.grumpy.length + 0.5, () => input());
       expect(sim.shiba.behavior).not.toBe('flop');
     });
 
@@ -1525,6 +1526,143 @@ describe('WalkSim', () => {
         }
       }
       expect(flocks / 10).toBeGreaterThan(3); // a few flocks a walk
+    });
+  });
+  describe("Miwa's mood", () => {
+    const quiet = (seed: number, mood: number) => {
+      const sim = walk({ seed, shopWhims: false, mood });
+      sim.cats.length = 0;
+      sim.dogs.length = 0;
+      sim.birds.length = 0;
+      return sim;
+    };
+    const shifts = (sim: WalkSim) =>
+      sim.drainEvents().flatMap((e) => (e.type === 'moodShift' ? [e.state] : []));
+
+    it('reads as a state: happy and grumpy, with a margin so she does not flicker', () => {
+      const M = TUNING.mood;
+      const sim = quiet(1, 0.5);
+      expect(sim.shiba.moodState).toBe('okay');
+      sim.shiba.mood = M.happyAt + 0.01;
+      sim.step(DT, input());
+      expect(shifts(sim)).toEqual(['happy']);
+      sim.shiba.mood = M.happyAt - M.hysteresis / 2; // (dipped, but not far enough)
+      sim.step(DT, input());
+      expect(sim.shiba.moodState).toBe('happy');
+      sim.shiba.mood = M.grumpyAt - 0.01;
+      sim.step(DT, input());
+      expect(shifts(sim)).toEqual(['grumpy']);
+      sim.shiba.mood = M.grumpyAt + M.hysteresis + 0.01;
+      sim.step(DT, input());
+      expect(shifts(sim)).toEqual(['okay']);
+    });
+
+    it('a grumpy Miwa digs in longer and harder than a happy one', () => {
+      const strike = (mood: number) => {
+        let length = 0;
+        let resolve = 0;
+        for (let seed = 1; seed <= 20; seed++) {
+          const sim = quiet(seed, mood);
+          sim.shiba.force('plant', 'active');
+          length += sim.shiba.phaseDuration;
+          resolve += sim.shiba.resolve;
+        }
+        return { length, resolve };
+      };
+      const grumpy = strike(0.1);
+      const happy = strike(0.9);
+      expect(grumpy.length).toBeGreaterThan(happy.length * 1.6);
+      expect(grumpy.resolve).toBeGreaterThan(happy.resolve * 1.8);
+    });
+
+    it('a happy Miwa spends far less of the walk misbehaving', () => {
+      const misbehaving = (mood: number) => {
+        let t = 0;
+        for (let seed = 1; seed <= 6; seed++) {
+          const sim = quiet(seed, mood);
+          for (let k = 0; k < 60 / DT; k++) {
+            sim.shiba.mood = mood; // (held there)
+            sim.step(DT, input());
+            if (sim.shiba.misbehaving) t += DT;
+          }
+        }
+        return t;
+      };
+      expect(misbehaving(0.9)).toBeLessThan(misbehaving(0.1) * 0.5);
+    });
+
+    it('dragging her through a strike sours her; waiting it out does not', () => {
+      const after = (move: 0 | 1) => {
+        const sim = quiet(5, 0.5);
+        sim.shiba.bond = 43; // (baseline 0.5)
+        sim.shiba.force('plant', 'active');
+        sim.shiba.phaseDuration = 999;
+        run(sim, 4, () => input({ move }));
+        return sim.shiba.mood;
+      };
+      expect(after(1)).toBeLessThan(after(0) - 0.1);
+    });
+  });
+
+  describe('handling', () => {
+    const quiet = (seed: number) => {
+      const sim = walk({ seed, shopWhims: false });
+      sim.cats.length = 0;
+      sim.dogs.length = 0;
+      sim.birds.length = 0;
+      return sim;
+    };
+
+    it('called back, she trots at heel: no new whims for a while', () => {
+      const sim = quiet(8);
+      sim.shiba.bond = 100;
+      sim.shiba.mood = 1;
+      sim.shiba.force('sniff', 'tell');
+      let came = false;
+      for (let k = 0; k < 10 && !came; k++) {
+        sim.step(DT, input({ callPressed: true }));
+        came = sim.shiba.behavior === 'trot';
+        run(sim, TUNING.voice.cooldown, () => input({ move: 1 }));
+      }
+      expect(came).toBe(true);
+      sim.drainEvents();
+      sim.shiba.phaseDuration = 0; // (her trot's up: she'd pick a whim now)
+      run(sim, TUNING.voice.heelTime - 3, () => input({ move: 1 }));
+      expect(sim.drainEvents().some((e) => e.type === 'behaviorTell')).toBe(false);
+    });
+
+    it('after a treat she only has eyes for your pocket: a tempting cat goes ignored', () => {
+      const sim = walk({ seed: 9, shopWhims: false, treats: 2 });
+      sim.cats.length = 0;
+      sim.dogs.length = 0;
+      sim.birds.length = 0;
+      sim.step(DT, input({ treatPressed: true }));
+      expect(sim.shiba.focused).toBe(true);
+      const cat = sim.spawnCat(TUNING.cats.perceive - 0.5, { tempting: true });
+      run(sim, 1, () => input());
+      expect(cat.noticed).toBe(true);
+      expect(sim.shiba.behavior).not.toBe('chase');
+      // Once it wears off, cats are cats again.
+      run(sim, TUNING.treats.focusTime, () => input());
+      sim.shiba.phaseDuration = 999; // (no whim in the way)
+      const next = sim.spawnCat(TUNING.cats.perceive - 0.5, { tempting: true });
+      run(sim, 1, () => input());
+      expect(next.noticed).toBe(true);
+      expect(sim.shiba.behavior).toBe('chase');
+    });
+
+    it('a tired owner walks slower', () => {
+      const pace = (strength: number) => {
+        const sim = quiet(10);
+        sim.shiba.phaseDuration = 999;
+        const x0 = sim.owner.x;
+        run(sim, 2, () => {
+          sim.owner.strength = strength;
+          return input({ move: 1 });
+        });
+        return sim.owner.x - x0;
+      };
+      expect(pace(5)).toBeLessThan(pace(100) * 0.85);
     });
   });
 });

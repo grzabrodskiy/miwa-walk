@@ -125,18 +125,19 @@ A two-layer stamina model:
 - **Strength** is the meter you spend. It drains while the leash fights you
   (strain) and drains faster while bracing. It recovers slowly once the leash has been
   slack for 1.5 s: about half a minute from empty while walking, faster if you
-  stop and wait (catching your breath is part of waiting), and faster still
-  while exhausted so that doesn't drag on. A walk with a lot of pulling hits
-  empty about once.
+  stop and wait (catching your breath is part of waiting). Below 40% strength
+  the owner is **tired and walks slower** (down to 75% pace at empty), so
+  keeping your strength up is keeping your pace.
 - **Endurance** is the cap on strength, and **it only goes down during a
   walk**. Effort lowers it, and so does plain walking. This makes "her power
   diminishes over time" concrete: a late-walk tug-of-war is weaker than an
   early one.
-- **Exhausted** at 0 strength: it isn't the end of anything, but Miwa leads.
-  You can't tug or hold her back, and the walk controls do nothing: the owner
-  follows her at a slack lead wherever she goes (call and treats still work).
-  Going along with her costs no strength, and once you've caught your breath
-  (a few seconds, at least 25 strength back) you're in charge again.
+- **Exhausted** at 0 strength: it isn't the end of anything, but Miwa leads,
+  **her way: back the way you came**. You can't tug or hold her back, and the
+  walk controls do nothing: the owner follows her at a slack lead (call and
+  treats still work). Going along with her costs no strength, but it costs
+  ground and time: you're in charge again once you've caught your breath (at
+  least 35 strength back, about ten seconds). Brute force has a price.
 - Restoring endurance: a coffee at the café, a bench rest _(M4)_, home.
 
 HUD: a strength bar, with the endurance lost so far shown as a dark tail.
@@ -150,23 +151,34 @@ tremble.
 Picked on the options screen. Normal is the tuned default. A level changed
 mid-walk starts with the next walk, or straight away with "New walk now".
 
-| Level  | Errands | Deadline                   | Animals      |
-| ------ | ------- | -------------------------- | ------------ |
-| Easy   | 4       | roomy (×1.45 an easy pace) | fewer (×0.6) |
-| Normal | 6       | fair (×1.2)                | as tuned     |
-| Hard   | 7       | tight (×0.95: no dawdling) | more (×1.35) |
+| Level  | Errands | Deadline                   | Animals      | Miwa                                              |
+| ------ | ------- | -------------------------- | ------------ | ------------------------------------------------- |
+| Easy   | 4       | roomy (×1.6 an easy pace)  | fewer (×0.6) | sunnier (mood settles higher), fewer whims (×0.6) |
+| Normal | 6       | fair (×1.2)                | as tuned     | as tuned                                          |
+| Hard   | 7       | tight (×0.95: no dawdling) | more (×1.35) | a touch grumpier                                  |
 
 ### State
 
 - **Bond** (0–100, persists between walks): how much she trusts you. It raises
   how often calls succeed and raises her baseline mood.
-- **Mood** (0–1, per walk, shown on the HUD as a bar and a word, Grumpy → Delighted):
-  drifts slowly toward a baseline set by bond, so good and bad turns linger. Up:
-  treats, praise, a finished sniff, greeting a dog, sharing the umbrella, every shop
-  visit (pet shop most, then food places), going in when she asked to. Down: dragging,
-  tugs, rain, big dogs. A happy Miwa is agreeable: calls land more often, she plants
-  and pulls back less, rarely balks at a door and asks to go into shops more; a
-  grumpy one balks at doors far more (×2.2 at mood 0, ×0.25 at mood 1).
+- **Mood** (0–1, per walk): how you treat her, and it changes how she handles.
+  It drifts very slowly toward a baseline (set by the level and bond), so the way
+  you've handled her lingers for most of a walk. Up: treats, praise, a successful
+  call, a finished sniff, greeting a dog, sharing the umbrella, shop visits (pet
+  shop most), going in when she asked to. Down: **dragging her through a strike**
+  (the big one: walking her on while she's dug in), tugs, rain, big dogs. Pulling
+  against you while you stand doesn't count: waiting is never punished.
+  Mood reads as three **states**, each with its own body language on the trot, a
+  bubble and an owner line as she enters it, and a toast saying what it means:
+  - **Happy** (from 0.7): ears up, head high, tail going. Her own whims come
+    ×0.6 as often, strikes last ×0.7 as long and break with ×0.7 the tugging,
+    and calls are +15%.
+  - **Okay**: as tuned.
+  - **Grumpy** (below 0.3): ears back, head low, no wag. Whims ×1.5, strikes
+    ×1.4 longer and ×1.5 harder to tug out of, calls −15%. She balks at doors far
+    more (×2.2 at mood 0, ×0.25 at mood 1) and rarely asks to go in.
+    Leaving a state takes 0.06 more (no flicker). The HUD shows a bar with two
+    notches at the thresholds and the state's word; the end screen says how she was.
 - **She never walks backward.** Moving under her own steam she turns to face where
   she's going. Only when she's dug in (planting, pulling back, sniffing, screaming) or
   dragged on the leash does she skid backward, and then that's the point.
@@ -213,14 +225,20 @@ a deflated "…" as the cat watches. Read the stalk, then hold.
 
 ### How the verbs interact
 
-- **Call** chance = base + bond + mood + tell bonus − her resolve. Missed
-  calls show the percentage (for tuning now; it becomes diegetic later).
+- **Call** chance = base + bond + mood + mood state + tell bonus − her resolve.
+  The tell bonus is big (+40%): calling as she winds up is the skill shot.
+  Called back, she **trots at heel for 6 s**: no new whims, glancing up at you,
+  and a little happier. Missed calls show the percentage (for tuning now; it
+  becomes diegetic later).
 - **Treat** timing matters:
   - _Lure_: given mid-misbehavior. Works immediately, **no bond gained**
     (it's a bribe).
   - _Reward_: given within 2 s after she complies. **Large bond gain**.
   - _Snack_: given while she's behaving. Small bond gain.
-  - Treats are scarce (start with 5) and are restocked at the pet shop.
+  - Any treat buys **12 s of focus**: eyes on your pocket, at heel, no whims, and
+    every cat, dog, pigeon, scent and shop door goes ignored. A treat before a cat
+    is a plan, not just a rescue.
+  - Treats are scarce (start with 3) and the pet shop refills them to 5.
 - **Tug** wears down her _resolve_ until the behavior breaks. Each tug costs
   mood, and breaking a behavior by force costs bond. Tugging a slack leash
   only costs mood and bond.

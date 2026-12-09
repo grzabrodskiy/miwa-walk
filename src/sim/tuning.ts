@@ -35,7 +35,7 @@ export const TUNING = {
     regen: 4.5,
     regenDelay: 1.5,
     regenWalkingMul: 0.6,
-    exhaustedRegenMul: 2.2,
+    exhaustedRegenMul: 1.2,
     tugCost: 9,
     tugCooldown: 0.35,
     /**
@@ -59,15 +59,23 @@ export const TUNING = {
     anchorStanding: 1.6,
     exhaustedAnchorMul: 0.45,
     exhaustedWalkMul: 0.6,
+    /**
+     * Tired: below this share of full strength she walks slower, down to tiredWalkMul at
+     * zero. Keeping your strength up is keeping your pace.
+     */
+    tiredBelow: 0.4,
+    tiredWalkMul: 0.75,
     exhaustDuration: 2.5,
     /**
-     * Out of breath, she can't hold Miwa back, so Miwa leads: the owner follows her,
-     * keeping this much of the lead (m) between them, at up to this × walk speed.
-     * Your walk input is ignored until she's caught her breath.
+     * Out of breath, she can't hold Miwa back, so Miwa leads: she sets off back the way
+     * you came at `ledSpeed` (m/s), and the owner follows her, keeping this much of the
+     * lead (m) between them, at up to this × walk speed. Your walk input is ignored until
+     * she's caught her breath (`exhaustRecoverAt` strength): lost ground and lost time.
      */
     followGap: 1.5,
     followSpeedMul: 1.05,
-    exhaustRecoverAt: 25,
+    ledSpeed: 0.9,
+    exhaustRecoverAt: 35,
   },
 
   shiba: {
@@ -77,12 +85,14 @@ export const TUNING = {
     kickDecay: 10,
     trotOffset: 1.3,
     followGain: 1.6,
-    startMood: 0.65,
-    moodBase: 0.45,
+    startMood: 0.55,
+    /** (Default; each level sets its own, TUNING.levels.) */
+    moodBase: 0.35,
     moodBondWeight: 0.35,
-    /** Mood creeps back toward its baseline this fast (/s): good and bad turns linger. */
-    moodDrift: 0.006,
-    dragMoodPenalty: 0.02,
+    /** Mood creeps back toward its baseline this fast (/s): how you treat her lingers. */
+    moodDrift: 0.003,
+    /** Dragged through a strike (mood lost /s at full strain): force sours her. */
+    dragMoodPenalty: 0.12,
     energyDecay: 0.003,
     sniffSatisfiedMood: 0.06,
     /**
@@ -104,12 +114,31 @@ export const TUNING = {
    */
   inputBuffer: 0.18,
 
+  /**
+   * Her mood, read as three states (Happy from happyAt, Grumpy below grumpyAt; leaving a
+   * state takes `hysteresis` more, so she doesn't flicker between them). By state:
+   * `odds` scales how often a whim takes her, `length` how long a strike lasts, `resolve`
+   * how much tugging it takes to break one, and `call` is added to the call chance.
+   */
+  mood: {
+    happyAt: 0.7,
+    grumpyAt: 0.3,
+    hysteresis: 0.06,
+    happy: { odds: 0.6, length: 0.7, resolve: 0.7, call: 0.15 },
+    okay: { odds: 1, length: 1, resolve: 1, call: 0 },
+    grumpy: { odds: 1.5, length: 1.4, resolve: 1.5, call: -0.15 },
+  },
+
   voice: {
     cooldown: 1.2,
     callBase: 0.25,
     callBondWeight: 0.4,
     callMoodWeight: 0.25,
-    callTellBonus: 0.25,
+    /** Calling during the tell, the moment she's easiest to redirect. */
+    callTellBonus: 0.4,
+    /** Called back: she trots at heel this long (s), no new whims, a little happier. */
+    heelTime: 6,
+    callMood: 0.03,
     callResolvePenalty: 0.3,
     praiseCooldown: 6,
     praiseBond: 0.5,
@@ -365,7 +394,7 @@ export const TUNING = {
     balkMood: [2.2, 0.25] as const,
     pullMood: [0.5, 1.3] as const,
     /** Every visit cheers her up a little (once inside): the pet shop most, food next. */
-    visitMood: { pet: 0.12, food: 0.06, other: 0.02 },
+    visitMood: { pet: 0.06, food: 0.03, other: 0 },
   },
 
   /** The shiba scream, on command: she plants and yells. */
@@ -379,12 +408,17 @@ export const TUNING = {
   },
 
   treats: {
-    start: 5,
+    start: 3,
     rewardWindow: 2.0,
     rewardBond: 3,
     snackBond: 0.5,
-    mood: 0.1,
+    mood: 0.15,
     lureDuration: 4,
+    /**
+     * After a treat (any kind) she only has eyes for your pocket this long (s): at heel,
+     * no whims, and every cat, dog, pigeon, scent and shop door goes ignored.
+     */
+    focusTime: 12,
   },
 
   /** The street: cats and dogs are placed along this much of it (m). */
@@ -418,13 +452,15 @@ export const TUNING = {
 
   /**
    * Levels (picked on the options screen): how long the list is, how much time over an
-   * easy pace it allows (deadline slack), and how often animals turn up (spacing ÷ this).
+   * easy pace it allows (deadline slack), how often animals turn up (spacing ÷ this), and
+   * where Miwa's mood settles before bond (moodBase) and how often her own whims take
+   * her (whims, × her odds): a sunnier, easier Miwa on easy.
    * Normal is tuned so most walks finish close to the limit, about 3 in 4 in time.
    */
   levels: {
-    easy: { count: 4, slack: 1.45, distractions: 0.6 },
-    normal: { count: 6, slack: 1.2, distractions: 1 },
-    hard: { count: 7, slack: 0.95, distractions: 1.35 },
+    easy: { count: 4, slack: 1.6, distractions: 0.6, moodBase: 0.5, whims: 0.6 },
+    normal: { count: 6, slack: 1.2, distractions: 1, moodBase: 0.35, whims: 1 },
+    hard: { count: 7, slack: 0.95, distractions: 1.35, moodBase: 0.32, whims: 1 },
   },
 } as const;
 

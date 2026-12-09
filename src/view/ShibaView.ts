@@ -3,7 +3,7 @@ import { clamp, clamp01, lerp, smoothstep } from '@/core/math';
 import { Spring } from '@/core/Spring';
 import { TUNING } from '@/sim/tuning';
 import type { Shiba } from '@/sim/Shiba';
-import type { BehaviorId, Feeling, RecoverKind, SimEvent } from '@/sim/types';
+import type { BehaviorId, Feeling, MoodState, RecoverKind, SimEvent } from '@/sim/types';
 import { PX_PER_M } from './projection';
 import { PALETTE, UI_FONT, UI_FONT_SCALE } from './palette';
 import {
@@ -149,6 +149,19 @@ const RECOVER_GLYPHS: Record<
   content: { glyph: '😋', color: 0x8fc6a8, seconds: 1.0 },
   deflated: { glyph: '…', color: 0xc9c1b6, seconds: 1.0 },
   shake: { glyph: '~', color: 0xc9c1b6, seconds: 0.8 },
+};
+
+/** Mood on the trot (added over it): perky when happy, a droop when grumpy. */
+const MOOD_POSES: Record<MoodState, Partial<Pose>> = {
+  happy: { ears: 0.35, head: -0.12, tail: -0.2, body: -0.03 },
+  okay: {},
+  grumpy: { ears: -0.7, head: 0.3, tail: 0.45, body: 0.03 },
+};
+/** Her bubble as her mood turns (none going back to okay). */
+const MOOD_GLYPHS: Record<MoodState, { glyph: string; color: number } | null> = {
+  happy: { glyph: '♪♪', color: 0xf2c46b },
+  okay: null,
+  grumpy: { glyph: '😤', color: 0x7d8fa6 },
 };
 
 /** Length of the post-rain shake-off (s). */
@@ -373,6 +386,19 @@ export class ShibaView {
       target.head = -0.2;
       target.ears = 0.5;
     }
+    // Her mood, worn on the trot: perky when happy (ears up, tail high), a droop when
+    // grumpy (ears back, head low, tail down). At heel (called back, or a treat) she
+    // keeps glancing up at you: that's what "attentive" looks like.
+    const trotting = shiba.behavior === 'trot' && !shiba.recoverKind;
+    if (trotting) {
+      const mood = MOOD_POSES[shiba.moodState];
+      for (const k of Object.keys(mood) as (keyof Pose)[]) target[k] += mood[k] ?? 0;
+      if (shiba.heelLeft > 0) {
+        const glance = 0.5 + 0.5 * Math.sin(this.time * 2.2);
+        target.head += -0.5 * glance;
+        target.ears += 0.2;
+      }
+    }
     // The recover beat: how she takes the end of a strike, over her trot.
     const rk = shiba.recoverKind;
     if (rk && !shiba.screaming) Object.assign(target, RECOVER_POSES[rk]);
@@ -383,13 +409,14 @@ export class ShibaView {
       target.body = -0.06;
       target.sit = 0;
     }
-    const happy = !shiba.misbehaving && shiba.mood > 0.5;
+    const happy = !shiba.misbehaving && shiba.moodState !== 'grumpy' && shiba.mood > 0.5;
     const eager =
       shiba.behavior === 'lured' ||
       shiba.behavior === 'greet' ||
       shiba.behavior === 'shopPull' ||
       rk === 'proud' ||
-      rk === 'content';
+      rk === 'content' ||
+      (shiba.focused && shiba.behavior === 'trot'); // (eyes on your pocket)
     const sulking = rk === 'huff' || rk === 'deflated'; // (no wag: she's not having it)
     const wag = (happy || eager) && !sulking ? Math.sin(this.time * (eager ? 22 : 12)) * 0.18 : 0;
 
@@ -593,6 +620,13 @@ export class ShibaView {
       case 'praise':
         this.answer('♥', PALETTE.ui.bond, 1.2);
         break;
+      case 'moodShift': {
+        const m = MOOD_GLYPHS[e.state];
+        if (m) this.answer(m.glyph, m.color, 1.5);
+        if (e.state === 'happy') this.springs.ears.impulse(4);
+        if (e.state === 'grumpy') this.springs.head.impulse(2);
+        break;
+      }
       case 'scream':
         this.showEmote('AAAA!', 0xe0533d, e.duration);
         this.springs.ears.impulse(-5);

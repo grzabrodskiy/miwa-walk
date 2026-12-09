@@ -9,7 +9,7 @@ import {
 import { clamp01, damp, lerp } from '@/core/math';
 import type { Action, InputManager } from '@/input/InputManager';
 import { TUNING } from '@/sim/tuning';
-import type { SimEvent } from '@/sim/types';
+import type { MoodState, SimEvent } from '@/sim/types';
 import type { WalkSim } from '@/sim/WalkSim';
 import { PALETTE, UI_FONT, UI_FONT_SCALE } from './palette';
 import { drawItem, itemName } from './shopItems';
@@ -468,7 +468,7 @@ export class Hud {
     if (this.bondText.text !== bond) this.bondText.text = bond;
     this.bondText.style.fill = U.bond;
 
-    this.updateMood(sim.shiba.mood, frameDt);
+    this.updateMood(sim.shiba.mood, sim.shiba.moodState, frameDt);
     this.updateList(sim, frameDt);
 
     this.toastTime = Math.max(0, this.toastTime - frameDt);
@@ -563,7 +563,7 @@ export class Hud {
         this.toast('Sharing the umbrella (bond ↑) She sticks close now', 2.4);
         break;
       case 'ownerExhausted':
-        this.toast('Out of breath! Miwa leads until you catch it', 2.4);
+        this.toast('Out of breath! Miwa takes you back the way you came till you recover', 2.8);
         this.flash = 1;
         break;
       case 'treatEmpty':
@@ -572,11 +572,19 @@ export class Hud {
       case 'treat':
         this.toast(
           e.kind === 'reward'
-            ? 'Good girl! (bond ↑↑)'
+            ? 'Good girl! (bond ↑↑) Eyes on your pocket now'
             : e.kind === 'lure'
-              ? 'Lured with a treat'
-              : 'Snack time',
+              ? 'Treat! For a bit she ignores cats, dogs, everything'
+              : 'Snack time: eyes on your pocket for a bit',
+          2,
         );
+        break;
+      case 'moodShift':
+        if (e.state === 'happy')
+          this.toast("Miwa's happy: fewer strikes, and calls work better", 2.6);
+        else if (e.state === 'grumpy')
+          this.toast("Miwa's grumpy: she'll dig in. Praise, treats and sniffs cheer her up", 3);
+        else if (e.from === 'grumpy') this.toast("Miwa's cheering up", 1.8);
         break;
       case 'call':
         if (!e.success) this.toast(`She ignores you (${Math.round(e.chance * 100)}%)`, 1.2);
@@ -592,7 +600,7 @@ export class Hud {
     }
   }
 
-  private updateMood(mood: number, dt: number): void {
+  private updateMood(mood: number, state: MoodState, dt: number): void {
     if (this.shownMood < 0) this.shownMood = mood;
     const before = this.shownMood;
     this.shownMood = damp(this.shownMood, mood, 6, dt);
@@ -616,7 +624,10 @@ export class Hud {
       .fill(U.lost)
       .roundRect(x, y, Math.max(16, w * m), 16, 8)
       .fill(color);
-    const word = moodWord(mood);
+    // Where she turns grumpy and where she turns happy: two small notches.
+    for (const at of [TUNING.mood.grumpyAt, TUNING.mood.happyAt])
+      this.moodBar.rect(x + w * at - 1, y + 2, 2, 12).fill({ color: 0xffffff, alpha: 0.55 });
+    const word = moodWord(state);
     if (this.moodWord.text !== word) this.moodWord.text = word;
     this.moodWord.position.set(BAR_W + 36, y + 8);
     this.moodNudgeText.position.set(BAR_W + 36 - this.moodWord.width - 8, y + 8);
@@ -769,8 +780,8 @@ export class Hud {
     const spare = Math.floor(((sim.deadline - sim.wonAt) / sim.deadline) * sim.deadlineMinutes);
     const stats = label(
       ok
-        ? `${spare > 0 ? `${spare} min to spare` : 'Just in time'} for ${reason}  ·  Miwa: ${moodWord(sim.shiba.mood).toLowerCase()}  ·  ♥ ${Math.round(sim.shiba.bond)}`
-        : `${got} of ${sim.list.length} bought  ·  the rest another day  ·  Miwa: ${moodWord(sim.shiba.mood).toLowerCase()}`,
+        ? `${spare > 0 ? `${spare} min to spare` : 'Just in time'} for ${reason}  ·  Miwa: ${moodWord(sim.shiba.moodState).toLowerCase()}  ·  ♥ ${Math.round(sim.shiba.bond)}`
+        : `${got} of ${sim.list.length} bought  ·  the rest another day  ·  Miwa: ${moodWord(sim.shiba.moodState).toLowerCase()}`,
       26,
       U.textDim,
       '600',
@@ -891,16 +902,9 @@ const CLOCK_H = 46;
 const MOOD_GRUMPY = 0x7d8fa6;
 const MOOD_HAPPY = 0xf2c46b;
 
-function moodWord(m: number): string {
-  return m < 0.2
-    ? 'Grumpy'
-    : m < 0.4
-      ? 'Sulky'
-      : m < 0.6
-        ? 'Okay'
-        : m < 0.8
-          ? 'Happy'
-          : 'Delighted';
+/** The mood state's word (its effects are in TUNING.mood). */
+function moodWord(state: MoodState): string {
+  return state === 'grumpy' ? 'Grumpy' : state === 'happy' ? 'Happy' : 'Okay';
 }
 
 function lerpColor(a: number, b: number, t: number): number {

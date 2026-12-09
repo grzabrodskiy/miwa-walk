@@ -1,4 +1,4 @@
-import { approach } from '@/core/math';
+import { approach, clamp01, lerp } from '@/core/math';
 import { TUNING } from './tuning';
 import type { InputFrame } from './types';
 
@@ -55,7 +55,9 @@ export class Owner {
     } else {
       this.walking = input.move !== 0;
       if (input.move !== 0) this.heading = input.move;
-      const speed = input.move * O.walkSpeed * (this.exhausted ? O.exhaustedWalkMul : 1);
+      // (Tired, she walks slower: keeping your strength up is keeping your pace.)
+      const tired = lerp(O.tiredWalkMul, 1, clamp01(this.strengthRatio / O.tiredBelow));
+      const speed = input.move * O.walkSpeed * tired * (this.exhausted ? O.exhaustedWalkMul : 1);
       this.velocity = approach(this.velocity, speed, O.accel * dt);
     }
 

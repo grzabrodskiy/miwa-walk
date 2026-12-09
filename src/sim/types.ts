@@ -49,6 +49,9 @@ export type EndReason = 'finished' | 'called' | 'treat' | 'tugged' | 'braced';
  */
 export type RecoverKind = 'proud' | 'huff' | 'content' | 'deflated' | 'shake';
 
+/** Her mood, read as a state (TUNING.mood): it changes how she handles. */
+export type MoodState = 'happy' | 'okay' | 'grumpy';
+
 /** lure = bribe mid-misbehaviour, reward = right after compliance, snack = for no reason. */
 export type TreatKind = 'lure' | 'reward' | 'snack';
 
@@ -92,6 +95,8 @@ export type SimEvent =
   | { type: 'behaviorEnd'; behavior: BehaviorId; reason: EndReason }
   | { type: 'call'; success: boolean; chance: number }
   | { type: 'praise'; bondGain: number }
+  /** Her mood crossed into a new state. */
+  | { type: 'moodShift'; state: MoodState; from: MoodState }
   | { type: 'tug'; effective: boolean; strengthRatio: number }
   /** Slack leash went taut at speed. `intensity` 0..1 drives jolt, shake, twang. */
   | { type: 'leashSnap'; intensity: number; shibaAhead: boolean }

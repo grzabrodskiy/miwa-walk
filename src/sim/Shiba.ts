@@ -6,6 +6,7 @@ import type {
   BehaviorId,
   BehaviorPhase,
   EndReason,
+  MoodState,
   RecoverKind,
   SimEvent,
   TreatKind,
@@ -16,6 +17,7 @@ const V = TUNING.voice;
 const T = TUNING.tug;
 const TR = TUNING.treats;
 const SC = TUNING.scream;
+const M = TUNING.mood;
 
 /**
  * The shiba: body state, drives, and the decision layer ("brain").
@@ -46,7 +48,17 @@ export class Shiba {
   resolve = 0;
 
   mood: number = S.startMood;
+  /** Her mood as a state (with hysteresis): see TUNING.mood. */
+  moodState: MoodState = 'okay';
   energy = 1;
+  /** Where her mood settles before bond (the level sets it: a sunnier Miwa on easy). */
+  private readonly moodBase: number;
+  /** How often her own whims take her (the level's: rarer on easy). */
+  private readonly whims: number;
+  /** Called back: at heel, no new whims, for this long (s). */
+  heelLeft = 0;
+  /** After a treat: eyes on your pocket, ignoring every distraction, for this long (s). */
+  focusLeft = 0;
   /** 0..100, persistent across walks (saved in the meta layer). */
   bond: number;
 
@@ -64,11 +76,24 @@ export class Shiba {
   constructor(
     private readonly rng: Rng,
     private readonly emit: (e: SimEvent) => void,
-    opts: { x: number; bond: number },
+    opts: { x: number; bond: number; moodBase?: number; whims?: number },
   ) {
     this.x = this.prevX = opts.x;
     this.bond = opts.bond;
+    this.moodBase = opts.moodBase ?? S.moodBase;
+    this.whims = opts.whims ?? 1;
     this.phaseDuration = this.rng.range(...BEHAVIORS.trot.duration);
+    this.syncMoodState();
+  }
+
+  /** Sets the mood state straight from the mood, without an event (a walk's start). */
+  syncMoodState(): void {
+    this.moodState = this.mood >= M.happyAt ? 'happy' : this.mood < M.grumpyAt ? 'grumpy' : 'okay';
+  }
+
+  /** Too taken with your pocket to notice anything else. */
+  get focused(): boolean {
+    return this.focusLeft > 0;
   }
 
   get def(): BehaviorDef {
@@ -103,28 +128,34 @@ export class Shiba {
 
   // ---------------------------------------------------------------- brain
 
+  /** `strain`: how hard she's being dragged (0 unless the owner is walking her on). */
   think(dt: number, strain: number, time: number): void {
     this.voiceCooldown = Math.max(0, this.voiceCooldown - dt);
     this.screamTime = Math.max(0, this.screamTime - dt);
     this.screamCooldown = Math.max(0, this.screamCooldown - dt);
     this.praiseCooldown = Math.max(0, this.praiseCooldown - dt);
     this.recoverLeft = Math.max(0, this.recoverLeft - dt);
+    this.heelLeft = Math.max(0, this.heelLeft - dt);
+    this.focusLeft = Math.max(0, this.focusLeft - dt);
     if (this.recoverLeft === 0) this.recoverKind = null;
     this.energy = clamp01(this.energy - S.energyDecay * dt);
 
-    const baseline = S.moodBase + (this.bond / 100) * S.moodBondWeight;
+    const baseline = this.moodBase + (this.bond / 100) * S.moodBondWeight;
     this.mood += clamp(baseline - this.mood, -S.moodDrift * dt, S.moodDrift * dt);
     if (this.misbehaving && this.phase === 'active' && strain > 0.4) {
       this.mood -= S.dragMoodPenalty * strain * dt;
     }
     this.mood = clamp01(this.mood);
+    this.updateMoodState();
 
     this.phaseTime += dt;
     if (this.phase === 'tell') {
       if (this.phaseTime >= this.def.tell) this.activate();
     } else if (this.phaseTime >= this.phaseDuration) {
-      if (this.behavior === 'trot') this.chooseNext();
-      else this.end('finished', time);
+      if (this.behavior !== 'trot') this.end('finished', time);
+      else if (this.heelLeft > 0)
+        this.setTrot(); // (at heel: no whims)
+      else this.chooseNext();
     }
 
     const f = this.def.facing;
@@ -133,6 +164,21 @@ export class Shiba {
       this.facing = (this.lookX ?? this.targetX ?? this.x) >= this.x ? 1 : -1;
     } else this.facing = (f * this.heading) as 1 | -1;
     this.restFacing = this.facing;
+  }
+
+  private updateMoodState(): void {
+    const m = this.mood;
+    const h = M.hysteresis;
+    const was = this.moodState;
+    let next: MoodState;
+    if (was === 'happy') next = m < M.happyAt - h ? (m < M.grumpyAt ? 'grumpy' : 'okay') : 'happy';
+    else if (was === 'grumpy')
+      next = m >= M.grumpyAt + h ? (m >= M.happyAt ? 'happy' : 'okay') : 'grumpy';
+    else next = m >= M.happyAt ? 'happy' : m < M.grumpyAt ? 'grumpy' : 'okay';
+    if (next !== was) {
+      this.moodState = next;
+      this.emit({ type: 'moodShift', state: next, from: was });
+    }
   }
 
   /** How she'd face standing still this tick (her behavior's choice). */
@@ -234,19 +280,25 @@ export class Shiba {
       V.callBase +
         (this.bond / 100) * V.callBondWeight +
         this.mood * V.callMoodWeight +
-        (this.phase === 'tell' ? V.callTellBonus : 0) -
+        (this.phase === 'tell' ? V.callTellBonus : 0) +
+        M[this.moodState].call -
         this.resolve * V.callResolvePenalty,
       0.05,
       0.95,
     );
     const success = this.rng.chance(chance);
     this.emit({ type: 'call', success, chance });
-    if (success) this.end('called', time);
+    if (success) {
+      this.end('called', time);
+      this.heelLeft = Math.max(this.heelLeft, V.heelTime);
+      this.mood = clamp01(this.mood + V.callMood);
+    }
   }
 
   /** Caller has already checked and decremented the treat supply. */
   giveTreat(time: number): TreatKind {
     this.mood = clamp01(this.mood + TR.mood);
+    this.focusLeft = this.heelLeft = TR.focusTime;
     if (this.misbehaving) {
       this.end('treat', time);
       this.behavior = 'lured';
@@ -296,7 +348,10 @@ export class Shiba {
 
   private chooseNext(): void {
     const ctx = { mood: this.mood, energy: this.energy, bond01: this.bond / 100 };
-    const weights = SELECTABLE_BEHAVIORS.map((id) => BEHAVIORS[id].utility(ctx));
+    const odds = M[this.moodState].odds * this.whims;
+    const weights = SELECTABLE_BEHAVIORS.map(
+      (id) => BEHAVIORS[id].utility(ctx) * (id === 'trot' ? 1 : odds),
+    );
     const next = SELECTABLE_BEHAVIORS[this.rng.weightedIndex(weights)] ?? 'trot';
     if (next === 'trot') this.setTrot();
     else this.force(next, 'tell');
@@ -305,8 +360,11 @@ export class Shiba {
   private activate(): void {
     this.phase = 'active';
     this.phaseTime = 0;
-    this.phaseDuration = this.rng.range(...this.def.duration);
-    this.resolve = this.def.resolve;
+    const m = M[this.moodState];
+    // (Her own whims last longer when she's grumpy; a cat or a door sets its own end.)
+    const whim = SELECTABLE_BEHAVIORS.includes(this.behavior);
+    this.phaseDuration = this.rng.range(...this.def.duration) * (whim ? m.length : 1);
+    this.resolve = this.def.resolve * m.resolve;
     this.emit({ type: 'behaviorStart', behavior: this.behavior });
   }
 

@@ -17,7 +17,8 @@ export function ownerStep(e: AudioEngine, pan: number, samurai: boolean, wet: bo
     e.noise({ dur: 0.05, gain: 0.2, filter: 'bandpass', freq: rnd(2200, 2800), q: 2.2, pan });
     e.tone({ f0: rnd(110, 130), f1: 60, dur: 0.07, gain: 0.12, pan });
   }
-  if (wet) e.noise({ dur: 0.14, gain: 0.03, filter: 'bandpass', freq: 2600, q: 0.8, pan, at: 0.01 });
+  if (wet)
+    e.noise({ dur: 0.14, gain: 0.03, filter: 'bandpass', freq: 2600, q: 0.8, pan, at: 0.01 });
 }
 
 /** A paw landing: the tick of claws on pavement (quiet: four of them per stride). */
