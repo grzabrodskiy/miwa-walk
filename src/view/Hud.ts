@@ -619,9 +619,9 @@ const WIN_H = 360;
 /** Shopping list card: width, header height, row height. */
 const LIST_W = 260;
 const LIST_TOP = 46;
-const LIST_ROW = 50;
-/** The list card's height with four things on it; the clock pill's. */
-const LIST_H = LIST_TOP + 4 * LIST_ROW + 12;
+const LIST_ROW = 46;
+/** The list card's height (a full list); the clock pill's. */
+const LIST_H = LIST_TOP + TUNING.errands.count * LIST_ROW + 12;
 const CLOCK_H = 46;
 const MOOD_GRUMPY = 0x7d8fa6;
 const MOOD_HAPPY = 0xf2c46b;

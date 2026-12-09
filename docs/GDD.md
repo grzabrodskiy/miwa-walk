@@ -41,7 +41,7 @@ patience, while your own strength drains as the walk goes on.
 with the right verb (wait, call, tug, treat). Spend strength and
 treats wisely and keep moving.
 
-**Walk (2–5 min, built as the M1 loop):** a **shopping list** of four things, each
+**Walk (2–5 min, built as the M1 loop):** a **shopping list** of six things, each
 from a different kind of shop on the street (a baguette, mixed tulips, a classic like “Little Women”, lamb kibble…).
 Find the shops, get Miwa through their doors, and buy each one: it goes into the
 basket on the owner's leash hand and is ticked off the list as they come back out.

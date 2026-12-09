@@ -344,7 +344,7 @@ export const TUNING = {
 
   /** The morning's shopping list: one thing each from different kinds of shop. */
   errands: {
-    count: 4,
+    count: 6,
     /** Only shops within this far along the street go on the list (m). */
     within: 200,
     /**
