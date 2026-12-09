@@ -47,6 +47,8 @@ interface Card {
   id: OwnerId;
   c: Container;
   bg: Graphics;
+  /** Dims the card when it isn't picked (over the figure, so it stays solid). */
+  veil: Graphics;
   view: OwnerView;
   standIn: Owner;
 }
@@ -109,14 +111,17 @@ export class OptionsMenu {
       view.root.position.set(CARD_W / 2 - 20, CARD_H - 34);
       view.root.scale.set(0.74);
       // (Just the figure: no name or description, the picture says who.)
-      c.addChild(cardBg, view.root);
+      // (Dimmed with a veil, not alpha: alpha on the rig shows its layers through
+      // each other, an x-ray look.)
+      const veil = new Graphics().roundRect(0, 0, CARD_W, CARD_H, 24).fill(U.panel);
+      c.addChild(cardBg, view.root, veil);
       c.position.set((i === 0 ? -1 : 1) * (CARD_W / 2 + 14) - CARD_W / 2, 164);
       c.eventMode = 'static';
       c.cursor = 'pointer';
       c.hitArea = new Rectangle(0, 0, CARD_W, CARD_H);
       c.on('pointertap', () => this.pickOwner(id));
       this.panel.addChild(c);
-      this.cards.push({ id, c, bg: cardBg, view, standIn: new Owner() });
+      this.cards.push({ id, c, bg: cardBg, veil, view, standIn: new Owner() });
     });
 
     const levelTitle = label('Level', 24, U.textDim, '600');
@@ -272,7 +277,7 @@ export class OptionsMenu {
         .fill({ color: on ? 0x2c3a36 : 0x262d31, alpha: 1 })
         .roundRect(0, 0, CARD_W, CARD_H, 24)
         .stroke({ width: on ? 4 : 2, color: on ? PICK : U.textDim, alpha: on ? 1 : 0.2 });
-      card.c.alpha = on ? 1 : 0.62;
+      card.veil.alpha = on ? 0 : 0.42;
     }
     for (const pill of this.pills) {
       const on = pill.id === this.choice.level;
