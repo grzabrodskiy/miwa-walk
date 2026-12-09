@@ -470,17 +470,17 @@ export class OwnerView {
 
     // Coat: a side-view silhouette (back, shoulder blade, waist, seat; collar, bust,
     // waist, hip) flaring to a mid-thigh hem. Hip joint at the origin, facing right.
-    // The back is a long, gentle S, the way a person standing tall reads from the side:
-    // it slopes off the nape (no square shoulder standing up behind the neck), rounds
-    // very slightly over the shoulder blades, comes in at the small of the back and
-    // out over the seat.
+    // The back stands tall: it slopes off the nape (no square shoulder behind the
+    // neck), then runs straight down to the waist (no rounding over the shoulder
+    // blades, which read as a stoop), and only then eases out over the seat to a
+    // modest flare at the hem.
     const back = (g: Graphics) =>
       g
         .moveTo(-10, -147)
-        .bezierCurveTo(-17, -146, -22, -139, -24, -128) // nape → shoulder line
-        .bezierCurveTo(-26, -116, -26, -92, -24, -72) // shoulder blades
-        .bezierCurveTo(-23, -58, -25, -30, -31, -4) // small of the back → seat
-        .lineTo(-36, 40); // back hem
+        .bezierCurveTo(-16, -146, -20, -141, -21, -132) // nape → shoulder line
+        .bezierCurveTo(-21.5, -116, -21.5, -90, -21, -72) // straight upper back
+        .bezierCurveTo(-20.5, -58, -23, -30, -27, -4) // small of the back → seat
+        .lineTo(-31, 40); // back hem
     const torso = back(new Graphics())
       .bezierCurveTo(-12, 45, 12, 45, 35, 41) // hem
       .lineTo(25, -10) // front to hip
@@ -492,8 +492,8 @@ export class OwnerView {
       .fill(C.coat);
     // Shade along the back: the coat turns away from the light.
     back(torso)
-      .lineTo(-25, 42)
-      .bezierCurveTo(-22, -6, -17, -30, -16, -56)
+      .lineTo(-21, 42)
+      .bezierCurveTo(-19, -6, -15, -30, -15, -56)
       .bezierCurveTo(-16, -80, -17, -110, -16, -128)
       .bezierCurveTo(-15, -138, -13, -144, -10, -147)
       .closePath()
@@ -509,7 +509,7 @@ export class OwnerView {
       .circle(20, -24, 2.8)
       .fill(0x1c3a3d)
       // Tie belt cinches the waist; pocket flap on the hip.
-      .poly([-24.5, -74, 17, -73, 17, -61, -23.5, -62])
+      .poly([-21.5, -74, 17, -73, 17, -61, -21, -62])
       .fill(C.coatShade)
       .roundRect(8, -72, 9, 9, 2)
       .fill(0x1c3a3d)

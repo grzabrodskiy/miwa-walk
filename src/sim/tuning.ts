@@ -27,8 +27,15 @@ export const TUNING = {
     fatiguePerDrain: 0.1,
     /** Endurance lost per second of walking, regardless of effort. */
     passiveFatigue: 0.06,
-    regen: 10,
-    regenDelay: 0.7,
+    /**
+     * Recovery (strength/s) once the leash has been slack for `regenDelay` s. Slower
+     * while walking than standing still (waiting is how you catch your breath), and
+     * faster while exhausted so being out of breath doesn't drag on.
+     */
+    regen: 4.5,
+    regenDelay: 1.5,
+    regenWalkingMul: 0.6,
+    exhaustedRegenMul: 2.2,
     tugCost: 9,
     tugCooldown: 0.35,
     /**

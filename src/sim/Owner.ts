@@ -71,8 +71,13 @@ export class Owner {
       this.drain(drain);
     } else {
       this.regenDelay = Math.max(0, this.regenDelay - dt);
-      if (this.regenDelay <= 0)
-        this.strength = Math.min(this.endurance, this.strength + O.regen * dt);
+      if (this.regenDelay <= 0) {
+        const rate =
+          O.regen *
+          (this.walking ? O.regenWalkingMul : 1) *
+          (this.exhausted ? O.exhaustedRegenMul : 1);
+        this.strength = Math.min(this.endurance, this.strength + rate * dt);
+      }
     }
 
     if (this.walking)

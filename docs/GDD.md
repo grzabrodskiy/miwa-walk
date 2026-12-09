@@ -123,8 +123,11 @@ Vibration switch on the options screen.
 A two-layer stamina model:
 
 - **Strength** is the meter you spend. It drains while the leash fights you
-  (strain) and drains faster while bracing. It regenerates after a short delay
-  once the leash goes slack.
+  (strain) and drains faster while bracing. It recovers slowly once the leash has been
+  slack for 1.5 s: about half a minute from empty while walking, faster if you
+  stop and wait (catching your breath is part of waiting), and faster still
+  while exhausted so that doesn't drag on. A walk with a lot of pulling hits
+  empty about once.
 - **Endurance** is the cap on strength, and **it only goes down during a
   walk**. Effort lowers it, and so does plain walking. This makes "her power
   diminishes over time" concrete: a late-walk tug-of-war is weaker than an
@@ -368,9 +371,8 @@ events, footfalls reported by the rigs, and per-frame weather.
   breathless puffs when exhausted, the umbrella opening.
 - **The street:** cats meow with their bubbles and hiss as they bolt, dogs
   bark (yappy or deep), birds chirp and flutter off, shop doors have a bell,
-  the till dings for a buy. Underneath: a soft city hum, birds now and then,
-  a car going by, and rain that fades in with the shower (muffled inside a
-  shop).
+  the till dings for a buy. No constant background bed: just birds now and then,
+  and rain that fades in with the shower (muffled inside a shop).
 - **Tells are heard as well as seen:** a tiny rising blip with every wind-up.
 - **The clock:** a two-note chime as time runs low, a falling phrase when
   it's out, and a fanfare when the list is done.

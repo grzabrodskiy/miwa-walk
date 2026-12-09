@@ -3,9 +3,6 @@ import { AudioEngine } from './AudioEngine';
 import { Music, type MusicStyle } from './music';
 import * as S from './sfx';
 
-/** The street's background hum (a quiet bed under everything). */
-const STREET = 0.18;
-
 /** Where things are on screen (stereo pans, -1 … 1), refreshed every frame by the scene. */
 export interface Pans {
   owner: number;
@@ -34,13 +31,11 @@ export interface AudioFrame {
 export class GameAudio {
   readonly engine = new AudioEngine();
   private readonly music = new Music(this.engine);
-  private street: GainNode | null = null;
   private rainHiss: GainNode | null = null;
   private rainLow: GainNode | null = null;
   private samurai = false;
   private wet = false;
   private nextBirds = 6;
-  private nextCar = 4;
   private pans: Pans = {
     owner: 0,
     shiba: 0,
@@ -51,10 +46,8 @@ export class GameAudio {
 
   constructor() {
     this.engine.onReady.push(() => {
-      this.street = this.engine.loop(true, 'lowpass', 420, 'amb');
       this.rainHiss = this.engine.loop(false, 'highpass', 1600, 'amb');
       this.rainLow = this.engine.loop(true, 'lowpass', 900, 'amb');
-      this.engine.setLevel(this.street, STREET, 2);
       this.music.start();
     });
   }
@@ -89,32 +82,17 @@ export class GameAudio {
     if (!e.ready) return;
     this.wet = f.rain > 0.2;
     const muffle = f.inside ? 0.35 : 1;
-    e.setLevel(this.street, STREET * muffle, 0.5);
     e.setLevel(this.rainHiss, 0.1 * f.rain * muffle, 0.5);
     e.setLevel(this.rainLow, 0.12 * f.rain * muffle, 0.5);
     this.music.setQuiet(f.rain);
     if (f.paused || f.inside) return;
-    // Life on the street: birds now and then (not in the rain), a car going by.
+    // No constant background bed (a hum under everything just reads as noise): only
+    // birds now and then, when it's dry. Rain is the one bed, and only while it rains.
     this.nextBirds -= f.dt;
-    this.nextCar -= f.dt;
     if (this.nextBirds <= 0) {
       this.nextBirds = 5 + Math.random() * 9;
       if (f.rain < 0.1)
         S.chirps(e, Math.random() * 1.6 - 0.8, 2 + Math.floor(Math.random() * 3), 'amb');
-    }
-    if (this.nextCar <= 0) {
-      this.nextCar = 9 + Math.random() * 12;
-      e.noise({
-        attack: 1.1,
-        dur: 2.4,
-        gain: 0.07,
-        filter: 'bandpass',
-        freq: 380,
-        freq1: 900,
-        q: 0.7,
-        bus: 'amb',
-        brown: true,
-      });
     }
   }
 
