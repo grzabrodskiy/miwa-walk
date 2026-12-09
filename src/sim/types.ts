@@ -40,7 +40,7 @@ export type BehaviorId =
 /** Every non-trivial behavior has a readable wind-up ("tell") before it takes effect. */
 export type BehaviorPhase = 'tell' | 'active';
 
-export type EndReason = 'finished' | 'called' | 'treat' | 'tugged';
+export type EndReason = 'finished' | 'called' | 'treat' | 'tugged' | 'braced';
 
 /**
  * The recover beat after a misbehaviour, by how it ended: called back (`proud`: a
@@ -85,6 +85,8 @@ export type SimEvent =
   | { type: 'behaviorStart'; behavior: BehaviorId }
   /** A fresh scent on a lamp post or hydrant ahead: she's going to go and read it. */
   | { type: 'scentSpotted'; x: number }
+  /** She bolted and hit the end of the leash with you already braced: stopped dead. */
+  | { type: 'perfectBrace' }
   /** A strike's over: how she takes it, for a beat (see RecoverKind). */
   | { type: 'recover'; kind: RecoverKind; behavior: BehaviorId }
   | { type: 'behaviorEnd'; behavior: BehaviorId; reason: EndReason }

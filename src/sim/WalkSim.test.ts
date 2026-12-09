@@ -88,6 +88,44 @@ describe('WalkSim', () => {
     });
   });
 
+  describe('perfect brace', () => {
+    /** A cat ahead, a tempting one; `brace`: Tug held from the start (braced as she bolts). */
+    const chaseWalk = (brace: boolean) => {
+      const sim = walk({ seed: 21, shopWhims: false });
+      sim.cats.length = 0;
+      sim.dogs.length = 0;
+      sim.birds.length = 0;
+      sim.shiba.phaseDuration = 999;
+      sim.spawnCat(2.8, { tempting: true, runsBack: false });
+      const moodBefore = sim.shiba.mood;
+      const bondBefore = sim.shiba.bond;
+      const events: string[] = [];
+      for (let t = 0; t < 3; t += DT) {
+        sim.step(DT, input({ tugHeld: brace }));
+        for (const e of sim.drainEvents())
+          if (e.type === 'perfectBrace' || e.type === 'behaviorEnd' || e.type === 'leashSnap')
+            events.push(e.type === 'behaviorEnd' ? `end:${e.reason}` : e.type);
+      }
+      return { sim, events, moodBefore, bondBefore };
+    };
+
+    it('braced before she bolts: stopped dead at the end of the leash, no hard feelings', () => {
+      const { sim, events, moodBefore, bondBefore } = chaseWalk(true);
+      expect(events).toContain('perfectBrace');
+      expect(events).toContain('end:braced');
+      expect(sim.shiba.behavior).not.toBe('chase');
+      expect(sim.shiba.mood).toBeGreaterThanOrEqual(moodBefore - 0.02);
+      expect(sim.shiba.bond).toBeGreaterThan(bondBefore);
+      expect(sim.shiba.recoverKind ?? 'over').not.toBe('huff');
+    });
+
+    it('not braced: the same lunge carries on into a chase', () => {
+      const { events } = chaseWalk(false);
+      expect(events).not.toContain('perfectBrace');
+      expect(events).toContain('leashSnap');
+    });
+  });
+
   describe('recover', () => {
     const kindAfter = (setup: (sim: WalkSim) => void, frame: () => InputFrame, seconds = 8) => {
       const sim = walk({ seed: 11, shopWhims: false });

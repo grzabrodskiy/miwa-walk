@@ -93,6 +93,8 @@ export class WalkSim {
 
   private events: SimEvent[] = [];
   private wasTaut = false;
+  /** The leash snapped taut this tick (she hit the end of it). */
+  private snapped = false;
   private chasing: Cat | null = null;
   private chasingBirds: Birds | null = null;
   private greeting: NpcDog | null = null;
@@ -358,7 +360,9 @@ export class WalkSim {
     shiba.x += (shiba.velocity + shiba.kick) * dt;
 
     // 4. Leash: inextensible rope, resolved as a weighted tug-of-war.
+    this.snapped = false;
     this.solveLeash(dt);
+    this.checkBrace();
 
     // 5. Facing, once this tick's motion is settled: she never walks backward. (Dug in or
     // dragged on the leash she skids backward, which is the point.)
@@ -878,6 +882,21 @@ export class WalkSim {
     }
   }
 
+  /**
+   * The skill shot against a chase: braced before she bolts, the lunge ends at the end
+   * of the leash. (Bracing late still holds her, at the usual fast drain.)
+   */
+  private checkBrace(): void {
+    const { shiba, owner, leash } = this;
+    if (shiba.behavior !== 'chase' || shiba.phase !== 'active' || !owner.bracing) return;
+    const away = (shiba.x - owner.x) * Math.sign(shiba.velocity) > 0; // (bolting off, not back)
+    const hit = this.snapped || (leash.taut && shiba.phaseTime <= TUNING.owner.perfectBraceWindow);
+    if (!hit || !away || shiba.phaseTime > TUNING.owner.perfectBraceWindow + 1.2) return;
+    owner.strength = Math.max(0, owner.strength - TUNING.owner.perfectBraceCost);
+    shiba.braceStop(this.time);
+    this.events.push({ type: 'perfectBrace' });
+  }
+
   private solveLeash(dt: number): void {
     const { owner, shiba, leash } = this;
     const L = TUNING.leash.length;
@@ -889,6 +908,7 @@ export class WalkSim {
       const ws = shiba.anchor;
       const dir = sign(dx);
       if (!this.wasTaut) {
+        this.snapped = true;
         const closing = (shiba.velocity + shiba.kick - owner.velocity) * dir;
         const { snapMinSpeed, snapFullSpeed } = TUNING.leash;
         if (closing > snapMinSpeed) {

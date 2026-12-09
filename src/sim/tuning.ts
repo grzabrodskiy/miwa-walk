@@ -32,6 +32,14 @@ export const TUNING = {
     tugCost: 9,
     tugCooldown: 0.35,
     /**
+     * Perfect brace: braced (holding Tug) as she bolts on a chase and hits the end of
+     * the leash (or within `perfectBraceWindow` s of bolting, if it's already taut): she's
+     * stopped dead. It costs this much strength, gains a little bond, and costs no mood.
+     */
+    perfectBraceWindow: 0.45,
+    perfectBraceCost: 6,
+    perfectBraceBond: 1,
+    /**
      * Velocity kick (m/s) a full-strength tug gives a light shiba. It decays at
      * shiba.kickDecay, so total displacement is about kick / decay (≈ 0.35 m).
      * A velocity, never a position change, so nothing pops.

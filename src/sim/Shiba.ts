@@ -255,6 +255,15 @@ export class Shiba {
     return kind;
   }
 
+  /**
+   * You were braced when she hit the end of the leash mid-bolt: stopped dead. No mood
+   * lost (you didn't yank her), and a little trust gained for staying calm and firm.
+   */
+  braceStop(time: number): void {
+    this.bond = clamp(this.bond + TUNING.owner.perfectBraceBond, 0, 100);
+    this.end('braced', time);
+  }
+
   /** Returns whether the tug had any effect on her behavior. */
   tugged(strengthRatio: number, taut: boolean, time: number): boolean {
     if (!taut) {
@@ -341,6 +350,7 @@ function recoverKind(ended: BehaviorId, reason: EndReason, gotThere: boolean): R
   if (reason === 'treat') return null;
   if (reason === 'called') return 'proud';
   if (reason === 'tugged') return 'huff';
+  if (reason === 'braced') return 'deflated'; // (it got away, and she knows it)
   switch (ended) {
     case 'sniff':
     case 'greet':

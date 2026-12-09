@@ -117,6 +117,7 @@ export class Hud {
   private catHintShown = false;
   private flopHintShown = false;
   private scentHintShown = false;
+  private braceHintShown = false;
   private greetHintShown = false;
   private rainHintShown = false;
   private flash = 0;
@@ -230,6 +231,11 @@ export class Hud {
 
     for (const spec of BUTTONS) this.buttons.push(this.makeButton(spec, isTouch));
     this.enterButton = this.makeButton(ENTER_BUTTON, isTouch);
+  }
+
+  /** A button in a tip: its name on touch screens, with its key on a keyboard. */
+  private key(name: string, key: string): string {
+    return this.isTouch ? name : `${name} (${key})`;
   }
 
   /** Whose portrait is on the strength card. */
@@ -397,19 +403,37 @@ export class Hud {
       case 'behaviorStart':
         if (e.behavior === 'flop' && !this.flopHintShown) {
           this.flopHintShown = true;
-          this.toast("The flop! Tugging won't shift her: a treat (T), or wait her out", 3);
+          this.toast(
+            `The flop! Tugging won't shift her: a ${this.key('Treat', 'T')}, or wait her out`,
+            3,
+          );
         }
+        break;
+      case 'perfectBrace':
+        if (!this.braceHintShown) {
+          this.braceHintShown = true;
+          this.toast(
+            'Perfect brace! Braced before she bolted: stopped dead, no hard feelings',
+            2.8,
+          );
+        } else this.toast('Perfect brace!', 1.2);
         break;
       case 'scentSpotted':
         if (!this.scentHintShown) {
           this.scentHintShown = true;
-          this.toast('A fresh scent! Let her finish for a happier Miwa, or Call (C) to move on', 3);
+          this.toast(
+            `A fresh scent! Let her finish for a happier Miwa, or ${this.key('Call', 'C')} to move on`,
+            3,
+          );
         }
         break;
       case 'catSpotted':
         if (!e.ignored && !this.catHintShown) {
           this.catHintShown = true;
-          this.toast('A cat! Call her while she stalks (C), or brace (hold Space)', 3);
+          this.toast(
+            `A cat! ${this.key('Call', 'C')} while she stalks, or brace: hold ${this.isTouch ? 'Tug' : 'Space'} before she bolts`,
+            3.2,
+          );
         }
         break;
       case 'dogSpotted':

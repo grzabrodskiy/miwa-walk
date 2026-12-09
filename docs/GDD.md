@@ -102,7 +102,7 @@ One action layer; keyboard and touch from day one, gamepad later.
 | ------- | ---------- | ------------- | -------------------------------------------------------------------------- |
 | Walk    | hold → / D | hold anywhere | Releasing = stop and wait. Waiting is often the right call.                |
 | Tug     | tap Space  | Tug button    | Short yank. Costs strength, hurts mood.                                    |
-| Brace   | hold Space | hold Tug      | Strong anchor, fast drain. For a cat chase.                                |
+| Brace   | hold Space | hold Tug      | Strong anchor, fast drain. Braced as she bolts on a chase: stopped dead.   |
 | Scream  | S          | Scream button | Miwa stops dead and does the shiba scream. Pure expression; 4 s cooldown.  |
 | Voice   | C          | Call button   | Context-sensitive: "Come on!" when she misbehaves, praise when she's good. |
 | Treat   | T          | Treat button  | Effect depends on timing (see §6).                                         |
@@ -174,6 +174,11 @@ back, a glance up at you and a "♪"; tugged out of it, chin up and away
 ("hmph"); let her finish a sniff, a greet or a post, a contented "😋"; the cat
 or the shop got away, a deflated "…"; up from a plant or a flop, a shake.
 Nothing new sets her off during it, so strikes never chain back to back.
+
+**Perfect brace.** If you're already braced (holding Tug) when she bolts on a
+chase and hits the end of the leash, she's stopped dead: a little strength
+spent, a little bond gained, no mood lost (you held firm and didn't yank), and
+a deflated "…" as the cat watches. Read the stalk, then hold.
 
 | Behavior                    | What happens                                                                                                                                                                                                                                              | Counterplay                                                                                                                                                                   |
 | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
