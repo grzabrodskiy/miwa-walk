@@ -135,6 +135,8 @@ export class WalkSim {
    * shop's door (asking again right away gets the same "nope"; a treat still works).
    */
   private refusedDoor: number | null = null;
+  /** Buffered presses (s left): they act as soon as they can (TUNING.inputBuffer). */
+  private readonly buffered = { call: 0, tug: 0, enter: 0 };
   /** The door she refused, after you've been to another shop: she'll go in this time. */
   private forgivenDoor: number | null = null;
   /** The door she's pulling for (shopPull), if any. */
@@ -325,10 +327,21 @@ export class WalkSim {
     const { owner, shiba, leash } = this;
     // 1. Player intent and verbs.
     owner.updateIntent(dt, input);
-    if (input.callPressed) shiba.voice(this.time);
+    const buf = this.buffered;
+    const win = TUNING.inputBuffer;
+    buf.call = input.callPressed ? win : Math.max(0, buf.call - dt);
+    buf.tug = input.tugPressed ? win : Math.max(0, buf.tug - dt);
+    buf.enter = input.enterPressed ? win : Math.max(0, buf.enter - dt);
+    if (buf.call > 0 && shiba.canVoice) {
+      buf.call = 0;
+      shiba.voice(this.time);
+    }
     if (input.treatPressed) this.giveTreat();
     if (input.screamPressed) shiba.scream();
-    if (input.tugPressed) this.tug();
+    if (buf.tug > 0 && (owner.canTug() || owner.exhausted)) {
+      buf.tug = 0;
+      this.tug(); // (out of breath: nothing happens, and it isn't saved for later)
+    }
     // Walking up to another shop's door: come back to the one she refused, and she'll go.
     if (this.refusedDoor !== null) {
       const near = this.doorNearby;
@@ -337,7 +350,11 @@ export class WalkSim {
         this.refusedDoor = null;
       }
     }
-    if (input.enterPressed) this.tryEnter();
+    // Enter: at once if you're at a door (even if she says no), else the moment you are.
+    if (buf.enter > 0 && this.doorNearby) {
+      buf.enter = 0;
+      this.tryEnter();
+    }
 
     // 2. Shiba perceives and decides.
     shiba.heading = owner.heading;
@@ -457,6 +474,7 @@ export class WalkSim {
     const { owner, shiba, leash } = this;
     const S = TUNING.shops;
     v.t += dt;
+    this.buffered.call = this.buffered.tug = this.buffered.enter = 0; // (not saved for after)
     shiba.phaseDuration = Math.max(shiba.phaseDuration, shiba.phaseTime + 1); // no new whims
     // Owner: to the door. Miwa: just behind her, then through the door after her.
     const ownerV = clamp((v.doorX - owner.x) * 4, -S.approachSpeed, S.approachSpeed);

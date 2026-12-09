@@ -48,6 +48,8 @@ interface Layout {
   one: Spot;
   pair: [Spot, Spot];
   hint: Spot | null;
+  /** The vibration switch (touch screens that can vibrate): its top-left corner. */
+  vib: Spot & { w: number; h: number; size: number };
 }
 
 /** Desktop (and tablets): one column, cards above the level and the button. */
@@ -72,6 +74,7 @@ const COLUMN: Layout = {
     { x: 12, y: 750 },
   ],
   hint: { x: 0, y: 842 },
+  vib: { x: -150, y: 830, w: 300, h: 50, size: 22 },
 };
 
 /**
@@ -99,6 +102,7 @@ const WIDE: Layout = {
     { x: 360, y: 818 },
   ],
   hint: null,
+  vib: { x: -563, y: 860, w: 470, h: 100, size: 36 }, // (centred under the cards)
 };
 
 const label = (text: string, size: number, color: number = U.text, weight = '600') =>
@@ -152,6 +156,9 @@ export class OptionsMenu {
   private readonly levelTitle = label('Level', 24, U.textDim, '600');
   private readonly mainBg = new Graphics();
   private readonly altBg = new Graphics();
+  /** The vibration switch, when the app offers one (phones that can vibrate). */
+  private vibration: { get: () => boolean; set: (on: boolean) => void } | null = null;
+  private readonly vib = { c: new Container(), bg: new Graphics(), text: label('', 22) };
   private L: Layout = COLUMN;
   private touch = false;
   private choice: MenuChoice = { owner: 'woman', level: 'normal' };
@@ -217,7 +224,25 @@ export class OptionsMenu {
     this.secondary = this.button(this.altBg, false, () => this.done('newWalk'));
     this.hint.anchor.set(0.5, 0);
     this.panel.addChild(this.primary.c, this.secondary.c, this.hint);
+
+    this.vib.text.anchor.set(0.5);
+    this.vib.c.addChild(this.vib.bg, this.vib.text);
+    this.vib.c.eventMode = 'static';
+    this.vib.c.cursor = 'pointer';
+    this.vib.c.visible = false;
+    this.vib.c.on('pointertap', () => {
+      if (!this.vibration) return;
+      this.vibration.set(!this.vibration.get());
+      this.refresh();
+    });
+    this.panel.addChild(this.vib.c);
     this.layout();
+  }
+
+  /** Offer the vibration switch (only shown on touch screens). */
+  setVibration(v: { get: () => boolean; set: (on: boolean) => void } | null): void {
+    this.vibration = v;
+    this.refresh();
   }
 
   /** Touch screens get no key hints (and, when wide enough, the two-column layout). */
@@ -269,6 +294,10 @@ export class OptionsMenu {
     }
     this.hint.visible = L.hint !== null && !this.touch;
     if (L.hint) this.hint.position.set(L.hint.x, L.hint.y);
+    this.vib.c.position.set(L.vib.x, L.vib.y);
+    this.vib.c.hitArea = new Rectangle(0, 0, L.vib.w, L.vib.h);
+    this.vib.text.style.fontSize = L.vib.size * UI_FONT_SCALE;
+    this.vib.text.position.set(L.vib.w / 2, L.vib.h / 2);
     this.refresh();
   }
 
@@ -432,6 +461,16 @@ export class OptionsMenu {
     }
     this.note.visible = changed;
     this.levelLine.visible = true;
+    const vibOn = this.vibration?.get() ?? false;
+    this.vib.c.visible = this.vibration !== null && this.touch;
+    this.vib.text.text = `Vibration: ${vibOn ? 'On' : 'Off'}`;
+    this.vib.text.style.fill = vibOn ? U.text : U.textDim;
+    this.vib.bg
+      .clear()
+      .roundRect(0, 0, L.vib.w, L.vib.h, L.vib.h / 2)
+      .fill({ color: U.button, alpha: 1 })
+      .roundRect(0, 0, L.vib.w, L.vib.h, L.vib.h / 2)
+      .stroke({ width: 2, color: vibOn ? PICK : U.textDim, alpha: vibOn ? 0.9 : 0.25 });
     this.hint.text = pausing
       ? '← → who  ·  ↑ ↓ level  ·  Enter / Esc to resume'
       : '← → who  ·  ↑ ↓ level  ·  Enter to start';

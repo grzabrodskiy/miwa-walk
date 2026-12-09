@@ -211,6 +211,11 @@ export class Shiba {
   }
 
   /** Voice button: "Come on!" when she misbehaves, praise when she's good. */
+  /** Whether a call would be heard now (not still on cooldown). */
+  get canVoice(): boolean {
+    return this.voiceCooldown <= 0;
+  }
+
   voice(time: number): void {
     if (this.voiceCooldown > 0) return;
     this.voiceCooldown = V.cooldown;

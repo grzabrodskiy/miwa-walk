@@ -25,7 +25,7 @@ Goal: a 3-minute graybox walk that playtesters want to replay.
 - Utility AI with drives and perception; AI debugger in the overlay.
 - First stimuli: cat (chase) ✅, dog (greet or snub) ✅, rain (take cover, umbrella sharing, puddles) ✅, shop pop-ins ✅, scent spots ✅.
 - Flop behavior ✅; a recover phase ✅; brace timing against a chase ✅.
-- Swipe gestures for lanes; buffered input; haptics hook.
+- Swipe up to go in (lanes were dropped) ✅; buffered input ✅; haptics ✅.
 - Input recorder and replay; golden replay tests.
 - **Gate:** 5 playtesters, observed sessions. Do players _read_ the tells and
   choose waiting or calling over dragging?

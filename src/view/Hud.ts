@@ -25,6 +25,9 @@ const CARD2_Y = CARD1_Y + CARD_H + 10;
 /** Action buttons (bottom right): radius. */
 const BUTTON_R = 42;
 /** The options (gear) button, bottom-left corner beside the clock: radius (the pill's height). */
+/** Swipe up to go in: at least this share of the screen height, within this time. */
+const SWIPE_FRAC = 0.09;
+const SWIPE_MS = 450;
 const OPTIONS_R = 23;
 const OPTIONS_R_TOUCH = 36;
 
@@ -130,6 +133,7 @@ export class Hud {
   private flopHintShown = false;
   private scentHintShown = false;
   private braceHintShown = false;
+  private doorHintShown = false;
   private greetHintShown = false;
   private rainHintShown = false;
   private flash = 0;
@@ -148,6 +152,8 @@ export class Hud {
   ) {
     // Hold anywhere (except buttons) to walk; the left quarter walks back toward home.
     this.walkArea.eventMode = 'static';
+    // Swipe up (from anywhere you'd hold to walk) goes in: the "▲" on a door's sign.
+    const swipes = new Map<number, { x: number; y: number; at: number; done: boolean }>();
     const holdStart = (e: FederatedPointerEvent) => {
       // A tap on the shop door you're at (or its "Enter" sign) goes in.
       if (this.hitDoor?.(e.global)) {
@@ -155,11 +161,34 @@ export class Hud {
         return;
       }
       const local = this.root.toLocal(e.global);
+      swipes.set(e.pointerId, { x: local.x, y: local.y, at: e.timeStamp, done: false });
       const action = local.x < this.width * 0.25 ? 'walkBack' : 'walk';
       input.press(action, `pointer:${e.pointerId}`);
     };
-    const holdEnd = (e: FederatedPointerEvent) => input.releaseSource(`pointer:${e.pointerId}`);
+    const holdMove = (e: FederatedPointerEvent) => {
+      const s = swipes.get(e.pointerId);
+      if (!s || s.done) return;
+      const p = this.root.toLocal(e.global); // (HUD units, like this.height)
+      const dx = p.x - s.x;
+      const dy = p.y - s.y;
+      if (e.timeStamp - s.at > SWIPE_MS) {
+        swipes.delete(e.pointerId); // (too slow: it's a hold that wandered)
+        return;
+      }
+      if (-dy >= this.height * SWIPE_FRAC && -dy > Math.abs(dx) * 1.5) {
+        s.done = true;
+        const src = `pointer:${e.pointerId}`;
+        input.releaseSource(src); // (a swipe, not a walk: stop)
+        input.press('enter', src);
+        input.release('enter', src); // (the press is latched for the next tick)
+      }
+    };
+    const holdEnd = (e: FederatedPointerEvent) => {
+      swipes.delete(e.pointerId);
+      input.releaseSource(`pointer:${e.pointerId}`);
+    };
     this.walkArea.on('pointerdown', holdStart);
+    this.walkArea.on('pointermove', holdMove);
     this.walkArea.on('pointerup', holdEnd);
     this.walkArea.on('pointerupoutside', holdEnd);
     this.walkArea.on('pointercancel', holdEnd);
@@ -449,6 +478,10 @@ export class Hud {
     if (fsOn !== this.fsShown) this.drawFullscreenIcon(fsOn);
 
     const atDoor = sim.doorNearby !== null;
+    if (atDoor && this.isTouch && !this.doorHintShown && this.toastTime <= 0) {
+      this.doorHintShown = true; // (once: the first door you reach on a phone)
+      this.toast('At a door: tap it, or swipe up, to go in', 2.6);
+    }
     this.enterButton.c.alpha = damp(this.enterButton.c.alpha, atDoor ? 1 : 0.35, 10, frameDt);
     this.enterButton.c.eventMode = atDoor ? 'static' : 'none';
     this.enterButton.ring.scale.set(this.input.isDown('enter') ? 0.92 : 1);

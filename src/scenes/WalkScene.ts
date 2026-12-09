@@ -48,6 +48,8 @@ export interface WalkSceneOptions {
   level?: Level;
   /** The options button was pressed: open the options screen (else: hand over). */
   onOptions?: () => void;
+  /** Every sim event, for the app's own listeners (vibration). */
+  onSimEvent?: (e: SimEvent) => void;
   /** Full screen (the app owns the DOM side); a message to show if it can't be done. */
   fullscreen?: { toggle: () => string | null; isOn: () => boolean };
 }
@@ -93,6 +95,7 @@ export class WalkScene implements Scene {
   private ropeTaut = 0;
   private shakeTime = 0;
   private readonly hud: Hud;
+  private readonly onSimEvent: ((e: SimEvent) => void) | null;
 
   private readonly prev = createSnapshot();
   private readonly curr = createSnapshot();
@@ -198,6 +201,7 @@ export class WalkScene implements Scene {
     // Tap the door you're at (the one with the "Enter" sign) to go in.
     this.hud.hitDoor = (g) => !this.sim.visit && this.sim.doorNearby !== null && this.door.hit(g);
     this.onNewWalk = opts.onNewWalk ?? null;
+    this.onSimEvent = opts.onSimEvent ?? null;
     this.root.addChild(this.sky, this.rain.sky, this.world, this.vignette, this.hud.root);
   }
 
@@ -224,6 +228,7 @@ export class WalkScene implements Scene {
 
   render(frameDt: number, alpha: number): void {
     for (const e of this.sim.drainEvents()) {
+      this.onSimEvent?.(e);
       this.hud.onEvent(e);
       this.shiba.onEvent(e);
       if (e.type === 'dogBark') this.dogViews.get(e.id)?.onBark();

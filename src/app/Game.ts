@@ -1,3 +1,4 @@
+import { Haptics } from './haptics';
 import {
   enterFullscreen,
   fullscreenSupported,
@@ -32,6 +33,8 @@ const OWNER_KEY = 'shiba-walk.owner';
 
 /** …and the level they last picked. */
 const LEVEL_KEY = 'shiba-walk.level';
+/** Phone vibration on or off ('on' / 'off'). */
+const VIBRATION_KEY = 'shiba-walk.vibration';
 
 function saved<T extends string>(key: string, ids: readonly T[]): T | null {
   try {
@@ -61,6 +64,7 @@ export class Game {
   /** Over the scenes, same design space: the options screen. */
   private readonly overlayRoot = new Container();
   private readonly menu = new OptionsMenu();
+  private readonly haptics = new Haptics();
   private scenes!: SceneManager;
   private walk!: WalkScene;
   private debug: DebugOverlay | null = null;
@@ -94,6 +98,17 @@ export class Game {
     this.app.stage.addChild(this.designRoot, this.overlayRoot);
     this.overlayRoot.addChild(this.menu.root);
     this.menu.onChoose = (choice, action) => this.onMenu(choice, action);
+    this.haptics.enabled = saved(VIBRATION_KEY, ['on', 'off'] as const) !== 'off';
+    if (this.haptics.supported) {
+      this.menu.setVibration({
+        get: () => this.haptics.enabled,
+        set: (on) => {
+          this.haptics.enabled = on;
+          save(VIBRATION_KEY, on ? 'on' : 'off');
+          if (on) navigator.vibrate?.(30); // (so you feel what you switched on)
+        },
+      });
+    }
     this.input.attach(window);
     this.scenes = new SceneManager(this.designRoot);
     this.layout();
@@ -154,6 +169,7 @@ export class Game {
       onOptions: () => {
         if (!this.menu.isOpen) this.openMenu(false);
       },
+      onSimEvent: (e) => this.haptics.onEvent(e),
       // (No button once it's launched from the home screen: it's full screen already.)
       fullscreen: isStandalone() ? undefined : { toggle: toggleFullscreen, isOn: isFullscreen },
     });

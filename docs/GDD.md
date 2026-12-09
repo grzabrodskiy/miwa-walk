@@ -98,19 +98,25 @@ cosmetics, a photo album.
 
 One action layer; keyboard and touch from day one, gamepad later.
 
-| Verb    | Keyboard   | Touch         | Notes                                                                      |
-| ------- | ---------- | ------------- | -------------------------------------------------------------------------- |
-| Walk    | hold → / D | hold anywhere | Releasing = stop and wait. Waiting is often the right call.                |
-| Tug     | tap Space  | Tug button    | Short yank. Costs strength, hurts mood.                                    |
-| Brace   | hold Space | hold Tug      | Strong anchor, fast drain. Braced as she bolts on a chase: stopped dead.   |
-| Scream  | S          | Scream button | Miwa stops dead and does the shiba scream. Pure expression; 4 s cooldown.  |
-| Voice   | C          | Call button   | Context-sensitive: "Come on!" when she misbehaves, praise when she's good. |
-| Treat   | T          | Treat button  | Effect depends on timing (see §6).                                         |
-| Enter   | W / ↑ / E  | tap the door  | At a shop door: pop in (also the Enter button, or click the door). See §8. |
-| Options | O / Esc    | gear button   | Options screen (pauses): who walks Miwa, and the level.                    |
+| Verb    | Keyboard   | Touch         | Notes                                                                                |
+| ------- | ---------- | ------------- | ------------------------------------------------------------------------------------ |
+| Walk    | hold → / D | hold anywhere | Releasing = stop and wait. Waiting is often the right call.                          |
+| Tug     | tap Space  | Tug button    | Short yank. Costs strength, hurts mood.                                              |
+| Brace   | hold Space | hold Tug      | Strong anchor, fast drain. Braced as she bolts on a chase: stopped dead.             |
+| Scream  | S          | Scream button | Miwa stops dead and does the shiba scream. Pure expression; 4 s cooldown.            |
+| Voice   | C          | Call button   | Context-sensitive: "Come on!" when she misbehaves, praise when she's good.           |
+| Treat   | T          | Treat button  | Effect depends on timing (see §6).                                                   |
+| Enter   | W / ↑ / E  | tap the door  | At a shop door: pop in (also swipe up, the Enter button, or click the door). See §8. |
+| Options | O / Esc    | gear button   | Options screen (pauses): who walks Miwa, and the level.                              |
 
-Every input is buffered so taps are never lost, keys are bound by physical
-position, and all controls will be remappable.
+Every input is buffered so taps are never lost: a press that can't act yet
+(a call still on cooldown, a tug a moment early, Enter just before you reach
+the door) waits up to 0.18 s and acts as soon as it can. Keys are bound by
+physical position, and all controls will be remappable.
+
+On phones that can vibrate (Android), the leash buzzes when it snaps taut, on a
+tug, on a perfect brace and on her scream, short and sparse. There's a
+Vibration switch on the options screen.
 
 ## 5. The owner: strength and endurance
 

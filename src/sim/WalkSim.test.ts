@@ -88,6 +88,55 @@ describe('WalkSim', () => {
     });
   });
 
+  describe('input buffer', () => {
+    it('a call a moment too soon (still on cooldown) is heard as soon as it can be', () => {
+      const sim = walk({ seed: 31, shopWhims: false });
+      sim.cats.length = 0;
+      sim.dogs.length = 0;
+      sim.birds.length = 0;
+      sim.shiba.bond = 0; // (she won't come: every call is a 'call' event, never praise)
+      sim.shiba.force('plant', 'active');
+      sim.shiba.phaseDuration = 999;
+      sim.step(DT, input({ callPressed: true }));
+      sim.drainEvents();
+      // Run until the cooldown's nearly over, then press again just before it ends.
+      const cd = TUNING.voice.cooldown;
+      run(sim, cd - TUNING.inputBuffer / 2, () => input());
+      sim.drainEvents();
+      sim.step(DT, input({ callPressed: true }));
+      run(sim, TUNING.inputBuffer, () => input());
+      const calls = sim
+        .drainEvents()
+        .filter((e) => e.type === 'praise' || e.type === 'call').length;
+      expect(calls).toBe(1);
+    });
+
+    it('Enter pressed just before the door is in range still goes in; long before, it does not', () => {
+      const atShop = (seed: number) => {
+        const sim = walk({ seed, shopWhims: false });
+        sim.cats.length = 0;
+        sim.dogs.length = 0;
+        sim.birds.length = 0;
+        return { sim, door: doorAt(seed, 2).x };
+      };
+      const early = (lead: number) => {
+        const { sim, door } = atShop(5);
+        const range = TUNING.shops.enterRange;
+        sim.owner.x = sim.owner.prevX = door - range - 0.02;
+        sim.shiba.x = sim.shiba.prevX = sim.owner.x + TUNING.shiba.trotOffset;
+        sim.step(DT, input({ enterPressed: true, move: 1 }));
+        for (let t = 0; t < lead; t += DT) sim.step(DT, input({ move: 1 }));
+        return sim;
+      };
+      expect(early(0.15).visit).not.toBeNull();
+      const { sim, door } = atShop(5);
+      sim.owner.x = sim.owner.prevX = door - TUNING.shops.enterRange - 1;
+      sim.step(DT, input({ enterPressed: true }));
+      run(sim, 0.4, () => input());
+      expect(sim.visit).toBeNull();
+    });
+  });
+
   describe('perfect brace', () => {
     /** A cat ahead, a tempting one; `brace`: Tug held from the start (braced as she bolts). */
     const chaseWalk = (brace: boolean) => {

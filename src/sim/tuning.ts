@@ -83,6 +83,13 @@ export const TUNING = {
     tellMotionBlend: 0.3,
   },
 
+  /**
+   * Input buffer (s): a press that can't act yet (call on cooldown, tug a moment
+   * early, Enter just before the door's in range) is held this long and acts as soon
+   * as it can, so a slightly early tap is never lost.
+   */
+  inputBuffer: 0.18,
+
   voice: {
     cooldown: 1.2,
     callBase: 0.25,
