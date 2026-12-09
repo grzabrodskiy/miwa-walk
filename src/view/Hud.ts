@@ -739,24 +739,24 @@ function drawOwnerFace(g: Graphics, x: number, y: number): void {
     .fill(PALETTE.owner.hair);
 }
 
-/** …or of him: bald head, white headband, black beard. */
+/** …or of him: bald head, white headband, a square jaw. */
 function drawSamuraiFace(g: Graphics, x: number, y: number): void {
   const S = PALETTE.samurai;
-  g.ellipse(x - 12, y + 2, 3, 4.5)
-    .ellipse(x + 12, y + 2, 3, 4.5)
+  g.ellipse(x - 11.5, y + 1, 3, 4.5)
+    .ellipse(x + 11.5, y + 1, 3, 4.5)
     .fill(S.skin) // ears
-    .circle(x, y, 12)
+    .circle(x, y - 1, 11.5)
     .fill(S.skin)
-    .moveTo(x - 10, y + 2)
-    .quadraticCurveTo(x - 9, y + 14, x, y + 14)
-    .quadraticCurveTo(x + 9, y + 14, x + 10, y + 2)
-    .quadraticCurveTo(x, y + 9, x - 10, y + 2)
-    .fill(S.beard)
-    .roundRect(x - 12.5, y - 7, 25, 5, 2.5)
+    .roundRect(x - 10, y - 2, 20, 15, 6)
+    .fill(S.skin) // the jaw, square
+    .roundRect(x - 12, y - 8, 24, 5, 2.5)
     .fill(S.band)
-    .rect(x - 6, y - 0.5, 4.5, 2)
-    .rect(x + 1.5, y - 0.5, 4.5, 2)
-    .fill(S.beard); // brows
+    .rect(x - 6.5, y - 1, 5, 2)
+    .rect(x + 1.5, y - 1, 5, 2)
+    .fill(S.brow) // brows
+    .moveTo(x - 3.5, y + 8)
+    .quadraticCurveTo(x, y + 10, x + 3.5, y + 8)
+    .stroke({ width: 1.4, color: 0x8a4f3d, cap: 'round' });
 }
 
 /** …and of Miwa for hers: red head, pointed ears, cream cheeks. */

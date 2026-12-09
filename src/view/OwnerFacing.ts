@@ -83,6 +83,9 @@ export class OwnerFacing {
 
   private readonly g = new Graphics();
   private readonly ik = createTwoBoneSolution();
+  /** Shoulder joints and where the hands hang at rest, out from the centre line. */
+  protected shoulderX = SHOULDER_X;
+  protected handRestX = 37;
   // Per-draw projection.
   protected c = 1;
   protected s = 0;
@@ -158,7 +161,7 @@ export class OwnerFacing {
     const tx = r.x * c0 - r.y * s0;
     const ty = r.x * s0 + r.y * c0;
     const th = (Math.max(-1, Math.min(1, p.turn ?? 0)) * Math.PI) / 2;
-    const sx = r.side * SHOULDER_X * Math.cos(th);
+    const sx = r.side * this.shoulderX * Math.cos(th);
     const sy = SHOULDER_Y + 8;
     const span = Math.hypot(tx - sx, ty - sy);
     const excess = Math.max(0, span - (UPPER_ARM + FOREARM) * 0.97) * clamp01(r.amount);
@@ -227,12 +230,12 @@ export class OwnerFacing {
     y0: number,
   ): void {
     const front = p.view === 'front';
-    const sx = this.px(side * SHOULDER_X, 0);
+    const sx = this.px(side * this.shoulderX, 0);
     const sy = SHOULDER_Y + 8 + y0;
     const reach = p.reach && p.reach.side === side ? p.reach : null;
     // Arms swing opposite the legs: fore/aft in Z, foreshortened square on.
     const swing = -side * ph * w;
-    let hx = this.px(side * 37, (front ? 1 : -1) * swing * 22);
+    let hx = this.px(side * this.handRestX, (front ? 1 : -1) * swing * 22);
     let hy = HIP_Y + 8 + y0 - Math.abs(swing) * 8 * this.c;
     if (reach) {
       const a = clamp01(reach.amount);

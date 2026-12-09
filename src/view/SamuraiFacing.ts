@@ -5,19 +5,24 @@ import { PALETTE } from './palette';
 
 const S = PALETTE.samurai;
 /** His landmarks (px above the ground) where they differ from hers. */
-const OBI_TOP = -271;
-const OBI_BOTTOM = -251;
-const SHOULDER_W = 43; // a broad back: the sleeves' bulk beyond the shoulder joints
-const WAIST_W = 31;
-const HAKAMA_W = 45;
-const HEAD_W = 28;
-const TORSO_DEPTH = 0.8;
+const OBI_TOP = -273;
+const OBI_BOTTOM = -249;
+const NECK_W = 17; // where the trapezius leaves the neck
+const SHOULDER_W = 56; // a broad back: deltoids beyond the shoulder joints
+const LAT_W = 49;
+const WAIST_W = 33;
+const HAKAMA_W = 48;
+const HEAD_W = 27;
+const TORSO_DEPTH = 0.78;
 
 /**
  * The samurai as a turntable figure (front, back and the angles between): the same
  * pose and projection as hers (OwnerFacing), dressed as he is in profile.
  */
 export class SamuraiFacing extends OwnerFacing {
+  protected override shoulderX = 46;
+  protected override handRestX = 54;
+
   protected override paintLeg(
     g: Graphics,
     hx: number,
@@ -63,25 +68,42 @@ export class SamuraiFacing extends OwnerFacing {
     hy: number,
     isFar: boolean,
   ): void {
-    // Thick bare forearm, then the sleeve (tied back, bunched at the elbow), then the fist.
+    // Big bare arms (forearm, then biceps), under a puffed sleeve tied back over the
+    // shoulder: it carries the deltoid's bulk and opens above the elbow.
     const skin = isFar ? S.skinShade : S.skin;
-    this.limb(g, ex, ey, hx, hy, 11.5, 8.5, skin);
-    this.limb(g, sx, sy, ex, ey, 16.5, 15, S.kimonoRim);
-    this.limb(g, sx, sy, ex, ey, 15, 13.5, isFar ? S.kimonoShade : S.kimono);
-    g.circle(ex, ey, 14.5).fill(S.kimonoRim);
-    g.circle(ex, ey, 13).fill(isFar ? S.kimonoShade : S.kimono);
-    // The tasuki cord round the sleeve, just above the elbow.
+    const cloth = isFar ? S.kimonoShade : S.kimono;
+    this.limb(g, ex, ey, hx, hy, 12, 9, skin);
+    this.limb(g, sx, sy, ex, ey, 14.5, 12.5, skin);
     const dx = ex - sx;
     const dy = ey - sy;
     const len = Math.hypot(dx, dy) || 1;
-    const cx = ex - (dx / len) * 12;
-    const cy = ey - (dy / len) * 12;
-    g.moveTo(cx - (dy / len) * 14, cy + (dx / len) * 14)
-      .lineTo(cx + (dy / len) * 14, cy - (dx / len) * 14)
-      .stroke({ width: 3, color: S.band, cap: 'round' });
-    g.ellipse(hx, hy + 9, 9, 11.5).fill(skin); // fist
-    g.moveTo(hx - 6, hy + 13)
-      .lineTo(hx + 6, hy + 13)
+    const nx = -dy / len;
+    const ny = dx / len;
+    const ox = sx + dx * 0.72;
+    const oy = sy + dy * 0.72;
+    this.limb(g, sx, sy - 2, ox, oy, 23.5, 20.5, S.kimonoRim);
+    this.limb(g, sx, sy - 2, ox, oy, 22, 19, cloth);
+    // The opening, seen a little from below, and the cord round the sleeve.
+    const ang = Math.atan2(dy, dx);
+    g.save().transform(Math.cos(ang), Math.sin(ang), -Math.sin(ang), Math.cos(ang), ox, oy);
+    g.ellipse(0, 0, 4.5, 19).fill(S.kimonoRim).ellipse(-0.5, 0, 3, 16.5).fill(0x10152a);
+    g.restore();
+    const cx = sx + dx * 0.48;
+    const cy = sy + dy * 0.48;
+    g.moveTo(cx + nx * 21, cy + ny * 21)
+      .lineTo(cx - nx * 21, cy - ny * 21)
+      .stroke({ width: 3.2, color: S.band, cap: 'round' });
+    g.moveTo(sx + dx * 0.15 + nx * 15, sy + dy * 0.15 + ny * 15)
+      .quadraticCurveTo(
+        sx + dx * 0.3 + nx * 11,
+        sy + dy * 0.3 + ny * 11,
+        cx + nx * 15,
+        cy + ny * 15,
+      )
+      .stroke({ width: 1.5, color: S.kimonoRim, alpha: 0.5, cap: 'round' }); // a fold
+    g.ellipse(hx, hy + 9, 9.5, 12).fill(skin); // fist
+    g.moveTo(hx - 6.5, hy + 13)
+      .lineTo(hx + 6.5, hy + 13)
       .stroke({ width: 1.2, color: isFar ? 0xa06f50 : S.skinShade, cap: 'round' });
   }
 
@@ -121,29 +143,48 @@ export class SamuraiFacing extends OwnerFacing {
       .bezierCurveTo(X(40), Y(-200), X(34), Y(-230), X(WAIST_W), Y(OBI_TOP + 10))
       .closePath()
       .fill(S.hakama);
-    // Kimono: a broad, deep chest over a narrower waist.
-    g.moveTo(X(-12), Y(COLLAR_Y - 2))
+    // Kimono: the trapezius sloping off a thick neck to broad, round shoulders, lats,
+    // and a V down to the waist.
+    g.moveTo(X(-NECK_W), Y(COLLAR_Y))
       .bezierCurveTo(
-        X(-26),
-        Y(COLLAR_Y),
-        X(-SHOULDER_W),
+        X(-30),
+        Y(COLLAR_Y + 3),
+        X(-44),
+        Y(SHOULDER_Y - 12),
+        X(-SHOULDER_W + 4),
         Y(SHOULDER_Y - 6),
-        X(-SHOULDER_W),
-        Y(SHOULDER_Y + 10),
       )
-      .bezierCurveTo(X(-42), Y(-300), X(-34), Y(-284), X(-WAIST_W), Y(OBI_TOP))
+      .bezierCurveTo(
+        X(-SHOULDER_W - 2),
+        Y(SHOULDER_Y),
+        X(-SHOULDER_W),
+        Y(SHOULDER_Y + 14),
+        X(-LAT_W - 3),
+        Y(-298),
+      )
+      .bezierCurveTo(X(-LAT_W), Y(-290), X(-38), Y(-282), X(-WAIST_W), Y(OBI_TOP))
       .lineTo(X(WAIST_W), Y(OBI_TOP))
-      .bezierCurveTo(X(34), Y(-284), X(42), Y(-300), X(SHOULDER_W), Y(SHOULDER_Y + 10))
-      .bezierCurveTo(X(SHOULDER_W), Y(SHOULDER_Y - 6), X(26), Y(COLLAR_Y), X(12), Y(COLLAR_Y - 2))
+      .bezierCurveTo(X(38), Y(-282), X(LAT_W), Y(-290), X(LAT_W + 3), Y(-298))
+      .bezierCurveTo(
+        X(SHOULDER_W),
+        Y(SHOULDER_Y + 14),
+        X(SHOULDER_W + 2),
+        Y(SHOULDER_Y),
+        X(SHOULDER_W - 4),
+        Y(SHOULDER_Y - 6),
+      )
+      .bezierCurveTo(X(44), Y(SHOULDER_Y - 12), X(30), Y(COLLAR_Y + 3), X(NECK_W), Y(COLLAR_Y))
       .closePath()
       .fill(S.kimono);
     // Shade on the side away from the light and, as he turns, the far flank.
     const shadeW = 14 + 22 * Math.abs(turn);
     const sx = turn >= 0 ? -1 : 1;
-    g.moveTo(X(sx * SHOULDER_W), Y(SHOULDER_Y + 10))
+    g.moveTo(X(sx * SHOULDER_W), Y(SHOULDER_Y + 6))
+      .lineTo(X(sx * (LAT_W + 3)), Y(-298))
       .lineTo(X(sx * WAIST_W), Y(OBI_TOP))
       .lineTo(X(sx * WAIST_W) - sx * shadeW * 0.5, Y(OBI_TOP))
-      .lineTo(X(sx * SHOULDER_W) - sx * shadeW * 0.6, Y(SHOULDER_Y + 4))
+      .lineTo(X(sx * (LAT_W + 2)) - sx * shadeW * 0.6, Y(-298))
+      .lineTo(X(sx * SHOULDER_W) - sx * shadeW * 0.6, Y(SHOULDER_Y + 2))
       .closePath()
       .fill({ color: S.kimonoShade, alpha: 0.8 });
     g.moveTo(X(sx * WAIST_W), Y(OBI_TOP + 12))
@@ -161,6 +202,16 @@ export class SamuraiFacing extends OwnerFacing {
       g.moveTo(x0, Y(OBI_BOTTOM)).lineTo(x1, Y(HEM_Y + 4));
     }
     g.stroke({ width: 1.6, color: S.pleat });
+    // Chest (front) or shoulder blades (back), modelled through the cloth.
+    for (const side of [-1, 1] as const) {
+      if (this.pz(side * 24, D) <= 4) continue;
+      const a = this.px(side * 8, D);
+      const b = this.px(side * 40, D * 0.8);
+      const yy = front ? -296 : -300;
+      g.moveTo(a, Y(yy + 2))
+        .quadraticCurveTo((a + b) / 2, Y(yy + 8), b, Y(yy - 4))
+        .stroke({ width: 1.8, color: S.kimonoShade, alpha: 0.9, cap: 'round' });
+    }
     // Obi, and the hakama ties over it.
     g.rect(X(-WAIST_W - 1), Y(OBI_TOP), X(2 * WAIST_W + 2), OBI_BOTTOM - OBI_TOP).fill(S.obi);
     g.moveTo(X(-WAIST_W), Y(OBI_TOP + 10))
@@ -185,10 +236,10 @@ export class SamuraiFacing extends OwnerFacing {
           .closePath()
           .fill(S.hakamaShade);
       }
-      const a = this.px(-30, D * 0.6);
-      const b = this.px(30, D * 0.6);
-      const wa = this.px(-24, D);
-      const wb = this.px(24, D);
+      const a = this.px(-40, D * 0.6);
+      const b = this.px(40, D * 0.6);
+      const wa = this.px(-26, D);
+      const wb = this.px(26, D);
       g.moveTo(a, Y(SHOULDER_Y + 2))
         .lineTo(wb, Y(OBI_TOP))
         .moveTo(b, Y(SHOULDER_Y + 2))
@@ -198,55 +249,81 @@ export class SamuraiFacing extends OwnerFacing {
   }
 
   protected override drawNeckAndScarf(g: Graphics, front: boolean, y0: number): void {
-    const HEAD = HEAD_Y;
-    const nk = 14 * Math.hypot(this.c, 0.9 * this.s);
+    // A thick neck, flaring into the trapezius.
+    const nk = 15.5 * Math.hypot(this.c, 0.9 * this.s);
     const nx = this.px(0, front ? 2 : -2);
-    g.roundRect(nx - nk, HEAD + 8 + y0, nk * 2, COLLAR_Y - HEAD + 4, 7).fill(
-      front ? S.skin : S.skinShade,
-    );
-    // The collar round the back of the neck…
-    const cw = 19 * Math.hypot(this.c, 0.95 * this.s);
-    g.moveTo(-cw, COLLAR_Y + 4 + y0)
-      .quadraticCurveTo(0, COLLAR_Y - (front ? 6 : -4) + y0, cw, COLLAR_Y + 4 + y0)
-      .stroke({ width: 7, color: S.collar, cap: 'round' });
+    const top = HEAD_Y + 8 + y0;
+    const bot = COLLAR_Y + 6 + y0;
+    g.moveTo(nx - nk, top)
+      .lineTo(nx + nk, top)
+      .quadraticCurveTo(nx + nk, bot - 10, nx + nk + 7, bot)
+      .lineTo(nx - nk - 7, bot)
+      .quadraticCurveTo(nx - nk, bot - 10, nx - nk, top)
+      .fill(front ? S.skin : S.skinShade);
+    if (front && this.c > 0.4) {
+      // The neck's muscles, meeting at the throat.
+      g.moveTo(nx - nk * 0.75, top + 6)
+        .quadraticCurveTo(nx - 4, bot - 12, nx - 2, bot - 2)
+        .moveTo(nx + nk * 0.75, top + 6)
+        .quadraticCurveTo(nx + 4, bot - 12, nx + 2, bot - 2)
+        .stroke({ width: 1.2, color: S.skinShade, alpha: 0.7 * this.c, cap: 'round' });
+    }
+    // The collar standing off the back of the neck…
+    const cw = (NECK_W + 2) * Math.hypot(this.c, 0.95 * this.s);
+    g.moveTo(-cw, COLLAR_Y + 5 + y0)
+      .quadraticCurveTo(0, COLLAR_Y - (front ? 7 : -3) + y0, cw, COLLAR_Y + 5 + y0)
+      .stroke({ width: 10, color: S.collar, cap: 'round' });
     if (!front) return;
     // …and crossing in front, left over right (a "y": the top lapel runs from his left
-    // shoulder down to his right hip), white under-collar at the throat.
-    const D = 24;
-    const lapel = (x0: number, y0a: number, x1: number, y1: number, w: number, color: number) => {
+    // shoulder down to his right hip), the white under-collar showing along it.
+    const D = 26;
+    const lapel = (x0: number, x1: number, y1: number, out: number) => {
       if (this.pz(x0, D) <= 0 && this.pz(x1, D) <= 0) return;
-      g.moveTo(this.px(x0, D * 0.7), y0a + y0)
-        .lineTo(this.px(x1, D), y1 + y0)
-        .stroke({ width: w, color, cap: 'round' });
+      const ax = this.px(x0, D * 0.7);
+      const bx = this.px(x1, D);
+      const ay = COLLAR_Y + 3 + y0;
+      g.moveTo(ax, ay)
+        .lineTo(bx, y1 + y0)
+        .stroke({ width: 15, color: S.juban, cap: 'round' })
+        .moveTo(ax + out * 4 * this.c, ay)
+        .lineTo(bx + out * 4 * this.c, y1 + y0)
+        .stroke({ width: 10, color: S.collar, cap: 'round' });
     };
-    lapel(-14, COLLAR_Y + 2, 2, -300, 9, S.juban);
-    lapel(-15, COLLAR_Y + 2, 2, -300, 6, S.collar);
-    lapel(13, COLLAR_Y + 2, -20, OBI_TOP, 10, S.juban);
-    lapel(15, COLLAR_Y + 2, -18, OBI_TOP, 7, S.collar);
+    lapel(-NECK_W, 3, -296, -1);
+    lapel(NECK_W, -22, OBI_TOP + 2, 1);
   }
 
   protected override drawFace(g: Graphics, y: number, blink: boolean, turn: number): void {
     const { c } = this;
     const sgn = Math.sign(this.s) || 1;
-    // Bald head (a touch broader than hers), ears out at the sides.
     const hx = this.px(0, -2);
-    this.ears(g, y);
-    g.ellipse(hx, y - 6, HEAD_W * (0.9 + 0.1 * c), 33).fill(S.skin);
-    // Jaw: square and broad, under the beard.
     const fx = this.px(0, 6);
     const fw = 25 * (0.75 + 0.25 * c);
-    g.moveTo(fx - fw, y)
-      .bezierCurveTo(fx - fw, y + 20, fx - fw * 0.6, y + 32, fx + this.s * 6, y + 33)
-      .bezierCurveTo(fx + fw * 0.6, y + 32, fx + fw, y + 20, fx + fw, y)
+    g.ellipse(fx, y + 35, 17, 6).fill({ color: S.skinShade, alpha: 0.8 }); // under the chin
+    this.ears(g, y);
+    // Bald head, and a square, clean-shaven jaw.
+    g.ellipse(hx, y - 6, HEAD_W * (0.9 + 0.1 * c), 32).fill(S.skin);
+    g.moveTo(fx - fw, y - 4)
+      .bezierCurveTo(fx - fw, y + 10, fx - fw + 1, y + 18, fx - fw * 0.7, y + 26)
+      .bezierCurveTo(fx - fw * 0.5, y + 31, fx - 11, y + 33, fx + this.s * 6, y + 33.5)
+      .bezierCurveTo(fx + 11, y + 33, fx + fw * 0.5, y + 31, fx + fw * 0.7, y + 26)
+      .bezierCurveTo(fx + fw - 1, y + 18, fx + fw, y + 10, fx + fw, y - 4)
       .fill(S.skin);
-    g.ellipse(hx - 9 - 6 * this.s, y - 28, 11, 5).fill({ color: 0xffffff, alpha: 0.22 }); // shine
-    // Beard round the jaw and chin, leaving the mouth.
-    g.moveTo(fx - fw, y + 4)
-      .bezierCurveTo(fx - fw, y + 22, fx - fw * 0.6, y + 36, fx + this.s * 6, y + 37)
-      .bezierCurveTo(fx + fw * 0.6, y + 36, fx + fw, y + 22, fx + fw, y + 4)
-      .bezierCurveTo(fx + fw * 0.8, y + 16, fx + fw * 0.4, y + 22, fx + this.s * 6, y + 22)
-      .bezierCurveTo(fx - fw * 0.4, y + 22, fx - fw * 0.8, y + 16, fx - fw, y + 4)
-      .fill(S.beard);
+    // Shade down the jaw on the side away from the light, and the scalp's shine.
+    const sh = turn >= 0 ? -1 : 1;
+    g.moveTo(fx + sh * fw, y - 2)
+      .bezierCurveTo(fx + sh * fw, y + 12, fx + sh * (fw - 1), y + 19, fx + sh * fw * 0.7, y + 26)
+      .bezierCurveTo(
+        fx + sh * fw * 0.55,
+        y + 29,
+        fx + sh * fw * 0.6,
+        y + 22,
+        fx + sh * (fw - 5),
+        y + 12,
+      )
+      .closePath()
+      .fill({ color: S.skinShade, alpha: 0.5 });
+    g.ellipse(hx - 9 - 6 * this.s, y - 27, 11, 5).fill({ color: 0xffffff, alpha: 0.22 });
     // Hachimaki across the forehead.
     const bw = HEAD_W * (0.9 + 0.1 * c) + 1;
     g.moveTo(hx - bw, y - 16)
@@ -255,56 +332,63 @@ export class SamuraiFacing extends OwnerFacing {
     g.moveTo(hx - bw + 3, y - 12)
       .quadraticCurveTo(hx, y - 17, hx + bw - 3, y - 12)
       .stroke({ width: 1.6, color: S.bandShade, cap: 'round' });
-    // Heavy brows; narrow, steady eyes with smile creases (stern, but fond of her).
+    // Heavy, level brows; steady eyes with a smile in them.
     for (const ex of [-11, 11]) {
       const z = this.pz(ex, 22);
       if (z < 3) continue;
       const k = clamp01(z / 22);
       const x = this.px(ex, 22);
       const out = Math.sign(x - fx) || 1;
-      g.moveTo(x - out * 4 * k, y - 9.5)
-        .quadraticCurveTo(x + out * 2 * k, y - 11.5, x + out * 7.5 * k, y - 9)
-        .stroke({ width: 4.2, color: S.beard, cap: 'round' });
+      g.moveTo(x - out * 5 * k, y - 8.5)
+        .quadraticCurveTo(x + out * 1.5 * k, y - 11.5, x + out * 7.5 * k, y - 8.5)
+        .stroke({ width: 4.4, color: S.brow, cap: 'round' });
       if (blink) {
         g.moveTo(x - 5 * k, y - 1)
           .quadraticCurveTo(x, y + 1.5, x + 5 * k, y - 1)
           .stroke({ width: 2, color: S.eye, cap: 'round' });
       } else {
-        g.ellipse(x, y - 1, 3.4 * lerp(0.45, 1, k), 3.4).fill(S.eye);
+        g.ellipse(x, y - 1, 3.4 * lerp(0.45, 1, k), 3.5).fill(S.eye);
         g.circle(x + 1.1 * k, y - 2.3, 1.1).fill(0xffffff);
-        // Cheeks pushed up by a smile: a warm lower lid.
-        g.moveTo(x - 4 * k, y + 3)
-          .quadraticCurveTo(x, y + 1.2, x + 4 * k, y + 3)
-          .stroke({ width: 1.2, color: S.skinShade, cap: 'round' });
+        g.moveTo(x - 4.5 * k, y - 4.2)
+          .quadraticCurveTo(x, y - 6.2, x + 4.5 * k, y - 4.2)
+          .stroke({ width: 1.6, color: S.eye, cap: 'round' }); // upper lid
+        g.moveTo(x - 4 * k, y + 3.2)
+          .quadraticCurveTo(x, y + 1.4, x + 4 * k, y + 3.2)
+          .stroke({ width: 1.1, color: S.skinShade, cap: 'round' }); // cheek pushed up
       }
-      g.moveTo(x + out * 6 * k, y + 1)
-        .lineTo(x + out * 8.5 * k, y + 3)
+      g.moveTo(x + out * 6.5 * k, y + 1)
+        .lineTo(x + out * 9 * k, y + 2.5)
         .stroke({ width: 1, color: S.skinShade, cap: 'round' });
+      if (this.pz(ex * 1.3, 18) > 2) {
+        g.ellipse(this.px(ex * 1.3, 18), y + 9, 6 * lerp(0.5, 1, c), 3.5).fill({
+          color: 0xc9805e,
+          alpha: 0.28,
+        });
+      }
     }
-    // A broad nose: a short ridge square on; turned, it juts past the cheek.
+    // A strong nose: a ridge and the wings of the nostrils; turned, it juts out.
     const nx = this.px(0, 28);
     if (Math.abs(turn) < 0.35) {
-      g.moveTo(nx - 1, y + 2)
-        .quadraticCurveTo(nx + 3, y + 9, nx - 1, y + 11)
+      g.moveTo(nx - 2, y - 2)
+        .quadraticCurveTo(nx + 3, y + 6, nx + 1, y + 11)
         .stroke({ width: 1.8, color: S.skinShade, cap: 'round' });
-      g.moveTo(nx - 5, y + 12)
-        .quadraticCurveTo(nx, y + 14, nx + 5, y + 12)
-        .stroke({ width: 1.4, color: S.skinShade, cap: 'round' });
+      g.moveTo(nx - 6, y + 11)
+        .quadraticCurveTo(nx - 3, y + 14.5, nx, y + 13)
+        .quadraticCurveTo(nx + 3, y + 14.5, nx + 6, y + 11)
+        .stroke({ width: 1.5, color: S.skinShade, cap: 'round' });
     } else {
-      g.poly([nx - sgn * 3, y - 3, nx + sgn * 7, y + 10, nx - sgn * 2, y + 12]).fill(S.skin);
+      g.poly([nx - sgn * 3, y - 3, nx + sgn * 7, y + 10, nx - sgn * 2, y + 13]).fill(S.skin);
     }
-    // Moustache, and a small smile under it.
+    // A closed, confident smile.
     const mx = this.px(0, 26);
-    const mw = 11 * lerp(0.5, 1, c);
-    g.moveTo(mx, y + 14)
-      .bezierCurveTo(mx + mw * 0.6, y + 13, mx + mw, y + 15, mx + mw * 1.1, y + 20)
-      .bezierCurveTo(mx + mw * 0.6, y + 18, mx + mw * 0.3, y + 18, mx, y + 18)
-      .bezierCurveTo(mx - mw * 0.3, y + 18, mx - mw * 0.6, y + 18, mx - mw * 1.1, y + 20)
-      .bezierCurveTo(mx - mw, y + 15, mx - mw * 0.6, y + 13, mx, y + 14)
-      .fill(S.beard);
-    g.moveTo(mx - mw * 0.6, y + 20)
-      .quadraticCurveTo(mx, y + 25, mx + mw * 0.6, y + 20)
-      .stroke({ width: 1.8, color: 0x8a4f3d, cap: 'round' });
+    const mw = 9 * lerp(0.5, 1, c);
+    g.moveTo(mx - mw, y + 19.5)
+      .quadraticCurveTo(mx, y + 23.5, mx + mw, y + 19.5)
+      .stroke({ width: 2, color: 0x8a4f3d, cap: 'round' });
+    g.ellipse(mx, y + 25, 5 * lerp(0.5, 1, c), 1.4).fill({ color: S.skinShade, alpha: 0.8 });
+    g.moveTo(mx - 3 * lerp(0.5, 1, c), y + 30)
+      .quadraticCurveTo(mx, y + 31.5, mx + 3 * lerp(0.5, 1, c), y + 30)
+      .stroke({ width: 1, color: S.skinShade, alpha: 0.8, cap: 'round' }); // chin
   }
 
   protected override drawBackOfHead(g: Graphics, y: number, turn: number): void {
@@ -312,23 +396,24 @@ export class SamuraiFacing extends OwnerFacing {
     const lead = Math.sign(turn) || 1;
     this.ears(g, y);
     const bx = -lead * 6 * a;
-    g.ellipse(bx, y - 6, HEAD_W, 33).fill(S.skin);
-    // Beard edge round the jaw as he turns.
+    // The jaw and cheek come round the edge as he turns.
     if (a > 0.35) {
       const k = clamp01((a - 0.35) / 0.65);
-      g.ellipse(lead * (20 + 6 * k), y + 20, 5 + 8 * k, 12).fill(S.beard);
+      g.ellipse(lead * (20 + 6 * k), y + 14, 6 + 10 * k, 19).fill(S.skin);
     }
-    g.ellipse(bx - lead * 8, y + 4, HEAD_W * 0.55, 26).fill({ color: S.skinShade, alpha: 0.35 });
+    g.ellipse(bx, y - 6, HEAD_W, 32).fill(S.skin);
+    g.ellipse(bx - lead * 8, y + 4, HEAD_W * 0.55, 25).fill({ color: S.skinShade, alpha: 0.35 });
     g.ellipse(bx + 8, y - 28, 10, 5).fill({ color: 0xffffff, alpha: 0.2 }); // shine
-    // Headband and its knot, the tails hanging down the nape.
+    // Headband round the back, knotted off-centre, its tails falling by the nape.
     g.moveTo(bx - HEAD_W - 1, y - 14)
       .quadraticCurveTo(bx, y - 9, bx + HEAD_W + 1, y - 14)
       .stroke({ width: 10, color: S.band, cap: 'round' });
-    // The knot sits off-centre, its tails falling to one side of the nape.
     const kx = bx + 9;
     g.poly([kx - 1, y - 9, kx + 8, y + 22, kx + 13, y + 20, kx + 4, y - 9]).fill(S.bandShade);
     g.poly([kx + 2, y - 9, kx + 17, y + 14, kx + 21, y + 10, kx + 6, y - 10]).fill(S.band);
-    g.ellipse(kx - 5, y - 13, 5.5, 4.5).ellipse(kx + 6, y - 13, 5.5, 4.5).fill(S.band);
+    g.ellipse(kx - 5, y - 13, 5.5, 4.5)
+      .ellipse(kx + 6, y - 13, 5.5, 4.5)
+      .fill(S.band);
     g.circle(kx, y - 12, 3.6).fill(S.bandShade);
   }
 

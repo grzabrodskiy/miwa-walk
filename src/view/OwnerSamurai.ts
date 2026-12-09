@@ -7,26 +7,15 @@ import { PALETTE } from './palette';
 const S = PALETTE.samurai;
 
 /**
- * His limbs: broad kimono sleeves (tied back with a tasuki cord) over bare, thick
- * forearms; wide hakama legs that flare toward the ankle. Same bones as hers.
+ * His limbs: big bare arms with the kimono sleeves tied back over the shoulders (a
+ * tasuki cord), wide hakama legs. Same bones as hers.
  */
 export const SAMURAI_LIMBS: Record<'nearLeg' | 'farLeg' | 'nearArm' | 'farArm', LimbShape> = {
-  nearLeg: { widths: [50, 44, 50], bulge: [2, 1], color: S.hakama },
-  farLeg: { widths: [50, 44, 50], bulge: [2, 1], color: S.hakamaShade },
-  nearArm: {
-    widths: [31, 25, 19],
-    bulge: [1, 5],
-    color: S.kimono,
-    rim: S.kimonoRim,
-    lowerColor: S.skin,
-  },
-  farArm: {
-    widths: [30, 24, 18],
-    bulge: [1, 5],
-    color: S.kimonoShade,
-    rim: S.kimonoRim,
-    lowerColor: S.skinShade,
-  },
+  nearLeg: { widths: [50, 44, 46], bulge: [2, 1], color: S.hakama },
+  farLeg: { widths: [50, 44, 46], bulge: [2, 1], color: S.hakamaShade },
+  // Bare, heavy arms (biceps, forearm belly); the sleeve is drawn over the upper arm.
+  nearArm: { widths: [32, 25, 20], bulge: [5, 6], color: S.skin, rim: S.skinShade },
+  farArm: { widths: [31, 24, 19], bulge: [5, 6], color: S.skinShade, rim: 0xa77355 },
 };
 
 export interface SideParts {
@@ -46,8 +35,8 @@ export interface SideParts {
 
 /**
  * The samurai in profile, facing right, hip joint at the origin (same body space as
- * hers): a big, bald man with a white hachimaki, a short black beard, an indigo
- * kimono over a charcoal hakama, an ochre obi with a katana through it on the far
+ * hers): a big, broad-shouldered, clean-shaven bald man with a white hachimaki, an
+ * indigo kimono over a charcoal hakama, an ochre obi with a katana through it on the far
  * hip, tabi socks and straw sandals.
  */
 export function buildSamuraiSide(p: SideParts): SideLayers {
@@ -83,7 +72,7 @@ export function buildSamuraiSide(p: SideParts): SideLayers {
     [p.nearLeg, S.hakamaShade],
     [p.farLeg, S.pleat],
   ] as const) {
-    leg.end.addChild(new Graphics().roundRect(-7, -25.5, 9, 51, 4).fill(color));
+    leg.end.addChild(new Graphics().roundRect(-8, -23.5, 10, 47, 4).fill(color));
     // A pleat running down each leg.
     leg.upper.addChild(
       new Graphics().moveTo(10, -4).lineTo(88, -2).stroke({ width: 1.6, color: S.pleat }),
@@ -129,108 +118,123 @@ export function buildSamuraiSide(p: SideParts): SideLayers {
       .lineTo(14, 7)
       .stroke({ width: 1.2, color: 0xa06f50, cap: 'round' }),
   );
-  // Sleeves tied back: the cloth bunches at the elbow, held by the tasuki cord.
-  for (const [arm, cloth] of [
-    [p.nearArm, S.kimono],
-    [p.farArm, S.kimonoShade],
+  // Sleeves tied back: a full, puffed sleeve over the shoulder and upper arm (it makes
+  // the deltoid's bulk), open just above the elbow, held up by the tasuki cord.
+  for (const [arm, cloth, shade] of [
+    [p.nearArm, S.kimono, S.kimonoShade],
+    [p.farArm, S.kimonoShade, S.kimonoRim],
   ] as const) {
-    arm.upper.addChild(
-      new Graphics()
-        .moveTo(18, -11)
-        .quadraticCurveTo(30, -6, 40, -12)
-        .moveTo(26, 12)
-        .quadraticCurveTo(38, 7, 50, 12)
-        .stroke({ width: 1.5, color: S.kimonoRim, alpha: 0.6, cap: 'round' }) // folds
-        .moveTo(54, -15)
-        .lineTo(56, 15)
-        .stroke({ width: 3.2, color: S.band, cap: 'round' }), // the cord round the sleeve
-    );
-    arm.lower.addChild(
-      new Graphics()
-        .roundRect(-12, -15.5, 15, 31, 7)
-        .fill(S.kimonoRim)
-        .roundRect(-11, -14.5, 13, 29, 6)
-        .fill(cloth), // the sleeve's rolled end over the elbow
-    );
+    const sleeve = (g: Graphics, grow: number) =>
+      g
+        .moveTo(-2, -25 - grow)
+        .bezierCurveTo(16, -27 - grow, 38, -24 - grow, 49 + grow, -19 - grow)
+        .lineTo(51 + grow, 20 + grow)
+        .bezierCurveTo(38, 25 + grow, 16, 27 + grow, -2, 25 + grow)
+        .arc(-2, 0, 25 + grow, Math.PI / 2, (Math.PI * 3) / 2);
+    const g = new Graphics();
+    sleeve(g, 2).fill(S.kimonoRim).ellipse(50, 0.5, 5, 19.5).fill(S.kimonoRim); // lip
+    sleeve(g, 0)
+      .fill(cloth)
+      .ellipse(49, 0.5, 3.5, 17.5)
+      .fill(shade) // inside the sleeve
+      .moveTo(6, 20)
+      .bezierCurveTo(18, 14, 30, 16, 42, 21)
+      .moveTo(14, -22)
+      .quadraticCurveTo(24, -17, 34, -21)
+      .stroke({ width: 1.6, color: S.kimonoRim, alpha: 0.55, cap: 'round' }) // folds
+      .moveTo(30, -25)
+      .lineTo(34, 25)
+      .stroke({ width: 3.5, color: S.band, cap: 'round' }); // the cord round the sleeve
+    arm.upper.addChild(g);
   }
 
-  // Kimono and hakama, side on. A broad back and a deep chest; the obi at the waist.
+  // Kimono and hakama, side on: a V of a torso, with a thick back (trapezius, lats)
+  // and a deep chest over a narrower waist; the obi at the waist.
   const torso = new Graphics()
     // Hakama: from the waist, stiff board at the back, flaring over the hips.
-    .moveTo(-29, -66)
-    .lineTo(-40, 30)
-    .lineTo(-46, 50)
-    .bezierCurveTo(-16, 55, 16, 55, 44, 50)
-    .lineTo(32, -10)
-    .bezierCurveTo(29, -30, 27, -50, 27, -66)
+    .moveTo(-31, -66)
+    .lineTo(-44, 30)
+    .lineTo(-50, 52)
+    .bezierCurveTo(-18, 57, 18, 57, 48, 52)
+    .lineTo(35, -10)
+    .bezierCurveTo(33, -30, 31, -50, 31, -66)
     .closePath()
     .fill(S.hakama)
-    .moveTo(-30, -72)
-    .lineTo(-35, -46)
-    .lineTo(-28, -44)
-    .lineTo(-26, -70)
+    .moveTo(-33, -76)
+    .lineTo(-41, -45)
+    .lineTo(-32, -43)
+    .lineTo(-28, -72)
     .closePath()
     .fill(S.hakamaShade) // koshiita (the back board)
-    .moveTo(10, -56)
-    .lineTo(18, 44)
-    .moveTo(20, -56)
-    .lineTo(30, 44)
-    .moveTo(-6, -56)
-    .lineTo(-2, 46)
-    .moveTo(-18, -58)
-    .lineTo(-22, 45)
+    .moveTo(12, -58)
+    .lineTo(22, 52)
+    .moveTo(24, -58)
+    .lineTo(36, 51)
+    .moveTo(-4, -58)
+    .lineTo(0, 54)
+    .moveTo(-19, -60)
+    .lineTo(-25, 53)
     .stroke({ width: 1.6, color: S.pleat }) // pleats
-    // Kimono: nape, broad shoulders and back, waist; then the chest out front.
-    .moveTo(-12, -150)
-    .bezierCurveTo(-22, -149, -30, -142, -32, -128)
-    .bezierCurveTo(-34, -112, -33, -96, -28, -76)
-    .lineTo(27, -76)
-    .bezierCurveTo(29, -84, 31, -88, 34, -98)
-    .bezierCurveTo(39, -112, 37, -128, 28, -140)
-    .bezierCurveTo(22, -148, 6, -152, -12, -150)
+    // Kimono: nape, the slope of the trapezius, broad back, then the chest out front.
+    .moveTo(-12, -154)
+    .bezierCurveTo(-22, -152, -32, -146, -38, -134)
+    .bezierCurveTo(-43, -120, -43, -102, -39, -92)
+    .bezierCurveTo(-36, -86, -33, -83, -32, -80)
+    .lineTo(30, -80)
+    .bezierCurveTo(31, -86, 34, -92, 39, -100)
+    .bezierCurveTo(46, -110, 47, -124, 40, -136)
+    .bezierCurveTo(32, -148, 14, -156, -12, -154)
     .closePath()
     .fill(S.kimono)
-    .moveTo(-12, -150)
-    .bezierCurveTo(-22, -149, -30, -142, -32, -128)
-    .bezierCurveTo(-34, -112, -33, -96, -28, -76)
-    .lineTo(-19, -76)
-    .bezierCurveTo(-23, -96, -23, -118, -19, -138)
+    .moveTo(-12, -154)
+    .bezierCurveTo(-22, -152, -32, -146, -38, -134)
+    .bezierCurveTo(-43, -120, -43, -102, -39, -92)
+    .bezierCurveTo(-36, -86, -33, -83, -32, -80)
+    .lineTo(-22, -80)
+    .bezierCurveTo(-29, -98, -30, -122, -24, -142)
     .closePath()
     .fill({ color: S.kimonoShade, alpha: 0.8 }) // the back, turned from the light
-    .moveTo(14, -106)
-    .quadraticCurveTo(26, -97, 33, -101)
-    .stroke({ width: 1.8, color: S.kimonoShade, cap: 'round' }) // under the chest
-    .moveTo(-6, -142)
-    .lineTo(-29, -94)
-    .stroke({ width: 3, color: S.band, alpha: 0.9, cap: 'round' }) // tasuki across the back
+    .moveTo(18, -106)
+    .bezierCurveTo(28, -98, 37, -97, 42, -104)
+    .stroke({ width: 2, color: S.kimonoShade, cap: 'round' }) // under the chest
+    .moveTo(-30, -112)
+    .quadraticCurveTo(-34, -98, -31, -88)
+    .stroke({ width: 1.6, color: S.kimonoRim, alpha: 0.5, cap: 'round' }) // lats
+    .moveTo(-10, -148)
+    .lineTo(-36, -96)
+    .stroke({ width: 3.2, color: S.band, alpha: 0.9, cap: 'round' }) // tasuki across the back
     // Obi, and the hakama ties knotted over it at the front.
-    .roundRect(-30, -80, 59, 20, 3)
+    .roundRect(-34, -85, 66, 24, 3)
     .fill(S.obi)
-    .moveTo(-29, -70)
-    .lineTo(28, -70)
-    .stroke({ width: 1.4, color: S.obiShade })
-    .moveTo(-28, -61)
-    .lineTo(28, -62)
-    .stroke({ width: 3.5, color: S.hakamaShade }) // ties round the waist
-    .roundRect(24, -66, 9, 9, 3)
+    .moveTo(-33, -75)
+    .lineTo(31, -75)
+    .moveTo(-33, -70)
+    .lineTo(31, -70)
+    .stroke({ width: 1.2, color: S.obiShade })
+    .moveTo(-32, -62)
+    .lineTo(32, -63)
+    .stroke({ width: 4, color: S.hakamaShade }) // ties round the waist
+    .roundRect(27, -68, 10, 10, 3)
     .fill(S.hakamaShade);
 
-  // The crossed collar: a dark band from the nape over the shoulder to the obi, a
-  // white under-collar showing at the throat. Drawn over the near sleeve's shoulder.
+  // The crossed collar: a broad dark band standing off the nape, crossing the chest
+  // down to the obi, with the white under-collar along it at the throat. Drawn over
+  // the near sleeve's shoulder.
   const collar = new Graphics()
-    .moveTo(-10, -150)
-    .bezierCurveTo(4, -149, 16, -140, 22, -122)
-    .bezierCurveTo(26, -108, 27, -94, 26, -80)
-    .stroke({ width: 8, color: S.collar, cap: 'round' })
-    .moveTo(12, -147)
-    .bezierCurveTo(18, -142, 22, -134, 24, -124)
-    .stroke({ width: 3, color: S.juban, cap: 'round' });
+    .moveTo(-18, -151)
+    .bezierCurveTo(-8, -158, 4, -157, 12, -151)
+    .bezierCurveTo(24, -142, 31, -128, 33, -114)
+    .bezierCurveTo(34, -102, 32, -90, 31, -82)
+    .stroke({ width: 11, color: S.collar, cap: 'round' })
+    .moveTo(9, -153)
+    .quadraticCurveTo(17, -147, 21, -139)
+    .stroke({ width: 3.2, color: S.juban, cap: 'round' });
 
   // The katana through the obi on his far hip: hilt forward and up, scabbard trailing.
   const sword = new Graphics();
   {
-    const tx = 32;
-    const ty = -70; // the guard, just in front of the obi
+    const tx = 36;
+    const ty = -73; // the guard, just in front of the obi
     const a = 0.32;
     const ux = Math.cos(a);
     const uy = -Math.sin(a);
@@ -263,69 +267,71 @@ export function buildSamuraiSide(p: SideParts): SideLayers {
       .fill(S.tsuba); // guard
   }
 
-  // Head in profile (origin at the base of the neck): bald, big-jawed, bearded.
-  p.head.position.set(0, -142);
+  // Head in profile (origin at the base of the neck): bald, clean-shaven, a square
+  // jaw and a strong nose, on a thick neck. A touch small for his frame, which makes
+  // the frame read bigger.
+  p.head.position.set(0, -144);
+  p.head.scale.set(0.96);
   const face = new Graphics()
-    .poly([-13, -6, 12, -6, 12, -26, -12, -27])
+    .poly([-16, -2, 15, -2, 13, -30, -13, -32])
     .fill(S.skin) // a thick neck
-    .poly([-13, -6, -5, -6, -4, -26, -12, -27])
+    .poly([-16, -2, -7, -2, -5, -30, -13, -32])
     .fill(S.skinShade)
-    .ellipse(3, -50, 32, 33)
+    .ellipse(2, -52, 31, 32)
     .fill(S.skin) // cranium
-    // Profile: forehead, brow ridge, a strong straight nose, moustache, square chin.
-    .moveTo(14, -80)
-    .bezierCurveTo(25, -78, 31, -70, 32, -61)
-    .bezierCurveTo(32, -58, 30.5, -56, 31, -54)
-    .lineTo(38.5, -43)
-    .bezierCurveTo(39.5, -41, 38, -39.5, 35, -39.5)
-    .lineTo(34, -37)
-    .lineTo(35, -24)
-    .bezierCurveTo(35, -19, 32, -16, 26, -16)
-    .bezierCurveTo(18, -16, 10, -18, 2, -24)
-    .lineTo(0, -50)
+    // Profile: forehead, brow ridge, a strong straight nose, firm lips, square chin.
+    .moveTo(12, -83)
+    .bezierCurveTo(24, -80, 30, -72, 31.5, -63)
+    .bezierCurveTo(32, -60, 31, -58, 30.5, -56.5)
+    .lineTo(37.5, -45.5)
+    .bezierCurveTo(39, -43, 38, -41, 35.5, -40.8)
+    .lineTo(33, -40.5)
+    .bezierCurveTo(33.4, -38.5, 34.4, -36.6, 35, -35)
+    .bezierCurveTo(35.2, -34, 34.6, -33.2, 33.6, -33)
+    .bezierCurveTo(34.8, -32, 35, -30.6, 34, -29.6)
+    .bezierCurveTo(33, -28.6, 32.4, -27.6, 33, -26.4)
+    .bezierCurveTo(35.5, -24, 36, -20, 34.5, -17.5)
+    .bezierCurveTo(33, -15.5, 29, -15, 25, -15.2)
+    .lineTo(9, -18)
+    .bezierCurveTo(4, -19, 1, -24, 0, -30)
+    .lineTo(-1, -52)
     .closePath()
     .fill(S.skin)
-    // Beard along the jaw and chin, moustache under the nose.
-    .moveTo(4, -24)
-    .bezierCurveTo(12, -19, 20, -15, 28, -14.5)
-    .bezierCurveTo(33, -14.5, 36, -17, 36, -23)
-    .lineTo(35.5, -29)
-    .bezierCurveTo(31, -27, 27, -27.5, 25, -30)
-    .bezierCurveTo(18, -29, 12, -31, 8, -36)
-    .closePath()
-    .fill(S.beard)
-    .moveTo(35.5, -38.5)
-    .bezierCurveTo(33, -35, 28, -33.5, 23.5, -35)
-    .bezierCurveTo(26, -37.5, 30, -39, 35.5, -38.5)
-    .fill(S.beard)
-    .moveTo(34.5, -31.5)
-    .quadraticCurveTo(31.5, -30.5, 29.5, -32)
-    .stroke({ width: 1.6, color: 0x8a4f3d, cap: 'round' }) // a small smile
-    .moveTo(13, -63)
-    .lineTo(31, -61)
-    .stroke({ width: 4.6, color: S.beard, cap: 'round' }) // heavy brow
-    .moveTo(12, -46)
-    .lineTo(9, -43.5)
-    .moveTo(12.5, -50)
-    .lineTo(9, -50)
-    .stroke({ width: 1, color: S.skinShade, cap: 'round' }) // laughter lines
-    .ellipse(-3, -44, 6.5, 9.5)
+    // Jaw and cheekbone modelling, a soft smile.
+    .moveTo(10, -18.6)
+    .lineTo(26, -16)
+    .stroke({ width: 1.8, color: S.skinShade, alpha: 0.5, cap: 'round' })
+    .ellipse(20, -40, 7, 4)
+    .fill({ color: 0xc9805e, alpha: 0.3 })
+    .moveTo(33.6, -33)
+    .quadraticCurveTo(31, -32.2, 28.8, -34.6)
+    .stroke({ width: 1.7, color: 0x8a4f3d, cap: 'round' })
+    .moveTo(28.4, -35.6)
+    .quadraticCurveTo(27.6, -34.2, 28.4, -33)
+    .stroke({ width: 1, color: S.skinShade, cap: 'round' })
+    .moveTo(14, -63.5)
+    .bezierCurveTo(19, -66, 26, -66, 31, -62.5)
+    .stroke({ width: 4.4, color: S.brow, cap: 'round' }) // heavy brow
+    .moveTo(12, -49)
+    .lineTo(9, -47)
+    .stroke({ width: 1, color: S.skinShade, cap: 'round' }) // a crease from smiling
+    .ellipse(-4, -46, 6.5, 9.5)
     .fill(S.skin) // ear
-    .ellipse(-2, -44, 3.5, 6)
+    .ellipse(-3, -46, 3.5, 6)
     .fill(S.skinShade)
-    .ellipse(-6, -74, 13, 5)
+    .ellipse(-6, -76, 13, 5)
     .fill({ color: 0xffffff, alpha: 0.22 }) // the shine on his scalp
     // Hachimaki round the head, knotted at the back.
-    .moveTo(31, -70)
-    .bezierCurveTo(16, -67, -12, -64, -29, -57)
+    .moveTo(30, -72)
+    .bezierCurveTo(15, -69, -12, -66, -29, -59)
     .stroke({ width: 9, color: S.band, cap: 'round' })
-    .moveTo(30, -66.5)
-    .bezierCurveTo(14, -63.5, -12, -60.5, -28, -53.5)
+    .moveTo(29, -68.5)
+    .bezierCurveTo(13, -65.5, -12, -62.5, -28, -55.5)
     .stroke({ width: 2, color: S.bandShade, cap: 'round' })
-    .circle(-30, -56, 6)
+    .circle(-30, -58, 6)
     .fill(S.band);
   // A narrow, steady eye under the brow (its own container, so it can blink).
-  p.eyes.position.set(23, -51);
+  p.eyes.position.set(23, -53);
   p.eyes.addChild(
     new Graphics()
       .ellipse(0.4, 0, 4.4, 2.9)
@@ -342,7 +348,7 @@ export function buildSamuraiSide(p: SideParts): SideLayers {
       .stroke({ width: 1.1, color: S.skinShade, cap: 'round' }),
   );
   // Headband tails, streaming back from the knot (they swing like her hair).
-  p.hair.position.set(-30, -56);
+  p.hair.position.set(-30, -58);
   p.hair.addChild(
     new Graphics()
       .moveTo(-2, -2)

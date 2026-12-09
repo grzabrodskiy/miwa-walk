@@ -49,7 +49,7 @@ export const PALETTE = {
   samurai: {
     skin: 0xd9a27c,
     skinShade: 0xbb8461,
-    beard: 0x2a221e,
+    brow: 0x2a221e,
     kimono: 0x2e3c66,
     kimonoShade: 0x232e50,
     kimonoRim: 0x161d33,

@@ -21,8 +21,9 @@ patience, while your own strength drains as the walk goes on.
 - **The owner**: a young woman with a short, asymmetric red bob and a teal
   coat. Name _(placeholder: none yet)_. Warm, chatty, a little teasing.
 - **The samurai** (the other owner, the player's choice): a big, bald,
-  bearded man with a white hachimaki, an indigo kimono with the sleeves tied
-  back, a charcoal hakama, tabi and straw sandals, and a katana through his
+  clean-shaven man, broad in the shoulders and narrow at the waist, with a
+  white hachimaki, an indigo kimono with the sleeves tied back over big bare
+  arms, a charcoal hakama, tabi and straw sandals, and a katana through his
   ochre obi. He talks in short, warrior-ish lines ("Victory, Miwa! Just in time
   for your nap.") and is plainly soft on Miwa. Same body, gait and strength
   as hers; only the look and the voice differ. Tap the owner's portrait on the
