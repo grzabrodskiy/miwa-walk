@@ -85,9 +85,9 @@ export class GameAudio {
     this.wet = f.rain > 0.2;
     const muffle = f.inside ? 0.35 : 1;
     // (Rain sits well under everything: a soft patter, not a wall of hiss.)
-    e.setLevel(this.rainHiss, 0.014 * f.rain * muffle, 0.8);
-    e.setLevel(this.rainLow, 0.016 * f.rain * muffle, 0.8);
-    this.music.setQuiet(f.rain);
+    e.setLevel(this.rainHiss, 0.006 * f.rain * muffle, 0.8);
+    e.setLevel(this.rainLow, 0.007 * f.rain * muffle, 0.8);
+    this.music.setQuiet(f.rain * 0.5); // (a little thinner, not so thin the rain takes over)
     if (f.paused || f.inside) return;
     // No constant background bed (a hum under everything just reads as noise): only
     // birds now and then, when it's dry. Rain is the one bed, and only while it rains.
