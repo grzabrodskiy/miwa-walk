@@ -151,6 +151,23 @@ const RECOVER_GLYPHS: Record<
   shake: { glyph: '~', color: 0xc9c1b6, seconds: 0.8 },
 };
 
+/** How far her head may lead her body in a turn (rad). */
+const NECK_TURN = 0.7;
+
+/**
+ * `target` (an angle) unwrapped to the turn from `from` that she'd make: the short way,
+ * or for a half turn (within ~20° of one), the way that swings her face past the camera.
+ */
+function nearestTurn(target: number, from: number): number {
+  let d = target - from;
+  d -= Math.PI * 2 * Math.round(d / (Math.PI * 2)); // (−π, π]
+  if (Math.abs(Math.abs(d) - Math.PI) < 0.35) {
+    const mid = from + d / 2;
+    if (Math.cos(mid - Math.PI / 2) < 0) d -= Math.sign(d) * Math.PI * 2;
+  }
+  return from + d;
+}
+
 /** Mood on the trot (added over it): perky when happy, a droop when grumpy. */
 const MOOD_POSES: Record<MoodState, Partial<Pose>> = {
   happy: { ears: 0.35, head: -0.12, tail: -0.2, body: -0.03 },
@@ -423,15 +440,26 @@ export class ShibaView {
     const s = this.springs;
     // Turning: yaw toward the target side, always swinging the face past the camera.
     // Scripted turns (doorways) override the facing: +π/2 faces the camera, −π/2 faces away.
-    const yawTarget = this.yawOverride ?? (shiba.facing > 0 ? 0 : Math.PI);
+    // The short way round (a quarter turn is a quarter turn, never three), except a half
+    // turn, which always swings her face past the camera (through +π/2).
+    const yawTarget = nearestTurn(
+      this.yawOverride ?? (shiba.facing > 0 ? 0 : Math.PI),
+      s.yaw.value,
+    );
     // Her feet have to shuffle round as she turns: slow (or standing) she can't spin
-    // faster than they step; at a run she wheels round quickly.
+    // faster than they step; at a run she wheels round quickly. (Moving at all counts:
+    // along the street, toward or away from the camera, or across a shop.)
+    const turnSpeed = Math.max(
+      Math.abs(shiba.actualVelocity),
+      this.depthWalk,
+      Math.abs(movedPx) / Math.max(dt, 1e-6) / PX_PER_M,
+    );
     const prevYaw = s.yaw.value;
     s.yaw.update(yawTarget, dt);
     const maxTurn =
-      lerp(TURN_RATE_STILL, TURN_RATE_RUN, clamp01(Math.abs(shiba.actualVelocity) / 2)) *
+      lerp(TURN_RATE_STILL, TURN_RATE_RUN, clamp01(turnSpeed / 2)) *
       (this.gaitModel.blocked
-        ? lerp(0.25, 1, clamp01(Math.abs(shiba.actualVelocity) / 0.8)) // (wait for a paw; not at a run)
+        ? lerp(0.25, 1, clamp01(turnSpeed / 0.8)) // (wait for a paw; not at a run)
         : 1) *
       dt;
     if (Math.abs(s.yaw.value - prevYaw) > maxTurn) {
@@ -439,7 +467,14 @@ export class ShibaView {
       s.yaw.velocity = Math.sign(s.yaw.velocity) * Math.min(Math.abs(s.yaw.velocity), maxTurn / dt);
     }
     const yaw = s.yaw.value;
-    const headYaw = s.headYaw.update(yawTarget, dt);
+    // The head leads a turn, but only as far as a neck goes: it never faces one way
+    // while her body faces another.
+    s.headYaw.update(yawTarget, dt);
+    if (Math.abs(s.headYaw.value - yaw) > NECK_TURN) {
+      s.headYaw.value = yaw + Math.sign(s.headYaw.value - yaw) * NECK_TURN;
+      s.headYaw.velocity = s.yaw.velocity;
+    }
+    const headYaw = s.headYaw.value;
     const cy = Math.cos(yaw);
     const sy = Math.sin(yaw);
     const flipSign = cy >= 0 ? 1 : -1;
