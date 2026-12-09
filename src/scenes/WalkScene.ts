@@ -129,7 +129,7 @@ export class WalkScene implements Scene {
   private readonly rainStopBag = new LineBag(RAIN_STOP_LINES);
   private readonly onNewWalk: (() => void) | null;
   /** What they have to be home for (picked per walk): "25 minutes till your nap". */
-  private readonly reason: string;
+  private readonly reason: (typeof DEADLINE_REASONS)[number];
   private readonly doneBag = new LineBag(DONE_LINES);
   private readonly timeUpBag = new LineBag(TIME_UP_LINES);
   private readonly warnBag = new LineBag(TIME_WARN_LINES);
@@ -178,7 +178,7 @@ export class WalkScene implements Scene {
 
     this.hud = new Hud(opts.input, opts.isTouch);
     this.hud.onNewWalk = opts.onNewWalk ?? null;
-    this.hud.reason = this.reason;
+    this.hud.reason = this.reason.shown;
     this.onNewWalk = opts.onNewWalk ?? null;
     this.root.addChild(this.sky, this.rain.sky, this.world, this.vignette, this.hud.root);
   }
@@ -186,7 +186,7 @@ export class WalkScene implements Scene {
   enter(): void {
     const min = this.sim.deadlineMinutes;
     this.hud.toast(
-      `Shopping day! ${this.sim.list.length} things on the list · ${min} minutes till ${this.reason}`,
+      `Shopping day! ${this.sim.list.length} things to buy · ${min} min till ${this.reason.shown}`,
       3.5,
     );
     this.owner.say(this.fill(pick(START_LINES)), 2.6);
@@ -324,7 +324,7 @@ export class WalkScene implements Scene {
       }
       if (this.winDelay > 0 && !this.inShop && !this.heldLine) {
         this.winDelay -= frameDt;
-        if (this.winDelay <= 0) this.hud.showWin(this.sim, this.reason);
+        if (this.winDelay <= 0) this.hud.showWin(this.sim, this.reason.shown);
       }
       if (this.nextLine && (this.nextLine.wait -= frameDt) <= 0) {
         this.owner.say(this.nextLine.text, 2.2);
@@ -551,7 +551,7 @@ export class WalkScene implements Scene {
   private clockEvent(e: SimEvent): void {
     if (e.type === 'timeWarn') {
       this.speak(this.fill(this.warnBag.next(), e.minutesLeft), 2.2);
-      this.hud.toast(`${e.minutesLeft} minutes till ${this.reason}`, 2);
+      this.hud.toast(`${e.minutesLeft} minutes till ${this.reason.shown}`, 2);
     }
     if (e.type === 'timeUp') {
       this.speak(this.fill(this.timeUpBag.next()), 3);
@@ -596,7 +596,7 @@ export class WalkScene implements Scene {
 
   /** A clock line with this walk's numbers and reason filled in. */
   private fill(line: string, minutes = this.sim.deadlineMinutes): string {
-    return line.replace('{min}', String(minutes)).replace('{reason}', this.reason);
+    return line.replace('{min}', String(minutes)).replace('{reason}', this.reason.said);
   }
 
   /** The next line from a per-kind rotating set. */
@@ -970,13 +970,16 @@ const ANIMAL_LINES = {
   yappy: ["Someone's noisy today!", "Shh, little one, it's okay!", "Don't bark back, Miwa."],
 } as const;
 
-/** What she has to be home in time for (one per walk). */
+/**
+ * What they have to be home in time for (one per walk): as she says it to Miwa, and
+ * as the HUD puts it to the player.
+ */
 const DEADLINE_REASONS = [
-  'your nap',
-  'lunch',
-  'your playdate',
-  "Grandma's visit",
-  'teatime',
+  { said: 'your nap', shown: "Miwa's nap" },
+  { said: 'lunch', shown: 'lunch' },
+  { said: 'your playdate', shown: "Miwa's playdate" },
+  { said: "Grandma's visit", shown: "Grandma's visit" },
+  { said: 'teatime', shown: 'teatime' },
 ] as const;
 /** Setting off: how long they've got, and what for. */
 const START_LINES = [

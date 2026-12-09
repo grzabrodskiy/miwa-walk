@@ -10,6 +10,10 @@ import { drawItem, itemName } from './shopItems';
 const U = PALETTE.ui;
 const BAR_W = 380;
 const BAR_H = 20;
+/** The two top-left cards (hers, then Miwa's): tops and height. */
+const CARD1_Y = 16;
+const CARD_H = 92;
+const CARD2_Y = CARD1_Y + CARD_H + 10;
 /** Action buttons (bottom right): radius. */
 const BUTTON_R = 42;
 
@@ -48,6 +52,7 @@ export class Hud {
   readonly root = new Container();
   private readonly walkArea = new Container();
   private readonly panel = new Graphics();
+  private readonly faces = new Graphics();
   private readonly bar = new Graphics();
   private readonly treatText = label('', 26);
   private readonly bondText = label('', 26);
@@ -124,10 +129,14 @@ export class Hud {
     this.walkArea.on('pointerupoutside', holdEnd);
     this.walkArea.on('pointercancel', holdEnd);
 
-    const title = label('Strength', 17, U.textDim, '600');
-    title.position.set(36, 22);
-    this.treatText.position.set(36, 92);
-    this.bondText.position.set(200, 92);
+    // Two cards, so it's clear whose is whose: hers (strength, treats in her pocket) and
+    // Miwa's (mood, bond), each with a little face.
+    const title = label('Your strength', 18, U.textDim, '600');
+    title.position.set(70, CARD1_Y + 16);
+    this.treatText.anchor.set(1, 0);
+    this.treatText.position.set(BAR_W + 36, CARD1_Y + 10);
+    drawOwnerFace(this.faces, 48, CARD1_Y + 28);
+    drawMiwaFace(this.faces, 48, CARD2_Y + 28);
 
     this.toastText.anchor.set(0.5);
     this.toastText.alpha = 0;
@@ -141,11 +150,13 @@ export class Hud {
     };
 
     this.root.addChild(this.walkArea, this.stats);
-    this.stats.addChild(this.panel, title, this.bar, this.treatText, this.bondText);
-    const moodTitle = label('Mood', 17, U.textDim, '600');
-    moodTitle.position.set(36, 142);
-    this.moodWord.position.set(BAR_W - 70, 134);
-    this.moodNudgeText.position.set(BAR_W - 100, 134);
+    this.stats.addChild(this.panel, this.faces, title, this.bar, this.treatText, this.bondText);
+    const moodTitle = label("Miwa's mood", 18, U.textDim, '600');
+    moodTitle.position.set(70, CARD2_Y + 16);
+    this.bondText.anchor.set(1, 0);
+    this.bondText.position.set(BAR_W + 36, CARD2_Y + 10);
+    this.moodWord.anchor.set(1, 0.5);
+    this.moodNudgeText.anchor.set(1, 0.5);
     this.moodNudgeText.alpha = 0;
     const listTitle = label('Shopping list', 17, U.textDim, '600');
     listTitle.position.set(18, 10);
@@ -178,7 +189,9 @@ export class Hud {
     const ui = this.ui;
     this.panel
       .clear()
-      .roundRect(16, 16, BAR_W + 40, 166, 18)
+      .roundRect(16, CARD1_Y, BAR_W + 40, CARD_H, 18)
+      .fill({ color: U.panel, alpha: 0.86 })
+      .roundRect(16, CARD2_Y, BAR_W + 40, CARD_H, 18)
       .fill({ color: U.panel, alpha: 0.86 });
     this.stats.scale.set(ui);
     this.list.scale.set(ui);
@@ -194,11 +207,11 @@ export class Hud {
     if (gap > width * 0.3) {
       // Up high, clear of her, centred in the gap (wrapping to fit it).
       this.toastMaxW = Math.min(width * 0.62, gap - 40);
-      const x = Math.min(width / 2, (BAR_W + 56) * ui + gap / 2);
+      const x = (BAR_W + 56) * ui + gap / 2; // (centred in the gap, clear of both cards)
       this.toastText.position.set(x, 100 * ui + 30 * toastUi);
     } else {
       this.toastMaxW = width * 0.9;
-      const cards = (16 + Math.max(166, LIST_H)) * ui;
+      const cards = (Math.max(CARD2_Y + CARD_H - 16, LIST_H) + 16) * ui;
       this.toastText.position.set(width / 2, cards + 60 * toastUi);
     }
     this.fitToast();
@@ -252,7 +265,7 @@ export class Hud {
     this.flash = Math.max(0, this.flash - frameDt * 2);
 
     const x = 36;
-    const y = 56;
+    const y = CARD1_Y + 54;
     const low = owner.strength < 25 || owner.exhausted;
     const pulse = low ? 0.5 + 0.5 * Math.sin(performance.now() * 0.012) : 0;
     const enduranceW = (owner.endurance / max) * BAR_W;
@@ -379,9 +392,10 @@ export class Hud {
     }
     this.moodNudge = Math.max(0, this.moodNudge - dt);
     this.moodNudgeText.alpha = clamp01(this.moodNudge);
-    const x = 110;
-    const y = 142;
-    const w = BAR_W - 190;
+    // A bar across the card, the word (and any ▲/▼) on it, right-aligned.
+    const x = 36;
+    const y = CARD2_Y + 54;
+    const w = BAR_W - 180;
     const m = clamp01(this.shownMood);
     const color = lerpColor(MOOD_GRUMPY, MOOD_HAPPY, m);
     this.moodBar
@@ -392,6 +406,8 @@ export class Hud {
       .fill(color);
     const word = moodWord(mood);
     if (this.moodWord.text !== word) this.moodWord.text = word;
+    this.moodWord.position.set(BAR_W + 36, y + 8);
+    this.moodNudgeText.position.set(BAR_W + 36 - this.moodWord.width - 8, y + 8);
     this.moodWord.style.fill = color;
   }
 
@@ -668,4 +684,36 @@ function lerpColor(a: number, b: number, t: number): number {
   const ch = (c: number, s: number) => (c >> s) & 0xff;
   const mix = (s: number) => Math.round(lerp(ch(a, s), ch(b, s), t)) << s;
   return mix(16) | mix(8) | mix(0);
+}
+
+/** A little portrait of the owner for her card: face, red bob, fringe. */
+function drawOwnerFace(g: Graphics, x: number, y: number): void {
+  g.circle(x, y + 1, 13)
+    .fill(PALETTE.owner.hair) // the bob behind
+    .circle(x, y + 2, 9.5)
+    .fill(PALETTE.owner.skin) // face
+    .roundRect(x - 13, y - 12, 26, 9, 5)
+    .fill(PALETTE.owner.hair) // fringe
+    .rect(x - 13, y - 4, 4, 13)
+    .fill(PALETTE.owner.hair)
+    .rect(x + 9, y - 4, 4, 13)
+    .fill(PALETTE.owner.hair);
+}
+
+/** …and of Miwa for hers: red head, pointed ears, cream cheeks. */
+function drawMiwaFace(g: Graphics, x: number, y: number): void {
+  g.poly([x - 12, y - 4, x - 9, y - 17, x - 2, y - 8])
+    .fill(PALETTE.shiba.fur)
+    .poly([x + 12, y - 4, x + 9, y - 17, x + 2, y - 8])
+    .fill(PALETTE.shiba.fur)
+    .circle(x, y, 12)
+    .fill(PALETTE.shiba.fur)
+    .ellipse(x, y + 5, 9, 6)
+    .fill(PALETTE.shiba.cream)
+    .circle(x, y + 2, 2.2)
+    .fill(PALETTE.shiba.nose)
+    .circle(x - 4.5, y - 3, 1.5)
+    .fill(PALETTE.shiba.nose)
+    .circle(x + 4.5, y - 3, 1.5)
+    .fill(PALETTE.shiba.nose);
 }
