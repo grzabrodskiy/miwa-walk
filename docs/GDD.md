@@ -62,7 +62,7 @@ with the right verb (wait, call, tug, treat). Spend strength and
 treats wisely and keep moving.
 
 **Walk (2–5 min, built as the M1 loop):** a **shopping list** of six things, each
-from a different kind of shop on the street (a baguette, mixed tulips, a classic like “Little Women”, lamb kibble…).
+from a different kind of shop on the street (a baguette, a bouquet (tulips, sunflowers, lavender, daisies, peonies, hydrangeas or calla lilies, different each walk), a classic like “Little Women”, lamb kibble…).
 Find the shops, get Miwa through their doors, and buy each one: it goes into the
 basket on the owner's leash hand and is ticked off the list as they come back out.
 Coming out with something,
@@ -77,9 +77,9 @@ till your nap, Miwa. Let's go!", the reason and lines vary). A pill
 counts down in story minutes in the bottom-left corner, turning amber in the last 5 and red in the last 2. She nudges at 10 and 5
 minutes left. Each walk's limit is fitted to its own list (the walk to the furthest
 shop it needs, the next one along where one is sold out, plus a visit per shop,
-times a slack of 1.2, rounded to 5 story minutes), so a decent walk finishes close
-to the limit. Target: about 3 in 4 walks make it. A bot with human-ish reactions
-makes it 86% of the time, finishing at about 0.7–0.8 of the limit. In time: "Great
+times the level's slack, rounded to 5 story minutes), so a decent walk finishes close
+to the limit. Target on Normal: 60–70% of walks make it. Bots (100 walks each,
+passive / basic / skilled): Easy 56 / 87 / 100%, Normal 39 / 63 / 98%, Hard 15 / 27 / 94%. In time: "Great
 job, Miwa! Right on time for your nap." and a summary card (minutes to spare, Miwa's
 mood, bond). Out of time: "It's time to go home. We'll finish the shopping another
 day.", and a "Time to go home" card with what got bought (the rest greyed).
@@ -153,28 +153,32 @@ mid-walk starts with the next walk, or straight away with "New walk now".
 
 | Level  | Errands | Deadline                   | Animals      | Miwa                                              |
 | ------ | ------- | -------------------------- | ------------ | ------------------------------------------------- |
-| Easy   | 4       | roomy (×1.6 an easy pace)  | fewer (×0.6) | sunnier (mood settles higher), fewer whims (×0.6) |
-| Normal | 6       | fair (×1.2)                | as tuned     | as tuned                                          |
-| Hard   | 7       | tight (×0.95: no dawdling) | more (×1.35) | a touch grumpier                                  |
+| Easy   | 4       | roomy (×1.8 an easy pace)  | fewer (×0.6) | sunnier (mood settles higher), fewer whims (×0.6) |
+| Normal | 6       | fair (×1.5)                | as tuned     | as tuned                                          |
+| Hard   | 7       | tight (×1.15: no dawdling) | more (×1.35) | a touch grumpier                                  |
 
 ### State
 
 - **Bond** (0–100, persists between walks): how much she trusts you. It raises
   how often calls succeed and raises her baseline mood.
 - **Mood** (0–1, per walk): how you treat her, and it changes how she handles.
-  It drifts very slowly toward a baseline (set by the level and bond), so the way
-  you've handled her lingers for most of a walk. Up: treats, praise, a successful
-  call, a finished sniff, greeting a dog, sharing the umbrella, shop visits (pet
-  shop most), going in when she asked to. Down: **dragging her through a strike**
-  (the big one: walking her on while she's dug in), tugs, rain, big dogs. Pulling
+  It drifts slowly toward a baseline (set by the level and bond), so the way
+  you've handled her lingers. Up: treats, praise, a successful call, a finished
+  sniff, greeting a dog, sharing the umbrella, shop visits (pet shop most, then
+  cafés and food places), being fed a titbit in a shop, going in when she asked to.
+  Down: **dragging her through a strike** (walking her on while she's dug in),
+  tugs, **rain** (fast: about 0.08/s out in a downpour, none under an awning or the
+  umbrella), **every yap of a yappy dog** (0.05 a bark), big dogs. Pulling
   against you while you stand doesn't count: waiting is never punished.
   Mood reads as three **states**, each with its own body language on the trot, a
   bubble and an owner line as she enters it, and a toast saying what it means:
-  - **Happy** (from 0.7): ears up, head high, tail going. Her own whims come
+  The words are shiba words (breed descriptions call them aloof, cat-like and
+  stubborn, with the famous shiba smile):
+  - **Smiley** (from 0.7): ears up, head high, tail going. Her own whims come
     ×0.6 as often, strikes last ×0.7 as long and break with ×0.7 the tugging,
     and calls are +15%.
-  - **Okay**: as tuned.
-  - **Grumpy** (below 0.3): ears back, head low, no wag. Whims ×1.5, strikes
+  - **Aloof**: as tuned.
+  - **Stubborn** (below 0.3): ears back, head low, no wag. Whims ×1.5, strikes
     ×1.4 longer and ×1.5 harder to tug out of, calls −15%. She balks at doors far
     more (×2.2 at mood 0, ×0.25 at mood 1) and rarely asks to go in.
     Leaving a state takes 0.06 more (no flicker). The HUD shows a bar with two
@@ -214,7 +218,7 @@ a deflated "…" as the cat watches. Read the stalk, then hold.
 | Lured                       | Follows a treat eagerly                                                                                                                                                                                                                                   | —                                                                                                                                                                                                                                                                                                                                                                      |
 | **Flop**                    | Tired and fed up (late in a walk, worse when grumpy), she sinks (😩) and lies flat on the pavement: belly down, front legs out, hind legs splayed. The heaviest anchor, and tugs barely dent it. The owner reacts                                         | A treat gets her up; or wait her out (4–7 s)                                                                                                                                                                                                                                                                                                                           |
 | **Scent spot**              | Some lamp posts and hydrants carry a fresh scent (faint wisps rise off the foot of the post). Coming up to one, her nose goes up (👃) and she trots over to read it, nose down at the post. The owner comments. At most one every 15 s, never in the rain | Let her finish (she has to reach it: keep walking up) for a mood boost; or Call / tug to move on                                                                                                                                                                                                                                                                       |
-| Chase                       | Spots a cat ahead: stalks (crouch, "!!"), then sprints for it until the cat bolts over the fence                                                                                                                                                          | Call during the stalk, brace, treat                                                                                                                                                                                                                                                                                                                                    |
+| Chase                       | Spots a cat ahead: stalks (crouch, "!!"), then sprints all out (3.4 m/s, ×2.3 anchor) until the cat bolts, and keeps straining after it for 3 s once it's gone                                                                                                                                                         | Call during the stalk, brace, treat                                                                                                                                                                                                                                                                                                                                    |
 | Greet dog / snub            | Friendly dog: ears up, "♡", pulls over to sniff (mood and bond ↑ if allowed). Or a nose-up "hmph"                                                                                                                                                         | Wait (pays off) or call her on                                                                                                                                                                                                                                                                                                                                         |
 | Take cover                  | Rain: "brr!", ears flat, runs for the nearest awning (within 7 m) and sits tight until it stops; shakes off after                                                                                                                                         | Share your umbrella (walk up to her: ♡, bond ↑, she heels under it); call, treat or tug her out (she retries)                                                                                                                                                                                                                                                          |
 | Wants in                    | Passing a pet shop (70%) or a food place (35%): "♡!", ears up, she pulls for the door and sits there, tail going                                                                                                                                          | Go in (▲): she's delighted (mood, bond ↑); or tug or call her on. She doesn't ask twice for the same door                                                                                                                                                                                                                                                              |
@@ -299,7 +303,15 @@ views), steps up, opens it by the handle and walks in away from the camera; Miwa
 turns and trots in after her on the leash, and the door swings shut behind them.
 The shop lights show through the door glass and the shop window, onto an interior
 that fits the shop (bread racks, a café counter and chalkboard, walls of books, buckets
-of flowers, a bento chiller, tea tins, kibble bags and collars…): they walk over to
+of flowers, a bento chiller, tea tins, kibble bags and collars, crates of produce, a
+gelato freezer, toy shelves and a rocking horse, LP crates and a turntable, cheese
+wheels…). Every shop has its own wall shade, wallpaper (plain, stripes, dots,
+panelling), floor (boards, checker, flagstones), lamps (cones, globes, lanterns, bare
+bulbs) and may be laid out mirrored. **The street is shuffled every game**: each run
+of 17 buildings holds one of each of the 16 kinds plus a second pet shop, in a
+seeded order, with no two neighbours alike. Between buildings: hedges, flowering
+shrubs, picket fences with climbers, flower beds, rows of pots, bamboo, or a small
+tree: they walk over to
 the window, browse a moment facing the street, and come back. They come back out
 toward the camera: her hand takes the handle and pulls the door open, she steps
 aside toward the hinge holding it, Miwa slips past on the open side (heading the

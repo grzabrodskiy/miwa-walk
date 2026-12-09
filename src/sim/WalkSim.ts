@@ -872,6 +872,7 @@ export class WalkSim {
       if (Math.abs(shiba.x - dog.x) > D.barkRadius || dog.barkCooldown > 0) continue;
       dog.barkCooldown = D.barkCooldown;
       this.events.push({ type: 'dogBark', id: dog.id });
+      shiba.mood = Math.max(0, shiba.mood - D.barkMood); // (yap, yap, yap…)
       if (!dog.answered) {
         dog.answered = true;
         // Shibas don't take that lying down: she screams back, or is at least startled.
@@ -908,7 +909,8 @@ export class WalkSim {
     if (shiba.behavior !== 'chase') {
       this.chasing = null; // called off, lured or tugged out of it
     } else if (cat.state === 'gone') {
-      shiba.loseTarget(this.time);
+      // Gone, but not forgotten: she keeps straining after it for a while.
+      shiba.strainAfter(Math.sign(cat.x - shiba.x) || shiba.facing, TUNING.cats.lingerAfter);
       this.chasing = null;
     } else {
       shiba.targetX = cat.x;
@@ -1082,7 +1084,7 @@ export function fitDeadline(
     let i = 0;
     for (let n = 0; n < tries; n++) {
       i++;
-      while (shopAt(i).kind !== kind && i < 1000) i++;
+      while (shopAt(seed, i).kind !== kind && i < 1000) i++;
     }
     furthest = Math.max(furthest, doorAt(seed, i).x);
     visits += tries;
@@ -1100,7 +1102,7 @@ export function rollList(seed: number, count: number = TUNING.levels.normal.coun
   const kinds: ShopKind[] = [];
   // (Further along the street only if there aren't enough kinds of shop close by.)
   for (let i = 1; i * FACADE_CHUNK_M < E.within || (kinds.length < count && i < 200); i++) {
-    const k = shopAt(i).kind;
+    const k = shopAt(seed, i).kind;
     if (!kinds.includes(k)) kinds.push(k);
   }
   const rng = new Rng(seed ^ 0x115715);

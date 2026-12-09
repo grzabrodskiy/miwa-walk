@@ -124,8 +124,9 @@ export const BEHAVIORS: Record<BehaviorId, BehaviorDef> = {
     tell: 0.8,
     // A cap only: she keeps after the cat while it's on screen (ends when it's gone).
     duration: [7, 9],
-    anchor: 1.5,
-    resolve: 0.7,
+    // All in: she throws her weight into it and takes a lot of tugging to break.
+    anchor: 2.3,
+    resolve: 1.1,
     facing: 'target',
     utility: () => 0,
     desiredVelocity: (c) => Math.sign(c.toTarget || c.heading) * TUNING.cats.chaseSpeed,

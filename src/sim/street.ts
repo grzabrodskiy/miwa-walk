@@ -82,18 +82,88 @@ export const SHOP_KINDS = [
   'stationery',
   'bento',
   'pet',
+  'greengrocer',
+  'gelato',
+  'toys',
+  'records',
+  'cheese',
 ] as const;
 export type ShopKind = (typeof SHOP_KINDS)[number];
-/** Shop names are "<word> <kind>": SHOP_NAME_WORDS × SHOP_KINDS unique signs. */
-export const SHOP_NAME_WORDS = 20;
-const SHOP_COUNT = SHOP_NAME_WORDS * SHOP_KINDS.length;
-/** Coprime with SHOP_COUNT, so building i → a unique sign for SHOP_COUNT buildings in a row. */
-const SHOP_STRIDE = 79;
+/** Shop names are "<word> <kind>", from this many words (see the view's SHOP_WORDS). */
+export const SHOP_NAME_WORDS = 30;
+/**
+ * Each run of buildings holds one of every kind of shop in a shuffled order, plus a
+ * second pet shop (treats matter): a new order every run and every game (seed).
+ */
+const SHOP_BAG: readonly ShopKind[] = [...SHOP_KINDS, 'pet'];
 
-/** Which shop is in facade chunk i: its kind and the index of its name word. */
-export function shopAt(i: number): { kind: ShopKind; word: number } {
-  const k = (((i * SHOP_STRIDE) % SHOP_COUNT) + SHOP_COUNT) % SHOP_COUNT;
-  return { kind: SHOP_KINDS[Math.floor(k / SHOP_NAME_WORDS)]!, word: k % SHOP_NAME_WORDS };
+/** Which shop is in facade chunk i in this game: its kind and the index of its name word. */
+export function shopAt(seed: number, i: number): { kind: ShopKind; word: number } {
+  const n = SHOP_BAG.length;
+  const run = Math.floor(i / n);
+  const order = runOrder(seed, run);
+  const j = i - run * n;
+  return { kind: order[j]!, word: shopWord(seed, run, order, j) };
+}
+
+/**
+ * A shop's name word: different for each kind in a run (×7 is coprime with the word
+ * count) and moving on one word per run, so a sign never repeats within
+ * SHOP_NAME_WORDS runs (the second pet shop of a run takes the word half-way round).
+ */
+function shopWord(seed: number, run: number, order: readonly ShopKind[], j: number): number {
+  const kind = order[j]!;
+  const second = kind === 'pet' && order.indexOf('pet') < j ? 1 : 0;
+  const k = SHOP_KINDS.indexOf(kind);
+  const w = (hash2(seed, 0x5a0e) % SHOP_NAME_WORDS) + run + 7 * k + 15 * second;
+  return ((w % SHOP_NAME_WORDS) + SHOP_NAME_WORDS) % SHOP_NAME_WORDS;
+}
+
+const runCache = new Map<string, readonly ShopKind[]>();
+
+/** One run's shuffled order, fixed so neighbours (in it, and across from the last run) never match. */
+function runOrder(seed: number, run: number): readonly ShopKind[] {
+  const key = `${seed}:${run}`;
+  const hit = runCache.get(key);
+  if (hit) return hit;
+  const order = shuffled(seed, run);
+  // Neighbours (in the run, and across from the last run's last shop) mustn't share a
+  // kind or a word: swap clashing shops about until none do. (The last of each run
+  // stays put, so the next run can check against it.)
+  const n = order.length;
+  const prevRun = shuffled(seed, run - 1);
+  const prevW = shopWord(seed, run - 1, prevRun, n - 1);
+  const clashAt = (): number => {
+    let k = order[0]!;
+    let w = shopWord(seed, run, order, 0);
+    if (k === prevRun[n - 1] || w === prevW) return 0;
+    for (let j = 1; j < n; j++) {
+      const kj = order[j]!;
+      const wj = shopWord(seed, run, order, j);
+      if (kj === k || wj === w) return Math.min(j, n - 2);
+      k = kj;
+      w = wj;
+    }
+    return -1;
+  };
+  const rng = new Rng(hash2(seed ^ 0xf1, run));
+  for (let tries = 0, j = clashAt(); j >= 0 && tries < 500; tries++, j = clashAt()) {
+    const m = rng.int(0, n - 2);
+    [order[j], order[m]] = [order[m]!, order[j]!];
+  }
+  if (runCache.size > 512) runCache.clear();
+  runCache.set(key, order);
+  return order;
+}
+
+function shuffled(seed: number, run: number): ShopKind[] {
+  const rng = new Rng(hash2(seed ^ 0x5409, run));
+  const order = [...SHOP_BAG];
+  for (let k = order.length - 1; k > 0; k--) {
+    const m = rng.int(0, k);
+    [order[k], order[m]] = [order[m]!, order[k]!];
+  }
+  return order;
 }
 
 /** World-space door of chunk i: left edge and centre (m). */
@@ -112,7 +182,9 @@ export function shopClass(kind: ShopKind): ShopClass {
     kind === 'bakery' ||
     kind === 'patisserie' ||
     kind === 'bento' ||
-    kind === 'ramen'
+    kind === 'ramen' ||
+    kind === 'gelato' ||
+    kind === 'cheese'
     ? 'food'
     : 'other';
 }
@@ -130,7 +202,7 @@ export function nearestDoor(
     const d = doorAt(seed, i);
     if (Math.abs(d.x - x) > range) continue;
     if (!best || Math.abs(d.x - x) < Math.abs(best.x - x)) {
-      best = { chunk: i, x: d.x, kind: shopAt(i).kind };
+      best = { chunk: i, x: d.x, kind: shopAt(seed, i).kind };
     }
   }
   return best;

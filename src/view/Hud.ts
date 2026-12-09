@@ -581,10 +581,13 @@ export class Hud {
         break;
       case 'moodShift':
         if (e.state === 'happy')
-          this.toast("Miwa's happy: fewer strikes, and calls work better", 2.6);
+          this.toast('Shiba smile! Miwa listens better and makes less trouble', 2.6);
         else if (e.state === 'grumpy')
-          this.toast("Miwa's grumpy: she'll dig in. Praise, treats and sniffs cheer her up", 3);
-        else if (e.from === 'grumpy') this.toast("Miwa's cheering up", 1.8);
+          this.toast(
+            "Miwa's gone stubborn: she'll dig in. Praise, treats and sniffs win her round",
+            3,
+          );
+        else if (e.from === 'grumpy') this.toast('Miwa is coming round', 1.8);
         break;
       case 'call':
         if (!e.success) this.toast(`She ignores you (${Math.round(e.chance * 100)}%)`, 1.2);
@@ -676,7 +679,7 @@ export class Hud {
         this.listIcons
           .roundRect(16, cy - 18, 36, 36, 8)
           .fill({ color: e.got ? 0x3d5a4a : 0x2a3236, alpha: 0.9 });
-        drawItem(this.listIcons, e.kind, 34, cy + 15, 0.62);
+        drawItem(this.listIcons, e.kind, 34, cy + 15, 0.62, 0, sim.seed);
         const name = this.listRows[i]!;
         name.text = itemName(e.kind, sim.seed, this.ownerId);
         name.style.fill = e.got ? DONE : U.text;
@@ -773,7 +776,7 @@ export class Hud {
       items
         .roundRect(x - 40, -60, 80, 84, 14)
         .fill({ color: e.got ? 0x3d5a4a : 0x2a3236, alpha: 0.9 });
-      drawItem(items, e.kind, x, 14, 1.4);
+      drawItem(items, e.kind, x, 14, 1.4, 0, sim.seed);
       if (!e.got) items.roundRect(x - 40, -60, 80, 84, 14).fill({ color: U.panel, alpha: 0.55 });
     });
     const got = sim.list.filter((e) => e.got).length;
@@ -904,7 +907,9 @@ const MOOD_HAPPY = 0xf2c46b;
 
 /** The mood state's word (its effects are in TUNING.mood). */
 function moodWord(state: MoodState): string {
-  return state === 'grumpy' ? 'Grumpy' : state === 'happy' ? 'Happy' : 'Okay';
+  // (Shiba words: aloof and cat-like by default, stubborn when crossed, and the famous
+  // shiba smile when she's happy.)
+  return state === 'grumpy' ? 'Stubborn' : state === 'happy' ? 'Smiley' : 'Aloof';
 }
 
 function lerpColor(a: number, b: number, t: number): number {

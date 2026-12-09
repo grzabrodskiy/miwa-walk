@@ -1,5 +1,5 @@
 import { Container, Graphics, Text } from 'pixi.js';
-import type { Rng } from '@/core/Rng';
+import { hash2, Rng } from '@/core/Rng';
 export { GROUND_CHUNK_M, streetProp } from '@/sim/street';
 import {
   DOOR_INSET,
@@ -91,10 +91,16 @@ export const AWNING_LIP_Y = AWNING_TOP_Y + 0.42 * M + 0.14 * M;
  * rain shelters match what's drawn; everything else is decoration.
  */
 export function facadeBuilder(seed: number): (i: number, rng: Rng, w: number) => Container {
-  return (i, rng, w) => buildFacade(i, rng, w, facadeLayout(seed, i));
+  return (i, rng, w) => buildFacade(seed, i, rng, w, facadeLayout(seed, i));
 }
 
-function buildFacade(i: number, rng: Rng, w: number, layout: FacadeLayout): Container {
+function buildFacade(
+  seed: number,
+  i: number,
+  rng: Rng,
+  w: number,
+  layout: FacadeLayout,
+): Container {
   const g = new Graphics();
   const bw = layout.width * M;
   const twoStory = rng.chance(0.35);
@@ -104,25 +110,9 @@ function buildFacade(i: number, rng: Rng, w: number, layout: FacadeLayout): Cont
   const top = base - h;
   const wall = rng.pick(PALETTE.facade);
 
-  // Gap: hedge or fence, drawn first so the next building overlaps cleanly.
-  const gapX = bw;
-  const gapW = w - bw;
-  if (rng.chance(0.55)) {
-    for (let x = gapX + 10; x < gapX + gapW - 10; x += 46) {
-      const r = rng.range(36, 52);
-      g.circle(x + 20, base - r * 0.9, r).fill(PALETTE.hedgeDark);
-    }
-    for (let x = gapX + 24; x < gapX + gapW - 24; x += 54) {
-      const r = rng.range(30, 44);
-      g.circle(x + 10, base - r * 1.3, r).fill(PALETTE.hedge);
-    }
-  } else {
-    const fh = 1.15 * M;
-    g.rect(gapX, base - fh + 22, gapW, 12).fill(shade(PALETTE.fence, 0.15));
-    for (let x = gapX + 6; x < gapX + gapW - 6; x += 30) {
-      g.roundRect(x, base - fh, 22, fh, 4).fill(PALETTE.fence);
-    }
-  }
+  // Gap: a garden of some sort, drawn first so the next building overlaps cleanly.
+  // (Its own stream, so the gardens vary without moving anything else.)
+  drawGap(g, new Rng(hash2(seed ^ 0x9a7d, i)), bw, w - bw, GROUND_Y);
 
   // Wall with fake volume on the right edge.
   g.rect(0, top, bw, h).fill(wall);
@@ -204,7 +194,7 @@ function buildFacade(i: number, rng: Rng, w: number, layout: FacadeLayout): Cont
   const signW = Math.min(bw * 0.62, 2.7 * M);
   const signX = bw / 2 - signW / 2;
   const signY = bandTop + (band - signH) / 2;
-  const shop = shopFor(i);
+  const shop = shopFor(seed, i);
   const board = rng.pick(PALETTE.sign);
   g.roundRect(signX, signY + 4, signW, signH, 10).fill({ color: 0x000000, alpha: 0.12 });
   g.roundRect(signX, signY, signW, signH, 10).fill(board);
@@ -243,7 +233,18 @@ function buildFacade(i: number, rng: Rng, w: number, layout: FacadeLayout): Cont
 
 const SIGN_INK = 0xf4ead8;
 
-type ShopIcon = 'cup' | 'bread' | 'flower' | 'book' | 'bowl' | 'paw';
+type ShopIcon =
+  | 'cup'
+  | 'bread'
+  | 'flower'
+  | 'book'
+  | 'bowl'
+  | 'paw'
+  | 'pear'
+  | 'cone'
+  | 'bear'
+  | 'disc'
+  | 'wedge';
 
 /** Sign words (one per name slot; see SHOP_NAME_WORDS in sim/street.ts). */
 const SHOP_WORDS = [
@@ -267,6 +268,16 @@ const SHOP_WORDS = [
   'Koi',
   'Taiyo',
   'Ringo',
+  'Aki',
+  'Haru',
+  'Natsu',
+  'Ren',
+  'Mizu',
+  'Yama',
+  'Hikari',
+  'Kaede',
+  'Suzu',
+  'Nori',
 ] as const;
 
 /** Display name and sign icon per shop kind. */
@@ -282,11 +293,16 @@ export const SHOP_LOOKS: Record<ShopKind, { type: string; icon: ShopIcon }> = {
   stationery: { type: 'Stationery', icon: 'book' },
   bento: { type: 'Bento', icon: 'bowl' },
   pet: { type: 'Pet Shop', icon: 'paw' },
+  greengrocer: { type: 'Greengrocer', icon: 'pear' },
+  gelato: { type: 'Gelato', icon: 'cone' },
+  toys: { type: 'Toy Shop', icon: 'bear' },
+  records: { type: 'Records', icon: 'disc' },
+  cheese: { type: 'Cheese Shop', icon: 'wedge' },
 };
 
 /** Deterministic, never-repeating sign for facade chunk `i` (kind comes from the sim). */
-export function shopFor(i: number): { name: string; icon: ShopIcon; kind: ShopKind } {
-  const { kind, word } = shopAt(i);
+export function shopFor(seed: number, i: number): { name: string; icon: ShopIcon; kind: ShopKind } {
+  const { kind, word } = shopAt(seed, i);
   const look = SHOP_LOOKS[kind];
   return { name: `${SHOP_WORDS[word]!} ${look.type}`, icon: look.icon, kind };
 }
@@ -368,6 +384,53 @@ function drawShopIcon(
         g.ellipse(cx + s * dx, cy + s * dy, s * 0.2, s * 0.25).fill(c);
       }
       break;
+    case 'pear':
+      g.circle(cx, cy + s * 0.35, s * 0.62).fill(c);
+      g.circle(cx, cy - s * 0.25, s * 0.4).fill(c);
+      g.moveTo(cx, cy - s * 0.6)
+        .lineTo(cx + s * 0.12, cy - s * 0.95)
+        .stroke({ width: s * 0.14, color: c, cap: 'round' });
+      g.ellipse(cx + s * 0.38, cy - s * 0.82, s * 0.26, s * 0.13).fill(c);
+      break;
+    case 'cone':
+      g.poly([cx - s * 0.5, cy - s * 0.05, cx + s * 0.5, cy - s * 0.05, cx, cy + s * 1.05]).fill(c);
+      g.circle(cx, cy - s * 0.38, s * 0.52).fill(c);
+      g.moveTo(cx - s * 0.32, cy + s * 0.2)
+        .lineTo(cx + s * 0.15, cy + s * 0.55)
+        .stroke({ width: s * 0.1, color: 0x000000, alpha: 0.3 });
+      break;
+    case 'bear':
+      g.circle(cx, cy + s * 0.3, s * 0.62).fill(c);
+      g.circle(cx, cy - s * 0.42, s * 0.46).fill(c);
+      g.circle(cx - s * 0.4, cy - s * 0.78, s * 0.2).fill(c);
+      g.circle(cx + s * 0.4, cy - s * 0.78, s * 0.2).fill(c);
+      g.circle(cx, cy - s * 0.32, s * 0.16).fill({ color: 0x000000, alpha: 0.3 });
+      break;
+    case 'disc':
+      g.circle(cx, cy, s * 0.95).fill(c);
+      g.circle(cx, cy, s * 0.62).stroke({ width: s * 0.06, color: 0x000000, alpha: 0.25 });
+      g.circle(cx, cy, s * 0.3).fill({ color: 0x000000, alpha: 0.35 });
+      g.circle(cx, cy, s * 0.07).fill(c);
+      break;
+    case 'wedge':
+      g.poly([
+        cx - s,
+        cy + s * 0.6,
+        cx + s,
+        cy + s * 0.6,
+        cx + s,
+        cy - s * 0.2,
+        cx - s,
+        cy + s * 0.05,
+      ]).fill(c);
+      g.poly([cx - s, cy + s * 0.05, cx + s, cy - s * 0.2, cx + s * 0.35, cy - s * 0.65]).fill(c);
+      for (const [dx, dy, r] of [
+        [-0.35, 0.3, 0.14],
+        [0.35, 0.15, 0.18],
+        [0.6, 0.42, 0.1],
+      ] as const)
+        g.circle(cx + s * dx, cy + s * dy, s * r).fill({ color: 0x000000, alpha: 0.3 });
+      break;
   }
 }
 
@@ -425,4 +488,144 @@ export function buildForeground(_i: number, rng: Rng, w: number): Container {
     }
   }
   return new Container({ children: [g] });
+}
+
+/** Garden flowers (no red: that's the owner's hair and Miwa). */
+const BLOOMS = [0xf3d35b, 0xf6f1e8, 0xb9a3d6, 0xeab0c0, 0xf2c27a, 0x9fb8e0, 0x8c6bb1, 0xf6c9a8];
+const LEAF_C = 0x5f8a4a;
+const LEAF_D = 0x3f6b35;
+
+/** The strip between two buildings: hedges, fences, flower beds, pots, bamboo, a tree… */
+function drawGap(g: Graphics, rng: Rng, x0: number, w: number, base: number): void {
+  const M = PX_PER_M;
+  const x1 = x0 + w;
+  const kind = rng.int(0, 6);
+  const flower = (x: number, y: number, r: number, c: number) => {
+    for (let k = 0; k < 5; k++) {
+      const a = (k / 5) * Math.PI * 2;
+      g.circle(x + Math.cos(a) * r, y + Math.sin(a) * r, r * 0.8).fill(c);
+    }
+    g.circle(x, y, r * 0.6).fill(shade(c, 0.35));
+  };
+  const hedge = (top: number, cs: number[]) => {
+    for (let x = x0 + 10; x < x1 - 10; x += 46) {
+      const r = rng.range(36, 52) * top;
+      g.circle(x + 20, base - r * 0.9, r).fill(PALETTE.hedgeDark);
+    }
+    for (let x = x0 + 24; x < x1 - 24; x += 54) {
+      const r = rng.range(30, 44) * top;
+      g.circle(x + 10, base - r * 1.3, r).fill(PALETTE.hedge);
+      // Some hedges flower.
+      for (const c of cs)
+        for (let k = 0; k < 3; k++)
+          flower(x + rng.range(-r, r) * 0.7 + 10, base - r * 1.3 + rng.range(-r, r) * 0.6, 4, c);
+    }
+  };
+  if (kind === 0) {
+    hedge(1, []);
+  } else if (kind === 1) {
+    // Flowering shrubs: hydrangea-like puffs, or blossom.
+    hedge(0.95, [rng.pick(BLOOMS), rng.pick(BLOOMS)]);
+  } else if (kind === 2) {
+    // A picket fence, perhaps with a climber over it.
+    const fh = 1.15 * M;
+    g.rect(x0, base - fh + 22, w, 12).fill(shade(PALETTE.fence, 0.15));
+    for (let x = x0 + 6; x < x1 - 6; x += 30)
+      g.roundRect(x, base - fh, 22, fh, 4).fill(PALETTE.fence);
+    if (rng.chance(0.6)) {
+      const c = rng.pick(BLOOMS);
+      for (let x = x0 + 10; x < x1 - 10; x += 22) {
+        const y = base - fh + rng.range(-10, 40);
+        g.circle(x, y, rng.range(9, 14)).fill(rng.chance(0.5) ? LEAF_C : LEAF_D);
+        if (rng.chance(0.6)) flower(x + rng.range(-6, 6), y - 4, 4, c);
+      }
+    }
+  } else if (kind === 3) {
+    // A raised bed of mixed flowers behind a low brick edge.
+    for (let x = x0 + 8; x < x1 - 8; x += 12) {
+      const h = rng.range(0.35, 0.9) * M;
+      const c = rng.pick(BLOOMS);
+      const spike = rng.chance(0.3); // (lupins, foxgloves)
+      g.moveTo(x, base - 30)
+        .lineTo(x + rng.range(-4, 4), base - h)
+        .stroke({ width: 2.5, color: LEAF_D });
+      if (spike)
+        for (let k = 0; k < 5; k++) g.ellipse(x, base - h + k * 7, 4.5, 4).fill(shade(c, k * 0.04));
+      else flower(x, base - h, rng.range(4, 7), c);
+    }
+    for (let x = x0 + 4; x < x1 - 4; x += 22) g.ellipse(x + 8, base - 40, 14, 10).fill(LEAF_C);
+    g.rect(x0, base - 34, w, 34).fill(0xa86b4f);
+    for (let y = base - 34; y < base; y += 11)
+      g.rect(x0, y, w, 1.5).fill({ color: 0x7e4f3b, alpha: 0.6 });
+  } else if (kind === 4) {
+    // A row of pots: ferns, a lemon tree, succulents, a palm.
+    for (let x = x0 + 14; x < x1 - 40;) {
+      const pw = rng.range(36, 54);
+      const ph = rng.range(36, 60);
+      const pot = rng.pick([0xc58a5c, 0x6f8fa6, 0xe8dcc6, 0x4f6b5e]);
+      const cx = x + pw / 2;
+      const top = base - ph;
+      const p = rng.int(0, 3);
+      if (p === 0) {
+        for (let k = -3; k <= 3; k++)
+          g.moveTo(cx, top)
+            .quadraticCurveTo(cx + k * 10, top - 50, cx + k * 16, top - 30 + Math.abs(k) * 6)
+            .stroke({ width: 5, color: LEAF_C, cap: 'round' });
+      } else if (p === 1) {
+        g.rect(cx - 2, top - 50, 4, 50).fill(0x6f4a2e);
+        g.circle(cx, top - 70, 30).fill(LEAF_D);
+        for (let k = 0; k < 6; k++)
+          g.circle(cx + rng.range(-22, 22), top - 70 + rng.range(-20, 20), 4.5).fill(0xf2d14a);
+      } else if (p === 2) {
+        for (let k = 0; k < 7; k++)
+          g.ellipse(cx + (k - 3) * 6, top - 8 - (3 - Math.abs(k - 3)) * 4, 5, 12).fill(
+            k % 2 ? 0x7fa88a : 0x93b89a,
+          );
+        flower(cx, top - 26, 4, rng.pick(BLOOMS));
+      } else {
+        g.rect(cx - 3, top - 70, 6, 70).fill(0x8a6a48);
+        for (let k = -2; k <= 2; k++)
+          g.moveTo(cx, top - 70)
+            .quadraticCurveTo(cx + k * 22, top - 100, cx + k * 34, top - 64)
+            .stroke({ width: 6, color: LEAF_C, cap: 'round' });
+      }
+      g.poly([x, top, x + pw, top, x + pw - 6, base, x + 6, base]).fill(pot);
+      g.rect(x - 2, top - 6, pw + 4, 8).fill(shade(pot, 0.15));
+      x += pw + rng.range(10, 24);
+    }
+  } else if (kind === 5) {
+    // A stand of bamboo.
+    for (let x = x0 + 12; x < x1 - 8; x += rng.range(14, 24)) {
+      const h = rng.range(2.2, 3.4) * M;
+      const c = rng.chance(0.5) ? 0x7fa05a : 0x93b46a;
+      g.rect(x, base - h, 7, h).fill(c);
+      for (let y = base - 40; y > base - h; y -= 48) g.rect(x - 1, y, 9, 3).fill(shade(c, 0.2));
+      for (let k = 0; k < 3; k++) {
+        const y = base - h + 20 + k * 40;
+        const d = k % 2 ? 1 : -1;
+        g.poly([x + 3, y, x + 3 + d * 34, y - 8, x + 3 + d * 30, y + 2]).fill(LEAF_C);
+      }
+    }
+  } else {
+    // A small tree (blossom, or green), in a bed of low flowers.
+    const cx = x0 + w / 2;
+    const blossom = rng.chance(0.5);
+    const crown = blossom ? rng.pick([0xf3c6d4, 0xf6efe6, 0xd9c6ec]) : LEAF_C;
+    g.rect(cx - 7, base - 2.4 * M, 14, 2.4 * M).fill(0x6f4a2e);
+    g.moveTo(cx, base - 1.8 * M)
+      .lineTo(cx - 34, base - 2.5 * M)
+      .stroke({ width: 6, color: 0x6f4a2e });
+    g.moveTo(cx, base - 2 * M)
+      .lineTo(cx + 30, base - 2.7 * M)
+      .stroke({ width: 6, color: 0x6f4a2e });
+    for (let k = 0; k < 9; k++) {
+      g.circle(
+        cx + rng.range(-70, 70),
+        base - 2.6 * M + rng.range(-50, 40),
+        rng.range(30, 46),
+      ).fill(k % 2 ? crown : shade(crown, 0.08));
+    }
+    for (let x = x0 + 8; x < x1 - 8; x += 16)
+      flower(x, base - rng.range(10, 26), 4, rng.pick(BLOOMS));
+  }
 }

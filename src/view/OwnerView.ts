@@ -926,11 +926,12 @@ export class OwnerView {
   }
 
   /** What's in her basket (shown standing out of it, in buying order). */
-  setBasket(items: readonly ShopKind[]): void {
+  setBasket(items: readonly ShopKind[], seed = 0): void {
     this.basketItems = [...items];
     this.basketArt.clear();
-    drawBasket(this.basketArt, this.basketItems);
+    drawBasket(this.basketArt, this.basketItems, 1, seed);
     this.facingFig.basket = this.basketItems;
+    this.facingFig.basketSeed = seed;
   }
 
   /** Is she currently shown from the front or back (not in profile)? */

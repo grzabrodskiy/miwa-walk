@@ -231,6 +231,13 @@ export class Shiba {
       this.end('finished', time);
   }
 
+  /** Her quarry got away that way: she keeps pulling after it for `seconds`, then gives up. */
+  strainAfter(dir: number, seconds: number): void {
+    if (this.behavior !== 'chase') return;
+    this.targetX = this.x + dir * 50;
+    this.phaseDuration = Math.min(this.phaseDuration, this.phaseTime + seconds);
+  }
+
   /** Forces a behavior (debug hotkeys, tests, scripted moments). */
   force(id: BehaviorId, phase: BehaviorPhase = 'tell'): void {
     if (id === 'trot') return this.setTrot();

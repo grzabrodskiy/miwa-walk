@@ -80,6 +80,8 @@ export class OwnerFacing {
   readonly mouth = new Point(0, HEAD_Y + 18);
   /** What's in the shopping basket on her leash arm. */
   basket: readonly ShopKind[] = [];
+  /** The walk's seed (which bouquet is in it). */
+  basketSeed = 0;
 
   private readonly g = new Graphics();
   private readonly ik = createTwoBoneSolution();
@@ -270,7 +272,7 @@ export class OwnerFacing {
     // fist, which is drawn over it. Seen from the front it's end-on, so narrower.
     if (side === p.leashSide) {
       g.save().transform(0.94, 0, 0, 0.94, hx, hy + 9 - 4); // (composes in local space)
-      drawBasket(g, this.basket, 0.55 + 0.45 * Math.abs(this.s));
+      drawBasket(g, this.basket, 0.55 + 0.45 * Math.abs(this.s), this.basketSeed);
       g.restore();
     }
     this.paintArm(g, sx, sy, ex, ey, hx, hy, isFar);

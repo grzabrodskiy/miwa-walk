@@ -12,7 +12,7 @@ import { shade } from './palette';
 export const SHOP_ITEMS: Record<ShopKind, { name: string; shop: string }> = {
   bakery: { name: 'Baguette', shop: 'bakery' },
   cafe: { name: 'Espresso beans', shop: 'café' },
-  flowers: { name: 'Mixed tulips', shop: 'florist' },
+  flowers: { name: 'Mixed tulips', shop: 'florist' }, // (the walk picks the bouquet: BOUQUETS)
   books: { name: 'A classic', shop: 'bookshop' }, // (the walk picks the title: itemName)
   ramen: { name: 'Miso cup ramen', shop: 'ramen bar' },
   tea: { name: 'Sencha tea', shop: 'tea house' },
@@ -21,6 +21,11 @@ export const SHOP_ITEMS: Record<ShopKind, { name: string; shop: string }> = {
   stationery: { name: 'Spiral notebook', shop: 'stationery' },
   bento: { name: 'Salmon bento', shop: 'bento shop' },
   pet: { name: 'Lamb kibble', shop: 'pet shop' },
+  greengrocer: { name: 'Ripe pears', shop: 'greengrocer' },
+  gelato: { name: 'Pistachio gelato', shop: 'gelato shop' },
+  toys: { name: 'Teddy bear', shop: 'toy shop' },
+  records: { name: 'Jazz record', shop: 'record shop' },
+  cheese: { name: 'Aged gouda', shop: 'cheese shop' },
 };
 
 /**
@@ -62,16 +67,34 @@ const SAMURAI_BOOKS = [
   'Musashi',
 ] as const;
 
+/** The florist's bouquet changes walk to walk (each drawn to match: bouquetArt). No red. */
+const BOUQUETS = [
+  'Mixed tulips',
+  'Sunflowers',
+  'Lavender',
+  'White daisies',
+  'Pink peonies',
+  'Hydrangeas',
+  'Calla lilies',
+] as const;
+type Bouquet = (typeof BOUQUETS)[number];
+
+/** This walk's bouquet (its own hash of the seed, so it doesn't follow the book title). */
+function bouquetOf(seed: number): Bouquet {
+  return BOUQUETS[(Math.imul(seed >>> 0, 0x9e3779b1) >>> 28) % BOUQUETS.length]!;
+}
+
 /** What's on this walk's list for `kind` (books get a title, to this owner's taste). */
 export function itemName(kind: ShopKind, seed: number, owner: OwnerId = 'woman'): string {
   const books = owner === 'samurai' ? SAMURAI_BOOKS : BOOK_TITLES;
   if (kind === 'books') return `“${books[(seed >>> 0) % books.length]!}”`;
+  if (kind === 'flowers') return bouquetOf(seed);
   return SHOP_ITEMS[kind].name;
 }
 
 /** The same, for the middle of a sentence ("out of sencha tea"; titles keep capitals). */
 export function itemPhrase(kind: ShopKind, seed: number, owner: OwnerId = 'woman'): string {
-  return kind === 'books' ? itemName(kind, seed, owner) : SHOP_ITEMS[kind].name.toLowerCase();
+  return kind === 'books' ? itemName(kind, seed, owner) : itemName(kind, seed, owner).toLowerCase();
 }
 
 const CREAM = 0xf3ead8;
@@ -85,17 +108,30 @@ const LINE = { width: 1.6, color: 0x2a2320, alpha: 0.55, join: 'round', cap: 'ro
  * tall). `lean` tilts it (radians, + = top to the right), the way things sit in a basket.
  * Drawn in item space: x right, y down, the base at y = 0.
  */
-export function drawItem(g: Graphics, kind: ShopKind, x: number, y: number, s = 1, lean = 0): void {
+export function drawItem(
+  g: Graphics,
+  kind: ShopKind,
+  x: number,
+  y: number,
+  s = 1,
+  lean = 0,
+  seed = 0,
+): void {
   // (transform() composes in local space; translate/scaleTransform act in world space.)
   const c = Math.cos(lean) * s;
   const sn = Math.sin(lean) * s;
   g.save().transform(c, sn, -sn, c, x, y);
-  ITEM_ART[kind](g);
+  if (kind === 'flowers') bouquetArt(g, bouquetOf(seed));
+  else
+    (ITEM_ART[kind as keyof typeof ITEM_ART] ?? NEW_ITEM_ART[kind as keyof typeof NEW_ITEM_ART])(g);
   g.restore();
 }
 
 /** Light from the upper left: a highlight on the left, shade on the right. */
-const ITEM_ART: Record<ShopKind, (g: Graphics) => void> = {
+const ITEM_ART: Omit<
+  Record<ShopKind, (g: Graphics) => void>,
+  'flowers' | 'greengrocer' | 'gelato' | 'toys' | 'records' | 'cheese'
+> = {
   bakery: (g) => {
     // A baguette standing up: rounded ends, a darker crust edge, pale score marks.
     g.roundRect(-7, -50, 14, 50, 7).fill(0xc8873f).stroke(LINE);
@@ -114,46 +150,6 @@ const ITEM_ART: Record<ShopKind, (g: Graphics) => void> = {
     g.roundRect(-9, -25, 14, 16, 3).fill(CREAM);
     g.ellipse(-2, -17, 4.5, 6).fill(0x5a3a24);
     g.moveTo(-2, -22).quadraticCurveTo(0, -17, -2, -12).stroke({ width: 1.2, color: CREAM });
-  },
-  flowers: (g) => {
-    // Three tulips in a paper cone tied with twine.
-    const tulip = (x: number, top: number, col: number) => {
-      g.moveTo(x, -16)
-        .lineTo(x, top + 8)
-        .stroke({ width: 2.2, color: LEAF_DARK });
-      g.poly([
-        x - 6,
-        top + 2,
-        x - 6,
-        top + 9,
-        x,
-        top + 12,
-        x + 6,
-        top + 9,
-        x + 6,
-        top + 2,
-        x + 3,
-        top + 5,
-        x,
-        top,
-        x - 3,
-        top + 5,
-      ])
-        .fill(col)
-        .stroke(LINE);
-      g.poly([x - 1, top + 1, x + 1.5, top + 1, x + 1, top + 10, x - 1, top + 10]).fill({
-        color: shade(col, 0.25),
-        alpha: 0.7,
-      });
-    };
-    g.poly([-3, -14, -13, -34, -9, -35, 0, -16]).fill(LEAF); // leaves
-    g.poly([3, -14, 13, -32, 9, -34, 0, -16]).fill(LEAF);
-    tulip(-6, -48, 0xc7b2e6);
-    tulip(6, -46, 0xf3d35b);
-    tulip(0, -54, 0xf3a9c0);
-    g.poly([-11, -22, 11, -22, 5, 0, -5, 0]).fill(0xe6d6b8).stroke(LINE);
-    g.poly([4, -22, 11, -22, 5, 0, 2, 0]).fill({ color: 0xc9b48e, alpha: 0.6 });
-    g.rect(-8, -11, 15, 2.5).fill(0x9a7448);
   },
   books: (g) => {
     // A hardback: cover, page block, a title band and a ribbon bookmark.
@@ -295,6 +291,78 @@ const ITEM_ART: Record<ShopKind, (g: Graphics) => void> = {
   },
 };
 
+const NEW_ITEM_ART: Pick<
+  Record<ShopKind, (g: Graphics) => void>,
+  'greengrocer' | 'gelato' | 'toys' | 'records' | 'cheese'
+> = {
+  greengrocer: (g) => {
+    // Two pears peeking out of a kraft paper bag.
+    const pear = (x: number, y: number, c: number) => {
+      g.circle(x, y, 7.5).fill(c).stroke(LINE);
+      g.circle(x, y - 8, 5).fill(c);
+      g.circle(x - 2.5, y - 2, 2.2).fill({ color: 0xffffff, alpha: 0.35 });
+      g.moveTo(x, y - 12.5)
+        .lineTo(x + 1.5, y - 17)
+        .stroke({ width: 1.6, color: 0x6b4a36 });
+    };
+    pear(-5, -30, 0xc9d65a);
+    pear(5, -27, 0xe0c95a);
+    g.ellipse(9, -45, 4, 2).fill(LEAF);
+    g.poly([-12, 0, 12, 0, 12, -24, -12, -24]).fill(0xc9a77a).stroke(LINE);
+    g.poly([6, 0, 12, 0, 12, -24, 6, -24]).fill({ color: 0xa8875c, alpha: 0.6 });
+    for (let x = -11; x < 12; x += 4) g.poly([x, -24, x + 2, -27, x + 4, -24]).fill(0xc9a77a);
+  },
+  gelato: (g) => {
+    // A paper tub: a pistachio dome on top, a little spoon stuck in it.
+    g.poly([-11, 0, 11, 0, 14, -26, -14, -26]).fill(0xf3ead8).stroke(LINE);
+    g.poly([5, 0, 11, 0, 14, -26, 7, -26]).fill({ color: 0xd8c8a8, alpha: 0.7 });
+    g.rect(-13, -18, 26, 6).fill(0x8fb07a);
+    g.ellipse(0, -28, 15, 11).fill(0xb5cf8a).stroke(LINE);
+    g.ellipse(-4, -32, 5, 3).fill({ color: 0xffffff, alpha: 0.35 });
+    g.circle(3, -34, 1.2).fill(0x7a9a52);
+    g.circle(-6, -27, 1.2).fill(0x7a9a52);
+    g.roundRect(6, -48, 3.5, 18, 1.5).fill(0xe8c56a).stroke(LINE);
+  },
+  toys: (g) => {
+    // A teddy bear sitting up: ears, a pale muzzle, a ribbon bow.
+    const fur = 0xc89a5c;
+    g.ellipse(-8, -3, 6, 4).fill(fur).stroke(LINE); // feet
+    g.ellipse(8, -3, 6, 4).fill(fur).stroke(LINE);
+    g.ellipse(0, -14, 11, 12).fill(fur).stroke(LINE);
+    g.ellipse(0, -12, 6, 7).fill(0xe6c79a);
+    g.circle(-9, -40, 4.5).fill(fur).stroke(LINE);
+    g.circle(9, -40, 4.5).fill(fur).stroke(LINE);
+    g.circle(0, -33, 10).fill(fur).stroke(LINE);
+    g.ellipse(0, -29.5, 5, 3.6).fill(0xe6c79a);
+    g.circle(0, -31, 1.6).fill(0x2a2320);
+    g.circle(-3.8, -35, 1.3).fill(0x2a2320);
+    g.circle(3.8, -35, 1.3).fill(0x2a2320);
+    g.poly([-6, -24, 0, -22, -6, -19]).fill(0x5a6fa8);
+    g.poly([6, -24, 0, -22, 6, -19]).fill(0x5a6fa8);
+  },
+  records: (g) => {
+    // An LP: the sleeve, the black disc peeking out of the top with its label.
+    g.circle(2, -36, 13).fill(0x1f1f22).stroke(LINE);
+    g.circle(2, -36, 8).stroke({ width: 0.8, color: 0x3a3a40 });
+    g.circle(2, -36, 4).fill(0xf3d35b);
+    g.rect(-13, -30, 26, 30).fill(0x3f6f73).stroke(LINE);
+    g.rect(5, -29, 8, 28).fill({ color: 0x2c5154, alpha: 0.6 });
+    g.circle(-3, -15, 7).fill(0xe8cfa6);
+    g.rect(-10, -6, 14, 2).fill({ color: CREAM, alpha: 0.8 });
+  },
+  cheese: (g) => {
+    // A wedge of aged gouda: dark wax rind, a few holes.
+    g.poly([-14, 0, 14, 0, 14, -16, -14, -6]).fill(0xf0c85a).stroke(LINE);
+    g.poly([-14, -6, 14, -16, 4, -28]).fill(0xf6d97a).stroke(LINE);
+    g.poly([8, 0, 14, 0, 14, -16, 8, -14]).fill({ color: 0xc99a3a, alpha: 0.55 });
+    g.poly([-14, -6, -14, 0, -11, 0, -11, -7]).fill(0x2f3436);
+    g.rect(-14, -2, 28, 2).fill(0x2f3436); // rind along the bottom
+    g.circle(-4, -6, 2.2).fill(0xd9a83f);
+    g.circle(5, -9, 1.6).fill(0xd9a83f);
+    g.ellipse(3, -19, 2, 1.2).fill(0xd9a83f);
+  },
+};
+
 /** Where things stand in the basket (× its half width), in buying order. */
 const BASKET_SLOTS = [-0.55, 0.55, -0.22, 0.25, 0];
 const WICKER = 0xc49a62;
@@ -306,7 +374,7 @@ const WICKER_LIGHT = 0xdcb57e;
  * the hang point). `width` foreshortens it when seen end-on (1 = side on, ~0.55
  * from the front); the items poke out over the rim, which is drawn in front of them.
  */
-export function drawBasket(g: Graphics, items: readonly ShopKind[], width = 1): void {
+export function drawBasket(g: Graphics, items: readonly ShopKind[], width = 1, seed = 0): void {
   const w = 40 * width; // half width
   const rimY = 34;
   const depth = 40;
@@ -321,7 +389,7 @@ export function drawBasket(g: Graphics, items: readonly ShopKind[], width = 1): 
   // nothing should stand dead centre. Inner (later) slots are drawn behind the outer.
   for (let i = items.length - 1; i >= 0; i--) {
     const u = (BASKET_SLOTS[i % BASKET_SLOTS.length] ?? 0) * w;
-    drawItem(g, items[i]!, u, rimY + 10, 0.95, (u / w) * 0.35);
+    drawItem(g, items[i]!, u, rimY + 10, 0.95, (u / w) * 0.35, seed);
   }
   // Body: tapering a little toward the base, woven bands, a lighter rim in front.
   g.poly([-w, rimY, w, rimY, w * 0.82, rimY + depth, -w * 0.82, rimY + depth]).fill(WICKER);
@@ -333,4 +401,95 @@ export function drawBasket(g: Graphics, items: readonly ShopKind[], width = 1): 
     g.rect(u - 1, rimY + 2, 2, depth - 4).fill({ color: WICKER_DARK, alpha: 0.5 });
   }
   g.roundRect(-w - 2, rimY - 3, w * 2 + 4, 7, 3.5).fill(WICKER_LIGHT);
+}
+
+/** One bloom of the bouquet, its head centred on (x, y). */
+function bloom(g: Graphics, b: Bouquet, x: number, y: number, k: number): void {
+  if (b === 'Mixed tulips') {
+    const col = [0xc7b2e6, 0xf3d35b, 0xf3a9c0][k % 3]!;
+    const t = y - 6;
+    g.poly([
+      x - 6,
+      t + 2,
+      x - 6,
+      t + 9,
+      x,
+      t + 12,
+      x + 6,
+      t + 9,
+      x + 6,
+      t + 2,
+      x + 3,
+      t + 5,
+      x,
+      t,
+      x - 3,
+      t + 5,
+    ])
+      .fill(col)
+      .stroke(LINE);
+    g.poly([x - 1, t + 1, x + 1.5, t + 1, x + 1, t + 10, x - 1, t + 10]).fill({
+      color: shade(col, 0.25),
+      alpha: 0.7,
+    });
+  } else if (b === 'Sunflowers') {
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      g.ellipse(x + Math.cos(a) * 7, y + Math.sin(a) * 7, 3.6, 3.6).fill(0xf2c230);
+    }
+    g.circle(x, y, 7.5).fill(0xf2c230).stroke(LINE);
+    g.circle(x, y, 5).fill(0x6b4423);
+    g.circle(x - 1.5, y - 1.5, 1.6).fill({ color: 0x8e6236, alpha: 0.8 });
+  } else if (b === 'Lavender') {
+    for (let i = 0; i < 6; i++) {
+      g.ellipse(x - 1.6, y + 6 - i * 3.4, 2.2, 2).fill(0x8c6bb1);
+      g.ellipse(x + 1.6, y + 4.3 - i * 3.4, 2.2, 2).fill(0x9b7fc4);
+    }
+  } else if (b === 'White daisies') {
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2;
+      g.ellipse(x + Math.cos(a) * 5.5, y + Math.sin(a) * 5.5, 3, 3).fill(0xfaf6ee);
+    }
+    g.circle(x, y, 7.5).stroke({ ...LINE, alpha: 0.25 });
+    g.circle(x, y, 3).fill(0xf2c230);
+  } else if (b === 'Pink peonies') {
+    g.circle(x, y, 8).fill(0xeeb6c8).stroke(LINE);
+    g.circle(x - 3, y - 2, 4.5).fill(0xf6cad8);
+    g.circle(x + 3, y - 1, 4).fill(0xe6a6bc);
+    g.circle(x, y + 2, 3.5).fill(0xf3c0d0);
+  } else if (b === 'Hydrangeas') {
+    const col = k % 2 ? 0x9fb8e0 : 0xb9a3d6;
+    g.circle(x, y, 9).fill(shade(col, 0.15)).stroke(LINE);
+    for (let i = 0; i < 9; i++) {
+      const a = i * 2.4;
+      const r = 2 + (i % 3) * 2.3;
+      g.circle(x + Math.cos(a) * r, y + Math.sin(a) * r, 2.4).fill(col);
+    }
+  } else {
+    // Calla lily: a white trumpet with a yellow spadix.
+    g.poly([x - 2, y + 8, x - 7, y - 4, x - 2, y - 9, x + 6, y - 7, x + 3, y + 8])
+      .fill(0xfaf6ee)
+      .stroke(LINE);
+    g.rect(x - 0.8, y - 5, 1.8, 9).fill(0xf2c230);
+  }
+}
+
+/** The florist's bouquet: three stems in a paper cone tied with twine. */
+function bouquetArt(g: Graphics, b: Bouquet): void {
+  const heads: [number, number][] = [
+    [-6, -42],
+    [6, -40],
+    [0, -48],
+  ];
+  const stem = b === 'Lavender' ? 1.4 : 2.2;
+  for (const [x, y] of heads)
+    g.moveTo(x * 0.3, -16)
+      .lineTo(x, y + 4)
+      .stroke({ width: stem, color: LEAF_DARK });
+  g.poly([-3, -14, -13, -34, -9, -35, 0, -16]).fill(LEAF); // leaves
+  g.poly([3, -14, 13, -32, 9, -34, 0, -16]).fill(LEAF);
+  heads.forEach(([x, y], k) => bloom(g, b, x, y, k));
+  g.poly([-11, -22, 11, -22, 5, 0, -5, 0]).fill(0xe6d6b8).stroke(LINE);
+  g.poly([4, -22, 11, -22, 5, 0, 2, 0]).fill({ color: 0xc9b48e, alpha: 0.6 });
+  g.rect(-8, -11, 15, 2.5).fill(0x9a7448);
 }

@@ -125,9 +125,9 @@ const WOMAN: Voice = {
     'The pavement is not a bed!',
     "Oh no, she's melted.",
   ],
-  moodHappy: ["Someone's in a good mood!", 'Look at that happy tail!', 'Happy girl, happy walk!'],
+  moodHappy: ["There's that shiba smile!", 'Look at that curly tail go!', 'Happy girl, happy walk!'],
   moodGrumpy: [
-    "Uh-oh, someone's grumpy.",
+    'Uh-oh, full shiba stubborn mode.',
     'Okay, okay, I hear you, Miwa.',
     "I'll make it up to you, Miwa.",
   ],
@@ -159,6 +159,11 @@ const WOMAN: Voice = {
     stationery: ['A new notebook. So many lists to make.', 'Such a nice notebook.'],
     bento: ['Salmon bento for lunch. Perfect.', 'Lunch is sorted, Miwa.'],
     pet: ['Lamb kibble, your favourite!', 'Look, Miwa: your kibble!'],
+    greengrocer: ['Ripe pears! Sweet and juicy.', 'The best pears on the street, Miwa.'],
+    gelato: ['Pistachio gelato. Not for dogs, Miwa!', 'Gelato! Quick, before it melts.'],
+    toys: ['A teddy bear for my niece. So soft!', 'Look, Miwa: a teddy. Not yours!'],
+    records: ['A jazz record! Sunday sorted.', 'Real vinyl, Miwa. Listen to that.'],
+    cheese: ['Aged gouda. I can smell it already.', 'Gouda! Yes, Miwa, I know you can smell it.'],
   },
   exit: {
     cafe: [
@@ -216,6 +221,11 @@ const WOMAN: Voice = {
       'You picked the biggest treat bag again.',
       'You sniffed every single shelf.',
     ],
+    greengrocer: ['You sniffed every crate, Miwa.', 'No, the carrots are not for you.'],
+    gelato: ['You licked the glass, Miwa!', 'Everyone wanted to share with you.'],
+    toys: ['That squeaky duck was not yours!', 'You tried to adopt a stuffed dog.'],
+    records: ['You liked the jazz, admit it.', 'You howled along to the music!'],
+    cheese: ['Your nose never stopped, did it?', 'That was the best-smelling shop ever.'],
   },
   fed: {
     cafe: [
@@ -385,11 +395,11 @@ const SAMURAI: Voice = {
   ],
   moodHappy: [
     'A light heart walks far.',
-    'Your spirit is high today, little one.',
+    'You smile like a fox, little one.',
     'Harmony. Good.',
   ],
   moodGrumpy: [
-    'A storm gathers in a small dog.',
+    'A small dog, a mountain of stubbornness.',
     'I have offended the general.',
     'Anger passes. Patience, little one.',
   ],
@@ -421,6 +431,11 @@ const SAMURAI: Voice = {
     stationery: ['A notebook. For my battle plans.', 'Plan well, win easily. A notebook.'],
     bento: ['Salmon bento. Lunch is secured.', 'A good bento. We eat well today.'],
     pet: ['Lamb kibble, your favourite, Miwa.', 'Your kibble. As promised.'],
+    greengrocer: ['Ripe pears. Simple things are best.', 'Pears, in their season. Good.'],
+    gelato: ['Pistachio gelato. A small reward.', 'Even a warrior eats gelato. Quickly.'],
+    toys: ['A teddy bear. For my nephew. Truly.', 'A gift. Not for you, little one.'],
+    records: ['Jazz. Discipline in freedom.', 'A record. Music calms the spirit.'],
+    cheese: ['Aged gouda. Patience, made food.', 'Aged cheese: time is the master.'],
   },
   exit: {
     cafe: [
@@ -470,6 +485,11 @@ const SAMURAI: Voice = {
       'You found the only mud. Of course.',
     ],
     pet: ['One squeaky toy. One.', 'The biggest treat bag again.', 'You inspected every shelf.'],
+    greengrocer: ['You inspected every crate. Thorough.', 'The carrots are not plunder, Miwa.'],
+    gelato: ['You stared at the gelato. I saw.', 'A sweet shop. A test of will.'],
+    toys: ['A stuffed dog is not an enemy.', 'You chose the squeaky one. Of course.'],
+    records: ['You howled with the trumpet.', 'Music and dog. A fine duet.'],
+    cheese: ['Your nose led the whole way.', 'You stood guard by the gouda.'],
   },
   fed: {
     cafe: [

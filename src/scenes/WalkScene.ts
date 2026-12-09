@@ -438,7 +438,7 @@ export class WalkScene implements Scene {
       !this.basket.includes(visit.kind)
     ) {
       this.basket.push(visit.kind);
-      this.owner.setBasket(this.basket);
+      this.owner.setBasket(this.basket, this.sim.seed);
     }
     const beat = doorBeat(visit);
     // Just the shop: which ones are worth going into is the shopping list's job.
@@ -446,7 +446,7 @@ export class WalkScene implements Scene {
       ? null
       : near.chunk === sim.refusedDoorChunk
         ? '✕ Miwa says no – a treat might change her mind'
-        : `▲ Enter ${shopFor(near.chunk).name}`;
+        : `▲ Enter ${shopFor(this.sim.seed, near.chunk).name}`;
     if (frameDt > 0) this.door.update(beat?.door ?? 0, beat?.lit ?? 0, label, frameDt);
     // Inside, the beats assume the window is to the right; mirror them if it's left.
     const wd = this.door.windowDir;
@@ -575,7 +575,8 @@ export class WalkScene implements Scene {
   private shopEvent(e: SimEvent): void {
     const v = this.sim.visit;
     if (v) this.lastVisitEager = v.eager === true;
-    if (e.type === 'shopEnter' && v) this.hud.toast(`Popping into ${shopFor(v.chunk).name}`, 2);
+    if (e.type === 'shopEnter' && v)
+      this.hud.toast(`Popping into ${shopFor(this.sim.seed, v.chunk).name}`, 2);
     if (e.type === 'enterBlocked')
       this.hud.toast("Miwa won't come in right now. Settle her first", 2);
     if (e.type === 'bought') this.boughtThisVisit = e.kind; // (ticked off as they come out)
@@ -629,7 +630,10 @@ export class WalkScene implements Scene {
     }
     if (e.type === 'shopPull') {
       this.owner.say(this.line('pull', this.voice.pull));
-      this.hud.toast(`Miwa wants into ${shopFor(e.chunk).name}! ▲ go in, or tug her on`, 2.6);
+      this.hud.toast(
+        `Miwa wants into ${shopFor(this.sim.seed, e.chunk).name}! ▲ go in, or tug her on`,
+        2.6,
+      );
     }
     if (e.type === 'shopBalk') {
       this.owner.say(this.line('balk', this.voice.balk));
@@ -947,7 +951,7 @@ export class WalkScene implements Scene {
     next.root.scale.copyFrom(old.root.scale);
     next.root.zIndex = old.root.zIndex;
     next.speechScale = old.speechScale;
-    next.setBasket(this.basket);
+    next.setBasket(this.basket, this.sim.seed);
     this.actors.removeChild(old.root);
     old.root.destroy({ children: true });
     this.actors.addChild(next.root);

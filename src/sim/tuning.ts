@@ -22,7 +22,7 @@ export const TUNING = {
     maxStrength: 100,
     minEndurance: 35,
     /** Strength/s drained at full strain. */
-    strainDrain: 20,
+    strainDrain: 15,
     /** Endurance (max strength) permanently lost per strength point drained this walk. */
     fatiguePerDrain: 0.1,
     /** Endurance lost per second of walking, regardless of effort. */
@@ -32,7 +32,7 @@ export const TUNING = {
      * while walking than standing still (waiting is how you catch your breath), and
      * faster while exhausted so being out of breath doesn't drag on.
      */
-    regen: 4.5,
+    regen: 5.5,
     regenDelay: 1.5,
     regenWalkingMul: 0.6,
     exhaustedRegenMul: 1.2,
@@ -90,9 +90,9 @@ export const TUNING = {
     moodBase: 0.35,
     moodBondWeight: 0.35,
     /** Mood creeps back toward its baseline this fast (/s): how you treat her lingers. */
-    moodDrift: 0.003,
+    moodDrift: 0.01,
     /** Dragged through a strike (mood lost /s at full strain): force sours her. */
-    dragMoodPenalty: 0.12,
+    dragMoodPenalty: 0.08,
     energyDecay: 0.003,
     sniffSatisfiedMood: 0.06,
     /**
@@ -182,7 +182,9 @@ export const TUNING = {
      */
     offscreen: 9,
     /** Miwa's sprint speed toward the cat. */
-    chaseSpeed: 3.0,
+    chaseSpeed: 3.4,
+    /** Once it's gone she keeps straining after it this long (s) before giving up. */
+    lingerAfter: 3,
     /** Chance a cat tempts her into a chase; otherwise she snubs it. */
     temptChance: 0.75,
     /** Chance a cat darts back past her when it bolts (else it runs on ahead). */
@@ -293,6 +295,8 @@ export const TUNING = {
     greetBond: 0.6,
     barkRadius: 2.4,
     barkCooldown: 1.4,
+    /** Every yap at her costs this much mood: nobody likes being yapped at. */
+    barkMood: 0.05,
     screamBackChance: 0.6,
   },
 
@@ -314,7 +318,8 @@ export const TUNING = {
     /** Must be this far inside an awning (m) to count as dry. */
     shelterMargin: 0.3,
     /** Mood lost per second while out in full rain (outpaces the natural recovery drift). */
-    wetMood: 0.03,
+    /** Mood lost per second out in the rain at full pour: she hates it, and fast. */
+    wetMood: 0.08,
     /**
      * The owner's umbrella covers this far (m) either side of its centre, which sits
      * `umbrellaAhead` m in front of her. Walk up to Miwa in the rain and she's covered:
@@ -360,8 +365,8 @@ export const TUNING = {
      * Sometimes somebody in a café, restaurant or pet shop gives Miwa a little something
      * (a puppuccino, a bit of chicken, a sample treat). Chance per visit, by shop class.
      */
-    feedChance: { pet: 0.5, food: 0.4, other: 0 },
-    fedMood: 0.15,
+    feedChance: { pet: 0.5, food: 0.5, other: 0 },
+    fedMood: 0.2,
     fedBond: 0.5,
     /** Pet shop: refill treats to this many. */
     treatsMax: 5,
@@ -394,7 +399,7 @@ export const TUNING = {
     balkMood: [2.2, 0.25] as const,
     pullMood: [0.5, 1.3] as const,
     /** Every visit cheers her up a little (once inside): the pet shop most, food next. */
-    visitMood: { pet: 0.06, food: 0.03, other: 0 },
+    visitMood: { pet: 0.1, food: 0.08, other: 0.02 },
   },
 
   /** The shiba scream, on command: she plants and yells. */
@@ -458,9 +463,9 @@ export const TUNING = {
    * Normal is tuned so most walks finish close to the limit, about 3 in 4 in time.
    */
   levels: {
-    easy: { count: 4, slack: 1.6, distractions: 0.6, moodBase: 0.5, whims: 0.6 },
-    normal: { count: 6, slack: 1.2, distractions: 1, moodBase: 0.35, whims: 1 },
-    hard: { count: 7, slack: 0.95, distractions: 1.35, moodBase: 0.32, whims: 1 },
+    easy: { count: 4, slack: 1.8, distractions: 0.6, moodBase: 0.5, whims: 0.6 },
+    normal: { count: 6, slack: 1.5, distractions: 1, moodBase: 0.35, whims: 1 },
+    hard: { count: 7, slack: 1.15, distractions: 1.35, moodBase: 0.32, whims: 1 },
   },
 } as const;
 

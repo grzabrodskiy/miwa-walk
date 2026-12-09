@@ -106,7 +106,7 @@ describe('WalkSim', () => {
       expect(sim.owner.heading).toBe(-1);
       expect(sim.owner.walking).toBe(true);
       // Caught her breath: you're back in charge.
-      run(sim, 20, () => input());
+      for (let t = 0; t < 20 && sim.owner.exhausted; t += DT) sim.step(DT, input());
       expect(sim.owner.exhausted).toBe(false);
       const x1 = sim.owner.x;
       run(sim, 1.5, () => input({ move: 1 }));
@@ -189,7 +189,8 @@ describe('WalkSim', () => {
       expect(events).toContain('perfectBrace');
       expect(events).toContain('end:braced');
       expect(sim.shiba.behavior).not.toBe('chase');
-      expect(sim.shiba.mood).toBeGreaterThanOrEqual(moodBefore - 0.02);
+      // (Only her slow drift toward her baseline moves it.)
+      expect(sim.shiba.mood).toBeGreaterThanOrEqual(moodBefore - 0.02 - 3 * TUNING.shiba.moodDrift);
       expect(sim.shiba.bond).toBeGreaterThan(bondBefore);
       expect(sim.shiba.recoverKind ?? 'over').not.toBe('huff');
     });
@@ -469,7 +470,8 @@ describe('WalkSim', () => {
   });
 
   it('walking back turns the owner around and the shiba leads the other way', () => {
-    const sim = walk({ seed: 8 });
+    const sim = walk({ seed: 8, shopWhims: false });
+    sim.birds.length = 0;
     sim.shiba.force('trot', 'active');
     sim.shiba.phaseDuration = 999;
     run(sim, 6, () => input({ move: -1 }));
@@ -565,6 +567,19 @@ describe('WalkSim', () => {
       expect(events).toContain('leashSnap'); // ...so she hits the end of the leash hard
       // The leash still held: she never got further than its length.
       expect(sim.leash.distance).toBeLessThanOrEqual(TUNING.leash.length + 1e-6);
+    });
+
+    it('once the cat is gone she keeps straining after it for a while', () => {
+      const { sim, cat } = withCat(3, 2.8);
+      let goneAt = -1;
+      let chaseEnd = -1;
+      run(sim, 14, (t) => {
+        if (cat.state === 'gone' && goneAt < 0) goneAt = t;
+        if (goneAt >= 0 && chaseEnd < 0 && sim.shiba.behavior !== 'chase') chaseEnd = t;
+        return input();
+      });
+      expect(goneAt).toBeGreaterThan(0);
+      expect(chaseEnd - goneAt).toBeGreaterThan(TUNING.cats.lingerAfter * 0.8);
     });
 
     it('route cats vary: most tempt her, some dart back past her', () => {
@@ -853,6 +868,22 @@ describe('WalkSim', () => {
       expect(startled).toBeGreaterThan(2);
       expect(screams).toBeGreaterThan(2);
     });
+
+    it('every yap at her costs her mood', () => {
+      const sim = fresh(5);
+      sim.shiba.mood = 0.6;
+      sim.shiba.bond = 71; // (baseline 0.6: only the yapping moves it)
+      sim.spawnDog(1, 'yappy');
+      let barks = 0;
+      run(sim, 4, () => {
+        for (const e of sim.drainEvents()) if (e.type === 'dogBark') barks++;
+        return input();
+      });
+      expect(barks).toBeGreaterThan(1);
+      // (less what drifted back toward her baseline over the 4 s)
+      const drift = 4 * TUNING.shiba.moodDrift;
+      expect(sim.shiba.mood).toBeLessThan(0.6 - barks * TUNING.dogs.barkMood * 0.8 + drift);
+    });
   });
 
   describe('rain', () => {
@@ -861,6 +892,7 @@ describe('WalkSim', () => {
       const sim = walk({ seed });
       sim.cats.length = 0;
       sim.dogs.length = 0;
+      sim.birds.length = 0;
       sim.weather.start = Infinity;
       for (let x = 10; x < 400; x += 0.25) {
         if (underAwning(seed, x)) continue;
@@ -970,7 +1002,7 @@ describe('WalkSim', () => {
       run(sim, 12, () => {
         n++;
         if (sim.sheltered) dry++;
-        return input({ move: 1 });
+        return input({ move: sim.shiba.misbehaving ? 0 : 1 }); // (waiting out any strike)
       });
       expect(sim.shiba.behavior).not.toBe('takeCover');
       expect(dry / n).toBeGreaterThan(0.65); // she still gets distracted now and then
@@ -983,9 +1015,10 @@ describe('WalkSim', () => {
       const sim = walk({ seed, shopWhims });
       sim.cats.length = 0;
       sim.dogs.length = 0;
+      sim.birds.length = 0;
       sim.weather.start = Infinity;
       let i = 2;
-      while (kind && shopAt(i).kind !== kind) i++;
+      while (kind && shopAt(seed, i).kind !== kind) i++;
       const door = doorAt(seed, i).x;
       sim.owner.x = sim.owner.prevX = door - 0.4;
       sim.shiba.x = sim.shiba.prevX = door - 0.4 + TUNING.shiba.trotOffset;
@@ -1109,9 +1142,10 @@ describe('WalkSim', () => {
         const sim = walk({ seed });
         sim.cats.length = 0;
         sim.dogs.length = 0;
+        sim.birds.length = 0;
         sim.weather.start = Infinity;
         let i = 2;
-        while (shopAt(i).kind !== 'pet') i++;
+        while (shopAt(seed, i).kind !== 'pet') i++;
         const door = doorAt(seed, i).x;
         sim.owner.x = sim.owner.prevX = door - 5;
         sim.shiba.x = sim.shiba.prevX = door - 5 + TUNING.shiba.trotOffset;
@@ -1147,9 +1181,10 @@ describe('WalkSim', () => {
         const sim = walk({ seed });
         sim.cats.length = 0;
         sim.dogs.length = 0;
+        sim.birds.length = 0;
         sim.weather.start = Infinity;
         let i = 2;
-        while (shopAt(i).kind !== 'pet') i++;
+        while (shopAt(seed, i).kind !== 'pet') i++;
         const door = doorAt(seed, i).x;
         sim.owner.x = sim.owner.prevX = door - 5;
         sim.shiba.x = sim.shiba.prevX = door - 5 + TUNING.shiba.trotOffset;
@@ -1157,8 +1192,10 @@ describe('WalkSim', () => {
         sim.shiba.phaseDuration = 999;
         run(sim, 6, () => input({ move: sim.shiba.behavior === 'shopPull' ? 0 : 1 }));
         if (sim.shiba.behavior !== 'shopPull') continue;
+        // Walk on past the door (the leash comes taut) and tug.
         let k = 0;
-        run(sim, 4, () => input({ move: 1, tugPressed: k++ % 30 === 0, tugHeld: true }));
+        for (let t = 0; t < 10 && sim.shiba.behavior === 'shopPull'; t += DT)
+          sim.step(DT, input({ move: 1, tugPressed: k++ % 30 === 0, tugHeld: true }));
         expect(sim.shiba.behavior).not.toBe('shopPull');
         // Walking on past the door, she doesn't lock onto it again.
         let again = false;
@@ -1331,7 +1368,7 @@ describe('WalkSim', () => {
         expect(new Set(list).size).toBe(list.length);
         for (const kind of list) {
           let i = 1;
-          while (shopAt(i).kind !== kind) i++;
+          while (shopAt(seed, i).kind !== kind) i++;
           expect(doorAt(seed, i).x).toBeLessThan(TUNING.errands.within);
         }
       }
@@ -1343,11 +1380,12 @@ describe('WalkSim', () => {
       const sim = walk({ seed: 3, list, shopWhims: false, soldOuts: false });
       sim.cats.length = 0;
       sim.dogs.length = 0;
+      sim.birds.length = 0;
       sim.weather.start = Infinity;
       const events: string[] = [];
       for (const kind of ['cafe', ...list]) {
         let i = 2;
-        while (shopAt(i).kind !== kind) i++;
+        while (shopAt(3, i).kind !== kind) i++;
         const door = doorAt(3, i).x;
         sim.owner.x = sim.owner.prevX = door - 0.3;
         sim.shiba.x = sim.shiba.prevX = door - 0.3 - TUNING.shiba.trotOffset;
@@ -1391,9 +1429,11 @@ describe('WalkSim', () => {
         const sim = walk({ seed, list: ['bakery', 'books'], shopWhims: false });
         sim.cats.length = 0;
         sim.dogs.length = 0;
+        sim.birds.length = 0;
         sim.weather.start = Infinity;
         const bakeries: number[] = [];
-        for (let i = 2; bakeries.length < 2; i++) if (shopAt(i).kind === 'bakery') bakeries.push(i);
+        for (let i = 2; bakeries.length < 2; i++)
+          if (shopAt(seed, i).kind === 'bakery') bakeries.push(i);
         const first = visit(sim, bakeries[0]!);
         if (first === 'bought') continue;
         soldOutSeen++;
@@ -1413,7 +1453,7 @@ describe('WalkSim', () => {
         for (let seed = 1; seed <= 40; seed++) {
           const sim = walk({ seed, mood });
           let i = 2;
-          while (shopAt(i).kind !== 'books') i++;
+          while (shopAt(seed, i).kind !== 'books') i++;
           const door = doorAt(seed, i).x;
           sim.cats.length = 0;
           sim.dogs.length = 0;
@@ -1597,7 +1637,7 @@ describe('WalkSim', () => {
         sim.shiba.bond = 43; // (baseline 0.5)
         sim.shiba.force('plant', 'active');
         sim.shiba.phaseDuration = 999;
-        run(sim, 4, () => input({ move }));
+        run(sim, 5, () => input({ move }));
         return sim.shiba.mood;
       };
       expect(after(1)).toBeLessThan(after(0) - 0.1);

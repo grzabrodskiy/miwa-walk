@@ -113,7 +113,7 @@ export class DoorView {
         .fill(0xffffff);
       const x0 = Math.min(0, this.winX0) - 20;
       const x1 = Math.max(DOOR_W_PX, this.winX1) + 20;
-      drawShopInterior(this.interior.clear(), shopAt(chunk).kind, x0, x1, chunk);
+      drawShopInterior(this.interior.clear(), shopAt(seed, chunk).kind, x0, x1, chunk, seed);
     }
     this.root.position.set(screenX, GROUND_Y);
     this.panel.position.set(screenX, GROUND_Y);
