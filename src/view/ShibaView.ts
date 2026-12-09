@@ -1,6 +1,7 @@
 import { Container, Graphics, Point, Text, type PointData } from 'pixi.js';
 import { clamp, clamp01, lerp, smoothstep } from '@/core/math';
 import { Spring } from '@/core/Spring';
+import { TUNING } from '@/sim/tuning';
 import type { Shiba } from '@/sim/Shiba';
 import type { BehaviorId, Feeling, SimEvent } from '@/sim/types';
 import { PX_PER_M } from './projection';
@@ -96,6 +97,8 @@ const ACTIVE_POSES: Record<BehaviorId, Partial<Pose>> = {
   takeCover: { ears: -0.7, head: 0.2, body: 0.05, tail: 0.3 },
   // Wants into that shop: ears up, nose leading, leaning into the harness.
   shopPull: { ears: 0.45, head: -0.1, body: 0.1, backLegs: 0.2 },
+  // Reading the post: nose down at its foot, ears forward, tail up and busy.
+  scent: { head: 0.62, ears: 0.3, body: 0.07, tail: -0.15 },
 };
 
 const TELL_POSES: Record<BehaviorId, Partial<Pose>> = {
@@ -116,8 +119,12 @@ const TELL_POSES: Record<BehaviorId, Partial<Pose>> = {
   takeCover: { ears: -0.65, head: 0.15, sit: -0.08 },
   // Caught the smell: head snaps up and round toward the door, ears pricked.
   shopPull: { ears: 0.6, head: -0.25, body: 0.03 },
+  // A scent on the air: nose up and sampling, ears pricked toward the post.
+  scent: { head: -0.38, ears: 0.55, body: 0.02, tail: -0.1 },
 };
 
+/** At a scent spot (m): close enough that she's reading it, not walking to it. */
+export const SCENT_AT = TUNING.scent.readAt;
 /** Length of the post-rain shake-off (s). */
 const SHAKE_S = 0.8;
 /** The leap after take-off pigeons: how long, how high (px). */
@@ -153,6 +160,7 @@ const TELL_GLYPHS: Partial<Record<BehaviorId, { glyph: string; color: number }>>
   pullBack: { glyph: '!?', color: 0xe08a3d },
   chase: { glyph: '!!', color: 0x7fb2e5 },
   shopPull: { glyph: '♡!', color: 0xf2a65a },
+  scent: { glyph: '👃', color: 0xd8c97a },
 };
 
 /**
@@ -648,10 +656,21 @@ export class ShibaView {
     g.ellipse(px, j.paw.y + 0.5, pawW, 5.2).fill(cream);
   }
 
+  private scentPlanted(shiba: Shiba): boolean {
+    const to = shiba.targetX! - shiba.x;
+    const v = shiba.actualVelocity;
+    return Math.abs(to) < 0.03 || (Math.abs(v) > 0.05 && Math.sign(v) !== Math.sign(to));
+  }
+
   isSkidding(shiba: Shiba): boolean {
     return (
       shiba.phase === 'active' &&
-      (shiba.behavior === 'plant' || shiba.behavior === 'flop' || shiba.behavior === 'sniff')
+      (shiba.behavior === 'plant' ||
+        shiba.behavior === 'flop' ||
+        shiba.behavior === 'sniff' ||
+        // Reading a post: paws planted once she's stopped at it, or dragged off it; she
+        // walks while easing in (else her feet would slide).
+        (shiba.behavior === 'scent' && shiba.targetX !== null && this.scentPlanted(shiba)))
     );
   }
 

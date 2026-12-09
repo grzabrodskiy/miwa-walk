@@ -128,7 +128,8 @@ export class Shiba {
       this.behavior === 'plant' ||
       this.behavior === 'flop' ||
       this.behavior === 'pullBack' ||
-      this.behavior === 'sniff'
+      this.behavior === 'sniff' ||
+      (this.behavior === 'scent' && this.phase === 'active')
     );
   }
 
@@ -152,7 +153,10 @@ export class Shiba {
   sniffedTarget = false;
 
   /** A stimulus grabbed her attention: tell first, then she goes for it. */
-  fixate(targetX: number, behavior: 'chase' | 'greet' | 'takeCover' | 'shopPull' = 'chase'): void {
+  fixate(
+    targetX: number,
+    behavior: 'chase' | 'greet' | 'takeCover' | 'shopPull' | 'scent' = 'chase',
+  ): void {
     this.targetX = targetX;
     this.force(behavior, 'tell');
   }
@@ -280,6 +284,10 @@ export class Shiba {
     this.emit({ type: 'behaviorEnd', behavior: ended, reason });
     if (reason === 'finished' && ended === 'sniff') {
       this.mood = clamp01(this.mood + S.sniffSatisfiedMood);
+    }
+    // You let her read the post all the way through: a good sniff is a happy shiba.
+    if (reason === 'finished' && ended === 'scent' && this.sniffedTarget) {
+      this.mood = clamp01(this.mood + TUNING.scent.mood);
     }
     if (reason === 'finished' && ended === 'greet' && this.sniffedTarget) {
       // You let her say hi: happier, and she trusts you a little more.

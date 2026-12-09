@@ -23,8 +23,7 @@ Goal: a 3-minute graybox walk that playtesters want to replay.
 
 - Live tuning panel (sliders bound to `TUNING`, saved to localStorage).
 - Utility AI with drives and perception; AI debugger in the overlay.
-- First stimuli: cat (chase) ✅, dog (greet or snub) ✅, rain (take cover, umbrella sharing, puddles) ✅, shop pop-ins ✅, scent spots
-  (take cover).
+- First stimuli: cat (chase) ✅, dog (greet or snub) ✅, rain (take cover, umbrella sharing, puddles) ✅, shop pop-ins ✅, scent spots ✅.
 - Flop behavior ✅; a recover phase; brace timing against a chase.
 - Swipe gestures for lanes; buffered input; haptics hook.
 - Input recorder and replay; golden replay tests.

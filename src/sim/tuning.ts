@@ -156,6 +156,23 @@ export const TUNING = {
     /** Her scream sends them up from this far away (m). */
     screamScare: 9,
   },
+  /**
+   * Scent spots: lamp posts and hydrants. Some carry a fresh scent (rolled per spot,
+   * shown by a wisp); she notices one `perceive` m ahead and goes to read it, unless
+   * she read one in the last `rest` s. Letting her get there and finish is worth `mood`
+   * (stand still and the leash may not reach: she strains for it, and gets nothing).
+   */
+  scent: {
+    freshChance: 0.25,
+    perceive: 2.4,
+    rest: 15,
+    approachSpeed: 1.5,
+    mood: 0.1,
+    /** She reads it from this far short of the post (m: her nose at its foot)… */
+    noseGap: 0.3,
+    /** …and counts as there within this (m). The mood only comes if she got to read. */
+    readAt: 0.25,
+  },
   dogs: {
     firstAt: 24,
     spacing: [18, 32] as const,

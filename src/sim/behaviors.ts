@@ -144,6 +144,19 @@ export const BEHAVIORS: Record<BehaviorId, BehaviorDef> = {
     desiredVelocity: (c) =>
       Math.sign(c.toTarget) * Math.min(TUNING.dogs.approachSpeed, Math.abs(c.toTarget) * 4),
   },
+  scent: {
+    id: 'scent',
+    cooperative: false,
+    // Tell: nose up, sampling the air, "👃". Then she goes to the post and reads it.
+    tell: 0.6,
+    duration: [3, 4.5],
+    anchor: 1.3,
+    resolve: 0.45,
+    facing: 'target',
+    utility: () => 0,
+    desiredVelocity: (c) =>
+      Math.sign(c.toTarget) * Math.min(TUNING.scent.approachSpeed, Math.abs(c.toTarget) * 4),
+  },
   snub: {
     id: 'snub',
     // The shiba snub: nose in the air, walks right past. Cosmetic, costs nothing.

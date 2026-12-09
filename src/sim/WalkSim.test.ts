@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { BEHAVIORS } from './behaviors';
+import { GROUND_CHUNK_M, streetProp } from './street';
 import { TUNING } from './tuning';
 import { createSnapshot, EMPTY_INPUT, type InputFrame } from './types';
 import type { CatTraits } from './Cat';
 import type { Breed } from './NpcDog';
 import { doorAt, nearestShelter, shopAt, underAwning } from './street';
-import { fitDeadline, rollList, WalkSim } from './WalkSim';
+import { fitDeadline, rollList, WalkSim, type WalkSimOptions } from './WalkSim';
 
 const DT = 1 / TUNING.sim.hz;
 const input = (over: Partial<InputFrame> = {}): InputFrame => ({ ...EMPTY_INPUT, ...over });
@@ -14,6 +15,9 @@ function run(sim: WalkSim, seconds: number, frame: (t: number) => InputFrame): v
   const ticks = Math.round(seconds / DT);
   for (let i = 0; i < ticks; i++) sim.step(DT, frame(i * DT));
 }
+
+/** A walk without scent stops (they'd get in the way of what each test is about). */
+const walk = (opts: WalkSimOptions) => new WalkSim({ scents: false, ...opts });
 
 describe('WalkSim', () => {
   it('is deterministic for the same seed and inputs', () => {
@@ -24,8 +28,8 @@ describe('WalkSim', () => {
         callPressed: Math.abs((t % 4) - 2) < DT / 2,
         treatPressed: Math.abs(t - 10) < DT / 2,
       });
-    const a = new WalkSim({ seed: 1234 });
-    const b = new WalkSim({ seed: 1234 });
+    const a = walk({ seed: 1234 });
+    const b = walk({ seed: 1234 });
     run(a, 60, script);
     run(b, 60, script);
     expect(a.snapshotInto(createSnapshot())).toEqual(b.snapshotInto(createSnapshot()));
@@ -35,7 +39,7 @@ describe('WalkSim', () => {
   });
 
   it('never lets the leash stretch past its length', () => {
-    const sim = new WalkSim({ seed: 9 });
+    const sim = walk({ seed: 9 });
     let maxDistance = 0;
     run(sim, 120, (t) => {
       maxDistance = Math.max(maxDistance, sim.leash.distance);
@@ -45,11 +49,11 @@ describe('WalkSim', () => {
   });
 
   it('dragging a planted shiba drains strength and slows the owner', () => {
-    const free = new WalkSim({ seed: 2 });
+    const free = walk({ seed: 2 });
     free.shiba.force('lured', 'active');
     run(free, 6, () => input({ move: 1 }));
 
-    const dragged = new WalkSim({ seed: 2 });
+    const dragged = walk({ seed: 2 });
     dragged.shiba.force('plant', 'active');
     dragged.shiba.phaseDuration = 999;
     // ~2.4 s to reach the end of the leash, then ~3.6 s of dragging.
@@ -61,13 +65,13 @@ describe('WalkSim', () => {
 
   describe('levels', () => {
     it('easy: a shorter list, more time for it and fewer animals; hard: the reverse', () => {
-      const walk = (level: 'easy' | 'normal' | 'hard', seed: number) =>
+      const levelWalk = (level: 'easy' | 'normal' | 'hard', seed: number) =>
         new WalkSim({ seed, level, routeLength: 400 });
       const animals = { easy: 0, normal: 0, hard: 0 };
       const perItem = { easy: 0, normal: 0, hard: 0 };
       for (let seed = 1; seed <= 20; seed++) {
         for (const level of ['easy', 'normal', 'hard'] as const) {
-          const sim = walk(level, seed);
+          const sim = levelWalk(level, seed);
           expect(sim.list).toHaveLength(TUNING.levels[level].count);
           animals[level] += sim.cats.length + sim.dogs.length + sim.birds.length;
           perItem[level] += sim.deadline / sim.list.length;
@@ -84,10 +88,99 @@ describe('WalkSim', () => {
     });
   });
 
+  describe('scent spots', () => {
+    /** A walk with no other distractions, Miwa trotting, and one fresh spot `ahead` m on. */
+    const scentWalk = (seed: number, ahead = 3) => {
+      const sim = new WalkSim({ seed, shopWhims: false });
+      sim.cats.length = 0;
+      sim.dogs.length = 0;
+      sim.birds.length = 0;
+      sim.weather.start = Infinity;
+      const at = sim.shiba.x + ahead;
+      for (const s of sim.scentSpots) s.fresh = false;
+      sim.scentSpots.push({ x: at, kind: 'hydrant', fresh: true, read: false });
+      sim.shiba.phaseDuration = 999; // (no other whims in the way)
+      return { sim, at };
+    };
+
+    it('are the lamp posts and hydrants the street draws', () => {
+      const sim = new WalkSim({ seed: 9 });
+      expect(sim.scentSpots.length).toBeGreaterThan(30);
+      for (const s of sim.scentSpots.slice(0, 10)) {
+        const p = streetProp(9, Math.floor(s.x / GROUND_CHUNK_M));
+        expect(p?.x).toBe(s.x);
+      }
+      expect(sim.scentSpots.some((s) => s.fresh)).toBe(true);
+      expect(sim.scentSpots.some((s) => !s.fresh)).toBe(true);
+    });
+
+    it('she goes to a fresh one ahead and reads it, standing at the post', () => {
+      const { sim, at } = scentWalk(3);
+      let reading = false;
+      for (let t = 0; t < 8 && !reading; t += DT) {
+        sim.step(DT, input({ move: 1 }));
+        reading =
+          sim.shiba.behavior === 'scent' &&
+          sim.shiba.phase === 'active' &&
+          Math.abs(sim.shiba.x - (at - TUNING.scent.noseGap)) < TUNING.scent.readAt;
+      }
+      expect(reading).toBe(true);
+    });
+
+    it('letting her finish makes her happier; she reads each spot once', () => {
+      const { sim } = scentWalk(4, 1.8); // (in reach: the owner stands still)
+      sim.shiba.mood = 0.5;
+      let ended: string | null = null;
+      for (let t = 0; t < 12 && !ended; t += DT) {
+        sim.step(DT, input());
+        for (const e of sim.drainEvents())
+          if (e.type === 'behaviorEnd' && e.behavior === 'scent') ended = e.reason;
+      }
+      expect(ended).toBe('finished');
+      expect(sim.shiba.mood).toBeGreaterThan(0.5 + TUNING.scent.mood * 0.8);
+      expect(sim.scentSpots.at(-1)!.read).toBe(true);
+    });
+
+    it('a call moves her on', () => {
+      const { sim } = scentWalk(5, 1.8);
+      sim.shiba.bond = 100;
+      sim.shiba.mood = 1;
+      run(sim, 1.5, () => input()); // (spotted, on her way)
+      expect(sim.shiba.behavior).toBe('scent');
+      let calledOff = false;
+      for (let k = 0; k < 10 && !calledOff; k++) {
+        sim.step(DT, input({ callPressed: true }));
+        calledOff = sim.shiba.behavior !== 'scent';
+        run(sim, 1.1, () => input());
+      }
+      expect(calledOff).toBe(true);
+    });
+
+    it('no reward for straining at a post she never reached', () => {
+      const { sim } = scentWalk(7, 2.35);
+      sim.shiba.mood = 0.5;
+      sim.owner.x -= 1.5; // (well back: the leash can't reach the post)
+      let ended = false;
+      for (let t = 0; t < 12 && !ended; t += DT) {
+        sim.step(DT, input());
+        for (const e of sim.drainEvents()) if (e.type === 'behaviorEnd') ended = true;
+      }
+      expect(ended).toBe(true);
+      expect(sim.shiba.mood).toBeLessThan(0.5 + TUNING.scent.mood * 0.5);
+    });
+
+    it('stale posts and a recent sniff leave her be', () => {
+      const { sim } = scentWalk(6);
+      sim.scentSpots.at(-1)!.fresh = false;
+      run(sim, 4, () => input({ move: 1 }));
+      expect(sim.shiba.behavior).not.toBe('scent');
+    });
+  });
+
   describe('the flop', () => {
     it('is heavier to drag than a plant', () => {
       const ownerAfterDrag = (id: 'plant' | 'flop') => {
-        const sim = new WalkSim({ seed: 2 });
+        const sim = walk({ seed: 2 });
         sim.shiba.force(id, 'active');
         sim.shiba.phaseDuration = 999;
         run(sim, 6, () => input({ move: 1 }));
@@ -98,7 +191,7 @@ describe('WalkSim', () => {
 
     it('takes far more tugs to break than a plant', () => {
       const tugsToBreak = (id: 'plant' | 'flop') => {
-        const sim = new WalkSim({ seed: 5 });
+        const sim = walk({ seed: 5 });
         sim.shiba.force(id, 'active');
         sim.shiba.phaseDuration = 999;
         run(sim, 3, () => input({ move: 1 })); // (leash taut)
@@ -115,14 +208,14 @@ describe('WalkSim', () => {
     });
 
     it('a treat gets her up (she follows it)', () => {
-      const sim = new WalkSim({ seed: 4, treats: 1 });
+      const sim = walk({ seed: 4, treats: 1 });
       sim.shiba.force('flop', 'active');
       sim.step(DT, input({ treatPressed: true }));
       expect(sim.shiba.behavior).toBe('lured');
     });
 
     it('and so does waiting: she gets up on her own', () => {
-      const sim = new WalkSim({ seed: 6 });
+      const sim = walk({ seed: 6 });
       sim.shiba.force('flop', 'active');
       run(sim, 8, () => input());
       expect(sim.shiba.behavior).not.toBe('flop');
@@ -141,7 +234,7 @@ describe('WalkSim', () => {
   });
 
   it('waiting with a slack leash regenerates strength up to endurance', () => {
-    const sim = new WalkSim({ seed: 3 });
+    const sim = walk({ seed: 3 });
     sim.shiba.force('plant', 'active');
     sim.shiba.phaseDuration = 999;
     run(sim, 6, () => input({ move: 1 }));
@@ -153,7 +246,7 @@ describe('WalkSim', () => {
   });
 
   it('a treat lures a misbehaving shiba and is consumed', () => {
-    const sim = new WalkSim({ seed: 4, treats: 1 });
+    const sim = walk({ seed: 4, treats: 1 });
     sim.shiba.force('pullBack', 'active');
     sim.step(DT, input({ treatPressed: true }));
     expect(sim.treats).toBe(0);
@@ -166,7 +259,7 @@ describe('WalkSim', () => {
   });
 
   it('never teleports: per-tick motion stays within physical limits, even when tugging', () => {
-    const sim = new WalkSim({ seed: 6 });
+    const sim = walk({ seed: 6 });
     sim.shiba.force('pullAhead', 'active');
     sim.shiba.phaseDuration = 999;
     const limit = (TUNING.shiba.maxSpeed + TUNING.owner.tugKick) * DT * 1.5;
@@ -179,7 +272,7 @@ describe('WalkSim', () => {
   });
 
   it('emits a snap when a running shiba hits the end of a slack leash', () => {
-    const sim = new WalkSim({ seed: 7 });
+    const sim = walk({ seed: 7 });
     sim.shiba.force('pullAhead', 'active');
     sim.shiba.phaseDuration = 999;
     let snap: { intensity: number } | undefined;
@@ -192,7 +285,7 @@ describe('WalkSim', () => {
   });
 
   it('walking back turns the owner around and the shiba leads the other way', () => {
-    const sim = new WalkSim({ seed: 8 });
+    const sim = walk({ seed: 8 });
     sim.shiba.force('trot', 'active');
     sim.shiba.phaseDuration = 999;
     run(sim, 6, () => input({ move: -1 }));
@@ -203,7 +296,7 @@ describe('WalkSim', () => {
   });
 
   it('pulling backward with a standing owner drags the pair toward home', () => {
-    const sim = new WalkSim({ seed: 5 });
+    const sim = walk({ seed: 5 });
     sim.shiba.force('pullBack', 'active');
     sim.shiba.phaseDuration = 999;
     run(sim, 6, () => input());
@@ -212,7 +305,7 @@ describe('WalkSim', () => {
   });
 
   it('scream: she stops dead and yells, keeps her behavior, and has a cooldown', () => {
-    const sim = new WalkSim({ seed: 5 });
+    const sim = walk({ seed: 5 });
     sim.shiba.force('pullAhead', 'active');
     sim.shiba.phaseDuration = 999;
     run(sim, 2, () => input({ move: 1 }));
@@ -246,7 +339,7 @@ describe('WalkSim', () => {
       opts: { bond?: number } = {},
       traits: Partial<CatTraits> = {},
     ) {
-      const sim = new WalkSim({ seed, ...opts });
+      const sim = walk({ seed, ...opts });
       sim.cats.length = 0;
       sim.shiba.force('trot', 'active');
       sim.shiba.phaseDuration = 999;
@@ -257,8 +350,8 @@ describe('WalkSim', () => {
     }
 
     it('places route cats deterministically', () => {
-      const a = new WalkSim({ seed: 77 }).cats.map((c) => c.x);
-      const b = new WalkSim({ seed: 77 }).cats.map((c) => c.x);
+      const a = walk({ seed: 77 }).cats.map((c) => c.x);
+      const b = walk({ seed: 77 }).cats.map((c) => c.x);
       expect(a.length).toBeGreaterThan(2);
       expect(a).toEqual(b);
     });
@@ -291,7 +384,7 @@ describe('WalkSim', () => {
     });
 
     it('route cats vary: most tempt her, some dart back past her', () => {
-      const cats = Array.from({ length: 12 }, (_, i) => new WalkSim({ seed: i + 1 }).cats).flat();
+      const cats = Array.from({ length: 12 }, (_, i) => walk({ seed: i + 1 }).cats).flat();
       const tempting = cats.filter((c) => c.traits.tempting).length;
       const back = cats.filter((c) => c.traits.runsBack).length;
       expect(tempting / cats.length).toBeGreaterThan(0.55);
@@ -373,7 +466,7 @@ describe('WalkSim', () => {
       mood?: number,
       breed: Breed = temperament === 'yappy' ? 'terrier' : 'collie',
     ) {
-      const sim = new WalkSim({ seed });
+      const sim = walk({ seed });
       sim.cats.length = 0;
       sim.dogs.length = 0;
       sim.shiba.force('trot', 'active');
@@ -386,12 +479,12 @@ describe('WalkSim', () => {
     }
 
     it('places dogs deterministically, never on top of a cat', () => {
-      const a = new WalkSim({ seed: 9 });
-      const b = new WalkSim({ seed: 9 });
+      const a = walk({ seed: 9 });
+      const b = walk({ seed: 9 });
       expect(a.dogs.map((d) => [d.x, d.temperament])).toEqual(
         b.dogs.map((d) => [d.x, d.temperament]),
       );
-      const total = [1, 2, 3, 4, 5].reduce((n, seed) => n + new WalkSim({ seed }).dogs.length, 0);
+      const total = [1, 2, 3, 4, 5].reduce((n, seed) => n + walk({ seed }).dogs.length, 0);
       expect(total).toBeGreaterThan(5);
       for (const d of a.dogs)
         for (const c of a.cats)
@@ -520,7 +613,7 @@ describe('WalkSim', () => {
       return out;
     }
     function fresh(seed: number, mood = 0.6) {
-      const sim = new WalkSim({ seed });
+      const sim = walk({ seed });
       sim.cats.length = 0;
       sim.dogs.length = 0;
       sim.shiba.force('trot', 'active');
@@ -581,7 +674,7 @@ describe('WalkSim', () => {
   describe('rain', () => {
     /** A dry sim with Miwa out in the open, `gap` m short of an awning (or nowhere near one). */
     function inTheOpen(seed: number, nearShelter: boolean) {
-      const sim = new WalkSim({ seed });
+      const sim = walk({ seed });
       sim.cats.length = 0;
       sim.dogs.length = 0;
       sim.weather.start = Infinity;
@@ -605,12 +698,11 @@ describe('WalkSim', () => {
     }
 
     it('weather is seeded: same seed same shower, and some walks stay dry', () => {
-      const a = new WalkSim({ seed: 21 });
-      const b = new WalkSim({ seed: 21 });
+      const a = walk({ seed: 21 });
+      const b = walk({ seed: 21 });
       expect([a.weather.start, a.weather.end]).toEqual([b.weather.start, b.weather.end]);
       let dry = 0;
-      for (let seed = 1; seed <= 40; seed++)
-        if (new WalkSim({ seed }).weather.start === Infinity) dry++;
+      for (let seed = 1; seed <= 40; seed++) if (walk({ seed }).weather.start === Infinity) dry++;
       expect(dry).toBeGreaterThan(2);
       expect(dry).toBeLessThan(25);
     });
@@ -704,7 +796,7 @@ describe('WalkSim', () => {
   describe('shops', () => {
     /** Owner standing at the door of the first `kind` shop, Miwa trotting ahead. */
     function atShop(seed: number, kind?: string, shopWhims = false) {
-      const sim = new WalkSim({ seed, shopWhims });
+      const sim = walk({ seed, shopWhims });
       sim.cats.length = 0;
       sim.dogs.length = 0;
       sim.weather.start = Infinity;
@@ -830,7 +922,7 @@ describe('WalkSim', () => {
     it('wants into a pet shop: pulls for the door; going in makes her happy (counterplay: Enter)', () => {
       let pulled = 0;
       for (let seed = 1; seed <= 12; seed++) {
-        const sim = new WalkSim({ seed });
+        const sim = walk({ seed });
         sim.cats.length = 0;
         sim.dogs.length = 0;
         sim.weather.start = Infinity;
@@ -868,7 +960,7 @@ describe('WalkSim', () => {
 
     it('pulling for a door can be tugged out of, and she lets that door go', () => {
       for (let seed = 1; seed <= 30; seed++) {
-        const sim = new WalkSim({ seed });
+        const sim = walk({ seed });
         sim.cats.length = 0;
         sim.dogs.length = 0;
         sim.weather.start = Infinity;
@@ -991,7 +1083,7 @@ describe('WalkSim', () => {
 
     it('never walks backward on the street either (unless dug in or dragged)', () => {
       for (const seed of [1, 2, 3, 5, 8]) {
-        const sim = new WalkSim({ seed });
+        const sim = walk({ seed });
         let checked = 0;
         run(sim, 60, (t) => {
           const v = sim.shiba.velocity;
@@ -1030,7 +1122,7 @@ describe('WalkSim', () => {
 
     it('buying at each shop on the list ticks it off; the last one wins the walk', () => {
       const list = ['bakery', 'books'] as const;
-      const sim = new WalkSim({ seed: 3, list, shopWhims: false, soldOuts: false });
+      const sim = walk({ seed: 3, list, shopWhims: false, soldOuts: false });
       sim.cats.length = 0;
       sim.dogs.length = 0;
       sim.weather.start = Infinity;
@@ -1078,7 +1170,7 @@ describe('WalkSim', () => {
       };
       let soldOutSeen = 0;
       for (let seed = 1; seed <= 30; seed++) {
-        const sim = new WalkSim({ seed, list: ['bakery', 'books'], shopWhims: false });
+        const sim = walk({ seed, list: ['bakery', 'books'], shopWhims: false });
         sim.cats.length = 0;
         sim.dogs.length = 0;
         sim.weather.start = Infinity;
@@ -1101,7 +1193,7 @@ describe('WalkSim', () => {
       const balks = (mood: number) => {
         let n = 0;
         for (let seed = 1; seed <= 40; seed++) {
-          const sim = new WalkSim({ seed, mood });
+          const sim = walk({ seed, mood });
           let i = 2;
           while (shopAt(i).kind !== 'books') i++;
           const door = doorAt(seed, i).x;
@@ -1122,7 +1214,7 @@ describe('WalkSim', () => {
 
   describe('the clock', () => {
     it('warns as time runs low, and time up ends the walk (no win after it)', () => {
-      const sim = new WalkSim({ seed: 5 });
+      const sim = walk({ seed: 5 });
       sim.cats.length = 0;
       sim.dogs.length = 0;
       expect(sim.deadlineMinutes % TUNING.deadline.roundTo).toBe(0);
@@ -1152,7 +1244,7 @@ describe('WalkSim', () => {
 
   describe('pigeons', () => {
     const quiet = () => {
-      const sim = new WalkSim({ seed: 9, shopWhims: false });
+      const sim = walk({ seed: 9, shopWhims: false });
       sim.cats.length = 0;
       sim.dogs.length = 0;
       sim.birds.length = 0;
@@ -1208,7 +1300,7 @@ describe('WalkSim', () => {
     it('they turn up along the street, clear of cats and dogs', () => {
       let flocks = 0;
       for (let seed = 1; seed <= 10; seed++) {
-        const sim = new WalkSim({ seed });
+        const sim = walk({ seed });
         flocks += sim.birds.length;
         for (const b of sim.birds) {
           for (const o of [...sim.cats, ...sim.dogs])

@@ -114,6 +114,7 @@ export class Hud {
   private toastTime = 0;
   private catHintShown = false;
   private flopHintShown = false;
+  private scentHintShown = false;
   private greetHintShown = false;
   private rainHintShown = false;
   private flash = 0;
@@ -394,6 +395,12 @@ export class Hud {
         if (e.behavior === 'flop' && !this.flopHintShown) {
           this.flopHintShown = true;
           this.toast("The flop! Tugging won't shift her: a treat (T), or wait her out", 3);
+        }
+        break;
+      case 'scentSpotted':
+        if (!this.scentHintShown) {
+          this.scentHintShown = true;
+          this.toast('A fresh scent! Let her finish for a happier Miwa, or Call (C) to move on', 3);
         }
         break;
       case 'catSpotted':

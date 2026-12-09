@@ -135,3 +135,44 @@ export function nearestDoor(
   }
   return best;
 }
+
+// ---- Street furniture (lamp posts, hydrants: Miwa's scent spots) ------------
+
+/** Ground chunks (sidewalk, curb, road and its furniture) are this long (m). */
+export const GROUND_CHUNK_M = 3;
+/** Street furniture keeps this far clear of a shop door's frame (m). */
+const DOOR_CLEARANCE = 0.55;
+/** The ground layer's seed salt (its chunk streams: see ParallaxLayer). */
+export const GROUND_SALT = 0x5;
+
+export type PropKind = 'lamp' | 'hydrant';
+
+/**
+ * Where ground chunk i's street furniture stands (street metres), or null: lamp posts
+ * and hydrants never stand in front of a shop door. Rolled from the chunk's own stream
+ * (the same one the view draws the chunk from) first, then nudged clear of any door (or
+ * dropped if it can't be).
+ */
+export function streetProp(
+  seed: number,
+  i: number,
+  rng: Rng = new Rng(hash2(seed ^ GROUND_SALT, i)),
+): { kind: PropKind; x: number } | null {
+  const kind = rng.chance(0.3) ? 'lamp' : rng.chance(0.25) ? 'hydrant' : null;
+  if (!kind) return null;
+  const c0 = i * GROUND_CHUNK_M;
+  let x = c0 + rng.range(0.2, 0.8) * GROUND_CHUNK_M;
+  const f = Math.floor(x / FACADE_CHUNK_M);
+  for (const j of [f - 1, f, f + 1]) {
+    const lo = doorAt(seed, j).x0 - DOOR_CLEARANCE;
+    const hi = doorAt(seed, j).x0 + DOOR_W + DOOR_CLEARANCE;
+    if (x > lo && x < hi) x = x - lo < hi - x ? lo : hi; // step aside to the nearer edge
+  }
+  // Still inside this chunk (so it's drawn whole) and clear of every door?
+  if (x < c0 + 0.15 || x > c0 + GROUND_CHUNK_M - 0.15) return null;
+  for (const j of [f - 1, f, f + 1]) {
+    const d = doorAt(seed, j).x0;
+    if (x > d - DOOR_CLEARANCE + 1e-6 && x < d + DOOR_W + DOOR_CLEARANCE - 1e-6) return null;
+  }
+  return { kind, x };
+}

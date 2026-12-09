@@ -1,11 +1,11 @@
-import { BlurFilter, Container, Point, Sprite } from 'pixi.js';
+import { BlurFilter, Container, Graphics, Point, Sprite } from 'pixi.js';
 import { clamp, clamp01, damp, lerp, smoothstep } from '@/core/math';
 import type { InputManager } from '@/input/InputManager';
 import { TUNING, type Level } from '@/sim/tuning';
 import { createSnapshot, type BehaviorId, type InputFrame, type SimEvent } from '@/sim/types';
 import { WalkSim } from '@/sim/WalkSim';
 import { itemName, itemPhrase, SHOP_ITEMS } from '@/view/shopItems';
-import { type ShopKind, doorAt, FACADE_CHUNK_M } from '@/sim/street';
+import { type ShopKind, doorAt, FACADE_CHUNK_M, GROUND_SALT } from '@/sim/street';
 import { BirdView } from '@/view/BirdView';
 import { CatView } from '@/view/CatView';
 import { doorBeat, DOORSTEP, INSIDE_BEATS } from '@/view/doorChoreo';
@@ -19,7 +19,7 @@ import { OwnerView } from '@/view/OwnerView';
 import { PALETTE } from '@/view/palette';
 import { ParallaxLayer } from '@/view/ParallaxLayer';
 import { GROUND_Y, laneScale, laneY, OWNER_ANCHOR, PX_PER_M } from '@/view/projection';
-import { ShibaView } from '@/view/ShibaView';
+import { SCENT_AT, ShibaView } from '@/view/ShibaView';
 import {
   buildClouds,
   facadeBuilder,
@@ -66,6 +66,8 @@ export class WalkScene implements Scene {
   );
   private readonly world = new Container();
   private readonly actors = new Container({ sortableChildren: true });
+  /** Wisps over fresh scent spots (behind everyone on the pavement). */
+  private readonly scentWisps = new Graphics();
   private readonly layers: ParallaxLayer[];
   private readonly foreground: ParallaxLayer;
   private readonly vignette = new Sprite(vignette());
@@ -143,7 +145,7 @@ export class WalkScene implements Scene {
       new ParallaxLayer(0.15, 1400, s ^ 0x2, buildFar),
       new ParallaxLayer(0.45, 900, s ^ 0x3, buildMid),
       new ParallaxLayer(1, FACADE_CHUNK_M * PX_PER_M, s ^ 0x4, facadeBuilder(s)),
-      new ParallaxLayer(1, GROUND_CHUNK_M * PX_PER_M, s ^ 0x5, groundBuilder(s)),
+      new ParallaxLayer(1, GROUND_CHUNK_M * PX_PER_M, s ^ GROUND_SALT, groundBuilder(s)),
     ];
     this.foreground = new ParallaxLayer(1.35, 2000, s ^ 0x6, buildForeground);
     this.foreground.container.filters = [new BlurFilter({ strength: 6, quality: 3 })];
@@ -156,7 +158,9 @@ export class WalkScene implements Scene {
     this.dust.container.zIndex = 40;
     // Shop door and window glass: behind everyone on the street, in front of anyone inside.
     this.door.panel.zIndex = 7.5;
+    this.scentWisps.zIndex = 1;
     this.actors.addChild(
+      this.scentWisps,
       this.door.panel,
       this.dust.container,
       this.owner.root,
@@ -215,6 +219,7 @@ export class WalkScene implements Scene {
       if (e.type === 'rainStart') this.speak(this.line('rainStart', this.voice.rainStart), 2.2);
       if (e.type === 'rainStop') this.speak(this.line('rainStop', this.voice.rainStop), 2.2);
       if (e.type === 'shakeOff') this.rain.shakeSpray(this.sim.shiba.x, this.shiba.root.y - 70);
+      if (e.type === 'scentSpotted') this.speak(this.line('scent', this.voice.scent), 2);
       if (e.type === 'behaviorStart' && e.behavior === 'flop') {
         this.speak(this.line('flop', this.voice.flop), 2);
       }
@@ -251,6 +256,7 @@ export class WalkScene implements Scene {
     this.placeCats(anchorX, cameraPx, alpha, frameDt);
     this.placeBirds(anchorX, cameraPx, alpha, frameDt);
     this.placeDogs(anchorX, cameraPx, shibaX, frameDt);
+    this.drawScents(anchorX, cameraPx);
     // Leash runs just behind Miwa: it reads as clipped to the collar ring on her far side
     // instead of cutting across her body.
     this.leash.graphics.zIndex = this.shiba.root.zIndex - 0.5;
@@ -663,6 +669,52 @@ export class WalkScene implements Scene {
     }
   }
 
+  /**
+   * Fresh scents on lamp posts and hydrants: faint wisps curling up from the foot of the
+   * post, so you can see one coming (and that she'll want it). Gone once she's read it.
+   */
+  private drawScents(anchorX: number, cameraPx: number): void {
+    const g = this.scentWisps.clear();
+    const t = this.sim.time;
+    const { shiba } = this.sim;
+    // (The one she's going to or reading keeps its wisps until she's done with it.)
+    const reading =
+      shiba.behavior === 'scent' && shiba.targetX !== null
+        ? shiba.targetX + shiba.heading * TUNING.scent.noseGap
+        : null;
+    for (const spot of this.sim.scentSpots) {
+      if (!spot.fresh || (spot.read && (reading === null || Math.abs(reading - spot.x) > 0.01)))
+        continue;
+      const sx = anchorX + spot.x * PX_PER_M - cameraPx;
+      if (sx < -80 || sx > this.viewW + 80) continue;
+      const base = GROUND_Y - 4; // (lifted off the pavement: a smell, not a plant)
+      for (let k = 0; k < 3; k++) {
+        const ph = t * 1.6 + k * 2.1 + spot.x;
+        const x0 = sx + (k - 1) * 20;
+        const rise = 70 + 14 * Math.sin(ph * 0.7);
+        const a = 0.85 * (0.65 + 0.35 * Math.sin(ph));
+        // Short segments, fading as they rise.
+        let px = x0;
+        let py = base;
+        for (let n = 1; n <= 10; n++) {
+          const f = n / 10;
+          const nx = x0 + Math.sin(ph + f * 5) * 9 * f;
+          const ny = base - rise * f;
+          g.moveTo(px, py)
+            .lineTo(nx, ny)
+            .stroke({
+              width: 4 - 2 * f,
+              color: SCENT_WISP,
+              alpha: a * (1 - f * 0.85),
+              cap: 'round',
+            });
+          px = nx;
+          py = ny;
+        }
+      }
+    }
+  }
+
   /** Tied-up dogs: views exist only while on screen. */
   private placeDogs(anchorX: number, cameraPx: number, shibaX: number, frameDt: number): void {
     const { shiba } = this.sim;
@@ -696,6 +748,19 @@ export class WalkScene implements Scene {
       }
       view.sniffAt(close ? this.sniffPoint : null);
       if (frameDt > 0) view.update(shibaX - dog.x, greeting, frameDt);
+    }
+    // Reading a scent spot: nose down at the foot of the post (just ahead, at the ground).
+    if (
+      !sniffing &&
+      shiba.behavior === 'scent' &&
+      shiba.phase === 'active' &&
+      shiba.targetX !== null &&
+      Math.abs(shiba.x - shiba.targetX) < SCENT_AT
+    ) {
+      this.shiba.noseGlobal(this.noseB);
+      const s = this.shiba.root.worldTransform.a; // (screen px per view unit)
+      this.sniffPoint.set(this.noseB.x + shiba.facing * 18 * s, this.noseB.y + 30 * s);
+      sniffing = true;
     }
     this.shiba.sniffAt(sniffing ? this.sniffPoint : null);
   }
@@ -945,6 +1010,8 @@ class LineBag {
 const CAT_LANE = 0.15;
 /** Pigeons peck out on the open pavement, toward the curb (in front of the walkers). */
 const BIRD_LANE = 1.75;
+/** A fresh scent's wisps: pale sage, a smell you can see. */
+const SCENT_WISP = 0xe6efc4;
 
 function place(c: Container, x: number, lane: number): void {
   c.x = x;

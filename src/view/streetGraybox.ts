@@ -1,12 +1,13 @@
 import { Container, Graphics, Text } from 'pixi.js';
 import type { Rng } from '@/core/Rng';
+export { GROUND_CHUNK_M, streetProp } from '@/sim/street';
 import {
   DOOR_INSET,
   DOOR_W,
-  doorAt,
-  FACADE_CHUNK_M,
   facadeLayout,
+  GROUND_CHUNK_M,
   shopAt,
+  streetProp,
   type FacadeLayout,
   type ShopKind,
 } from '@/sim/street';
@@ -370,40 +371,6 @@ function drawShopIcon(
   }
 }
 
-/** Ground chunks are this wide (m); chunk i starts at i·GROUND_CHUNK_M on the street. */
-export const GROUND_CHUNK_M = 3;
-/** Street furniture keeps this far clear of a shop door's frame (m). */
-const DOOR_CLEARANCE = 0.55;
-
-/**
- * Where a ground chunk's street furniture stands (street metres), or null: lamp
- * posts and hydrants never stand in front of a shop door. Rolled from the chunk's
- * own stream first, then nudged clear of any door (or dropped if it can't be).
- */
-export function streetProp(
-  seed: number,
-  i: number,
-  rng: Rng,
-): { kind: 'lamp' | 'hydrant'; x: number } | null {
-  const kind = rng.chance(0.3) ? 'lamp' : rng.chance(0.25) ? 'hydrant' : null;
-  if (!kind) return null;
-  const c0 = i * GROUND_CHUNK_M;
-  let x = c0 + rng.range(0.2, 0.8) * GROUND_CHUNK_M;
-  const f = Math.floor(x / FACADE_CHUNK_M);
-  for (const j of [f - 1, f, f + 1]) {
-    const lo = doorAt(seed, j).x0 - DOOR_CLEARANCE;
-    const hi = doorAt(seed, j).x0 + DOOR_W + DOOR_CLEARANCE;
-    if (x > lo && x < hi) x = x - lo < hi - x ? lo : hi; // step aside to the nearer edge
-  }
-  // Still inside this chunk (so it's drawn whole) and clear of every door?
-  if (x < c0 + 0.15 || x > c0 + GROUND_CHUNK_M - 0.15) return null;
-  for (const j of [f - 1, f, f + 1]) {
-    const d = doorAt(seed, j).x0;
-    if (x > d - DOOR_CLEARANCE + 1e-6 && x < d + DOOR_W + DOOR_CLEARANCE - 1e-6) return null;
-  }
-  return { kind, x };
-}
-
 /** Sidewalk, curb, road, plus street furniture at the building edge. */
 export function groundBuilder(seed: number): (i: number, rng: Rng, w: number) => Container {
   return (i, rng, w) => buildGround(seed, i, rng, w);
@@ -423,10 +390,10 @@ function buildGround(seed: number, i: number, rng: Rng, w: number): Container {
   g.rect(0, ROAD_Y, w, 10).fill({ color: 0x000000, alpha: 0.15 });
   g.roundRect(w * 0.2, 1052, 1.1 * M, 9, 4).fill({ color: PALETTE.roadMark, alpha: 0.8 });
 
-  const prop = streetProp(seed, i, rng);
+  const prop = streetProp(seed, i, rng); // (the chunk's stream: the sim rolls the same)
   const x = prop ? (prop.x - i * GROUND_CHUNK_M) * M : 0;
   if (prop?.kind === 'lamp') {
-    // Lamp post (a future scent spot).
+    // Lamp post (a scent spot, as is the hydrant).
     const ph = 3.7 * M;
     g.ellipse(x, GROUND_Y + 14, 22, 6).fill({ color: 0x000000, alpha: 0.15 });
     g.roundRect(x - 7, GROUND_Y + 14 - ph, 14, ph, 6).fill(PALETTE.lamp);

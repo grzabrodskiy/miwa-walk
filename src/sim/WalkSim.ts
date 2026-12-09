@@ -7,8 +7,11 @@ import { Owner } from './Owner';
 import { Shiba } from './Shiba';
 import {
   FACADE_CHUNK_M,
+  GROUND_CHUNK_M,
   doorAt,
   nearestDoor,
+  streetProp,
+  type PropKind,
   nearestShelter,
   shopAt,
   shopClass,
@@ -29,6 +32,8 @@ export interface WalkSimOptions {
   mood?: number;
   /** Miwa's feelings about shops (pulling for doors, balking at them). Default on. */
   shopWhims?: boolean;
+  /** Fresh scents on lamp posts and hydrants she stops to read. Default on. */
+  scents?: boolean;
   /** Shops sometimes out of what's on the list. Default on. */
   soldOuts?: boolean;
   /** The time limit (sim seconds). Default: fitted to the list (see TUNING.deadline). */
@@ -91,6 +96,13 @@ export class WalkSim {
   private chasing: Cat | null = null;
   private chasingBirds: Birds | null = null;
   private greeting: NpcDog | null = null;
+  /**
+   * Lamp posts and hydrants along the route (the view draws the same ones); `fresh`
+   * ones carry a new scent she'll want to read (once: then `read`).
+   */
+  readonly scentSpots: { x: number; kind: PropKind; fresh: boolean; read: boolean }[] = [];
+  /** When she last read a scent spot (sim seconds). */
+  private lastScentAt = -Infinity;
   /** Rain bookkeeping: seconds soaked this shower, retry time, last tick's cover state. */
   private soaked = 0;
   /** This shower she's walking under the owner's umbrella (trots close beside her). */
@@ -157,6 +169,15 @@ export class WalkSim {
       bond: opts.bond ?? 30,
     });
     if (opts.mood !== undefined) this.shiba.mood = opts.mood;
+    // Scent spots: every lamp post and hydrant; which are fresh, from their own stream.
+    const scentRng = new Rng(opts.seed ^ 0x5ce47);
+    for (let i = 0; i * GROUND_CHUNK_M < this.routeLength; i++) {
+      const p = streetProp(opts.seed, i);
+      if (p) {
+        const fresh = scentRng.chance(TUNING.scent.freshChance) && (opts.scents ?? true);
+        this.scentSpots.push({ x: p.x, kind: p.kind, fresh, read: false });
+      }
+    }
     // Cats come from their own stream so they don't shift the shiba's random choices.
     this.catRng = new Rng(opts.seed ^ 0xca7ca7);
     const K = TUNING.cats;
@@ -317,6 +338,7 @@ export class WalkSim {
     if (this.visit) return; // just started an errand: the visit takes over next tick
     this.perceive();
     this.perceiveShops();
+    this.perceiveScents();
     if (this.pullDoor && shiba.behavior !== 'shopPull') this.pullDoor = null; // she let it go
     shiba.think(dt, leash.strain, this.time);
 
@@ -591,6 +613,34 @@ export class WalkSim {
     shiba.fixate(door.x, 'shopPull');
     this.events.push({ type: 'shopPull', kind: door.kind, chunk: door.chunk });
     this.react('excited');
+  }
+
+  /**
+   * A fresh scent on a post just ahead: she goes over and reads it (one at a time, with
+   * a rest between). Not in the rain (she has other worries) or mid-anything else.
+   */
+  private perceiveScents(): void {
+    const { shiba } = this;
+    const K = TUNING.scent;
+    if (
+      shiba.behavior === 'scent' &&
+      shiba.phase === 'active' &&
+      shiba.targetX !== null &&
+      Math.abs(shiba.x - shiba.targetX) < K.readAt
+    )
+      shiba.sniffedTarget = true; // (there: reading it)
+    if (shiba.behavior !== 'trot' || shiba.screaming || this.weather.raining) return;
+    for (const spot of this.scentSpots) {
+      if (!spot.fresh || spot.read) continue;
+      const ahead = (spot.x - shiba.x) * shiba.heading;
+      if (ahead <= 0 || ahead >= K.perceive) continue;
+      spot.read = true; // (noticed: she reads it now, or lets it go)
+      if (this.time - this.lastScentAt < K.rest) return;
+      this.lastScentAt = this.time;
+      shiba.fixate(spot.x - shiba.heading * K.noseGap, 'scent');
+      this.events.push({ type: 'scentSpotted', x: spot.x });
+      return;
+    }
   }
 
   /** Returns and clears events produced since the last call. */

@@ -34,7 +34,8 @@ export type BehaviorId =
   | 'greet'
   | 'snub'
   | 'takeCover'
-  | 'shopPull';
+  | 'shopPull'
+  | 'scent';
 
 /** Every non-trivial behavior has a readable wind-up ("tell") before it takes effect. */
 export type BehaviorPhase = 'tell' | 'active';
@@ -75,6 +76,8 @@ export type SimEvent =
   | { type: 'shakeOff' }
   | { type: 'greetSniff'; id: number }
   | { type: 'behaviorStart'; behavior: BehaviorId }
+  /** A fresh scent on a lamp post or hydrant ahead: she's going to go and read it. */
+  | { type: 'scentSpotted'; x: number }
   | { type: 'behaviorEnd'; behavior: BehaviorId; reason: EndReason }
   | { type: 'call'; success: boolean; chance: number }
   | { type: 'praise'; bondGain: number }
