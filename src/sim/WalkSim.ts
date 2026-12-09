@@ -326,7 +326,7 @@ export class WalkSim {
   private stepWalk(dt: number, input: InputFrame): void {
     const { owner, shiba, leash } = this;
     // 1. Player intent and verbs.
-    owner.updateIntent(dt, input);
+    owner.updateIntent(dt, input, shiba.x);
     const buf = this.buffered;
     const win = TUNING.inputBuffer;
     buf.call = input.callPressed ? win : Math.max(0, buf.call - dt);

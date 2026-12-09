@@ -563,7 +563,7 @@ export class Hud {
         this.toast('Sharing the umbrella (bond ↑) She sticks close now', 2.4);
         break;
       case 'ownerExhausted':
-        this.toast('Out of breath!');
+        this.toast('Out of breath! Miwa leads until you catch it', 2.4);
         this.flash = 1;
         break;
       case 'treatEmpty':

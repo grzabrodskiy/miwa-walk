@@ -60,6 +60,13 @@ export const TUNING = {
     exhaustedAnchorMul: 0.45,
     exhaustedWalkMul: 0.6,
     exhaustDuration: 2.5,
+    /**
+     * Out of breath, she can't hold Miwa back, so Miwa leads: the owner follows her,
+     * keeping this much of the lead (m) between them, at up to this × walk speed.
+     * Your walk input is ignored until she's caught her breath.
+     */
+    followGap: 1.5,
+    followSpeedMul: 1.05,
     exhaustRecoverAt: 25,
   },
 

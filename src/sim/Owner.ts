@@ -41,11 +41,23 @@ export class Owner {
     return a;
   }
 
-  updateIntent(dt: number, input: InputFrame): void {
-    this.walking = input.move !== 0;
-    if (input.move !== 0) this.heading = input.move;
-    const speed = input.move * O.walkSpeed * (this.exhausted ? O.exhaustedWalkMul : 1);
-    this.velocity = approach(this.velocity, speed, O.accel * dt);
+  /** `shibaX`: where Miwa is (out of breath, the owner follows her instead of you). */
+  updateIntent(dt: number, input: InputFrame, shibaX: number | null = null): void {
+    if (this.exhausted && shibaX !== null) {
+      // Out of breath: Miwa leads, and she follows at a slack lead wherever Miwa goes.
+      const gap = shibaX - this.x;
+      const dir: 1 | -1 = gap === 0 ? this.heading : gap > 0 ? 1 : -1;
+      const over = Math.abs(gap) - O.followGap;
+      const want = over > 0 ? dir * Math.min(O.walkSpeed * O.followSpeedMul, over * 2.5) : 0;
+      this.velocity = approach(this.velocity, want, O.accel * dt);
+      this.walking = Math.abs(want) > 0.05;
+      if (this.walking) this.heading = dir;
+    } else {
+      this.walking = input.move !== 0;
+      if (input.move !== 0) this.heading = input.move;
+      const speed = input.move * O.walkSpeed * (this.exhausted ? O.exhaustedWalkMul : 1);
+      this.velocity = approach(this.velocity, speed, O.accel * dt);
+    }
 
     this.tugCooldown = Math.max(0, this.tugCooldown - dt);
     this.tugHeldTime = input.tugHeld ? this.tugHeldTime + dt : 0;
@@ -66,7 +78,10 @@ export class Owner {
    * @param strain 0..1, how hard the leash is fighting the owner this tick
    */
   applyEffort(dt: number, strain: number): 'exhausted' | 'recovered' | null {
-    const drain = strain * O.strainDrain * (this.bracing ? O.braceDrainMul : 1) * dt;
+    // (Out of breath, she isn't resisting, just going along with Miwa: no drain.)
+    const drain = this.exhausted
+      ? 0
+      : strain * O.strainDrain * (this.bracing ? O.braceDrainMul : 1) * dt;
     if (drain > 0.0001) {
       this.drain(drain);
     } else {

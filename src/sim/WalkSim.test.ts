@@ -88,6 +88,32 @@ describe('WalkSim', () => {
     });
   });
 
+  describe('out of breath', () => {
+    it('Miwa leads: the owner follows her at a slack lead, whatever you press', () => {
+      const sim = walk({ seed: 41, shopWhims: false });
+      sim.cats.length = 0;
+      sim.dogs.length = 0;
+      sim.birds.length = 0;
+      sim.shiba.force('pullAhead', 'active');
+      sim.shiba.phaseDuration = 999;
+      sim.owner.strength = 3;
+      // Hold back against her pull until the strength gives out.
+      for (let t = 0; t < 10 && !sim.owner.exhausted; t += DT) sim.step(DT, input());
+      expect(sim.owner.exhausted).toBe(true);
+      const x0 = sim.owner.x;
+      run(sim, 1.5, () => input({ move: -1 })); // (walking back: ignored)
+      expect(sim.owner.x).toBeGreaterThan(x0 + 0.8); // (following her forward)
+      expect(sim.owner.heading).toBe(1);
+      expect(sim.owner.walking).toBe(true);
+      // Caught her breath: you're back in charge.
+      run(sim, 12, () => input());
+      expect(sim.owner.exhausted).toBe(false);
+      const x1 = sim.owner.x;
+      run(sim, 1, () => input({ move: -1 }));
+      expect(sim.owner.x).toBeLessThan(x1 + 0.3);
+    });
+  });
+
   describe('input buffer', () => {
     it('a call a moment too soon (still on cooldown) is heard as soon as it can be', () => {
       const sim = walk({ seed: 31, shopWhims: false });

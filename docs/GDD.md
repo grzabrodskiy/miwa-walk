@@ -132,8 +132,11 @@ A two-layer stamina model:
   walk**. Effort lowers it, and so does plain walking. This makes "her power
   diminishes over time" concrete: a late-walk tug-of-war is weaker than an
   early one.
-- **Exhausted** at 0 strength: no tugging, a weak anchor and slower walking
-  for a few seconds. The shiba effectively decides where you go.
+- **Exhausted** at 0 strength: it isn't the end of anything, but Miwa leads.
+  You can't tug or hold her back, and the walk controls do nothing: the owner
+  follows her at a slack lead wherever she goes (call and treats still work).
+  Going along with her costs no strength, and once you've caught your breath
+  (a few seconds, at least 25 strength back) you're in charge again.
 - Restoring endurance: a coffee at the café, a bench rest _(M4)_, home.
 
 HUD: a strength bar, with the endurance lost so far shown as a dark tail.
