@@ -72,6 +72,11 @@ export class Hud {
   /** The player tapped the portrait (or pressed O): switch owners. */
   /** The options button was pressed. */
   onOptions: (() => void) | null = null;
+  /** Full screen, toggled by the button by the gear (also F). Set by the scene before layout. */
+  private fullscreen: { toggle: () => void; isOn: () => boolean } | null = null;
+  private readonly fsButton = new Container();
+  private readonly fsIcon = new Graphics();
+  private fsShown: boolean | null = null;
   private readonly bar = new Graphics();
   private readonly treatText = label('', 26);
   private readonly bondText = label('', 26);
@@ -191,6 +196,21 @@ export class Hud {
       ev.stopPropagation(); // (not a walk tap)
       this.onOptions?.();
     });
+    // Full screen: a second round button beside the gear (corner brackets: out / in).
+    const fsBg = new Graphics().circle(0, 0, OPTIONS_R).fill({ color: U.panel, alpha: 0.86 });
+    const fsArt = new Container();
+    fsArt.addChild(fsBg, this.fsIcon);
+    fsArt.scale.set(this.gearR / OPTIONS_R);
+    this.fsButton.addChild(fsArt);
+    this.fsButton.eventMode = 'static';
+    this.fsButton.cursor = 'pointer';
+    this.fsButton.hitArea = new Rectangle(-hit, -hit, hit * 2, hit * 2);
+    this.fsButton.visible = false;
+    this.fsButton.on('pointerdown', (ev) => {
+      ev.stopPropagation(); // (not a walk tap)
+      this.fullscreen?.toggle();
+    });
+
     this.setOwner('woman');
     drawMiwaFace(this.faces, 48, CARD2_Y + 28);
 
@@ -239,7 +259,14 @@ export class Hud {
     });
     this.win.visible = false;
     this.stats.addChild(moodTitle, this.moodBar, this.moodWord, this.moodNudgeText);
-    this.root.addChild(this.list, this.optionsButton, this.clockPill, this.toastText, this.win);
+    this.root.addChild(
+      this.list,
+      this.optionsButton,
+      this.fsButton,
+      this.clockPill,
+      this.toastText,
+      this.win,
+    );
 
     for (const spec of BUTTONS) this.buttons.push(this.makeButton(spec, isTouch));
     this.enterButton = this.makeButton(ENTER_BUTTON, isTouch);
@@ -247,6 +274,36 @@ export class Hud {
 
   /** Set by the scene: whether a screen point is on the door you can enter right now. */
   hitDoor: ((global: PointData) => boolean) | null = null;
+
+  /** Give the HUD a full screen button (call before the first layout). */
+  setFullscreen(fs: { toggle: () => void; isOn: () => boolean } | null): void {
+    this.fullscreen = fs;
+    this.fsButton.visible = fs !== null;
+  }
+
+  /** Four corner brackets: pointing out (go full screen) or in (leave it). */
+  private drawFullscreenIcon(on: boolean): void {
+    this.fsShown = on;
+    const g = this.fsIcon.clear();
+    const a = 10; // (half the icon's size)
+    const l = 6; // (bracket arm)
+    for (const [sx, sy] of [
+      [-1, -1],
+      [1, -1],
+      [-1, 1],
+      [1, 1],
+    ] as const) {
+      // Out: the corner at the outside. In: the corner pulled in toward the middle.
+      const cx = on ? sx * (a - l) : sx * a;
+      const cy = on ? sy * (a - l) : sy * a;
+      const dx = on ? sx * l : -sx * l;
+      const dy = on ? sy * l : -sy * l;
+      g.moveTo(cx + dx, cy)
+        .lineTo(cx, cy)
+        .lineTo(cx, cy + dy);
+    }
+    g.stroke({ color: U.text, width: 3.2, cap: 'round', join: 'round' });
+  }
 
   /** A button in a tip: its name on touch screens, with its key on a keyboard. */
   private key(name: string, key: string): string {
@@ -283,7 +340,10 @@ export class Hud {
     const r = this.gearR;
     const rowY = height - (16 + Math.max(r, CLOCK_H / 2)) * ui;
     this.optionsButton.position.set((16 + r) * ui, rowY);
-    this.clockPill.position.set((16 + r * 2 + 12) * ui, rowY);
+    this.fsButton.scale.set(ui);
+    this.fsButton.position.set((16 + r * 3 + 12) * ui, rowY);
+    const buttonsW = this.fsButton.visible ? r * 4 + 12 : r * 2;
+    this.clockPill.position.set((16 + buttonsW + 12) * ui, rowY);
     // Toasts grow less (they're long), and wrap rather than run off a narrow screen.
     const toastUi = Math.min(ui, 1.25);
     this.toastScale = toastUi;
@@ -384,6 +444,9 @@ export class Hud {
 
     this.toastTime = Math.max(0, this.toastTime - frameDt);
     this.toastText.alpha = clamp01(this.toastTime * 2);
+
+    const fsOn = this.fullscreen?.isOn() ?? false;
+    if (fsOn !== this.fsShown) this.drawFullscreenIcon(fsOn);
 
     const atDoor = sim.doorNearby !== null;
     this.enterButton.c.alpha = damp(this.enterButton.c.alpha, atDoor ? 1 : 0.35, 10, frameDt);

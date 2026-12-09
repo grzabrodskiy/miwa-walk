@@ -48,6 +48,8 @@ export interface WalkSceneOptions {
   level?: Level;
   /** The options button was pressed: open the options screen (else: hand over). */
   onOptions?: () => void;
+  /** Full screen (the app owns the DOM side); a message to show if it can't be done. */
+  fullscreen?: { toggle: () => string | null; isOn: () => boolean };
 }
 
 /**
@@ -181,6 +183,18 @@ export class WalkScene implements Scene {
     this.hud.setOwner(this.ownerId);
     this.hud.onOptions = opts.onOptions ?? (() => this.switchOwner());
     this.hud.reason = this.reason.shown;
+    const fs = opts.fullscreen;
+    this.hud.setFullscreen(
+      fs
+        ? {
+            isOn: fs.isOn,
+            toggle: () => {
+              const msg = fs.toggle();
+              if (msg) this.hud.toast(msg, 4);
+            },
+          }
+        : null,
+    );
     // Tap the door you're at (the one with the "Enter" sign) to go in.
     this.hud.hitDoor = (g) => !this.sim.visit && this.sim.doorNearby !== null && this.door.hit(g);
     this.onNewWalk = opts.onNewWalk ?? null;
@@ -379,7 +393,11 @@ export class WalkScene implements Scene {
     }
     const beat = doorBeat(visit);
     // Just the shop: which ones are worth going into is the shopping list's job.
-    const label = near ? `▲ Enter ${shopFor(near.chunk).name}` : null;
+    const label = !near
+      ? null
+      : near.chunk === sim.refusedDoorChunk
+        ? `✕ Miwa says no (another shop first)`
+        : `▲ Enter ${shopFor(near.chunk).name}`;
     if (frameDt > 0) this.door.update(beat?.door ?? 0, beat?.lit ?? 0, label, frameDt);
     // Inside, the beats assume the window is to the right; mirror them if it's left.
     const wd = this.door.windowDir;
@@ -553,6 +571,10 @@ export class WalkScene implements Scene {
       this.hud.toast("Miwa won't go in. A treat (T) might change her mind, or walk on", 3);
     }
     if (e.type === 'shopGiveUp') this.owner.say(this.line('giveUp', this.voice.giveUp));
+    if (e.type === 'doorRefused') {
+      this.owner.say(this.line('refused', this.voice.refused));
+      this.hud.toast("She won't go in here yet. Visit another shop, then come back", 2.6);
+    }
   }
 
   /** The clock: a nudge when it's getting late; out of time, home (the card follows). */

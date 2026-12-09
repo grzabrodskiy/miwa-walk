@@ -135,6 +135,8 @@ export class WalkSim {
    * shop's door (asking again right away gets the same "nope"; a treat still works).
    */
   private refusedDoor: number | null = null;
+  /** The door she refused, after you've been to another shop: she'll go in this time. */
+  private forgivenDoor: number | null = null;
   /** The door she's pulling for (shopPull), if any. */
   private pullDoor: { chunk: number; x: number; kind: ShopKind } | null = null;
 
@@ -327,10 +329,13 @@ export class WalkSim {
     if (input.treatPressed) this.giveTreat();
     if (input.screamPressed) shiba.scream();
     if (input.tugPressed) this.tug();
-    // Walking up to another shop's door: the one she refused is open to her again.
+    // Walking up to another shop's door: come back to the one she refused, and she'll go.
     if (this.refusedDoor !== null) {
       const near = this.doorNearby;
-      if (near && near.chunk !== this.refusedDoor) this.refusedDoor = null;
+      if (near && near.chunk !== this.refusedDoor) {
+        this.forgivenDoor = this.refusedDoor;
+        this.refusedDoor = null;
+      }
     }
     if (input.enterPressed) this.tryEnter();
 
@@ -381,6 +386,11 @@ export class WalkSim {
     return nearestDoor(this.seed, this.owner.x, TUNING.shops.enterRange);
   }
 
+  /** The door she's refused (no going in till you've been to another shop), if any. */
+  get refusedDoorChunk(): number | null {
+    return this.refusedDoor;
+  }
+
   /** She's locked onto a shop door and wants in. */
   get pulling(): boolean {
     return this.shiba.behavior === 'shopPull' && this.pullDoor !== null;
@@ -402,6 +412,11 @@ export class WalkSim {
       this.events.push({ type: 'enterBlocked', behavior: shiba.behavior });
       return;
     }
+    // The door she's refused: no, not even for a treat, until you've been to another shop.
+    if (door.chunk === this.refusedDoor) {
+      this.events.push({ type: 'doorRefused', kind: door.kind });
+      return;
+    }
     // Going in because she asked to: she's delighted. Otherwise she may balk at the door.
     const eager = this.pulling && this.pullDoor!.chunk === door.chunk;
     if (shiba.behavior === 'takeCover' || shiba.behavior === 'shopPull')
@@ -413,13 +428,16 @@ export class WalkSim {
     this.pullDoor = null;
     this.doorsSeen.add(door.chunk);
     const S = TUNING.shops;
+    // Back at the one she refused, after another shop (shopping there or not): she goes.
+    const forgiven = this.forgivenDoor === door.chunk;
+    if (forgiven) this.forgivenDoor = null;
     const balk =
       this.shopWhims &&
       !eager &&
-      (this.refusedDoor === door.chunk ||
-        this.shopRng.chance(
-          S.balkChance[shopClass(door.kind)] * lerp(S.balkMood[0], S.balkMood[1], shiba.mood),
-        ));
+      !forgiven &&
+      this.shopRng.chance(
+        S.balkChance[shopClass(door.kind)] * lerp(S.balkMood[0], S.balkMood[1], shiba.mood),
+      );
     this.visit = {
       phase: 'approach',
       t: 0,

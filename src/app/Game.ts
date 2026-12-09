@@ -1,3 +1,10 @@
+import {
+  enterFullscreen,
+  fullscreenSupported,
+  isFullscreen,
+  isStandalone,
+  toggleFullscreen,
+} from './fullscreen';
 import { Application, Container } from 'pixi.js';
 import { FixedStepLoop } from '@/core/FixedStepLoop';
 import { DebugOverlay } from '@/debug/DebugOverlay';
@@ -108,6 +115,7 @@ export class Game {
     window.addEventListener('keydown', (e) => {
       if ((e.code === 'KeyO' || e.code === 'Escape') && !e.repeat && !this.menu.isOpen)
         this.openMenu(false);
+      if (e.code === 'KeyF' && !e.repeat && fullscreenSupported()) toggleFullscreen();
     });
 
     if (this.flags.debugTools) {
@@ -146,6 +154,8 @@ export class Game {
       onOptions: () => {
         if (!this.menu.isOpen) this.openMenu(false);
       },
+      // (No button once it's launched from the home screen: it's full screen already.)
+      fullscreen: isStandalone() ? undefined : { toggle: toggleFullscreen, isOn: isFullscreen },
     });
     this.scenes.change(this.walk);
   }
@@ -163,6 +173,9 @@ export class Game {
     this.input.sample();
     this.level = choice.level;
     save(LEVEL_KEY, choice.level);
+    // On a phone, the walk itself goes full screen (this is a tap, so the browser lets it).
+    if (this.isTouch && fullscreenSupported() && !isFullscreen() && !isStandalone())
+      enterFullscreen();
     this.walk.hudVisible = true;
     if (action === 'newWalk') {
       this.owner = choice.owner;

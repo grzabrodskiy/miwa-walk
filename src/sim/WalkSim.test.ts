@@ -1131,7 +1131,7 @@ describe('WalkSim', () => {
       }
       expect(balked).toBeGreaterThanOrEqual(3); // ~35% at a bookshop
     });
-    it("once she's refused a door she sticks to it until she's been to another shop", () => {
+    it("once she's refused a door it's no until you've been to another shop; then she goes", () => {
       let checked = 0;
       for (let seed = 1; seed <= 60 && checked < 3; seed++) {
         const { sim, door } = atShop(seed, 'books', true);
@@ -1142,18 +1142,21 @@ describe('WalkSim', () => {
         sim.step(DT, input({ move: 1 })); // walk on: errand's off
         expect(sim.visit).toBeNull();
         checked++;
-        // Straight back to the same door: the same answer, however her mood swings.
+        // Straight back to the same door: still no, however her mood swings, and a
+        // treat won't do it: Enter doesn't even start a visit.
         sim.shiba.mood = 1;
+        sim.treats = 3;
         for (let k = 0; k < 4; k++) {
           sim.owner.x = sim.owner.prevX = door - 0.4;
           sim.shiba.x = sim.shiba.prevX = door - 0.4 + TUNING.shiba.trotOffset;
           sim.shiba.force('trot', 'active');
-          sim.step(DT, input({ enterPressed: true }));
-          run(sim, 3.5, () => input());
-          expect(sim.visit?.phase).toBe('balk');
-          sim.step(DT, input({ move: 1 }));
+          sim.drainEvents();
+          sim.step(DT, input({ enterPressed: true, treatPressed: k === 1 }));
+          expect(sim.visit).toBeNull();
+          expect(sim.drainEvents().some((e) => e.type === 'doorRefused')).toBe(true);
         }
-        // Past another shop's door and back: she's open to it again (happy: goes in).
+        // Past another shop's door and back: this time she goes in, however grumpy.
+        sim.shiba.mood = 0;
         let i = 2;
         while (doorAt(seed, i).x <= door + 1) i++;
         const other = doorAt(seed, i).x;
@@ -1163,6 +1166,7 @@ describe('WalkSim', () => {
         sim.shiba.x = sim.shiba.prevX = door - 0.4 + TUNING.shiba.trotOffset;
         sim.shiba.force('trot', 'active');
         sim.step(DT, input({ enterPressed: true }));
+        expect(sim.visit?.balk).toBe(false);
         run(sim, 3.5, () => input());
         expect(sim.visit?.phase).not.toBe('balk');
       }

@@ -576,6 +576,12 @@ export class ShibaView {
       case 'tug':
         if (e.effective) this.springs.body.impulse(-1.5);
         break;
+      case 'doorRefused':
+        // Still no: a look away from the door, and she says so.
+        this.showEmote(REACTIONS.nope.glyph, REACTIONS.nope.color, 1.3);
+        this.springs.head.impulse(-3);
+        this.springs.ears.impulse(-4);
+        break;
       case 'recover': {
         // (Called back, the owner speaks first and she answers "♪": no second bubble.)
         const r = RECOVER_GLYPHS[e.kind];

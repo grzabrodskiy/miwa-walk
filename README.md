@@ -3,7 +3,7 @@
 A cozy side-scrolling game about walking a spirited, stubborn shiba inu
 through town. You don't control the dog; you negotiate with her.
 
-**Play it:** https://grzabrodskiy.github.io/shiba-walk/
+**Play it:** https://grzabrodskiy.github.io/miwa-walk/
 
 Each walk starts with a shopping list. Find the shops, get Miwa through their
 doors, fill the basket, and keep her in a good mood: a happy shiba goes along

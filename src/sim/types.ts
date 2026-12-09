@@ -116,6 +116,8 @@ export type SimEvent =
   | { type: 'shopExit'; kind: ShopKind; gift: ShopGift; fed: boolean }
   /** Tried to go in, but Miwa is busy with something (sort her out first). */
   | { type: 'enterBlocked'; behavior: BehaviorId }
+  /** Enter at a door she's refused: still no (until you've been to another shop). */
+  | { type: 'doorRefused'; kind: ShopKind }
   /** She's locked onto a shop door and wants in. */
   | { type: 'shopPull'; kind: ShopKind; chunk: number }
   /** At the door she won't go in (a treat might change her mind). */
