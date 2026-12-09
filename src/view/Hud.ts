@@ -756,7 +756,7 @@ function drawSamuraiFace(g: Graphics, x: number, y: number): void {
     .fill(S.brow) // brows
     .ellipse(x - 4.3, y + 2.4, 3.5, 3)
     .ellipse(x + 4.3, y + 2.4, 3.5, 3)
-    .stroke({ width: 1.3, color: S.glassesGold })
+    .stroke({ width: 1.3, color: S.glassesRim })
     .poly([x - 8.6, y - 1.2, x - 1, y + 0.2, x - 1, y + 1.4, x - 8, y + 1])
     .poly([x + 8.6, y - 1.2, x + 1, y + 0.2, x + 1, y + 1.4, x + 8, y + 1])
     .fill(S.glasses) // browline glasses

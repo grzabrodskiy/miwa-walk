@@ -364,17 +364,17 @@ export function buildSamuraiSide(p: SideParts): SideLayers {
       .closePath()
       .fill(S.band),
   );
-  // Browline glasses: a dark brow bar sweeping up at the outer corner over a thin gold
-  // rim, a gold bridge and rivet. In profile the near lens stands edge-on just in
-  // front of the eye and the arm runs back over the ear. (Not in the eyes container,
-  // which squashes to blink.)
+  // Browline glasses: a dark brow bar sweeping up at the outer corner over a thin
+  // dark-blue rim, a matching bridge and a silver rivet. In profile the near lens stands
+  // edge-on just in front of the eye and the arm runs back over the ear. (Not in the
+  // eyes container, which squashes to blink.)
   const glasses = new Graphics()
     .moveTo(27.4, -57)
     .lineTo(30.4, -57)
     .bezierCurveTo(31.2, -53, 30.8, -49.5, 29.4, -47.6)
     .bezierCurveTo(28.2, -48, 27.4, -51, 27.4, -57)
     .fill({ color: 0xe4eef2, alpha: 0.25 })
-    .stroke({ width: 1.6, color: S.glassesGold })
+    .stroke({ width: 1.6, color: S.glassesRim })
     .moveTo(25.6, -61)
     .bezierCurveTo(27, -59.8, 29.5, -59.4, 31.6, -59.6)
     .lineTo(31.4, -56.6)
@@ -383,13 +383,13 @@ export function buildSamuraiSide(p: SideParts): SideLayers {
     .fill(S.glasses) // the brow bar, swept up at the back
     .moveTo(30.8, -57)
     .lineTo(32.4, -56.8)
-    .stroke({ width: 1.3, color: S.glassesGold, cap: 'round' }) // bridge, on the nose
+    .stroke({ width: 1.3, color: S.glassesRim, cap: 'round' }) // bridge, on the nose
     .moveTo(26, -59)
     .lineTo(0, -56.4)
     .quadraticCurveTo(-3.5, -56.2, -4.5, -51.5)
     .stroke({ width: 2.2, color: S.glasses, cap: 'round' }) // arm, hooked over the ear
     .circle(27.3, -58.6, 0.9)
-    .fill(S.glassesGold) // rivet
+    .fill(S.rivet) // rivet
     .moveTo(29.8, -55)
     .lineTo(29.6, -51)
     .stroke({ width: 0.9, color: 0xffffff, alpha: 0.6, cap: 'round' }); // glint

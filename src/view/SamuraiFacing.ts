@@ -389,8 +389,8 @@ export class SamuraiFacing extends OwnerFacing {
     g.moveTo(mx - 3 * lerp(0.5, 1, c), y + 30)
       .quadraticCurveTo(mx, y + 31.5, mx + 3 * lerp(0.5, 1, c), y + 30)
       .stroke({ width: 1, color: S.skinShade, alpha: 0.8, cap: 'round' }); // chin
-    // Browline glasses: soft, slightly upswept lenses in thin gold rims under a dark
-    // brow bar that flicks up at the outer corners; gold rivets and bridge. They ride
+    // Browline glasses: soft, slightly upswept lenses in thin dark-blue rims under a dark
+    // brow bar that flicks up at the outer corners; silver rivets, a blue bridge. They ride
     // round the face like the eyes; the arms run back to the ears.
     const gy = y + 1.5; // (sitting a little below the brows)
     const LW = 9; // half the lens width (square on)
@@ -411,7 +411,7 @@ export class SamuraiFacing extends OwnerFacing {
         .bezierCurveTo(xo + o * 0.6, gy - 1, xo - o * hw * 0.25, gy + 5, x + o * hw * 0.1, gy + 6.2)
         .bezierCurveTo(x - o * hw * 0.6, gy + 6.4, xi - o * 0.4, gy + 1, xi, gy - 5.5)
         .fill({ color: 0xe4eef2, alpha: 0.2 })
-        .stroke({ width: 1.7, color: S.glassesGold });
+        .stroke({ width: 1.7, color: S.glassesRim });
       g.moveTo(xi - o * 0.6, gy - 4.6)
         .bezierCurveTo(
           x - o * hw * 0.2,
@@ -427,7 +427,7 @@ export class SamuraiFacing extends OwnerFacing {
         .fill(S.glasses); // brow bar
       g.circle(xo - o * hw * 0.25, gy - 6.4, 0.9 * lerp(0.6, 1, k))
         .circle(xi + o * hw * 0.25, gy - 4.9, 0.8 * lerp(0.6, 1, k))
-        .fill(S.glassesGold); // rivets
+        .fill(S.rivet); // rivets
       g.moveTo(x - hw * 0.5, gy - 1.5)
         .lineTo(x - hw * 0.1, gy - 3)
         .stroke({ width: 1, color: 0xffffff, alpha: 0.6, cap: 'round' }); // glint
@@ -441,7 +441,7 @@ export class SamuraiFacing extends OwnerFacing {
       const [a, b] = lens[0]!.x < lens[1]!.x ? [lens[0]!, lens[1]!] : [lens[1]!, lens[0]!];
       g.moveTo(a.x + a.hw, gy - 3.5)
         .quadraticCurveTo((a.x + b.x) / 2, gy - 6.5, b.x - b.hw, gy - 3.5)
-        .stroke({ width: 1.4, color: S.glassesGold, cap: 'round' }); // bridge
+        .stroke({ width: 1.4, color: S.glassesRim, cap: 'round' }); // bridge
     }
   }
 
