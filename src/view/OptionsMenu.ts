@@ -172,7 +172,7 @@ export class OptionsMenu {
     this.ask.anchor.set(0.5, 0);
     this.panel.addChild(this.bg, this.title, this.ask);
 
-    OWNER_IDS.forEach((id, i) => {
+    OWNER_IDS.forEach((id) => {
       const c = new Container();
       const cardBg = new Graphics();
       const view = new OwnerView(id);
