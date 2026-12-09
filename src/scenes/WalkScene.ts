@@ -86,6 +86,7 @@ export class WalkScene implements Scene {
   private readonly rain = new RainView();
   private readonly door = new DoorView();
   private doorStepPhase = 0;
+  private doorWalk = 0;
   private lastVisitEager = false;
   /** Inside a shop: sideways offset toward the window (px) and a facing override. */
   private ownerShiftPx = 0;
@@ -110,6 +111,8 @@ export class WalkScene implements Scene {
   private anchor: number = OWNER_ANCHOR;
   private lastOwnerPx = 0;
   private lastShibaPx = 0;
+  /** Inside a shop, Miwa's walk over to the window (scene-side, like ownerShiftPx). */
+  private shibaShiftPx = 0;
   private viewW = 1920;
   private viewH = 1080;
   private readonly catViews = new Map<number, CatView>();
@@ -314,7 +317,7 @@ export class WalkScene implements Scene {
     this.placeAtDoor(anchorX, cameraPx, frameDt);
 
     if (frameDt > 0) {
-      this.shiba.update(this.sim.shiba, shibaPx - this.lastShibaPx, frameDt);
+      this.shiba.update(this.sim.shiba, shibaPx + this.shibaShiftPx - this.lastShibaPx, frameDt);
       this.shiba.collarPosition(this.actors, this.collar);
       this.owner.update({
         owner: this.sim.owner,
@@ -391,7 +394,7 @@ export class WalkScene implements Scene {
     }
     this.lastOwnerPx = ownerPx + this.ownerShiftPx;
     this.lastOwnerShiftPx = this.ownerShiftPx;
-    this.lastShibaPx = shibaPx;
+    this.lastShibaPx = shibaPx + this.shibaShiftPx;
   }
 
   /**
@@ -430,7 +433,7 @@ export class WalkScene implements Scene {
     const label = !near
       ? null
       : near.chunk === sim.refusedDoorChunk
-        ? `✕ Miwa says no (a treat, or another shop first)`
+        ? '✕ Miwa says no – a treat might change her mind'
         : `▲ Enter ${shopFor(near.chunk).name}`;
     if (frameDt > 0) this.door.update(beat?.door ?? 0, beat?.lit ?? 0, label, frameDt);
     // Inside, the beats assume the window is to the right; mirror them if it's left.
@@ -445,12 +448,28 @@ export class WalkScene implements Scene {
     this.ownerShiftPx =
       wd * (beat?.ownerShift ?? 0) * (spot + 0.45 * PX_PER_M) -
       heading * (beat?.ownerAside ?? 0) * OWNER_ASIDE_PX;
-    const shibaShiftPx = wd * (beat?.shibaShift ?? 0) * (spot - 0.3 * PX_PER_M);
+    this.shibaShiftPx = wd * (beat?.shibaShift ?? 0) * (spot - 0.3 * PX_PER_M);
     this.ownerFacing = beat?.ownerFacing ? ((beat.ownerFacing * wd) as -1 | 1) : null;
     this.owner.root.x += this.ownerShiftPx;
-    this.shiba.root.x += shibaShiftPx;
+    this.shiba.root.x += this.shibaShiftPx;
 
-    if (beat?.ownerView) this.doorStepPhase += beat.ownerWalk * frameDt * DOOR_STEPS_PER_S;
+    // Front/back walking: a step always finishes (feet back together, at a half cycle)
+    // before she stands, and the next one starts from there, so a foot never pops up
+    // or drops mid-stride; how much she's walking eases in and out.
+    if (beat?.ownerView) {
+      const walking = beat.ownerWalk > 0;
+      const half = this.doorStepPhase * 2;
+      const midStep = half - Math.floor(half) > 1e-4;
+      if (walking || midStep) {
+        const next = this.doorStepPhase + frameDt * DOOR_STEPS_PER_S;
+        this.doorStepPhase =
+          !walking && Math.floor(next * 2) > Math.floor(half) ? Math.ceil(half) / 2 : next;
+      }
+      this.doorWalk = damp(this.doorWalk, walking || midStep ? 1 : 0, 10, frameDt);
+    } else {
+      this.doorStepPhase = 0;
+      this.doorWalk = 0;
+    }
     // Coming out she angles off toward the open side of the doorway as she slips past.
     const outAngle =
       visit?.phase === 'out'
@@ -527,7 +546,7 @@ export class WalkScene implements Scene {
       this.owner.setFacingPose({
         view: beat.ownerView,
         phase: this.doorStepPhase,
-        walk: beat.ownerWalk,
+        walk: this.doorWalk,
         reach,
         leashSide: -doorHand as -1 | 1,
         blink: false,

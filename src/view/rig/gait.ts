@@ -13,6 +13,11 @@ const SWING_FOLD = 0.3;
 const PITCH_HEEL_STRIKE = -0.24;
 const PITCH_TOE_OFF = 0.6;
 const PITCH_SWING_HANG = 0.75;
+/**
+ * Minimum sole clearance through mid-swing (px). Real toes clear the ground by
+ * ~1.5 cm at mid-swing; a pointed, hanging foot would otherwise scrape the pavement.
+ */
+const SWING_CLEARANCE = 4;
 
 /** Foot shape relative to the ankle (px): heel behind, toe ahead, sole below. */
 export interface FootGeometry {
@@ -53,6 +58,25 @@ function rocker(pitch: number, foot: FootGeometry, out: { dx: number; rise: numb
 }
 
 const tmp = { dx: 0, rise: 0 };
+
+/** How far the lowest point of the sole (toe or heel) hangs below the ankle at this pitch. */
+export function soleDrop(pitch: number, foot: FootGeometry): number {
+  const c = Math.cos(pitch);
+  const s = Math.sin(pitch);
+  return Math.max(foot.ankleHeight * c + foot.toe * s, foot.ankleHeight * c - foot.heel * s);
+}
+
+/**
+ * Minimum sole clearance (px) at swing progress `q` (0..1): full through mid-swing,
+ * fading to 0 at lift-off and touch-down so contact hands over without a pop.
+ */
+export function swingClearance(q: number): number {
+  return (
+    SWING_CLEARANCE *
+    smoothstep(Math.min(1, Math.max(0, q) / 0.2)) *
+    smoothstep(Math.min(1, Math.max(0, 1 - q) / 0.2))
+  );
+}
 
 /**
  * Procedural walk-cycle ankle trajectory, shaped after human gait data
@@ -109,6 +133,10 @@ export function footAt(
     // Slow to leave (the knee folds first), fast through the middle, gentle reach at the end.
     out.x = front - span + span * smootherstep(q) + tmp.dx * pivot;
     out.lift = swingLift * earlyBump(q) + tmp.rise * pivot;
+    // Toe (or heel) clearance: the lowest point of the sole stays off the pavement.
+    const sole = foot.ankleHeight + out.lift - soleDrop(out.pitch, foot);
+    const want = swingClearance(q);
+    if (sole < want) out.lift += want - sole;
     out.planted = false;
   }
   return out;

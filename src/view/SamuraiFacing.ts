@@ -23,6 +23,11 @@ export class SamuraiFacing extends OwnerFacing {
   protected override shoulderX = 46;
   protected override handRestX = 54;
 
+  // Hakama hide the legs: the step has to read through the cloth, so he steps higher
+  // and shifts his weight more than she does.
+  protected override stepLift = 17;
+  protected override swayPx = 3.5;
+
   protected override paintLeg(
     g: Graphics,
     hx: number,
@@ -34,20 +39,31 @@ export class SamuraiFacing extends OwnerFacing {
     isFar: boolean,
     front: boolean,
     toe: number,
+    step: number,
   ): void {
-    // Wide hakama legs, flaring toward the ankle, a pleat down each.
+    // Wide hakama legs, flaring toward the ankle, a pleat down each. The swinging leg's
+    // knee pushes the cloth out and its hem kicks forward (toward us, so lower and
+    // wider from the front); the leg pushing off behind trails, its hem drawn in.
     const col = isFar ? S.hakamaShade : S.hakama;
-    this.limb(g, hx, hy, kx, ky, 21, 19, col);
-    this.limb(g, kx, ky, fx, fy - 4, 19, 22, col);
+    const fwd = (front ? 1 : -1) * step * this.c; // + = toward the viewer
+    const swing = Math.max(0, step);
+    const knee = 19 + 4 * swing;
+    const hemW = 22 * (1 + 0.14 * fwd);
+    const hemY = fy - 4 + 5 * Math.max(0, fwd);
+    this.limb(g, hx, hy, kx, ky, 21, knee, col);
+    this.limb(g, kx, ky, fx, hemY, knee, hemW, col);
+    // The pleat bends over the knee as it comes forward.
     g.moveTo(hx, hy + 4)
-      .lineTo(kx, ky)
-      .lineTo(fx, fy - 8)
+      .lineTo(kx + 3 * swing, ky)
+      .lineTo(fx, hemY - 4)
       .stroke({ width: 1.6, color: S.pleat });
-    g.roundRect(fx - 22, fy - 12, 44, 8, 4).fill(isFar ? S.pleat : S.hakamaShade); // hem
-    // Tabi on a straw sandal; the toe points toward his front.
+    g.roundRect(fx - hemW, hemY - 8, hemW * 2, 8, 4).fill(isFar ? S.pleat : S.hakamaShade); // hem
+    // Tabi on a straw sandal; the toe points toward his front. The lifted foot shows
+    // the sole's edge (the sandal tips, heel up) under the hem.
     const sx = fx - 9 + Math.min(0, toe) * 14;
     const sw = 18 + Math.abs(toe) * 14;
-    g.roundRect(sx - 1, fy + 8, sw + 2, 5, 2.5).fill(S.straw);
+    const tip = 3 * swing;
+    g.roundRect(sx - 1, fy + 8 - tip, sw + 2, 5 + tip, 2.5).fill(S.straw);
     g.roundRect(sx, fy - 4, sw, 14, 6).fill(isFar ? S.tabiShade : S.tabi);
     if (front && this.c > 0.3) {
       const tx = fx + toe * 9;

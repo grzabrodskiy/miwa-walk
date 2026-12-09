@@ -53,6 +53,10 @@ export interface LegState {
   swing: number;
   liftU: number;
   prevQ: number;
+  /** Where a planted paw is on the ground, in screen px across the root (see GaitInput.pin). */
+  groundX: number;
+  /** A shuffle step while turning: finishes on its own quick clock, not the gait's. */
+  quick: boolean;
   /** Paw lift and how far the wrist/hock has flexed (0..1), for drawing. */
   lift: number;
   flex: number;
@@ -69,6 +73,8 @@ export function makeLegs(near: number, far: number): LegState[] {
     swing: -1,
     liftU: 0,
     prevQ: 0,
+    groundX: NaN,
+    quick: false,
     lift: 0,
     flex: 0,
   });
@@ -95,7 +101,32 @@ export interface GaitInput {
   hold: boolean;
   /** Per-leg rest positions (root frame), already including pose offsets. */
   rest: readonly number[];
+  /**
+   * Screen-space pinning (the view's 2.5D projection: screen x = u·cos(yaw) − v·sin(yaw)).
+   * With it, a planted paw keeps its spot on the ground as the root moves (`screenDx`,
+   * root-local px) and the body yaws over it (`yaw`), whatever way she's facing; walking
+   * in depth (toward or away from the camera, `depthPx` along her body) moves it back
+   * along u. A paw that can't stay put (stretched too far, or she's head-on) steps.
+   * Without it, planted paws just slide back by `forwardPx` (profile only).
+   */
+  pin?: {
+    screenDx: number;
+    depthPx: number;
+    yaw: number;
+    v: readonly number[];
+    /** Last frame's root scale over this frame's (depth and lanes scale her about the root). */
+    rescale?: number;
+    /** Moving fast: more paws may be off the ground at once while she turns. */
+    fast?: boolean;
+  };
 }
+
+/** How far a planted paw may be left from its rest spot by a turn before it steps (px). */
+const TURN_REACH = 18;
+/** Below this |cos(yaw)| the body's length runs toward the camera: paws can't be pinned by u. */
+const HEAD_ON = 0.3;
+/** A planted paw this far (screen px) from its spot has to step. */
+const SLIP_PX = 1.5;
 
 const PX_PER_M = 200;
 
@@ -109,6 +140,8 @@ export class Gait {
   /** 0 = walk … 1 = trot. */
   trot = 1;
   private dir = 1;
+  /** Last step, a paw needed to step but had to wait (the turn should wait for it). */
+  blocked = false;
 
   step(legs: LegState[], input: GaitInput): void {
     const { forwardPx, speed, dt, hold, rest } = input;
@@ -143,7 +176,10 @@ export class Gait {
         if (hold) {
           leg.footU = lerp(leg.footU, r, clamp01(dt * 10)); // held: goes with the body
         } else {
-          leg.footU -= forwardPx; // planted: stays put on the ground
+          // Planted: stays put on the ground.
+          if (input.pin)
+            this.pinLeg(leg, i, input.pin, r, Math.max(TURN_REACH * 1.6, reach * 0.5 + 32));
+          else leg.footU -= forwardPx;
           const crossed = moving && leg.prevQ < duty && (q >= duty || q < leg.prevQ);
           const trailing = Math.abs(leg.footU - r) > reach * 0.5 + 22; // left too far behind
           if (crossed || (moving && trailing)) this.lift(leg);
@@ -151,7 +187,8 @@ export class Gait {
       }
       if (leg.swing >= 0) {
         // Moving: the swing is locked to the cycle. Stopped: it finishes on its own clock.
-        leg.swing += moving ? dp / (1 - duty) : dt / 0.16;
+        const own = dt / (leg.quick ? 0.13 : 0.16);
+        leg.swing += moving ? (leg.quick ? Math.max(own, dp / (1 - duty)) : dp / (1 - duty)) : own;
         const land = moving ? r + (this.dir * reach) / 2 : r;
         const s = clamp01(leg.swing);
         const e = 0.5 - 0.5 * Math.cos(Math.PI * s);
@@ -165,10 +202,14 @@ export class Gait {
           leg.lift = 0;
           leg.flex = 0;
           leg.footU = land;
+          leg.quick = false;
         }
       }
       leg.prevQ = q;
     });
+
+    if (input.pin && !hold) this.stepIfSlipping(legs, input.pin, rest);
+    else if (input.pin) for (const leg of legs) leg.groundX = NaN;
 
     // Standing: settle steps, one paw at a time, for any paw left out of place.
     const anySwing = legs.some((l) => l.swing >= 0);
@@ -183,6 +224,69 @@ export class Gait {
         }
       });
       if (worst) this.lift(worst);
+    }
+  }
+
+  /** Re-solves a planted paw's u so it stays on its spot on the ground (see GaitInput.pin). */
+  private pinLeg(
+    leg: LegState,
+    i: number,
+    pin: NonNullable<GaitInput['pin']>,
+    r: number,
+    max: number,
+  ): void {
+    const c = Math.cos(pin.yaw);
+    const sn = Math.sin(pin.yaw);
+    const v = pin.v[i]!;
+    if (Number.isNaN(leg.groundX)) leg.groundX = leg.footU * c - v * sn;
+    leg.groundX = leg.groundX * (pin.rescale ?? 1) - pin.screenDx;
+    if (Math.abs(c) > HEAD_ON) leg.footU = (leg.groundX + v * sn) / c;
+    leg.footU -= pin.depthPx * Math.abs(sn);
+    // (Never stretched past what a leg can reach, `max` from its rest spot: it'll step
+    // as soon as it can.)
+    leg.footU = Math.min(r + max, Math.max(r - max, leg.footU));
+  }
+
+  /**
+   * Turning (or carried along head-on): a planted paw that can't stay on its spot,
+   * or would be left too far out, steps: two at a time at most, worst first, the way a
+   * dog shuffles her feet round as she turns instead of pivoting on them.
+   */
+  private stepIfSlipping(
+    legs: LegState[],
+    pin: NonNullable<GaitInput['pin']>,
+    rest: readonly number[],
+  ): void {
+    const c = Math.cos(pin.yaw);
+    const sn = Math.sin(pin.yaw);
+    let swinging = 0;
+    const need: { leg: LegState; bad: number }[] = [];
+    legs.forEach((leg, i) => {
+      const x = leg.footU * c - pin.v[i]! * sn;
+      if (leg.swing >= 0) {
+        swinging++;
+        leg.groundX = NaN; // (re-anchored where it lands)
+        return;
+      }
+      if (Number.isNaN(leg.groundX)) leg.groundX = x;
+      const slip = Math.abs(x - leg.groundX);
+      const out = Math.abs(leg.footU - rest[i]!) - TURN_REACH;
+      if (slip > SLIP_PX || out > 0) need.push({ leg, bad: Math.max(slip, out) });
+      // (A paw waiting its turn goes with the body: the ground spot follows it.)
+      leg.groundX = x;
+    });
+    need.sort((a, b) => b.bad - a.bad);
+    this.blocked = false;
+    for (const { leg } of need) {
+      // Two paws at a time; at a run (a gallop has more off the ground) three.
+      if (swinging >= (pin.fast ? 3 : 2)) {
+        this.blocked = true;
+        break;
+      }
+      this.lift(leg);
+      leg.quick = true;
+      leg.groundX = NaN;
+      swinging++;
     }
   }
 

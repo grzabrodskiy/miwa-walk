@@ -86,6 +86,9 @@ export class OwnerFacing {
   /** Shoulder joints and where the hands hang at rest, out from the centre line. */
   protected shoulderX = SHOULDER_X;
   protected handRestX = 37;
+  /** How high a stepping foot lifts (px) and how far the hips shift side to side. */
+  protected stepLift = 11;
+  protected swayPx = 1.5;
   // Per-draw projection.
   protected c = 1;
   protected s = 0;
@@ -119,7 +122,7 @@ export class OwnerFacing {
     const w = p.walk;
     const ph = Math.sin(p.phase * Math.PI * 2);
     const y0 = -Math.abs(Math.cos(p.phase * Math.PI * 2)) * 3 * w; // walking bob
-    const sway = ph * 1.5 * w * this.c;
+    const sway = ph * this.swayPx * w * this.c;
 
     // Draw order by depth: far limbs, torso, near limbs, head.
     const near: -1 | 1 = this.pz(1, 0) >= this.pz(-1, 0) ? 1 : -1;
@@ -185,7 +188,7 @@ export class OwnerFacing {
     // The swinging leg bends and its foot lifts; seen end-on a step reads as the foot
     // rising, and as she turns toward profile the stride opens up sideways.
     const k = side * ph; // >0: this leg is swinging
-    const lift = Math.max(0, k) * 11 * w;
+    const lift = Math.max(0, k) * this.stepLift * w;
     const stride = k * 16 * w; // fore/aft (Z) travel of the foot
     const hx = this.px(side * LEG_X, 0) + sway;
     const fx = this.px(side * (LEG_X + 1), (front ? 1 : -1) * stride) + sway * 0.4;
@@ -193,10 +196,13 @@ export class OwnerFacing {
     const kx = (hx + fx) / 2 + side * lift * 0.25 * this.c;
     const ky = KNEE_Y + y0 - lift * 0.45;
     const toe = (front ? 1 : -1) * this.s; // the toe's screen direction as she turns
-    this.paintLeg(g, hx, HIP_Y + y0, kx, ky, fx, fy, isFar, front, toe);
+    this.paintLeg(g, hx, HIP_Y + y0, kx, ky, fx, fy, isFar, front, toe, k * w);
   }
 
-  /** Thigh, shin and foot along the posed joints (toe: the foot's screen direction). */
+  /**
+   * Thigh, shin and foot along the posed joints (toe: the foot's screen direction;
+   * step: −1..1, > 0 while this leg swings forward, < 0 while it pushes off behind).
+   */
   protected paintLeg(
     g: Graphics,
     hx: number,
@@ -208,6 +214,7 @@ export class OwnerFacing {
     isFar: boolean,
     front: boolean,
     toe: number,
+    _step: number,
   ): void {
     const col = isFar ? PANTS_SHADE : C.pants;
     this.limb(g, hx, hy, kx, ky, 12, 10, col);

@@ -40,6 +40,21 @@ describe('footAt', () => {
     expect(a.lift).toBeGreaterThan(b.lift);
   });
 
+  it('keeps the sole off the ground through mid-swing (no toe scuffing)', () => {
+    const p = createFootPose();
+    for (let i = 0; i <= 100; i++) {
+      const q = 0.2 + 0.6 * (i / 100);
+      footAt(STANCE + (1 - STANCE) * q, STRIDE, 15, p, 0.42, FOOT);
+      const c = Math.cos(p.pitch);
+      const sn = Math.sin(p.pitch);
+      const drop = Math.max(
+        FOOT.ankleHeight * c + FOOT.toe * sn,
+        FOOT.ankleHeight * c - FOOT.heel * sn,
+      );
+      expect(FOOT.ankleHeight + p.lift - drop).toBeGreaterThan(3.9);
+    }
+  });
+
   it('is continuous across the whole cycle (no pops)', () => {
     let prev = footAt(0, STRIDE, 15, createFootPose(), 0.42, FOOT);
     for (let i = 1; i <= 4000; i++) {

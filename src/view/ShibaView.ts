@@ -20,6 +20,9 @@ const C = PALETTE.shiba;
 
 /** Half the leg track (px): how far left/right the legs sit when she faces the camera. */
 const LEG_V = 16;
+/** Fastest body turn (rad/s) standing still and at a run (a 180° turn: ~0.7 s … ~0.3 s). */
+const TURN_RATE_STILL = 4.5;
+const TURN_RATE_RUN = 12;
 /** Torso width / length, for its silhouette when seen head-on. */
 const BODY_WIDTH_RATIO = 0.4;
 /** Head turned this much (rad) toward the camera in profile: a classic 3/4 illustration cheat. */
@@ -227,6 +230,8 @@ export class ShibaView {
   private readonly ears: HeadPart[] = [];
   private readonly tail = new Container();
   private readonly legs: Leg[] = [];
+  private readonly legVs: number[] = [];
+  private lastScale = 1;
   private readonly collar = new Container();
   private readonly emote = new Container();
   private readonly emoteText: Text;
@@ -269,6 +274,7 @@ export class ShibaView {
         paw: { u: 0, y: 0 },
       };
       this.legs.push({ g, state, v: i < 2 ? LEG_V : -LEG_V, joints });
+      this.legVs.push(i < 2 ? LEG_V : -LEG_V);
     });
 
     this.tail.position.set(-60, -92);
@@ -391,7 +397,21 @@ export class ShibaView {
     // Turning: yaw toward the target side, always swinging the face past the camera.
     // Scripted turns (doorways) override the facing: +π/2 faces the camera, −π/2 faces away.
     const yawTarget = this.yawOverride ?? (shiba.facing > 0 ? 0 : Math.PI);
-    const yaw = s.yaw.update(yawTarget, dt);
+    // Her feet have to shuffle round as she turns: slow (or standing) she can't spin
+    // faster than they step; at a run she wheels round quickly.
+    const prevYaw = s.yaw.value;
+    s.yaw.update(yawTarget, dt);
+    const maxTurn =
+      lerp(TURN_RATE_STILL, TURN_RATE_RUN, clamp01(Math.abs(shiba.actualVelocity) / 2)) *
+      (this.gaitModel.blocked
+        ? lerp(0.25, 1, clamp01(Math.abs(shiba.actualVelocity) / 0.8)) // (wait for a paw; not at a run)
+        : 1) *
+      dt;
+    if (Math.abs(s.yaw.value - prevYaw) > maxTurn) {
+      s.yaw.value = prevYaw + Math.sign(s.yaw.value - prevYaw) * maxTurn;
+      s.yaw.velocity = Math.sign(s.yaw.velocity) * Math.min(Math.abs(s.yaw.velocity), maxTurn / dt);
+    }
+    const yaw = s.yaw.value;
     const headYaw = s.headYaw.update(yawTarget, dt);
     const cy = Math.cos(yaw);
     const sy = Math.sin(yaw);
@@ -474,7 +494,13 @@ export class ShibaView {
     // Legs: paws planted on the ground while they bear weight (see rig/shibaLegs.ts).
     const front = s.frontLegs.update(target.frontLegs, dt);
     const back = s.backLegs.update(target.backLegs, dt);
-    const forwardPx = (skidding ? 0 : movedPx * shiba.facing) + this.depthWalk * PX_PER_M * dt;
+    // Ground travel in her own frame. Root-local px; along her body by the way she's
+    // drawn (mid-turn the sim's facing has already flipped while she hasn't).
+    const rootScale = Math.max(0.1, this.root.scale.x);
+    const screenDx = skidding ? 0 : movedPx / rootScale;
+    const along = Math.abs(cy) > 0.3 ? Math.sign(cy) : shiba.facing;
+    const depthPx = this.depthWalk * PX_PER_M * dt;
+    const forwardPx = screenDx * along + depthPx * Math.abs(sy);
     const groundSpeed = Math.abs(shiba.actualVelocity) + this.depthWalk;
     const bodyAngle = bodyPitch + tilt + shake + shiver;
     const breathe = 1 + Math.sin(this.time * 3.2) * 0.012;
@@ -493,7 +519,21 @@ export class ShibaView {
     const swinging = this.legs.map((l) => l.state.swing >= 0);
     this.gaitModel.step(
       this.legs.map((l) => l.state),
-      { forwardPx, speed: groundSpeed, dt, hold: skidding || sit > 0.05 || jumpY > 0, rest },
+      {
+        forwardPx,
+        speed: groundSpeed,
+        dt,
+        hold: skidding || (sit > 0.05 && target.sit > 0.05) || jumpY > 0, // (getting up on the move, she steps)
+        rest,
+        pin: {
+          screenDx,
+          depthPx,
+          yaw,
+          v: this.legVs,
+          rescale: this.lastScale / rootScale,
+          fast: groundSpeed > 1.2,
+        },
+      },
     );
     // A paw just landed (one tick per frame, however many touched down together).
     if (this.legs.some((l, i) => swinging[i] && l.state.swing < 0)) this.onFootfall?.();
@@ -510,10 +550,12 @@ export class ShibaView {
     }
     this.shadow.scale.y = 1 - 0.35 * (jumpY / JUMP_PX);
     this.shadow.alpha = 1 - 0.4 * (jumpY / JUMP_PX);
+    this.lastScale = rootScale;
     this.gait = this.gaitModel.phase * Math.PI * 2;
     // Root frame → the body's frame (which pitches about the hip when she sits).
-    const ca = Math.cos(bodyAngle);
-    const sa = Math.sin(bodyAngle);
+    // (The same pitch the pose is drawn with: it only reads as a rotation in profile.)
+    const ca = Math.cos(bodyAngle * cy);
+    const sa = Math.sin(bodyAngle * cy);
     const toLocal = (p: Vec): Vec => {
       const du = p.u - HIP.x;
       const dy = p.y - poseY;

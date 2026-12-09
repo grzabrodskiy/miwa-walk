@@ -3,7 +3,15 @@ import { createTwoBoneSolution, solveTwoBone } from '@/core/ik';
 import { clamp, clamp01, damp, lerp, sign, smoothstep } from '@/core/math';
 import { Spring } from '@/core/Spring';
 import type { Owner } from '@/sim/Owner';
-import { createFootPose, footAt, STANCE, type FootGeometry, type FootPose } from './rig/gait';
+import {
+  createFootPose,
+  footAt,
+  soleDrop,
+  STANCE,
+  swingClearance,
+  type FootGeometry,
+  type FootPose,
+} from './rig/gait';
 import { legFK, sampleGait, type GaitAngles, type LegFK } from './rig/humanGait';
 import { OwnerFacing, type FacingPose, type FacingView } from './OwnerFacing';
 import { SamuraiFacing } from './SamuraiFacing';
@@ -31,6 +39,8 @@ const SPEECH_BG = 0xfbf4e6;
 const TURN_S = 0.34;
 /** Past this |turn| the side rig draws her (the turntable figure covers the rest). */
 const TURN_SWAP = 0.82;
+/** Turning round in the street (a quarter turn, s): quicker than at a door. */
+const STREET_TURN_S = 0.15;
 /** Umbrella: mustard canopy (red is reserved), dark shaft, wooden hook. */
 const UMB_CANOPY = 0xe2ae45;
 const UMB_SHADE = 0xbf8a2c;
@@ -245,6 +255,14 @@ export class OwnerView {
   private shownView: 'side' | FacingView = 'side';
   /** Turntable angle: 0 = square on, ±1 = profile facing right/left. */
   private turnAngle = 1;
+  /**
+   * Turning round in the street: she swings round through the front view (no mirror
+   * flip), the leash staying in the hand that had it (screen side, seen from the front).
+   */
+  private streetTurn = false;
+  private streetLeash: -1 | 1 = 1;
+  /** The pivot step she takes as she turns (facing-figure walk phase). */
+  private streetTurnPhase = 0;
   private lastFacingPose: FacingPose = {
     view: 'back',
     phase: 0,
@@ -636,8 +654,25 @@ export class OwnerView {
     const { owner, frameDt: dt } = p;
     const heading = p.facing ?? owner.heading;
     if (heading !== this.facing) {
+      // In the street she turns round through the front view (toward us), like a real
+      // body; with the umbrella up (only the side rig carries it) it's a plain swap.
+      const turnRound =
+        this.shownView === 'side' &&
+        !this.facingPose &&
+        p.facing === undefined &&
+        this.umbrella.value < 0.05 &&
+        dt > 0;
       this.facing = heading;
       this.flip.scale.x = this.facing;
+      if (turnRound) {
+        this.streetTurn = true;
+        this.shownView = 'front';
+        this.turnAngle = -heading * TURN_SWAP;
+        // Her near hand had the leash: facing right that's her right hand, which is on
+        // screen-left once she's square on (and the other way round).
+        this.streetLeash = heading;
+        this.streetTurnPhase = 0;
+      }
     }
     const f = this.facing;
     // Everything below is in local (facing-right) space.
@@ -656,6 +691,22 @@ export class OwnerView {
     // braking/settle steps instead: a distance-driven swing would freeze mid-air.
     const decelerating = speed <= this.prevSpeed + 1e-4;
     this.prevSpeed = speed;
+    // Turning round in the street (the front-view figure is drawn), her pivot step puts
+    // her feet back under her: the hidden side rig starts again from there, rather than
+    // from a foot planted where the turn began.
+    if (this.streetTurn) {
+      for (const [foot, x] of [
+        [this.nearSettle, 10],
+        [this.farSettle, -8],
+      ] as const) {
+        foot.x = x;
+        foot.lift = 0;
+        foot.pitch = 0;
+        foot.t = -1;
+      }
+      this.walking = false;
+      this.nearGaitW = this.farGaitW = 0;
+    }
     const moving = this.walking
       ? speed > 0.04 && (meansToWalk || !decelerating || speed > 0.9)
       : speed > 0.1 && (meansToWalk || (speed > 0.25 && !decelerating));
@@ -885,18 +936,32 @@ export class OwnerView {
     if (pose) {
       if (this.shownView === 'side') this.turnAngle = this.facing * TURN_SWAP; // start turning
       this.shownView = pose.view; // (front ↔ back flips happen out of sight, inside a shop)
+      this.streetTurn = false;
     }
     const target = pose ? 0 : this.facing;
-    const step = dt / TURN_S;
+    const step = dt / (this.streetTurn ? STREET_TURN_S : TURN_S);
     this.turnAngle += Math.max(-step, Math.min(step, target - this.turnAngle));
-    if (!pose && this.shownView !== 'side' && Math.abs(this.turnAngle) >= TURN_SWAP) {
+    if (!pose && this.shownView !== 'side' && this.turnAngle * this.facing >= TURN_SWAP) {
       this.shownView = 'side';
+      this.streetTurn = false;
     }
     const facing = this.shownView !== 'side';
     this.flip.visible = !facing;
     this.facingFig.root.visible = facing;
     if (facing) {
-      const base = pose ?? this.lastFacingPose;
+      const base: FacingPose =
+        pose ??
+        (this.streetTurn
+          ? {
+              view: 'front',
+              // One pivot step through the turn (a half cycle over the ~0.25 s turn).
+              phase: (this.streetTurnPhase += dt * 2),
+              walk: 1,
+              reach: null,
+              leashSide: this.streetLeash,
+              blink: false,
+            }
+          : this.lastFacingPose);
       this.facingFig.draw({
         ...base,
         view: this.shownView as FacingView,
@@ -1198,6 +1263,8 @@ export class OwnerView {
       x = lerp(groundX, hipX + this.fk.x, k);
       y = lerp(y, hipY + this.fk.y, k);
       pitch = lerp(pitch, this.fk.pitch * w, k);
+      // The pointed swing toe must clear the pavement (no scuffing).
+      y = Math.min(y, -swingClearance(q) - soleDrop(pitch, FOOT));
     }
     this.poseLeg(leg, shoe, hipX, hipY, x, y, pitch);
   }
