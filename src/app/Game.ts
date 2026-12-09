@@ -107,10 +107,12 @@ export class Game {
     this.app.stage.addChild(this.designRoot, this.overlayRoot, this.rotateHint.root);
     this.overlayRoot.addChild(this.menu.root);
     this.menu.onChoose = (choice, action) => this.onMenu(choice, action);
-    // Sound: the browser only starts audio from a tap or a key, so the first one does.
+    // Sound: the browser only starts audio from a tap or a key. On touch screens
+    // pointerdown doesn't count (iOS needs the finger lifted), so listen to all
+    // of them; unlock() is a no-op once audio is running.
     const unlock = () => this.audio.engine.unlock();
-    window.addEventListener('pointerdown', unlock, true);
-    window.addEventListener('keydown', unlock, true);
+    for (const type of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'])
+      window.addEventListener(type, unlock, true);
     document.addEventListener('visibilitychange', () => this.audio.engine.suspend(document.hidden));
     const engine = this.audio.engine;
     engine.setSound(saved(SOUND_KEY, ['on', 'off'] as const) !== 'off');

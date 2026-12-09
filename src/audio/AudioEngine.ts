@@ -73,7 +73,15 @@ export class AudioEngine {
     return this.ctx?.currentTime ?? 0;
   }
 
-  /** Call from a tap or key handler: creates or resumes the context. */
+  /**
+   * Call from a tap or key handler: creates or resumes the context. Safe to call
+   * on every input; it does nothing once audio is running.
+   *
+   * iPhone specifics: the context only starts from a real activation (pointerup /
+   * touchend / click, not pointerdown), it can sit "interrupted" after a call or
+   * Siri, and Web Audio follows the ring/silent switch unless the page asks for
+   * the "playback" audio session.
+   */
   unlock(): void {
     if (!this.ctx) {
       const Ctx =
@@ -85,7 +93,27 @@ export class AudioEngine {
       this.build(ctx);
       for (const fn of this.onReady) fn();
     }
-    if (this.ctx.state === 'suspended') void this.ctx.resume().catch(() => {});
+    if (this.ctx.state === 'running') return;
+    this.claimSession();
+    void this.ctx.resume().catch(() => {});
+    // A one-sample silent buffer started inside the gesture: older WebKit only
+    // unmutes the context once something has actually played from a tap.
+    const blip = this.ctx.createBufferSource();
+    blip.buffer = this.ctx.createBuffer(1, 1, this.ctx.sampleRate);
+    blip.connect(this.ctx.destination);
+    blip.start();
+  }
+
+  /** Ask iOS for media playback, so the silent switch doesn't mute the game. */
+  private claimSession(): void {
+    const session = (navigator as unknown as { audioSession?: { type: string } }).audioSession;
+    if (session && session.type !== 'playback') {
+      try {
+        session.type = 'playback';
+      } catch {
+        // (not supported here: nothing to do)
+      }
+    }
   }
 
   /** Pause everything while the tab is hidden; carry on when it's back. */
