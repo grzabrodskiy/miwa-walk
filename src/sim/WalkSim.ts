@@ -1,5 +1,6 @@
 import { approach, clamp, clamp01, damp, lerp, sign } from '@/core/math';
 import { Rng } from '@/core/Rng';
+import { Birds } from './Birds';
 import { Cat, type CatTraits } from './Cat';
 import { NpcDog, type Breed, type Temperament } from './NpcDog';
 import { Owner } from './Owner';
@@ -61,6 +62,7 @@ export class WalkSim {
   readonly list: { kind: ShopKind; got: boolean }[];
   readonly cats: Cat[] = [];
   readonly dogs: NpcDog[] = [];
+  readonly birds: Birds[] = [];
   readonly weather: Weather;
   /** A shop errand in progress (scripted: walk to the door, in, a moment inside, out). */
   visit: ShopVisit | null = null;
@@ -83,6 +85,7 @@ export class WalkSim {
   private events: SimEvent[] = [];
   private wasTaut = false;
   private chasing: Cat | null = null;
+  private chasingBirds: Birds | null = null;
   private greeting: NpcDog | null = null;
   /** Rain bookkeeping: seconds soaked this shower, retry time, last tick's cover state. */
   private soaked = 0;
@@ -162,6 +165,27 @@ export class WalkSim {
           : 'friendly';
       this.dogs.push(new NpcDog(this.dogs.length, x, temperament, breed));
     }
+    // Pigeons: their own stream too, in the gaps between the cats and dogs.
+    const birdRng = new Rng(opts.seed ^ 0xb12d5);
+    const B = TUNING.birds;
+    for (let x = B.firstAt; x < this.routeLength - 8; x += birdRng.range(...B.spacing)) {
+      const count = birdRng.int(...B.count);
+      const tempting = birdRng.chance(B.temptChance);
+      if (!birdRng.chance(B.chance)) continue;
+      const near = (o: { x: number }) => Math.abs(o.x - x) < B.minGap;
+      if (this.cats.some(near) || this.dogs.some(near)) continue;
+      this.birds.push(new Birds(this.birds.length, x, { count, tempting }));
+    }
+  }
+
+  /** Debug hook: a few pigeons `ahead` m in front of Miwa. */
+  spawnBirds(ahead: number, tempting = true): Birds {
+    const b = new Birds(1000 + this.birds.length, this.shiba.x + ahead * this.owner.heading, {
+      count: 4,
+      tempting,
+    });
+    this.birds.push(b);
+    return b;
   }
 
   /** Debug hook: tie a dog up `ahead` m in front of Miwa. */
@@ -332,6 +356,7 @@ export class WalkSim {
       shiba.loseTarget(this.time);
     if (shiba.behavior !== 'trot') shiba.force('trot');
     this.chasing = null;
+    this.chasingBirds = null;
     this.greeting = null;
     this.pullDoor = null;
     this.doorsSeen.add(door.chunk);
@@ -573,6 +598,19 @@ export class WalkSim {
         return;
       }
     }
+    for (const birds of this.birds) {
+      if (birds.state !== 'pecking' || birds.noticed) continue;
+      const ahead = (birds.x - shiba.x) * shiba.heading;
+      if (ahead <= 0 || ahead >= TUNING.birds.perceive) continue;
+      birds.noticed = true;
+      if (birds.traits.tempting) {
+        shiba.fixate(birds.x); // a lunge: the same chase, cut short once they're up
+        this.chasingBirds = birds;
+      }
+      this.events.push({ type: 'birdsSpotted', id: birds.id, ignored: !birds.traits.tempting });
+      this.react(birds.traits.tempting ? 'excited' : 'ignore');
+      return;
+    }
     for (const dog of this.dogs) {
       if (dog.noticed) continue;
       const ahead = (dog.x - shiba.x) * shiba.heading;
@@ -716,6 +754,7 @@ export class WalkSim {
       if (cat.step(dt, shiba.x, this.owner.x) || scared)
         this.events.push({ type: 'catFled', id: cat.id });
     }
+    this.stepBirds(dt);
     const cat = this.chasing;
     if (!cat) return;
     if (shiba.behavior !== 'chase') {
@@ -725,6 +764,31 @@ export class WalkSim {
       this.chasing = null;
     } else {
       shiba.targetX = cat.x;
+    }
+  }
+
+  private stepBirds(dt: number): void {
+    const { shiba } = this;
+    const B = TUNING.birds;
+    for (const birds of this.birds) {
+      if (birds.state === 'gone') continue;
+      const scared =
+        shiba.screaming && Math.abs(birds.x - shiba.x) < B.screamScare && birds.flush(shiba.x);
+      if (birds.step(dt, shiba.x, this.owner.x) || scared)
+        this.events.push({ type: 'birdsFlew', id: birds.id });
+    }
+    const birds = this.chasingBirds;
+    if (!birds) return;
+    if (shiba.behavior !== 'chase') {
+      this.chasingBirds = null; // called off, lured or tugged out of it
+    } else if (
+      birds.state === 'gone' ||
+      (birds.state === 'flying' && birds.flyTime > B.giveUpAfter)
+    ) {
+      shiba.loseTarget(this.time); // they're up and away: she can't follow
+      this.chasingBirds = null;
+    } else {
+      shiba.targetX = birds.x;
     }
   }
 

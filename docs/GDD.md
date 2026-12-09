@@ -182,6 +182,15 @@ that the director fills based on day, weather and time of day.
   forward or back past her, and she chases it for as long as it's on screen;
   cats always run off screen rather than vanish. Her scream sends sitting cats
   running from far away, which is a way to clear the road ahead.
+- **Pigeons** (built): a flock of 3–5 pecking out on the pavement toward the
+  curb, bobbing for crumbs and hopping about. 70% of the time she lunges ("!!",
+  the cat chase's crouch tell, same counterplay: call or brace), otherwise she
+  can't be bothered. They take off when she, or the owner, gets within 1.6 m
+  (or at a scream), each a beat after the last, and climb away off the top of
+  the screen; she gives up half a second after they're airborne, so the cost
+  is the yank, not a long detour.
+- **How often**: on the first 150 m (where the shopping is) there are about
+  5–6 cats, 3 dogs and 3 flocks of pigeons, something every ~10 s of walking.
 - **Dogs**: tied up outside shops (M1, built); later also walking the other
   way with their owners. Thirteen breeds in several coats. She likes small
   dogs (mostly greets them) and is a bit wary of big ones (a "grr" snub that

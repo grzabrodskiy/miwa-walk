@@ -58,6 +58,10 @@ export type SimEvent =
   /** `ignored`: she noticed it but couldn't care less (a snub instead of a chase). */
   | { type: 'catSpotted'; id: number; ignored: boolean }
   | { type: 'catFled'; id: number }
+  /** Pigeons pecking ahead; `ignored`: she can't be bothered. */
+  | { type: 'birdsSpotted'; id: number; ignored: boolean }
+  /** Up they go. */
+  | { type: 'birdsFlew'; id: number }
   | { type: 'dogSpotted'; id: number; temperament: 'friendly' | 'yappy' }
   | { type: 'dogBark'; id: number }
   /** How she feels about a distraction she just met (drives her reaction bubble). */

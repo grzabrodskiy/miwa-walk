@@ -6,6 +6,7 @@ import { createSnapshot, type BehaviorId, type InputFrame, type SimEvent } from 
 import { WalkSim } from '@/sim/WalkSim';
 import { itemName, itemPhrase, SHOP_ITEMS } from '@/view/shopItems';
 import { type ShopKind, doorAt, FACADE_CHUNK_M } from '@/sim/street';
+import { BirdView } from '@/view/BirdView';
 import { CatView } from '@/view/CatView';
 import { doorBeat, DOORSTEP, INSIDE_BEATS } from '@/view/doorChoreo';
 import { DoorView } from '@/view/DoorView';
@@ -95,6 +96,7 @@ export class WalkScene implements Scene {
   private readonly balkBag = new LineBag(BALK_LINES);
   private readonly giveUpBag = new LineBag(GIVE_UP_LINES);
   private readonly catViews = new Map<number, CatView>();
+  private readonly birdViews = new Map<number, BirdView>();
   private readonly dogViews = new Map<number, NpcDogView>();
   private readonly noseA = new Point();
   private readonly noseB = new Point();
@@ -242,6 +244,7 @@ export class WalkScene implements Scene {
     this.owner.root.zIndex = 10 + ownerLane * 10;
     this.shiba.root.zIndex = 11 + shibaLane * 10;
     this.placeCats(anchorX, cameraPx, alpha, frameDt);
+    this.placeBirds(anchorX, cameraPx, alpha, frameDt);
     this.placeDogs(anchorX, cameraPx, shibaX, frameDt);
     // Leash runs just behind Miwa: it reads as clipped to the collar ring on her far side
     // instead of cutting across her body.
@@ -603,6 +606,29 @@ export class WalkScene implements Scene {
       place(view.root, sx, CAT_LANE);
       view.root.zIndex = 10 + CAT_LANE * 10;
       if (frameDt > 0) view.update(cat, Math.abs(cat.x - this.sim.shiba.x), frameDt);
+    }
+  }
+
+  /** Pigeons on the pavement, in front of the walkers: views only while on screen. */
+  private placeBirds(anchorX: number, cameraPx: number, alpha: number, frameDt: number): void {
+    for (const birds of this.sim.birds) {
+      let view = this.birdViews.get(birds.id);
+      const sx = anchorX + lerp(birds.prevX, birds.x, alpha) * PX_PER_M - cameraPx;
+      if (birds.state === 'gone' || sx < -400 || sx > this.viewW + 400) {
+        if (view) {
+          view.root.destroy({ children: true });
+          this.birdViews.delete(birds.id);
+        }
+        continue;
+      }
+      if (!view) {
+        view = new BirdView(birds.id, birds.traits.count);
+        this.birdViews.set(birds.id, view);
+        this.actors.addChild(view.root);
+      }
+      place(view.root, sx, BIRD_LANE);
+      view.root.zIndex = 10 + BIRD_LANE * 10;
+      if (frameDt > 0) view.update(birds, Math.abs(birds.x - this.sim.shiba.x), frameDt);
     }
   }
 
@@ -994,6 +1020,8 @@ const TREAT_LINES = { lure: 'Treat, Miwa!', reward: 'Here you go!', snack: 'Snac
 
 /** Cats and tied-up dogs sit by the building line, just behind the walkers. */
 const CAT_LANE = 0.15;
+/** Pigeons peck out on the open pavement, toward the curb (in front of the walkers). */
+const BIRD_LANE = 1.75;
 
 function place(c: Container, x: number, lane: number): void {
   c.x = x;

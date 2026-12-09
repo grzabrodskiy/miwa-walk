@@ -101,7 +101,7 @@ export const TUNING = {
   cats: {
     /** Route positions: the first cat, then spacing between cats, and the chance each slot has one. */
     firstAt: 16,
-    spacing: [20, 36] as const,
+    spacing: [16, 28] as const,
     chance: 0.8,
     /**
      * Miwa spots a sitting cat this far ahead of her. Must stay inside the
@@ -134,10 +134,32 @@ export const TUNING = {
   },
 
   /** Dogs tied up outside shops: greet, snub, or get barked at. */
+  /** Pigeons pecking on the pavement: a quick lunge, never a catch. */
+  birds: {
+    firstAt: 10,
+    spacing: [18, 32] as const,
+    chance: 0.75,
+    /** Keep them clear of cats and dogs (m) so encounters don't pile up. */
+    minGap: 5,
+    count: [3, 5] as const,
+    /** Same framing rule as cats: on screen before her tell. */
+    perceive: 3.0,
+    /** They take off when a dog, or the owner, gets this close (m). */
+    flushRadius: 1.6,
+    /** Then they're up and away (m/s), gone after this long (s). */
+    flySpeed: 4.5,
+    flyTime: 1.8,
+    /** Chance she lunges for them (else she can't be bothered). */
+    temptChance: 0.7,
+    /** Once they're in the air she gives up this soon after (s). */
+    giveUpAfter: 0.5,
+    /** Her scream sends them up from this far away (m). */
+    screamScare: 9,
+  },
   dogs: {
-    firstAt: 28,
-    spacing: [24, 42] as const,
-    chance: 0.8,
+    firstAt: 24,
+    spacing: [18, 32] as const,
+    chance: 0.85,
     /** Keep dog spots clear of cat spots (m) so encounters don't overlap. */
     minGapToCat: 7,
     /** Relative size per breed (1 = medium). Drives looks, nose reach and her opinion. */

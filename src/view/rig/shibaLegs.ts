@@ -100,6 +100,9 @@ export interface GaitInput {
 const PX_PER_M = 200;
 
 /** Advances the gait; returns the cycle phase advance this frame. */
+/** More than this many px of travel in one frame is a warp, not a step. */
+const TELEPORT_PX = 60;
+
 export class Gait {
   /** Cycle phase (cycles; only ever increases). */
   phase = 0;
@@ -109,6 +112,17 @@ export class Gait {
 
   step(legs: LegState[], input: GaitInput): void {
     const { forwardPx, speed, dt, hold, rest } = input;
+    // A jump no walk could make in one frame (the first frame, a debug warp): she's
+    // simply standing there, paws under her, rather than dragging them across the street.
+    if (Math.abs(forwardPx) > TELEPORT_PX) {
+      legs.forEach((leg, i) => {
+        leg.footU = rest[i]!;
+        leg.swing = -1;
+        leg.lift = 0;
+        leg.flex = 0;
+      });
+      return;
+    }
     const moving = !hold && Math.abs(forwardPx) > 0.02 && speed > 0.05;
     if (Math.abs(forwardPx) > 0.02) this.dir = Math.sign(forwardPx);
     // Walk below ~0.8 m/s, trot from ~1.1 m/s (a shiba trots beside a walking human).

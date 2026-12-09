@@ -1030,4 +1030,73 @@ describe('WalkSim', () => {
       expect(out.seconds).toBeGreaterThan(near.seconds + TUNING.deadline.perShop);
     });
   });
+
+  describe('pigeons', () => {
+    const quiet = () => {
+      const sim = new WalkSim({ seed: 9, shopWhims: false });
+      sim.cats.length = 0;
+      sim.dogs.length = 0;
+      sim.birds.length = 0;
+      sim.weather.start = Infinity;
+      sim.shiba.force('trot', 'active');
+      sim.shiba.phaseDuration = 999; // (no whims of her own meanwhile)
+      run(sim, 0.5, () => input());
+      sim.drainEvents();
+      return sim;
+    };
+
+    it('she lunges for them (tell first), they take off, and the chase is over quickly', () => {
+      const sim = quiet();
+      const birds = sim.spawnBirds(2.5);
+      const seen: string[] = [];
+      let chaseTime = 0;
+      run(sim, 6, () => {
+        if (sim.shiba.behavior === 'chase') chaseTime += DT;
+        for (const e of sim.drainEvents()) {
+          if (e.type === 'birdsSpotted') seen.push(e.ignored ? 'ignored' : 'spotted');
+          if (e.type === 'birdsFlew') seen.push('flew');
+          if (e.type === 'behaviorTell' && e.behavior === 'chase') seen.push('tell');
+        }
+        return input({ move: 1 });
+      });
+      expect(seen.slice(0, 3)).toEqual(['tell', 'spotted', 'flew']);
+      expect(birds.state).toBe('gone');
+      expect(sim.shiba.behavior).toBe('trot');
+      expect(chaseTime).toBeGreaterThan(0.3);
+      expect(chaseTime).toBeLessThan(3); // a lunge, not a long detour
+    });
+
+    it("when she can't be bothered, there's no chase; walking past still sends them up", () => {
+      const sim = quiet();
+      const birds = sim.spawnBirds(2.5, false);
+      let chased = false;
+      run(sim, 5, () => {
+        chased ||= sim.shiba.behavior === 'chase';
+        return input({ move: 1 });
+      });
+      expect(chased).toBe(false);
+      expect(birds.state).not.toBe('pecking');
+    });
+
+    it('a scream sends them up from afar', () => {
+      const sim = quiet();
+      const birds = sim.spawnBirds(7);
+      sim.step(DT, input({ screamPressed: true }));
+      run(sim, 0.5, () => input());
+      expect(birds.state).not.toBe('pecking');
+    });
+
+    it('they turn up along the street, clear of cats and dogs', () => {
+      let flocks = 0;
+      for (let seed = 1; seed <= 10; seed++) {
+        const sim = new WalkSim({ seed });
+        flocks += sim.birds.length;
+        for (const b of sim.birds) {
+          for (const o of [...sim.cats, ...sim.dogs])
+            expect(Math.abs(o.x - b.x)).toBeGreaterThanOrEqual(TUNING.birds.minGap);
+        }
+      }
+      expect(flocks / 10).toBeGreaterThan(3); // a few flocks a walk
+    });
+  });
 });
