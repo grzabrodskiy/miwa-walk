@@ -16,9 +16,10 @@ export interface MenuChoice {
 /** What the player asked for: start / resume the walk, or a new walk with this level. */
 export type MenuAction = 'start' | 'resume' | 'newWalk';
 
-const OWNER_CARDS: Record<OwnerId, { title: string; line: string }> = {
-  woman: { title: 'The owner', line: 'Warm, chatty, a little teasing' },
-  samurai: { title: 'The samurai', line: 'Few words. The Art of War. Soft on Miwa' },
+/** One line under each owner on their card (no names: the picture says who). */
+const OWNER_LINES: Record<OwnerId, string> = {
+  woman: 'Warm, chatty, a little teasing',
+  samurai: 'Few words. The Art of War. Soft on Miwa',
 };
 const LEVEL_NAMES: Record<Level, string> = { easy: 'Easy', normal: 'Normal', hard: 'Hard' };
 const LEVEL_LINES: Record<Level, string> = {
@@ -110,16 +111,12 @@ export class OptionsMenu {
       const c = new Container();
       const cardBg = new Graphics();
       const view = new OwnerView(id);
-      view.root.position.set(CARD_W / 2 - 20, CARD_H - 96);
-      view.root.scale.set(0.7);
-      const name = label(OWNER_CARDS[id].title, 28);
-      name.anchor.set(0.5, 0);
-      name.position.set(CARD_W / 2, CARD_H - 80);
-      const line = label(OWNER_CARDS[id].line, 19, U.textDim, '400');
+      view.root.position.set(CARD_W / 2 - 20, CARD_H - 66);
+      view.root.scale.set(0.74);
+      const line = label(OWNER_LINES[id], 20, U.textDim, '400');
       line.anchor.set(0.5, 0);
-      line.position.set(CARD_W / 2, CARD_H - 42);
-      // (The figure stands on the card: clip nothing, but keep it inside by layout.)
-      c.addChild(cardBg, view.root, name, line);
+      line.position.set(CARD_W / 2, CARD_H - 46);
+      c.addChild(cardBg, view.root, line);
       c.position.set((i === 0 ? -1 : 1) * (CARD_W / 2 + 14) - CARD_W / 2, 168);
       c.eventMode = 'static';
       c.cursor = 'pointer';

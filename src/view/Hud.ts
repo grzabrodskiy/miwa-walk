@@ -17,6 +17,8 @@ const CARD_H = 92;
 const CARD2_Y = CARD1_Y + CARD_H + 10;
 /** Action buttons (bottom right): radius. */
 const BUTTON_R = 42;
+/** The options (gear) button, top right beside the list: radius. */
+const OPTIONS_R = 25;
 
 const label = (text: string, size: number, color: number = U.text, weight = '600') =>
   new Text({
@@ -57,8 +59,10 @@ export class Hud {
   /** The owner's portrait doubles as the button that hands the leash to the other one. */
   private readonly ownerButton = new Container();
   private readonly ownerFace = new Graphics();
+  private readonly optionsButton = new Container();
   /** The player tapped the portrait (or pressed O): switch owners. */
-  onSwitchOwner: (() => void) | null = null;
+  /** The options button was pressed. */
+  onOptions: (() => void) | null = null;
   private readonly bar = new Graphics();
   private readonly treatText = label('', 26);
   private readonly bondText = label('', 26);
@@ -147,12 +151,37 @@ export class Hud {
     this.treatText.position.set(BAR_W + 36, CARD1_Y + 10);
     this.ownerButton.position.set(48, CARD1_Y + 28);
     this.ownerButton.addChild(this.ownerFace);
-    this.ownerButton.eventMode = 'static';
-    this.ownerButton.cursor = 'pointer';
-    this.ownerButton.hitArea = new Rectangle(-30, -28, 60, 56);
-    this.ownerButton.on('pointerdown', (ev) => {
+    // The options button: a gear in the top corner, left of the list (also O / Esc).
+    const gear = new Graphics().circle(0, 0, OPTIONS_R).fill({ color: U.panel, alpha: 0.86 });
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      gear
+        .moveTo(Math.cos(a - 0.22) * 11, Math.sin(a - 0.22) * 11)
+        .lineTo(Math.cos(a - 0.15) * 16, Math.sin(a - 0.15) * 16)
+        .lineTo(Math.cos(a + 0.15) * 16, Math.sin(a + 0.15) * 16)
+        .lineTo(Math.cos(a + 0.22) * 11, Math.sin(a + 0.22) * 11)
+        .fill(U.text);
+    }
+    gear.circle(0, 0, 12).fill(U.text).circle(0, 0, 5).fill(U.panel);
+    this.optionsButton.addChild(gear);
+    if (!isTouch) {
+      const key = label('O', 13, U.textDim, '600');
+      key.style.fontFamily = KEY_FONT;
+      key.anchor.set(0.5, 0);
+      key.y = OPTIONS_R + 3;
+      this.optionsButton.addChild(key);
+    }
+    this.optionsButton.eventMode = 'static';
+    this.optionsButton.cursor = 'pointer';
+    this.optionsButton.hitArea = new Rectangle(
+      -OPTIONS_R - 6,
+      -OPTIONS_R - 6,
+      OPTIONS_R * 2 + 12,
+      OPTIONS_R * 2 + 12,
+    );
+    this.optionsButton.on('pointerdown', (ev) => {
       ev.stopPropagation(); // (not a walk tap)
-      this.onSwitchOwner?.();
+      this.onOptions?.();
     });
     this.setOwner('woman');
     drawMiwaFace(this.faces, 48, CARD2_Y + 28);
@@ -202,28 +231,19 @@ export class Hud {
     });
     this.win.visible = false;
     this.stats.addChild(moodTitle, this.moodBar, this.moodWord, this.moodNudgeText);
-    this.root.addChild(this.list, this.clockPill, this.toastText, this.win);
+    this.root.addChild(this.list, this.optionsButton, this.clockPill, this.toastText, this.win);
 
     for (const spec of BUTTONS) this.buttons.push(this.makeButton(spec, isTouch));
     this.enterButton = this.makeButton(ENTER_BUTTON, isTouch);
   }
 
-  /** Whose portrait is on the strength card (with a small ⇄ badge: tap to switch). */
+  /** Whose portrait is on the strength card. */
   setOwner(id: OwnerId): void {
     this.ownerId = id;
     this.listKey = ''; // (re-lay out the list: his choice of book)
     const g = this.ownerFace.clear();
     if (id === 'samurai') drawSamuraiFace(g, 0, 0);
     else drawOwnerFace(g, 0, 0);
-    g.circle(11, 11, 7.5)
-      .fill(U.text)
-      .moveTo(7.5, 9)
-      .lineTo(14.5, 9)
-      .lineTo(12.5, 7)
-      .moveTo(14.5, 13)
-      .lineTo(7.5, 13)
-      .lineTo(9.5, 15)
-      .stroke({ width: 1.6, color: U.panel, cap: 'round', join: 'round' });
   }
 
   resize(width: number, height: number): void {
@@ -240,6 +260,7 @@ export class Hud {
       .fill({ color: U.panel, alpha: 0.86 });
     this.stats.scale.set(ui);
     this.list.scale.set(ui);
+    this.optionsButton.scale.set(ui);
     // The clock sits in the bottom-left corner (the buttons are bottom right).
     this.clockPill.scale.set(ui);
     this.clockPill.position.set(16 * ui, height - (16 + CLOCK_H / 2) * ui);
@@ -248,7 +269,7 @@ export class Hud {
     this.toastScale = toastUi;
     this.toastText.style.align = 'center';
     // Between the two top cards when there's room (wide screens), else below them.
-    const gap = width - (BAR_W + 40 + 16 + LIST_W + 16) * ui;
+    const gap = width - (BAR_W + 40 + 16 + LIST_W + 16 + OPTIONS_R * 2 + 14) * ui;
     if (gap > width * 0.3) {
       // Up high, clear of her, centred in the gap (wrapping to fit it).
       this.toastMaxW = Math.min(width * 0.62, gap - 40);
@@ -285,7 +306,7 @@ export class Hud {
     const want = 30 / (BUTTON_R * cssPerUnit);
     // Room: the panel and the list side by side across the top, the six buttons in a
     // row, and the top cards plus the buttons down the height.
-    const across = (width - 48) / (BAR_W + 40 + LIST_W + 16);
+    const across = (width - 48) / (BAR_W + 40 + LIST_W + 16 + OPTIONS_R * 2 + 14);
     const row = (width - 32) / ((BUTTONS.length + 1) * 104 + 24);
     // (keeping a clear band of street, ~330 units, between them for the walk itself).
     const down = (height - 330) / (16 + LIST_H + 70 + BUTTON_R);
@@ -556,6 +577,10 @@ export class Hud {
     const beat = hurry && !sim.timeUp ? Math.max(0, 1 - (Math.ceil(left) - left) * 4) : 0;
     this.clockPill.scale.set(this.ui * (1 + (level === 'late' ? 0.1 : 0.05) * beat));
     this.list.position.set(this.width - (this.listW + 16) * this.ui, 16 * this.ui);
+    this.optionsButton.position.set(
+      this.list.x - (14 + OPTIONS_R) * this.ui,
+      (16 + LIST_FOLDED_H / 2) * this.ui,
+    );
     // A ring that pops out from the item just ticked off.
     this.tickPop = Math.max(0, this.tickPop - dt / 0.6);
     this.listPulse.clear();

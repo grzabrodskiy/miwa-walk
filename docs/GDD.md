@@ -34,8 +34,8 @@ patience, while your own strength drains as the walk goes on.
   is the same. Same body, gait and strength as hers; only the look, the voice
   and the bow differ. The options screen
   picks who walks Miwa (and the level): it comes up before the first walk, and
-  over a paused walk when you tap the owner's portrait on the strength card or
-  press O / Esc. Picking the other owner mid-walk hands over the leash: a puff
+  over a paused walk from the gear button (top right, beside the list) or
+  O / Esc. Picking the other owner mid-walk hands over the leash: a puff
   of dust covers the swap and the newcomer says hello. Both choices are
   remembered for the next walks; `?owner=samurai` and `?level=hard` force them,
   `?nomenu` skips the screen.

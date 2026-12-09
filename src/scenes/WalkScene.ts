@@ -46,7 +46,7 @@ export interface WalkSceneOptions {
   onOwnerChange?: (id: OwnerId) => void;
   /** Easy, normal or hard (default normal). */
   level?: Level;
-  /** The owner's portrait was tapped: open the options screen (else: hand over). */
+  /** The options button was pressed: open the options screen (else: hand over). */
   onOptions?: () => void;
 }
 
@@ -175,7 +175,7 @@ export class WalkScene implements Scene {
     this.hud = new Hud(opts.input, opts.isTouch);
     this.hud.onNewWalk = opts.onNewWalk ?? null;
     this.hud.setOwner(this.ownerId);
-    this.hud.onSwitchOwner = opts.onOptions ?? (() => this.switchOwner());
+    this.hud.onOptions = opts.onOptions ?? (() => this.switchOwner());
     this.hud.reason = this.reason.shown;
     this.onNewWalk = opts.onNewWalk ?? null;
     this.root.addChild(this.sky, this.rain.sky, this.world, this.vignette, this.hud.root);
