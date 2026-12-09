@@ -783,7 +783,7 @@ export class Hud {
     button.cursor = 'pointer';
     const bw = 300;
     button.addChild(new Graphics().roundRect(-bw / 2, -30, bw, 60, 30).fill(DONE));
-    const bl = label('New walk  (Enter)', 26, U.panel, '600');
+    const bl = label(this.isTouch ? 'New walk' : 'New walk  (Enter)', 26, U.panel, '600');
     bl.anchor.set(0.5);
     button.addChild(bl);
     button.y = H / 2 - 62;

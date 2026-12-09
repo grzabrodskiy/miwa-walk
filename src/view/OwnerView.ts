@@ -160,7 +160,9 @@ function settleFeet(a: SettleFoot, b: SettleFoot, ta: number, tb: number, dt: nu
 }
 
 function worldLock(s: SettleFoot, localMoved: number): void {
-  if (s.t < 0) s.x -= localMoved;
+  // Planted, or waiting its turn to step (t = 0, not begun): it stays where it is on
+  // the ground. Mid-step, the step's starting point does.
+  if (s.t <= 0) s.x -= localMoved;
   else s.fromX -= localMoved;
 }
 
@@ -173,7 +175,9 @@ function beginStep(s: SettleFoot): void {
 
 function advanceStep(s: SettleFoot, target: number, dt: number): void {
   s.t = Math.min(1, s.t + dt / SETTLE_STEP_S);
-  const e = smoothstep(s.t);
+  // The foot comes up off the ground first, then travels (a toe still on the pavement
+  // never drags forward), and sets down as it arrives.
+  const e = smoothstep(clamp01((s.t - 0.18) / 0.82));
   const arc = Math.sin(Math.PI * s.t) * Math.min(14, 4 + Math.abs(target - s.fromX) * 0.2);
   s.x = lerp(s.fromX, target, e);
   s.lift = lerp(s.fromLift, 0, e) + arc;
@@ -433,7 +437,7 @@ export class OwnerView {
           .quadraticCurveTo(-FOOT.heel - 2, -6, -FOOT.heel, g)
           .closePath()
           .fill(color)
-          .roundRect(-FOOT.heel - 1, g - 3, FOOT.heel + FOOT.toe + 2, 4, 2)
+          .roundRect(-FOOT.heel - 1, g - 4, FOOT.heel + FOOT.toe + 2, 4, 2)
           .fill(0x3d3d46), // sole edge
       );
     }

@@ -278,8 +278,10 @@ export class Gait {
     need.sort((a, b) => b.bad - a.bad);
     this.blocked = false;
     for (const { leg } of need) {
-      // Two paws at a time; at a run (a gallop has more off the ground) three.
-      if (swinging >= (pin.fast ? 3 : 2)) {
+      // Two paws at a time; at a run (a gallop has more off the ground) three, and
+      // spinning round head-on at a run, all four: a little spin-hop.
+      const most = pin.fast ? (Math.abs(c) < HEAD_ON ? 4 : 3) : 2;
+      if (swinging >= most) {
         this.blocked = true;
         break;
       }

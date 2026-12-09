@@ -331,6 +331,8 @@ walk her (worded for keys or touch), and credits.
 phone, tapping Start on the options screen goes full screen too, in landscape.
 iPhone Safari can't do full screen for a page, so there the button explains
 Add to Home Screen instead: the game then opens full screen from its own icon.
+Held upright, a phone shows a "Turn your phone sideways" card (the walk waits
+behind it, paused) until it's turned to landscape.
 
 ## 11. Accessibility (all planned from the start)
 

@@ -553,9 +553,11 @@ export class ShibaView {
     this.lastScale = rootScale;
     this.gait = this.gaitModel.phase * Math.PI * 2;
     // Root frame → the body's frame (which pitches about the hip when she sits).
-    // (The same pitch the pose is drawn with: it only reads as a rotation in profile.)
-    const ca = Math.cos(bodyAngle * cy);
-    const sa = Math.sin(bodyAngle * cy);
+    // (The pitch she's drawn with: the pose turns by angle·cos(yaw) in mirrored space,
+    // i.e. by angle·|cos(yaw)| in her own frame. It only reads as a rotation in profile.)
+    const pitchSeen = bodyAngle * Math.abs(cy);
+    const ca = Math.cos(pitchSeen);
+    const sa = Math.sin(pitchSeen);
     const toLocal = (p: Vec): Vec => {
       const du = p.u - HIP.x;
       const dy = p.y - poseY;

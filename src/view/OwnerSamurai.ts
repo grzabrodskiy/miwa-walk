@@ -49,7 +49,7 @@ export function buildSamuraiSide(p: SideParts): SideLayers {
   ] as const) {
     shoe.addChild(
       new Graphics()
-        .roundRect(-heel - 2, g - 3, heel + toe + 4, 5, 2.5)
+        .roundRect(-heel - 2, g - 5, heel + toe + 4, 5, 2.5) // (sole ends at the ground)
         .fill(S.straw) // the sandal's straw sole
         .moveTo(-heel, g - 3)
         .lineTo(toe - 5, g - 3)

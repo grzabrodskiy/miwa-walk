@@ -16,6 +16,7 @@ import { WalkScene } from '@/scenes/WalkScene';
 import { OWNER_IDS, type OwnerId } from '@/scenes/voices';
 import type { BehaviorId } from '@/sim/types';
 import { LEVELS, TUNING, type Level } from '@/sim/tuning';
+import { RotateHint } from '@/view/RotateHint';
 import { OptionsMenu, type MenuAction, type MenuChoice } from '@/view/OptionsMenu';
 import { PALETTE } from '@/view/palette';
 import { DESIGN_HEIGHT, MIN_DESIGN_WIDTH, type LaunchFlags } from './config';
@@ -82,6 +83,7 @@ export class Game {
   /** A new walk was asked for (swapped in between frames, never mid-update). */
   private newWalkPending = false;
   private paused = false;
+  private readonly rotateHint = new RotateHint();
   private stepRequested = false;
   private screenW = 0;
   private screenH = 0;
@@ -100,7 +102,7 @@ export class Game {
     host.appendChild(this.app.canvas);
     this.app.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
-    this.app.stage.addChild(this.designRoot, this.overlayRoot);
+    this.app.stage.addChild(this.designRoot, this.overlayRoot, this.rotateHint.root);
     this.overlayRoot.addChild(this.menu.root);
     this.menu.onChoose = (choice, action) => this.onMenu(choice, action);
     // Sound: the browser only starts audio from a tap or a key, so the first one does.
@@ -261,7 +263,10 @@ export class Game {
     this.layout();
     const scale = TIME_SCALES[this.timeScaleIndex] ?? 1;
     this.menu.update(realDt);
-    let simDt = this.paused || this.menu.isOpen ? 0 : realDt * scale;
+    // A phone held upright: ask for landscape, and hold the walk until then.
+    const upright = this.isTouch && this.screenH > this.screenW * 1.05;
+    this.rotateHint.update(realDt, upright);
+    let simDt = this.paused || this.menu.isOpen || upright ? 0 : realDt * scale;
     if (this.paused && this.stepRequested) {
       simDt = this.loop.step;
       this.stepRequested = false;
@@ -288,6 +293,7 @@ export class Game {
     this.overlayRoot.scale.set(scale);
     this.scenes.resize(width / scale, height / scale);
     this.menu.resize(width / scale, height / scale);
+    this.rotateHint.resize(width, height);
   }
 
   /** Debug: start a shower now, or wind the current one down. */
