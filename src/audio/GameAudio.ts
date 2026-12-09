@@ -82,8 +82,9 @@ export class GameAudio {
     if (!e.ready) return;
     this.wet = f.rain > 0.2;
     const muffle = f.inside ? 0.35 : 1;
-    e.setLevel(this.rainHiss, 0.1 * f.rain * muffle, 0.5);
-    e.setLevel(this.rainLow, 0.12 * f.rain * muffle, 0.5);
+    // (Rain sits well under everything: a soft patter, not a wall of hiss.)
+    e.setLevel(this.rainHiss, 0.022 * f.rain * muffle, 0.8);
+    e.setLevel(this.rainLow, 0.02 * f.rain * muffle, 0.8);
     this.music.setQuiet(f.rain);
     if (f.paused || f.inside) return;
     // No constant background bed (a hum under everything just reads as noise): only

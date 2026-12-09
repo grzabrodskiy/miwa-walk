@@ -430,7 +430,7 @@ export class WalkScene implements Scene {
     const label = !near
       ? null
       : near.chunk === sim.refusedDoorChunk
-        ? `✕ Miwa says no (another shop first)`
+        ? `✕ Miwa says no (a treat, or another shop first)`
         : `▲ Enter ${shopFor(near.chunk).name}`;
     if (frameDt > 0) this.door.update(beat?.door ?? 0, beat?.lit ?? 0, label, frameDt);
     // Inside, the beats assume the window is to the right; mirror them if it's left.
@@ -607,7 +607,16 @@ export class WalkScene implements Scene {
     if (e.type === 'shopGiveUp') this.owner.say(this.line('giveUp', this.voice.giveUp));
     if (e.type === 'doorRefused') {
       this.owner.say(this.line('refused', this.voice.refused));
-      this.hud.toast("She won't go in here yet. Visit another shop, then come back", 2.6);
+      this.hud.toast(
+        e.treat
+          ? 'She ate the treat… and still says no. Try another shop, then come back'
+          : "She won't go in here yet. A treat might change her mind, or visit another shop first",
+        2.8,
+      );
+    }
+    if (e.type === 'reconsidered') {
+      this.owner.say(this.line('reconsider', this.voice.reconsider));
+      this.hud.toast('She changed her mind!', 1.8);
     }
   }
 

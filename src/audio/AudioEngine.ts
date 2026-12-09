@@ -274,6 +274,20 @@ export class AudioEngine {
     g.gain.linearRampToValueAtTime(level, t + seconds);
   }
 
+  // ------------------------------------------------------------ raw access
+
+  /** White noise (for recipes that build their own graph). */
+  get noiseBuffer(): AudioBuffer {
+    return this.white;
+  }
+
+  /** Send a recipe's own graph out on a bus (panned), if sound is on. */
+  out(node: AudioNode, pan: number | undefined, bus: Bus = 'sfx'): boolean {
+    if (!this.ctx || !this.soundOnFor(bus)) return false;
+    this.route(node, pan, bus);
+    return true;
+  }
+
   // ------------------------------------------------------------ internals
 
   private build(ctx: AudioContext): void {

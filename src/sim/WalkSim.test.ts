@@ -1191,16 +1191,15 @@ describe('WalkSim', () => {
         sim.step(DT, input({ move: 1 })); // walk on: errand's off
         expect(sim.visit).toBeNull();
         checked++;
-        // Straight back to the same door: still no, however her mood swings, and a
-        // treat won't do it: Enter doesn't even start a visit.
+        // Straight back to the same door: still no, however her mood swings: Enter
+        // doesn't even start a visit.
         sim.shiba.mood = 1;
-        sim.treats = 3;
         for (let k = 0; k < 4; k++) {
           sim.owner.x = sim.owner.prevX = door - 0.4;
           sim.shiba.x = sim.shiba.prevX = door - 0.4 + TUNING.shiba.trotOffset;
           sim.shiba.force('trot', 'active');
           sim.drainEvents();
-          sim.step(DT, input({ enterPressed: true, treatPressed: k === 1 }));
+          sim.step(DT, input({ enterPressed: true }));
           expect(sim.visit).toBeNull();
           expect(sim.drainEvents().some((e) => e.type === 'doorRefused')).toBe(true);
         }
@@ -1220,6 +1219,37 @@ describe('WalkSim', () => {
         expect(sim.visit?.phase).not.toBe('balk');
       }
       expect(checked).toBeGreaterThanOrEqual(3);
+    });
+    it('a treat at a refused door: sometimes she reconsiders and goes in, sometimes not', () => {
+      let yes = 0;
+      let no = 0;
+      for (let seed = 1; seed <= 80 && (yes < 2 || no < 2); seed++) {
+        const { sim, door } = atShop(seed, 'books', true);
+        sim.shiba.mood = 0;
+        sim.step(DT, input({ enterPressed: true }));
+        run(sim, 3.5, () => input());
+        if (sim.visit?.phase !== 'balk') continue;
+        sim.step(DT, input({ move: 1 })); // walk on: refused
+        sim.owner.x = sim.owner.prevX = door - 0.4;
+        sim.shiba.x = sim.shiba.prevX = door - 0.4 + TUNING.shiba.trotOffset;
+        sim.shiba.force('trot', 'active');
+        sim.shiba.mood = 0.5;
+        sim.treats = 2;
+        sim.drainEvents();
+        sim.step(DT, input({ treatPressed: true }));
+        const evs = sim.drainEvents();
+        expect(sim.treats).toBe(1); // (eaten either way)
+        if (evs.some((e) => e.type === 'reconsidered')) {
+          yes++;
+          expect(sim.visit?.balk).toBe(false); // (changed her mind: straight in)
+        } else {
+          no++;
+          expect(evs.some((e) => e.type === 'doorRefused' && e.treat)).toBe(true);
+          expect(sim.visit).toBeNull();
+        }
+      }
+      expect(yes).toBeGreaterThanOrEqual(2);
+      expect(no).toBeGreaterThanOrEqual(2);
     });
     it('never walks backward: she turns round to drop back behind you at a door', () => {
       for (const seed of [4, 9, 17]) {

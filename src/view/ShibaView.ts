@@ -276,8 +276,9 @@ export class ShibaView {
       new Graphics()
         .arc(6, -20, 20, Math.PI * 0.35, Math.PI * 2.05)
         .stroke({ width: 18, color: C.fur, cap: 'round' })
-        .arc(6, -20, 20, Math.PI * 1.1, Math.PI * 1.75)
-        .stroke({ width: 7, color: C.cream, cap: 'round' }),
+        // (The pale underside of the curl: a soft blend, not a crisp cream stripe.)
+        .arc(6, -20, 20, Math.PI * 1.15, Math.PI * 1.7)
+        .stroke({ width: 5, color: mixColor(C.fur, C.cream, 0.42), cap: 'round' }),
     );
 
     // Torso: an ellipsoid, so it narrows to its real width (not to zero) when seen head-on.
@@ -686,10 +687,12 @@ export class ShibaView {
     if (leg.state.front) {
       bone(j.top, j.mid, 9, 7.5, fur); // upper arm, up into the chest
       bone(j.mid, j.low, 7, 6, fur); // forearm
-      // The chest's cream runs on down the front of the leg (the outside stays red).
+      // The chest's paler fur fades on down the front of the leg: a soft, narrow blend
+      // (a crisp cream line read as a painted stripe). The outside stays red.
       const fwd = (p: Vec, d: number): Vec => ({ u: p.u + d, y: p.y });
-      bone(fwd(j.top, 4), fwd(j.mid, 3.3), 5, 4.2, cream);
-      bone(fwd(j.mid, 3.1), fwd(j.low, 2.7), 3.9, 3.3, cream);
+      const pale = mixColor(fur, cream, 0.4);
+      bone(fwd(j.top, 4.5), fwd(j.mid, 4), 3.6, 3.1, pale);
+      bone(fwd(j.mid, 3.8), fwd(j.low, 3.4), 2.9, 2.6, pale);
       // Cream sock from low on the forearm down (urajiro).
       bone(along(j.mid, j.low, 0.55), j.low, 6.6, 6, cream);
       bone(j.low, j.paw, 6, 6, cream); // pastern
@@ -879,3 +882,10 @@ export class ShibaView {
 
 const SIT_SKID = [HIP.x - 6, 40] as const; // seat and front paws
 const PAW_SKID = [-40, 40] as const;
+
+/** A colour `t` of the way from `a` to `b` (0xRRGGBB). */
+function mixColor(a: number, b: number, t: number): number {
+  const ch = (shift: number) =>
+    Math.round(lerp((a >> shift) & 0xff, (b >> shift) & 0xff, t)) << shift;
+  return ch(16) | ch(8) | ch(0);
+}

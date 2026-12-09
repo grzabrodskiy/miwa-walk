@@ -145,29 +145,170 @@ export function sniff(e: AudioEngine, pan: number, n = 3): void {
 }
 
 /**
- * The shiba scream: a high, warbling, outraged "AAAAH" that rises, wobbles and
- * cracks, for as long as it lasts.
+ * The shiba scream: a strained, raspy, warbling "AAAAH" in bursts (a short one, a
+ * gasp, then the long one), with the voice cracking up now and then. Built from three
+ * detuned buzzy voices sharing one jittery pitch, roughened, softly distorted for
+ * the rasp, and shaped into an "ah" by formant filters, with plenty of breath.
  */
 export function scream(e: AudioEngine, pan: number, seconds: number): void {
-  const d = Math.min(seconds, 2.4);
-  const f: number[] = [820];
-  for (let i = 0; i < 6; i++) f.push(rnd(1050, 1350));
-  f.push(900);
-  e.voice({
-    f,
-    dur: d,
-    gain: 0.34,
-    formants: [
-      [1100, 4],
-      [2500, 5],
-      [3600, 8],
-    ],
-    vib: [9, 70],
+  const ctx = e.ctx;
+  if (!ctx || !e.sound) return;
+  const d = Math.min(seconds, 2.6);
+  // Bursts: "AAH!" (gasp) "AAAAAAAH!" for a long scream; one burst for a short one.
+  const bursts: [number, number][] =
+    d > 1.3
+      ? [
+          [0, 0.36],
+          [0.5, d - 0.5],
+        ]
+      : [[0, d]];
+  for (const [at, len] of bursts) screamBurst(e, ctx, pan, at, len);
+  if (bursts.length > 1) gasp(e, pan, 0.38);
+  e.duck(d + 0.3, 0.2);
+}
+
+function screamBurst(
+  e: AudioEngine,
+  ctx: AudioContext,
+  pan: number,
+  at: number,
+  len: number,
+): void {
+  const t = ctx.currentTime + at;
+  const end = t + len;
+  // The pitch contour: a fast climb, then an unsteady wobble between ~1.0 and 1.35 kHz,
+  // with a crack (a sudden jump up) now and then, sagging at the very end.
+  const pitch: [number, number][] = [
+    [t, rnd(620, 720)],
+    [t + 0.07, rnd(1050, 1150)],
+  ];
+  let k = t + 0.07;
+  while (k < end - 0.12) {
+    k += rnd(0.045, 0.09);
+    const crack = Math.random() < 0.14;
+    pitch.push([k, crack ? rnd(1500, 1700) : rnd(1000, 1350)]);
+    if (crack) {
+      k += rnd(0.06, 0.1);
+      pitch.push([k, rnd(1050, 1250)]);
+    }
+  }
+  pitch.push([end, rnd(780, 880)]);
+
+  // Loudness: in hard, a strained swell, out with a little catch.
+  const amp = ctx.createGain();
+  amp.gain.setValueAtTime(0.0001, t);
+  amp.gain.exponentialRampToValueAtTime(1, t + 0.035);
+  amp.gain.setValueAtTime(1, Math.max(t + 0.04, end - 0.1));
+  amp.gain.exponentialRampToValueAtTime(0.0001, end);
+
+  // Roughness: the voice flutters (amplitude wobble ~45–70 Hz).
+  const rough = ctx.createGain();
+  rough.gain.value = 0.7;
+  const flutter = ctx.createOscillator();
+  flutter.frequency.setValueAtTime(rnd(45, 70), t);
+  const flutterDepth = ctx.createGain();
+  flutterDepth.gain.value = 0.3;
+  flutter.connect(flutterDepth).connect(rough.gain);
+
+  // Jitter: random pitch wander (low-passed noise into every voice's frequency).
+  const jitterSrc = ctx.createBufferSource();
+  jitterSrc.buffer = e.noiseBuffer;
+  jitterSrc.loop = true;
+  const jitterLp = ctx.createBiquadFilter();
+  jitterLp.type = 'lowpass';
+  jitterLp.frequency.value = 28;
+  const jitter = ctx.createGain();
+  jitter.gain.value = 220;
+  jitterSrc.connect(jitterLp).connect(jitter);
+
+  const mix = ctx.createGain();
+  mix.gain.value = 0.33;
+  const voices: OscillatorNode[] = [];
+  for (const [type, cents] of [
+    ['sawtooth', 0],
+    ['sawtooth', 14],
+    ['square', -11],
+  ] as const) {
+    const o = ctx.createOscillator();
+    o.type = type;
+    o.detune.value = cents;
+    o.frequency.setValueAtTime(pitch[0]![1], pitch[0]![0]);
+    for (const [pt, f] of pitch.slice(1)) o.frequency.linearRampToValueAtTime(f, pt);
+    jitter.connect(o.frequency);
+    o.connect(mix);
+    voices.push(o);
+  }
+
+  // Rasp: soft clipping, then the "ah" vowel (formants), plus breath.
+  const shaper = ctx.createWaveShaper();
+  shaper.curve = rasp(3.2);
+  const vowel = ctx.createGain();
+  for (const [freq, q, g] of [
+    [1050, 5, 1],
+    [1750, 7, 0.75],
+    [3000, 9, 0.45],
+    [4300, 10, 0.2],
+  ] as const) {
+    const f = ctx.createBiquadFilter();
+    f.type = 'bandpass';
+    f.frequency.value = freq;
+    f.Q.value = q;
+    const fg = ctx.createGain();
+    fg.gain.value = g * 2.2;
+    shaper.connect(f).connect(fg).connect(vowel);
+  }
+  mix.connect(rough).connect(shaper);
+
+  const breathSrc = ctx.createBufferSource();
+  breathSrc.buffer = e.noiseBuffer;
+  const breathBp = ctx.createBiquadFilter();
+  breathBp.type = 'bandpass';
+  breathBp.frequency.value = 2600;
+  breathBp.Q.value = 0.9;
+  const breath = ctx.createGain();
+  breath.gain.value = 0.22;
+  breathSrc.connect(breathBp).connect(breath).connect(vowel);
+
+  const level = ctx.createGain();
+  level.gain.value = 0.13;
+  vowel.connect(amp).connect(level);
+  if (!e.out(level, pan)) return;
+  const stopAt = end + 0.05;
+  for (const v of voices) {
+    v.start(t);
+    v.stop(stopAt);
+  }
+  flutter.start(t);
+  flutter.stop(stopAt);
+  jitterSrc.start(t, Math.random() * 3);
+  jitterSrc.stop(stopAt);
+  breathSrc.start(t, Math.random() * 2, len + 0.1);
+}
+
+/** The quick, squeaky in-breath between bursts. */
+function gasp(e: AudioEngine, pan: number, at: number): void {
+  e.noise({
+    attack: 0.03,
+    dur: 0.11,
+    gain: 0.16,
+    filter: 'bandpass',
+    freq: 2200,
+    freq1: 3400,
+    q: 3,
     pan,
-    attack: 0.04,
-    breath: 0.35,
+    at,
   });
-  e.duck(d, 0.25);
+}
+
+/** A soft-clipping curve (tanh): the rasp of a strained voice. */
+function rasp(drive: number): Float32Array<ArrayBuffer> {
+  const n = 1024;
+  const c = new Float32Array(new ArrayBuffer(n * 4));
+  for (let i = 0; i < n; i++) {
+    const x = (i / (n - 1)) * 2 - 1;
+    c[i] = Math.tanh(x * drive) / Math.tanh(drive);
+  }
+  return c;
 }
 
 /** The shake-off: a flappy whirr, and the tag rattling. */
@@ -264,9 +405,22 @@ export function meow(e: AudioEngine, pan: number): void {
   });
 }
 
-/** A cat bolting: a hiss and a scrabble of claws. */
+/** A cat bolting: a startled "mrrOW!" as she goes, and a scrabble of claws. */
 export function catBolt(e: AudioEngine, pan: number): void {
-  e.noise({ attack: 0.01, dur: 0.3, gain: 0.07, filter: 'highpass', freq: 3500, pan });
+  const p = rnd(0.95, 1.1);
+  e.voice({
+    f: [700 * p, 1150 * p, 1300 * p, 760 * p],
+    dur: 0.42,
+    gain: 0.2,
+    formants: [
+      [1400, 5],
+      [3000, 6],
+    ],
+    vib: [9, 30],
+    pan,
+    attack: 0.02,
+    breath: 0.2,
+  });
   for (let i = 0; i < 5; i++)
     e.noise({
       dur: 0.03,
@@ -275,7 +429,7 @@ export function catBolt(e: AudioEngine, pan: number): void {
       freq: rnd(3500, 5000),
       q: 3,
       pan,
-      at: 0.2 + i * 0.05,
+      at: 0.3 + i * 0.05,
     });
 }
 

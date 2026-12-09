@@ -336,7 +336,11 @@ export class WalkSim {
       buf.call = 0;
       shiba.voice(this.time);
     }
-    if (input.treatPressed) this.giveTreat();
+    if (input.treatPressed) {
+      const door = this.doorNearby;
+      if (door && door.chunk === this.refusedDoor && this.treats > 0) this.reconsider(door);
+      else this.giveTreat();
+    }
     if (input.screamPressed) shiba.scream();
     if (buf.tug > 0 && (owner.canTug() || owner.exhausted)) {
       buf.tug = 0;
@@ -967,6 +971,24 @@ export class WalkSim {
     leash.taut = leash.distance >= L * 0.97;
     const target = leash.taut ? Math.max(0.3, leash.strain) : 0;
     leash.tension = damp(leash.tension, target, TUNING.leash.tensionResponse, dt);
+  }
+
+  /**
+   * A treat at the door she's refused: she may reconsider there and then (a chance,
+   * better when she's happy), or eat it and still say no.
+   */
+  private reconsider(door: { chunk: number; x: number; kind: ShopKind }): void {
+    this.giveTreat();
+    const S = TUNING.shops;
+    const p = S.reconsiderChance * lerp(S.reconsiderMood[0], S.reconsiderMood[1], this.shiba.mood);
+    if (!this.shopRng.chance(Math.min(0.95, p))) {
+      this.events.push({ type: 'doorRefused', kind: door.kind, treat: true });
+      return;
+    }
+    this.refusedDoor = null;
+    this.forgivenDoor = door.chunk; // (changed her mind: no balking now)
+    this.events.push({ type: 'reconsidered', kind: door.kind });
+    this.tryEnter();
   }
 
   private giveTreat(): void {

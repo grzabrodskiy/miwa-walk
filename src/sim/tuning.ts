@@ -344,6 +344,12 @@ export const TUNING = {
      * she asked to go in. A treat coaxes her in; walking off (or `balkTime` s) gives up.
      */
     balkChance: { pet: 0.05, food: 0.08, other: 0.35 },
+    /**
+     * At a door she's refused, a treat may change her mind on the spot: this chance,
+     * × lerp(reconsiderMood[0], [1], mood). No guarantee: she may eat it and still say no.
+     */
+    reconsiderChance: 0.5,
+    reconsiderMood: [0.6, 1.3] as const,
     balkTime: 5,
     /**
      * Her mood scales both whims: × lerp(atMood0, atMood1, mood). A grumpy Miwa balks far
