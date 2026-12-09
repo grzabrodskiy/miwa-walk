@@ -117,6 +117,8 @@ export class WalkScene implements Scene {
   private winDelay = 0;
   /** A second line she says once the first has landed (seconds to wait). */
   private nextLine: { text: string; wait: number } | null = null;
+  /** The latest thing she'd have said in the shop, for when they're out. */
+  private heldLine: string | null = null;
   private readonly fedBags = new Map<ShopKind, LineBag>();
   private readonly rainStartBag = new LineBag(RAIN_START_LINES);
   private readonly rainStopBag = new LineBag(RAIN_STOP_LINES);
@@ -206,8 +208,8 @@ export class WalkScene implements Scene {
       this.ownerSpeech(e);
       this.shopEvent(e);
       this.clockEvent(e);
-      if (e.type === 'rainStart') this.owner.say(this.rainStartBag.next(), 2.2);
-      if (e.type === 'rainStop') this.owner.say(this.rainStopBag.next(), 2.2);
+      if (e.type === 'rainStart') this.speak(this.rainStartBag.next(), 2.2);
+      if (e.type === 'rainStop') this.speak(this.rainStopBag.next(), 2.2);
       if (e.type === 'shakeOff') this.rain.shakeSpray(this.sim.shiba.x, this.shiba.root.y - 70);
       if (e.type === 'scream') this.trauma = Math.min(1, this.trauma + 0.3);
       if (e.type === 'leashSnap') {
@@ -308,7 +310,12 @@ export class WalkScene implements Scene {
       this.updateDust(frameDt);
       this.updateShake(frameDt);
       this.hud.update(this.sim, frameDt);
-      if (this.winDelay > 0) {
+      // Anything she wanted to say in the shop waits until they're back out.
+      if (this.heldLine && !this.inShop && !this.nextLine) {
+        this.nextLine = { text: this.heldLine, wait: 2.6 };
+        this.heldLine = null;
+      }
+      if (this.winDelay > 0 && !this.inShop && !this.heldLine) {
         this.winDelay -= frameDt;
         if (this.winDelay <= 0) this.hud.showWin(this.sim, this.reason);
       }
@@ -536,13 +543,25 @@ export class WalkScene implements Scene {
   /** The clock: a nudge when it's getting late; out of time, home (the card follows). */
   private clockEvent(e: SimEvent): void {
     if (e.type === 'timeWarn') {
-      this.owner.say(this.fill(this.warnBag.next(), e.minutesLeft), 2.2);
+      this.speak(this.fill(this.warnBag.next(), e.minutesLeft), 2.2);
       this.hud.toast(`${e.minutesLeft} minutes till ${this.reason}`, 2);
     }
     if (e.type === 'timeUp') {
-      this.owner.say(this.fill(this.timeUpBag.next()), 3);
+      this.speak(this.fill(this.timeUpBag.next()), 3);
       this.winDelay = 2.4;
     }
+  }
+
+  /** In a shop (going in, inside, or still in the doorway coming out). */
+  private get inShop(): boolean {
+    const p = this.sim.visit?.phase;
+    return p === 'in' || p === 'inside' || p === 'out';
+  }
+
+  /** She says it now, or (in a shop: she keeps quiet in there) once they're out. */
+  private speak(text: string, seconds: number): void {
+    if (this.inShop) this.heldLine = text;
+    else this.owner.say(text, seconds);
   }
 
   /** A clock line with this walk's numbers and reason filled in. */
