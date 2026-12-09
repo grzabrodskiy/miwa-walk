@@ -88,6 +88,76 @@ describe('WalkSim', () => {
     });
   });
 
+  describe('recover', () => {
+    const kindAfter = (setup: (sim: WalkSim) => void, frame: () => InputFrame, seconds = 8) => {
+      const sim = walk({ seed: 11, shopWhims: false });
+      sim.cats.length = 0;
+      sim.dogs.length = 0;
+      sim.birds.length = 0;
+      setup(sim);
+      for (let t = 0; t < seconds; t += DT) {
+        sim.step(DT, frame());
+        for (const e of sim.drainEvents()) if (e.type === 'recover') return { sim, kind: e.kind };
+      }
+      return { sim, kind: null };
+    };
+
+    it('called back: proud; tugged out of it: a huff; a flop she gets up from: a shake', () => {
+      const called = kindAfter(
+        (sim) => {
+          sim.shiba.bond = 100;
+          sim.shiba.mood = 1;
+          sim.shiba.force('pullAhead', 'active');
+          sim.shiba.phaseDuration = 999;
+        },
+        () => input({ callPressed: true }),
+      );
+      expect(called.kind).toBe('proud');
+      const flop = kindAfter(
+        (sim) => {
+          sim.shiba.force('flop', 'active');
+          sim.shiba.phaseDuration = 0.5;
+        },
+        () => input(),
+      );
+      expect(flop.kind).toBe('shake');
+      let k = 0;
+      const tugged = kindAfter(
+        (sim) => {
+          sim.shiba.force('sniff', 'active');
+          sim.shiba.phaseDuration = 999;
+        },
+        () => input({ move: 1, tugPressed: k++ % 30 === 0 }),
+      );
+      expect(tugged.kind).toBe('huff');
+    });
+
+    it('a treat needs no beat; nor does the end of a good trot', () => {
+      const sim = walk({ seed: 12, treats: 2 });
+      sim.shiba.force('plant', 'active');
+      sim.step(DT, input({ treatPressed: true }));
+      expect(sim.drainEvents().some((e) => e.type === 'recover')).toBe(false);
+      expect(sim.shiba.recovering).toBe(false);
+    });
+
+    it('nothing new sets her off mid-beat: a cat right ahead waits till she is over it', () => {
+      const sim = walk({ seed: 13, shopWhims: false });
+      sim.cats.length = 0;
+      sim.dogs.length = 0;
+      sim.birds.length = 0;
+      sim.shiba.force('flop', 'active');
+      sim.shiba.phaseDuration = 0.1;
+      run(sim, 0.2, () => input());
+      expect(sim.shiba.recovering).toBe(true);
+      sim.spawnCat(2.6, { tempting: true }); // (in sight, outside its flee radius)
+      sim.step(DT, input());
+      expect(sim.shiba.behavior).toBe('trot'); // (beat: lets it pass)
+      run(sim, TUNING.recover.shake + 0.1, () => input());
+      expect(sim.shiba.recovering).toBe(false);
+      expect(sim.shiba.behavior).toBe('chase'); // (over it: there's a cat!)
+    });
+  });
+
   describe('scent spots', () => {
     /** A walk with no other distractions, Miwa trotting, and one fresh spot `ahead` m on. */
     const scentWalk = (seed: number, ahead = 3) => {

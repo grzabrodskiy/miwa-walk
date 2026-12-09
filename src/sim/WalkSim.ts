@@ -597,7 +597,13 @@ export class WalkSim {
   private perceiveShops(): void {
     const { shiba } = this;
     const S = TUNING.shops;
-    if (!this.shopWhims || shiba.behavior !== 'trot' || shiba.screaming || this.weather.raining)
+    if (
+      !this.shopWhims ||
+      shiba.behavior !== 'trot' ||
+      shiba.recovering ||
+      shiba.screaming ||
+      this.weather.raining
+    )
       return;
     const door = nearestDoor(
       this.seed,
@@ -629,7 +635,8 @@ export class WalkSim {
       Math.abs(shiba.x - shiba.targetX) < K.readAt
     )
       shiba.sniffedTarget = true; // (there: reading it)
-    if (shiba.behavior !== 'trot' || shiba.screaming || this.weather.raining) return;
+    if (shiba.behavior !== 'trot' || shiba.recovering || shiba.screaming || this.weather.raining)
+      return;
     for (const spot of this.scentSpots) {
       if (!spot.fresh || spot.read) continue;
       const ahead = (spot.x - shiba.x) * shiba.heading;
@@ -659,7 +666,8 @@ export class WalkSim {
   /** Sitting cats ahead of her (in the walking direction) can set her off. */
   private perceive(): void {
     const { shiba } = this;
-    if (shiba.behavior !== 'trot' || shiba.screaming) return;
+    // (In her recover beat she lets things pass: they're noticed once she's over it.)
+    if (shiba.behavior !== 'trot' || shiba.recovering || shiba.screaming) return;
     for (const cat of this.cats) {
       if (cat.state !== 'sitting' || cat.noticed) continue;
       const ahead = (cat.x - shiba.x) * shiba.heading;

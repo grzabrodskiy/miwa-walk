@@ -168,7 +168,12 @@ mid-walk starts with the next walk, or straight away with "New walk now".
 
 Each behavior runs as **tell → active → recover**. The tell is a readable
 wind-up of 0.5–1.2 s (ears, head turn, body lean, plus an optional emote
-glyph). **Calling during the tell is the skill shot.**
+glyph). **Calling during the tell is the skill shot.** The recover is a beat
+(about 1 s) where she shows how she took the ending, trotting along: called
+back, a glance up at you and a "♪"; tugged out of it, chin up and away
+("hmph"); let her finish a sniff, a greet or a post, a contented "😋"; the cat
+or the shop got away, a deflated "…"; up from a plant or a flop, a shake.
+Nothing new sets her off during it, so strikes never chain back to back.
 
 | Behavior                    | What happens                                                                                                                                                                                                                                              | Counterplay                                                                                                                                                                   |
 | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

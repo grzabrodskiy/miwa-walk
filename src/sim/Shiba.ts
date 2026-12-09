@@ -2,7 +2,14 @@ import { clamp, clamp01, lerp } from '@/core/math';
 import type { Rng } from '@/core/Rng';
 import { BEHAVIORS, SELECTABLE_BEHAVIORS, type BehaviorDef, type MotionContext } from './behaviors';
 import { TUNING } from './tuning';
-import type { BehaviorId, BehaviorPhase, EndReason, SimEvent, TreatKind } from './types';
+import type {
+  BehaviorId,
+  BehaviorPhase,
+  EndReason,
+  RecoverKind,
+  SimEvent,
+  TreatKind,
+} from './types';
 
 const S = TUNING.shiba;
 const V = TUNING.voice;
@@ -45,6 +52,9 @@ export class Shiba {
 
   /** Seconds left in a scream (0 = not screaming), and until the next one is allowed. */
   screamTime = 0;
+  /** The recover beat after a strike: how long is left, and which (null: none). */
+  recoverLeft = 0;
+  recoverKind: RecoverKind | null = null;
   screamCooldown = 0;
 
   private lastComplianceAt = -Infinity;
@@ -67,6 +77,11 @@ export class Shiba {
 
   get misbehaving(): boolean {
     return !this.def.cooperative;
+  }
+
+  /** In her recover beat: trotting along, not to be set off by anything new. */
+  get recovering(): boolean {
+    return this.recoverLeft > 0;
   }
 
   get screaming(): boolean {
@@ -93,6 +108,8 @@ export class Shiba {
     this.screamTime = Math.max(0, this.screamTime - dt);
     this.screamCooldown = Math.max(0, this.screamCooldown - dt);
     this.praiseCooldown = Math.max(0, this.praiseCooldown - dt);
+    this.recoverLeft = Math.max(0, this.recoverLeft - dt);
+    if (this.recoverLeft === 0) this.recoverKind = null;
     this.energy = clamp01(this.energy - S.energyDecay * dt);
 
     const baseline = S.moodBase + (this.bond / 100) * S.moodBondWeight;
@@ -297,7 +314,14 @@ export class Shiba {
     if (reason === 'called' || (reason === 'finished' && this.def.cooperative === false)) {
       this.lastComplianceAt = time;
     }
+    const kind = this.def.cooperative ? null : recoverKind(ended, reason, this.sniffedTarget);
     this.setTrot();
+    if (kind) {
+      this.recoverKind = kind;
+      this.recoverLeft = TUNING.recover[kind];
+      this.phaseDuration = Math.max(this.phaseDuration, this.recoverLeft); // (no whim mid-beat)
+      this.emit({ type: 'recover', kind, behavior: ended });
+    }
   }
 
   private setTrot(): void {
@@ -309,5 +333,26 @@ export class Shiba {
     this.phaseTime = 0;
     this.phaseDuration = this.rng.range(...BEHAVIORS.trot.duration);
     this.resolve = 0;
+  }
+}
+
+/** How she takes the end of a strike (a treat needs no beat: she's off after it). */
+function recoverKind(ended: BehaviorId, reason: EndReason, gotThere: boolean): RecoverKind | null {
+  if (reason === 'treat') return null;
+  if (reason === 'called') return 'proud';
+  if (reason === 'tugged') return 'huff';
+  switch (ended) {
+    case 'sniff':
+    case 'greet':
+    case 'scent':
+      return gotThere || ended === 'sniff' ? 'content' : 'deflated';
+    case 'plant':
+    case 'flop':
+      return 'shake';
+    case 'chase':
+    case 'shopPull':
+      return 'deflated';
+    default:
+      return null; // (pulling ahead or back, sheltering: she just carries on)
   }
 }

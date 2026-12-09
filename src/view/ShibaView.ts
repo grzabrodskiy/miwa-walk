@@ -3,7 +3,7 @@ import { clamp, clamp01, lerp, smoothstep } from '@/core/math';
 import { Spring } from '@/core/Spring';
 import { TUNING } from '@/sim/tuning';
 import type { Shiba } from '@/sim/Shiba';
-import type { BehaviorId, Feeling, SimEvent } from '@/sim/types';
+import type { BehaviorId, Feeling, RecoverKind, SimEvent } from '@/sim/types';
 import { PX_PER_M } from './projection';
 import { PALETTE, UI_FONT, UI_FONT_SCALE } from './palette';
 import {
@@ -125,6 +125,29 @@ const TELL_POSES: Record<BehaviorId, Partial<Pose>> = {
 
 /** At a scent spot (m): close enough that she's reading it, not walking to it. */
 export const SCENT_AT = TUNING.scent.readAt;
+/**
+ * Recover beats (over the trot pose): proud = a glance up at you, ears soft; huff = chin
+ * up and away, ears back; content = relaxed, ears easy; deflated = head and tail drop;
+ * shake = getting up from a strike (the shake does the rest).
+ */
+const RECOVER_POSES: Record<RecoverKind, Partial<Pose>> = {
+  proud: { head: -0.32, ears: 0.15 },
+  huff: { head: -0.4, ears: -0.55, tail: 0.15 },
+  content: { head: -0.08, ears: 0.25 },
+  deflated: { head: 0.28, ears: -0.4, tail: 0.3 },
+  shake: { ears: -0.1 },
+};
+const RECOVER_GLYPHS: Record<
+  RecoverKind,
+  { glyph: string; color: number; seconds: number } | null
+> = {
+  proud: null,
+  huff: { glyph: 'hmph', color: 0xe08a3d, seconds: 1.1 },
+  content: { glyph: '😋', color: 0x8fc6a8, seconds: 1.0 },
+  deflated: { glyph: '…', color: 0xc9c1b6, seconds: 1.0 },
+  shake: { glyph: '~', color: 0xc9c1b6, seconds: 0.8 },
+};
+
 /** Length of the post-rain shake-off (s). */
 const SHAKE_S = 0.8;
 /** The leap after take-off pigeons: how long, how high (px). */
@@ -341,6 +364,9 @@ export class ShibaView {
       target.head = -0.2;
       target.ears = 0.5;
     }
+    // The recover beat: how she takes the end of a strike, over her trot.
+    const rk = shiba.recoverKind;
+    if (rk && !shiba.screaming) Object.assign(target, RECOVER_POSES[rk]);
     if (shiba.screaming) {
       // The scream: chest up, head thrown back, ears pinned, jaw wide.
       target.head = -0.6;
@@ -350,8 +376,13 @@ export class ShibaView {
     }
     const happy = !shiba.misbehaving && shiba.mood > 0.5;
     const eager =
-      shiba.behavior === 'lured' || shiba.behavior === 'greet' || shiba.behavior === 'shopPull';
-    const wag = happy || eager ? Math.sin(this.time * (eager ? 22 : 12)) * 0.18 : 0;
+      shiba.behavior === 'lured' ||
+      shiba.behavior === 'greet' ||
+      shiba.behavior === 'shopPull' ||
+      rk === 'proud' ||
+      rk === 'content';
+    const sulking = rk === 'huff' || rk === 'deflated'; // (no wag: she's not having it)
+    const wag = (happy || eager) && !sulking ? Math.sin(this.time * (eager ? 22 : 12)) * 0.18 : 0;
 
     const s = this.springs;
     // Turning: yaw toward the target side, always swinging the face past the camera.
@@ -545,9 +576,15 @@ export class ShibaView {
       case 'tug':
         if (e.effective) this.springs.body.impulse(-1.5);
         break;
-      case 'behaviorEnd':
-        if (e.reason === 'tugged') this.showEmote('#', 0xe0533d, 0.9);
+      case 'recover': {
+        // (Called back, the owner speaks first and she answers "♪": no second bubble.)
+        const r = RECOVER_GLYPHS[e.kind];
+        if (r) this.showEmote(r.glyph, r.color, r.seconds);
+        if (e.kind === 'shake') this.shakeT = SHAKE_S; // (up she gets, and shakes it off)
+        if (e.kind === 'huff') this.springs.head.impulse(-3);
+        if (e.kind === 'proud') this.springs.ears.impulse(3);
         break;
+      }
       case 'reaction':
         this.react(e.feeling);
         break;

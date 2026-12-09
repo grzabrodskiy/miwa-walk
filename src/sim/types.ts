@@ -42,6 +42,13 @@ export type BehaviorPhase = 'tell' | 'active';
 
 export type EndReason = 'finished' | 'called' | 'treat' | 'tugged';
 
+/**
+ * The recover beat after a misbehaviour, by how it ended: called back (`proud`: a
+ * glance up, a wag), tugged out of it (`huff`), let her finish something she enjoys
+ * (`content`), the thing got away (`deflated`), or getting up from a strike (`shake`).
+ */
+export type RecoverKind = 'proud' | 'huff' | 'content' | 'deflated' | 'shake';
+
 /** lure = bribe mid-misbehaviour, reward = right after compliance, snack = for no reason. */
 export type TreatKind = 'lure' | 'reward' | 'snack';
 
@@ -78,6 +85,8 @@ export type SimEvent =
   | { type: 'behaviorStart'; behavior: BehaviorId }
   /** A fresh scent on a lamp post or hydrant ahead: she's going to go and read it. */
   | { type: 'scentSpotted'; x: number }
+  /** A strike's over: how she takes it, for a beat (see RecoverKind). */
+  | { type: 'recover'; kind: RecoverKind; behavior: BehaviorId }
   | { type: 'behaviorEnd'; behavior: BehaviorId; reason: EndReason }
   | { type: 'call'; success: boolean; chance: number }
   | { type: 'praise'; bondGain: number }

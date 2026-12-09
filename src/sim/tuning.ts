@@ -157,6 +157,18 @@ export const TUNING = {
     screamScare: 9,
   },
   /**
+   * Recover: after a strike ends she takes it for a beat (s, by kind), trotting along.
+   * Nothing new sets her off until it's over, so strikes don't chain back to back.
+   */
+  recover: {
+    proud: 0.9,
+    huff: 1.2,
+    content: 1.0,
+    deflated: 1.1,
+    shake: 0.9,
+  },
+
+  /**
    * Scent spots: lamp posts and hydrants. Some carry a fresh scent (rolled per spot,
    * shown by a wisp); she notices one `perceive` m ahead and goes to read it, unless
    * she read one in the last `rest` s. Letting her get there and finish is worth `mood`
