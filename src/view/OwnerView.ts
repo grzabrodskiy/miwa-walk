@@ -217,6 +217,12 @@ export interface OwnerPoseInput {
   scriptedVelocity?: number;
 }
 
+/** The samurai's bow: forward tilt (rad), time held down, time to rise, rest after (s). */
+const BOW_TILT = 0.3;
+const BOW_HOLD = 0.75;
+const BOW_RISE = 0.45;
+const BOW_COOLDOWN = 3.5;
+
 /**
  * Placeholder rig for the owner: short asymmetric red bob, teal coat.
  *
@@ -328,6 +334,9 @@ export class OwnerView {
   private readonly hairSway = new Spring(0, 60, 6);
   private lastVelocity = 0;
   private readonly scratch = new Point();
+  /** Seconds left in a bow (see bow()), and the cooldown before the next one. */
+  private bowLeft = 0;
+  private bowRest = 0;
 
   constructor(look: OwnerId = 'woman') {
     const limbs = look === 'samurai' ? SAMURAI_LIMBS : WOMAN_LIMBS;
@@ -753,12 +762,19 @@ export class OwnerView {
     leanTarget -= pullDir * p.tension * 0.2;
     if (owner.bracing) leanTarget -= pullDir * 0.12;
     if (owner.exhausted) leanTarget += 0.12;
+    // A small bow from the hips (the springs ease him down and back up), less on the move.
+    this.bowRest = Math.max(0, this.bowRest - dt);
+    this.bowLeft = Math.max(0, this.bowLeft - dt);
+    const bowing = this.bowLeft > BOW_RISE && !this.facingShown;
+    if (bowing) leanTarget += meansToWalk ? BOW_TILT * 0.55 : BOW_TILT;
     const rot = this.lean.update(leanTarget, dt);
     this.body.rotation = rot;
     // Head stays level (vestibular stabilization): counter the torso lean and the bob pitch,
     // with a glance down toward Miwa when she's close.
     const look = clamp01(1 - Math.abs(collarX) / 260) * 0.12;
-    this.head.rotation = owner.exhausted ? 0.18 : -rot * 0.6 + look;
+    // (In a bow the head goes down with him, eyes lowered: no levelling.)
+    const bowed = clamp01(rot / BOW_TILT);
+    this.head.rotation = owner.exhausted ? 0.18 : -rot * 0.6 * (1 - bowed) + look + bowed * 0.12;
     // Blinks every few seconds (irregular, from a hash of time; views may vary freely).
     this.time += dt;
     this.blinkClock -= dt;
@@ -1088,6 +1104,16 @@ export class OwnerView {
     const ahead = (dogOnRight ? 1 : -1) * this.facing > 0;
     this.armAngle.impulse((ahead ? -5 : 5) * intensity);
     this.lean.impulse((ahead ? 1.6 : -1.6) * intensity);
+  }
+
+  /**
+   * A slight, respectful bow toward Miwa when she's been good (the samurai's way of
+   * praising her). Ignored mid-bow and for a few seconds after, so it never nods along.
+   */
+  bow(): void {
+    if (this.bowRest > 0) return;
+    this.bowLeft = BOW_HOLD + BOW_RISE;
+    this.bowRest = BOW_COOLDOWN;
   }
 
   /** Brief jolt when tugging: hand snaps back toward the body. */

@@ -59,6 +59,31 @@ describe('WalkSim', () => {
     expect(dragged.owner.x).toBeLessThan(free.owner.x);
   });
 
+  describe('levels', () => {
+    it('easy: a shorter list, more time for it and fewer animals; hard: the reverse', () => {
+      const walk = (level: 'easy' | 'normal' | 'hard', seed: number) =>
+        new WalkSim({ seed, level, routeLength: 400 });
+      const animals = { easy: 0, normal: 0, hard: 0 };
+      const perItem = { easy: 0, normal: 0, hard: 0 };
+      for (let seed = 1; seed <= 20; seed++) {
+        for (const level of ['easy', 'normal', 'hard'] as const) {
+          const sim = walk(level, seed);
+          expect(sim.list).toHaveLength(TUNING.levels[level].count);
+          animals[level] += sim.cats.length + sim.dogs.length + sim.birds.length;
+          perItem[level] += sim.deadline / sim.list.length;
+        }
+      }
+      expect(animals.easy).toBeLessThan(animals.normal);
+      expect(animals.normal).toBeLessThan(animals.hard);
+      expect(perItem.easy).toBeGreaterThan(perItem.normal);
+      expect(perItem.normal).toBeGreaterThan(perItem.hard);
+    });
+
+    it('defaults to normal', () => {
+      expect(new WalkSim({ seed: 3 }).level).toBe('normal');
+    });
+  });
+
   describe('the flop', () => {
     it('is heavier to drag than a plant', () => {
       const ownerAfterDrag = (id: 'plant' | 'flop') => {
@@ -992,7 +1017,7 @@ describe('WalkSim', () => {
     it('rolls distinct kinds of shop, each found on the street within reach', () => {
       for (const seed of [1, 2, 3, 42, 99]) {
         const list = rollList(seed);
-        expect(list).toHaveLength(TUNING.errands.count);
+        expect(list).toHaveLength(TUNING.levels.normal.count);
         expect(new Set(list).size).toBe(list.length);
         for (const kind of list) {
           let i = 1;

@@ -11,8 +11,9 @@ const S = PALETTE.samurai;
  * tasuki cord), wide hakama legs. Same bones as hers.
  */
 export const SAMURAI_LIMBS: Record<'nearLeg' | 'farLeg' | 'nearArm' | 'farArm', LimbShape> = {
-  nearLeg: { widths: [50, 44, 46], bulge: [2, 1], color: S.hakama },
-  farLeg: { widths: [50, 44, 46], bulge: [2, 1], color: S.hakamaShade },
+  // (Narrow at the ankle: the flared hem is drawn on the shin, so nothing pokes below.)
+  nearLeg: { widths: [50, 44, 22], bulge: [2, 1], color: S.hakama },
+  farLeg: { widths: [50, 44, 22], bulge: [2, 1], color: S.hakamaShade },
   // Bare, heavy arms (biceps, forearm belly); the sleeve is drawn over the upper arm.
   nearArm: { widths: [32, 25, 20], bulge: [5, 6], color: S.skin, rim: S.skinShade },
   farArm: { widths: [31, 24, 19], bulge: [5, 6], color: S.skinShade, rim: 0xa77355 },
@@ -53,10 +54,10 @@ export function buildSamuraiSide(p: SideParts): SideLayers {
         .moveTo(-heel, g - 3)
         .lineTo(toe - 5, g - 3)
         .quadraticCurveTo(toe + 1, g - 3, toe, g - 8)
-        .bezierCurveTo(toe - 1, g - 13, toe - 12, g - 14, 9, -5)
-        .lineTo(8, -15)
-        .lineTo(-9, -15)
-        .quadraticCurveTo(-heel - 2, -6, -heel, g - 3)
+        .bezierCurveTo(toe - 1, g - 13, toe - 12, g - 14, 12, -3)
+        .lineTo(12, -4)
+        .lineTo(-12, -4)
+        .quadraticCurveTo(-heel - 2, 2, -heel, g - 3)
         .closePath()
         .fill(sock)
         .moveTo(toe - 9, g - 11)
@@ -67,12 +68,23 @@ export function buildSamuraiSide(p: SideParts): SideLayers {
         .stroke({ width: 2.6, color: S.thong, cap: 'round' }), // thong strap
     );
   }
-  // Hakama hems: a darker turned edge round each ankle.
-  for (const [leg, color] of [
-    [p.nearLeg, S.hakamaShade],
-    [p.farLeg, S.pleat],
+  // Hakama legs flare out to a wide hem that ends square just above the ankle, with a
+  // darker turned edge. The tabi start at the ankle, just under it.
+  for (const [leg, cloth, edge] of [
+    [p.nearLeg, S.hakama, S.hakamaShade],
+    [p.farLeg, S.hakamaShade, S.pleat],
   ] as const) {
-    leg.end.addChild(new Graphics().roundRect(-8, -23.5, 10, 47, 4).fill(color));
+    const L = leg.end.x; // ankle, along the shin
+    leg.lower.addChild(
+      new Graphics()
+        .poly([L - 52, -21, L - 2, -25, L - 2, 25, L - 52, 21])
+        .fill(cloth)
+        .rect(L - 9, -25, 7, 50)
+        .fill(edge)
+        .moveTo(L - 46, 4)
+        .lineTo(L - 3, 7)
+        .stroke({ width: 1.4, color: S.pleat }), // a pleat into the hem
+    );
     // A pleat running down each leg.
     leg.upper.addChild(
       new Graphics().moveTo(10, -4).lineTo(88, -2).stroke({ width: 1.6, color: S.pleat }),

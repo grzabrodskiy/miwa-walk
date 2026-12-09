@@ -601,6 +601,15 @@ export class WalkScene implements Scene {
   private ownerSpeech(e: SimEvent): void {
     if (e.type === 'call') this.owner.say(this.line('call', this.voice.call));
     else if (e.type === 'praise') this.owner.say(this.line('praise', this.voice.praise));
+    // The samurai bows to her when she's been good: praised, came when called, or let
+    // a cat, birds or a dog go by.
+    if (this.ownerId !== 'samurai') return;
+    const good =
+      e.type === 'praise' ||
+      (e.type === 'call' && e.success) ||
+      ((e.type === 'catSpotted' || e.type === 'birdsSpotted') && e.ignored) ||
+      (e.type === 'reaction' && this.dogPending && e.feeling === 'ignore');
+    if (good) this.owner.bow();
     else if (e.type === 'treat') this.owner.say(this.voice.treat[e.kind]);
   }
 

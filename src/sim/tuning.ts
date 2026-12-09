@@ -336,7 +336,6 @@ export const TUNING = {
   deadline: {
     pace: 1.35,
     perShop: 20,
-    slack: 1.2,
     roundTo: 5,
     secondsPerMinute: 7,
     warnAt: [10, 5],
@@ -344,7 +343,6 @@ export const TUNING = {
 
   /** The morning's shopping list: one thing each from different kinds of shop. */
   errands: {
-    count: 6,
     /** Only shops within this far along the street go on the list (m). */
     within: 200,
     /**
@@ -353,4 +351,18 @@ export const TUNING = {
      */
     soldOutChance: 0.2,
   },
+
+  /**
+   * Levels (picked on the options screen): how long the list is, how much time over an
+   * easy pace it allows (deadline slack), and how often animals turn up (spacing ÷ this).
+   * Normal is tuned so most walks finish close to the limit, about 3 in 4 in time.
+   */
+  levels: {
+    easy: { count: 4, slack: 1.45, distractions: 0.6 },
+    normal: { count: 6, slack: 1.2, distractions: 1 },
+    hard: { count: 7, slack: 0.95, distractions: 1.35 },
+  },
 } as const;
+
+export type Level = keyof typeof TUNING.levels;
+export const LEVELS = Object.keys(TUNING.levels) as Level[];

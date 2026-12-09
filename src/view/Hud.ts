@@ -706,7 +706,9 @@ const LIST_W = 260;
 const LIST_TOP = 46;
 const LIST_ROW = 46;
 /** The list card's height (a full list); the clock pill's. */
-const LIST_H = LIST_TOP + TUNING.errands.count * LIST_ROW + 12;
+/** The list card at its longest (the hardest level's list), for laying out round it. */
+const LIST_H =
+  LIST_TOP + Math.max(...Object.values(TUNING.levels).map((l) => l.count)) * LIST_ROW + 12;
 /** Folded: just the header row (the "Shopping list" title is about this wide). */
 const LIST_TITLE_W = 116;
 const LIST_FOLDED_H = 42;
