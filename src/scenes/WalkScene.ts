@@ -119,6 +119,9 @@ export class WalkScene implements Scene {
   private winDelay = 0;
   /** A second line she says once the first has landed (seconds to wait). */
   private nextLine: { text: string; wait: number } | null = null;
+  private readonly animalBags = new Map<string, LineBag>();
+  /** A friendly dog was just spotted: her line follows Miwa's reaction. */
+  private dogPending = false;
   /** The latest thing she'd have said in the shop, for when they're out. */
   private heldLine: string | null = null;
   private readonly fedBags = new Map<ShopKind, LineBag>();
@@ -210,6 +213,7 @@ export class WalkScene implements Scene {
       this.ownerSpeech(e);
       this.shopEvent(e);
       this.clockEvent(e);
+      this.animalLine(e);
       if (e.type === 'rainStart') this.speak(this.rainStartBag.next(), 2.2);
       if (e.type === 'rainStop') this.speak(this.rainStopBag.next(), 2.2);
       if (e.type === 'shakeOff') this.rain.shakeSpray(this.sim.shiba.x, this.shiba.root.y - 70);
@@ -552,6 +556,29 @@ export class WalkScene implements Scene {
     if (e.type === 'timeUp') {
       this.speak(this.fill(this.timeUpBag.next()), 3);
       this.winDelay = 2.4;
+    }
+  }
+
+  /**
+   * She chats about the animals they meet (a fresh line each time). A friendly dog's
+   * line waits for Miwa's verdict (the reaction that follows dogSpotted).
+   */
+  private animalLine(e: SimEvent): void {
+    const say = (key: keyof typeof ANIMAL_LINES) => {
+      let bag = this.animalBags.get(key);
+      if (!bag) this.animalBags.set(key, (bag = new LineBag(ANIMAL_LINES[key])));
+      this.speak(bag.next(), 2);
+    };
+    if (e.type === 'catSpotted') say(e.ignored ? 'catIgnored' : 'cat');
+    if (e.type === 'birdsSpotted') say(e.ignored ? 'birdsIgnored' : 'birds');
+    if (e.type === 'dogSpotted') {
+      if (e.temperament === 'yappy') say('yappy');
+      else this.dogPending = true;
+    } else if (e.type === 'reaction' && this.dogPending) {
+      this.dogPending = false;
+      if (e.feeling === 'love' || e.feeling === 'curious') say('greet');
+      else if (e.feeling === 'wary') say('bigDog');
+      else say('dogIgnored');
     }
   }
 
@@ -910,6 +937,39 @@ const FED_LINES: Partial<Record<ShopKind, readonly string[]>> = {
   ],
 };
 const FED_ANY = ['Somebody spoiled you in there!'] as const;
+/** What she says about the animals they meet. */
+const ANIMAL_LINES = {
+  cat: [
+    'Here, kitty kitty!',
+    'Miwa, leave the kitty alone!',
+    "Oh, a cat. Don't even think about it!",
+    'Hello, puss!',
+    "Easy, Miwa. It's just a cat.",
+  ],
+  catIgnored: [
+    'What a fluffy cat!',
+    'Not bothered by the cat? Good girl.',
+    'Look, a kitty! No? Okay.',
+  ],
+  birds: [
+    'What nice pigeons!',
+    'Miwa, leave the pigeons be!',
+    'Look at all the pigeons!',
+    'Not the birds, Miwa!',
+  ],
+  birdsIgnored: ['Lovely pigeons today.', 'Hello, birdies!', 'Morning, pigeons!'],
+  greet: [
+    'Want to meet a new friend?',
+    'Say hello nicely, Miwa!',
+    'What a cute pup!',
+    'Ooh, a new friend!',
+    'Hello there, doggy!',
+  ],
+  bigDog: ["What a big dog! It's okay, Miwa.", 'Gentle giant, Miwa. Be nice.'],
+  dogIgnored: ['Too cool for that one, Miwa?', 'Not your type? Fair enough.', 'Hi, doggy!'],
+  yappy: ["Someone's noisy today!", "Shh, little one, it's okay!", "Don't bark back, Miwa."],
+} as const;
+
 /** What she has to be home in time for (one per walk). */
 const DEADLINE_REASONS = [
   'your nap',

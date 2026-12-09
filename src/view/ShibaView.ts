@@ -115,6 +115,9 @@ const TELL_POSES: Record<BehaviorId, Partial<Pose>> = {
 
 /** Length of the post-rain shake-off (s). */
 const SHAKE_S = 0.8;
+/** The leap after take-off pigeons: how long, how high (px). */
+const JUMP_S = 0.5;
+const JUMP_PX = 46;
 
 /** Pause between the owner speaking and Miwa's answer (s). */
 const ANSWER_DELAY_S = 0.35;
@@ -167,6 +170,10 @@ export class ShibaView {
   private yawOverride: number | null = null;
   private depthWalk = 0;
   private shakeT = 0;
+  /** A leap up after pigeons as they take off: seconds into it (−1 = on the ground). */
+  private jumpT = -1;
+  private jumpWanted = false;
+  private airborne = false;
   private pendingAnswer: { glyph: string; color: number; seconds: number; delay: number } | null =
     null;
   private sniffTarget: PointData | null = null;
@@ -334,7 +341,25 @@ export class ShibaView {
         ? Math.sin(this.time * 46) * 0.09 * Math.sin((this.shakeT / SHAKE_S) * Math.PI)
         : 0;
     const shiver = Math.sin(this.time * 61) * 0.012 * this.wetness;
-    this.pose.rotation = (s.body.update(target.body, dt) + tilt + shake + shiver) * cy;
+    // The leap: up off all fours, nose high at take-off, levelling as she comes down.
+    if (this.jumpWanted) {
+      if (shiba.behavior === 'chase' && this.jumpT < 0 && sit < 0.05) this.jumpT = 0;
+      this.jumpWanted = false;
+    }
+    let jumpY = 0;
+    let jumpPitch = 0;
+    if (this.jumpT >= 0) {
+      const u = this.jumpT / JUMP_S;
+      jumpY = Math.sin(Math.PI * u) * JUMP_PX;
+      jumpPitch = -0.45 * Math.sin(Math.PI * u) * (1.2 - u);
+      this.jumpT += dt;
+      if (this.jumpT >= JUMP_S) {
+        this.jumpT = -1;
+        s.body.impulse(1.6); // landing: the chest drops onto the front paws
+      }
+    }
+    const bodyPitch = s.body.update(target.body, dt) + jumpPitch;
+    this.pose.rotation = (bodyPitch + tilt + shake + shiver) * cy;
     this.pose.pivot.x = HIP.x * cy;
     this.pose.x = HIP.x * cy;
     const open = clamp01(s.mouth.update(shiba.screaming ? 1 : 0, dt));
@@ -373,12 +398,12 @@ export class ShibaView {
     const back = s.backLegs.update(target.backLegs, dt);
     const forwardPx = (skidding ? 0 : movedPx * shiba.facing) + this.depthWalk * PX_PER_M * dt;
     const groundSpeed = Math.abs(shiba.actualVelocity) + this.depthWalk;
-    const bodyAngle = s.body.value + tilt + shake + shiver;
+    const bodyAngle = bodyPitch + tilt + shake + shiver;
     const breathe = 1 + Math.sin(this.time * 3.2) * 0.012;
     // Body bob: lowest as the paws take weight (twice a cycle).
     const moveAmt = skidding ? 0 : clamp01(groundSpeed / 0.6);
     const bob = (0.5 + 0.5 * Math.cos(this.gaitModel.phase * Math.PI * 4)) * 3 * moveAmt;
-    const poseY = HIP.y + SIT_DROP * sit + crouchPx - bob;
+    const poseY = HIP.y + SIT_DROP * sit + crouchPx - bob - jumpY;
     // Sitting: front paws under the (raised) shoulders, hind paws forward under the haunch.
     const shoulderU = (u: number) => HIP.x + (u + 6 - HIP.x) * Math.cos(tilt) + 10 * Math.sin(tilt);
     const rest = this.legs.map(({ state: l }) => {
@@ -389,8 +414,21 @@ export class ShibaView {
     });
     this.gaitModel.step(
       this.legs.map((l) => l.state),
-      { forwardPx, speed: groundSpeed, dt, hold: skidding || sit > 0.05, rest },
+      { forwardPx, speed: groundSpeed, dt, hold: skidding || sit > 0.05 || jumpY > 0, rest },
     );
+    if (jumpY > 0 || this.airborne) {
+      // Airborne: every paw leaves the ground with her, legs folding up under her (and
+      // planted again, flat, the moment she lands).
+      const k = jumpY / JUMP_PX;
+      for (const { state: l } of this.legs) {
+        if (l.swing >= 0) continue; // (a paw mid-step keeps its own arc)
+        l.lift = jumpY * 0.8;
+        l.flex = 0.75 * k;
+      }
+      this.airborne = jumpY > 0;
+    }
+    this.shadow.scale.y = 1 - 0.35 * (jumpY / JUMP_PX);
+    this.shadow.alpha = 1 - 0.4 * (jumpY / JUMP_PX);
     this.gait = this.gaitModel.phase * Math.PI * 2;
     // Root frame → the body's frame (which pitches about the hip when she sits).
     const ca = Math.cos(bodyAngle);
@@ -449,6 +487,9 @@ export class ShibaView {
         this.showEmote('~', 0x8fb3d9, 0.9);
         if (this.pendingAnswer)
           this.pendingAnswer.delay = Math.max(this.pendingAnswer.delay, SHAKE_S);
+        break;
+      case 'birdsFlew':
+        this.jumpWanted = true; // (if she's lunging for them, she leaps after them)
         break;
       case 'shopExit':
         if (e.fed) this.answer('♥', PALETTE.ui.treat, 1.4);
