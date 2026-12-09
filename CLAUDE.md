@@ -11,7 +11,7 @@ visually in the browser). Fix flaws there before adding new scope.
 
 ## Commands
 
-- `pnpm dev` — dev server on :5173. `?debug` shows the overlay; `?seed=N` makes randomness repeatable.
+- `pnpm dev` — dev server on :5173. `?debug` shows the overlay; `?seed=N` makes randomness repeatable, `?nomenu` skips the options screen.
 - `pnpm check` — typecheck + lint + vitest. Run it before finishing any change.
 
 ## Hard rules

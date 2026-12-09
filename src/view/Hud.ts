@@ -750,16 +750,62 @@ function lerpColor(a: number, b: number, t: number): number {
 
 /** A little portrait of her for the card: face, red bob, fringe. */
 function drawOwnerFace(g: Graphics, x: number, y: number): void {
-  g.circle(x, y + 1, 13)
-    .fill(PALETTE.owner.hair) // the bob behind
-    .circle(x, y + 2, 9.5)
-    .fill(PALETTE.owner.skin) // face
-    .roundRect(x - 13, y - 12, 26, 9, 5)
-    .fill(PALETTE.owner.hair) // fringe
-    .rect(x - 13, y - 4, 4, 13)
-    .fill(PALETTE.owner.hair)
-    .rect(x + 9, y - 4, 4, 13)
-    .fill(PALETTE.owner.hair);
+  const O = PALETTE.owner;
+  // Her red bob behind the face, cut level at the jaw, darker underneath.
+  g.moveTo(x - 13, y + 11)
+    .bezierCurveTo(x - 15, y - 2, x - 13, y - 14, x, y - 14)
+    .bezierCurveTo(x + 13, y - 14, x + 15, y - 2, x + 13, y + 11)
+    .quadraticCurveTo(x, y + 13.5, x - 13, y + 11)
+    .fill(O.hair);
+  g.moveTo(x - 12.5, y + 9)
+    .quadraticCurveTo(x, y + 12, x + 12.5, y + 9)
+    .lineTo(x + 13, y + 11)
+    .quadraticCurveTo(x, y + 13.5, x - 13, y + 11)
+    .fill(O.hairShade);
+  // Neck and the cream scarf, the coat collar either side.
+  g.rect(x - 3, y + 8, 6, 5).fill(O.skin);
+  g.poly([x - 11, y + 16, x - 6, y + 11, x + 6, y + 11, x + 11, y + 16]).fill(O.scarf);
+  g.poly([x - 13, y + 16, x - 9, y + 12.5, x - 6, y + 16]).fill(O.coat);
+  g.poly([x + 13, y + 16, x + 9, y + 12.5, x + 6, y + 16]).fill(O.coat);
+  // Face: a soft oval, a little narrower at the chin.
+  g.moveTo(x - 8.5, y - 1)
+    .bezierCurveTo(x - 8.5, y + 6, x - 4, y + 10.5, x, y + 10.5)
+    .bezierCurveTo(x + 4, y + 10.5, x + 8.5, y + 6, x + 8.5, y - 1)
+    .bezierCurveTo(x + 8.5, y - 8, x - 8.5, y - 8, x - 8.5, y - 1)
+    .fill(O.skin);
+  // Side-swept fringe, deeper on her left, with a highlight.
+  g.moveTo(x - 10, y + 3)
+    .bezierCurveTo(x - 11, y - 9, x - 3, y - 12, x + 4, y - 11)
+    .bezierCurveTo(x + 9, y - 10, x + 11, y - 5, x + 10, y + 1)
+    .bezierCurveTo(x + 7, y - 4, x + 3, y - 6, x - 2, y - 5)
+    .bezierCurveTo(x - 5, y - 3, x - 7, y - 1, x - 10, y + 3)
+    .fill(O.hair);
+  g.moveTo(x - 6, y - 8)
+    .quadraticCurveTo(x - 1, y - 11, x + 4, y - 10)
+    .stroke({ width: 1.3, color: O.hairHi, cap: 'round' });
+  // Brows, eyes (a lash flick each), blush and a small smile.
+  g.moveTo(x - 6, y - 1.6)
+    .quadraticCurveTo(x - 4, y - 2.6, x - 2, y - 1.8)
+    .moveTo(x + 2, y - 1.8)
+    .quadraticCurveTo(x + 4, y - 2.6, x + 6, y - 1.6)
+    .stroke({ width: 1, color: O.hairShade, cap: 'round' });
+  g.ellipse(x - 3.8, y + 1.6, 1.5, 1.9)
+    .ellipse(x + 3.8, y + 1.6, 1.5, 1.9)
+    .fill(O.eye);
+  g.circle(x - 3.3, y + 1, 0.5)
+    .circle(x + 4.3, y + 1, 0.5)
+    .fill(0xffffff);
+  g.moveTo(x - 5.4, y + 0.6)
+    .lineTo(x - 6.4, y - 0.2)
+    .moveTo(x + 5.4, y + 0.6)
+    .lineTo(x + 6.4, y - 0.2)
+    .stroke({ width: 0.8, color: O.eye, cap: 'round' });
+  g.ellipse(x - 5.6, y + 5, 2, 1.3)
+    .ellipse(x + 5.6, y + 5, 2, 1.3)
+    .fill({ color: O.blush, alpha: 0.55 });
+  g.moveTo(x - 2.4, y + 6.6)
+    .quadraticCurveTo(x, y + 8.6, x + 2.4, y + 6.6)
+    .stroke({ width: 1.2, color: 0xb8695a, cap: 'round' });
 }
 
 /** …or of him: bald head, white headband, browline glasses, a square jaw. */

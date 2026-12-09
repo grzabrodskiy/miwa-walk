@@ -6,7 +6,8 @@ import { SceneManager } from '@/scenes/SceneManager';
 import { WalkScene } from '@/scenes/WalkScene';
 import { OWNER_IDS, type OwnerId } from '@/scenes/voices';
 import type { BehaviorId } from '@/sim/types';
-import { TUNING } from '@/sim/tuning';
+import { LEVELS, TUNING, type Level } from '@/sim/tuning';
+import { OptionsMenu, type MenuAction, type MenuChoice } from '@/view/OptionsMenu';
 import { PALETTE } from '@/view/palette';
 import { DESIGN_HEIGHT, MIN_DESIGN_WIDTH, type LaunchFlags } from './config';
 
@@ -22,11 +23,22 @@ const TIME_SCALES = [0.1, 0.25, 0.5, 1, 2, 4];
 /** Remembers who walked Miwa last (the player's choice), across visits. */
 const OWNER_KEY = 'shiba-walk.owner';
 
-function savedOwner(): OwnerId | null {
+/** …and the level they last picked. */
+const LEVEL_KEY = 'shiba-walk.level';
+
+function saved<T extends string>(key: string, ids: readonly T[]): T | null {
   try {
-    return OWNER_IDS.find((id) => id === localStorage.getItem(OWNER_KEY)) ?? null;
+    return ids.find((id) => id === localStorage.getItem(key)) ?? null;
   } catch {
     return null; // (storage blocked)
+  }
+}
+
+function save(key: string, value: string): void {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // (storage blocked: the choice lasts this visit)
   }
 }
 
@@ -39,6 +51,9 @@ export class Game {
   readonly input = new InputManager();
   private readonly loop = new FixedStepLoop(1 / TUNING.sim.hz);
   private readonly designRoot = new Container();
+  /** Over the scenes, same design space: the options screen. */
+  private readonly overlayRoot = new Container();
+  private readonly menu = new OptionsMenu();
   private scenes!: SceneManager;
   private walk!: WalkScene;
   private debug: DebugOverlay | null = null;
@@ -47,6 +62,7 @@ export class Game {
   private isTouch = false;
   private seed = 0;
   private owner: OwnerId = 'woman';
+  private level: Level = 'normal';
   /** A new walk was asked for (swapped in between frames, never mid-update). */
   private newWalkPending = false;
   private paused = false;
@@ -68,7 +84,9 @@ export class Game {
     host.appendChild(this.app.canvas);
     this.app.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
-    this.app.stage.addChild(this.designRoot);
+    this.app.stage.addChild(this.designRoot, this.overlayRoot);
+    this.overlayRoot.addChild(this.menu.root);
+    this.menu.onChoose = (choice, action) => this.onMenu(choice, action);
     this.input.attach(window);
     this.scenes = new SceneManager(this.designRoot);
     this.layout();
@@ -78,11 +96,15 @@ export class Game {
       window.matchMedia('(pointer: coarse)').matches ||
       new URLSearchParams(window.location.search).has('touch');
     this.isTouch = isTouch;
-    this.owner = this.flags.owner ?? savedOwner() ?? 'woman';
+    this.owner = this.flags.owner ?? saved(OWNER_KEY, OWNER_IDS) ?? 'woman';
+    this.level = this.flags.level ?? saved(LEVEL_KEY, LEVELS) ?? 'normal';
     this.startWalk(this.flags.seed);
-    // O hands the leash to the other owner (as does tapping the portrait).
+    // The options screen first (the street waits behind it), then over a paused walk:
+    // O or Esc (or tapping the owner's portrait).
+    if (!this.flags.skipMenu) this.openMenu(true);
     window.addEventListener('keydown', (e) => {
-      if (e.code === 'KeyO' && !e.repeat) this.walk.switchOwner();
+      if ((e.code === 'KeyO' || e.code === 'Escape') && !e.repeat && !this.menu.isOpen)
+        this.openMenu(false);
     });
 
     if (this.flags.debugTools) {
@@ -113,16 +135,47 @@ export class Game {
       isTouch: this.isTouch,
       onNewWalk: () => (this.newWalkPending = true),
       owner: this.owner,
+      level: this.level,
       onOwnerChange: (id) => {
         this.owner = id;
-        try {
-          localStorage.setItem(OWNER_KEY, id);
-        } catch {
-          // (storage blocked: the choice lasts this visit)
-        }
+        save(OWNER_KEY, id);
+      },
+      onOptions: () => {
+        if (!this.menu.isOpen) this.openMenu(false);
       },
     });
     this.scenes.change(this.walk);
+  }
+
+  /** The options screen: before the first walk (`first`), else over the paused walk. */
+  private openMenu(first: boolean): void {
+    this.input.releaseAll();
+    this.walk.hudVisible = !first; // (a title screen over the street, before the walk)
+    this.menu.open({ owner: this.owner, level: this.level }, first ? null : this.walk.sim.level);
+  }
+
+  private onMenu(choice: MenuChoice, action: MenuAction): void {
+    // (Keys and taps that went to the menu mustn't reach the walk as a tug or a step.)
+    this.input.releaseAll();
+    this.input.sample();
+    this.level = choice.level;
+    save(LEVEL_KEY, choice.level);
+    this.walk.hudVisible = true;
+    if (action === 'newWalk') {
+      this.owner = choice.owner;
+      save(OWNER_KEY, choice.owner);
+      this.newWalkPending = true;
+    } else if (
+      action === 'start' &&
+      (choice.owner !== this.owner || choice.level !== this.walk.sim.level)
+    ) {
+      // Before the walk starts: the same street, set up for this owner and level.
+      this.owner = choice.owner;
+      save(OWNER_KEY, choice.owner);
+      this.startWalk(this.seed);
+    } else if (choice.owner !== this.owner) {
+      this.walk.switchOwner(); // (a puff of dust, and hello; saves the choice)
+    }
   }
 
   private frame(realDt: number): void {
@@ -133,7 +186,8 @@ export class Game {
     }
     this.layout();
     const scale = TIME_SCALES[this.timeScaleIndex] ?? 1;
-    let simDt = this.paused ? 0 : realDt * scale;
+    this.menu.update(realDt);
+    let simDt = this.paused || this.menu.isOpen ? 0 : realDt * scale;
     if (this.paused && this.stepRequested) {
       simDt = this.loop.step;
       this.stepRequested = false;
@@ -157,7 +211,9 @@ export class Game {
     this.screenH = height;
     const scale = Math.min(height / DESIGN_HEIGHT, width / MIN_DESIGN_WIDTH);
     this.designRoot.scale.set(scale);
+    this.overlayRoot.scale.set(scale);
     this.scenes.resize(width / scale, height / scale);
+    this.menu.resize(width / scale, height / scale);
   }
 
   /** Debug: start a shower now, or wind the current one down. */

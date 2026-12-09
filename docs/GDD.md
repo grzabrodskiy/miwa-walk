@@ -32,10 +32,13 @@ patience, while your own strength drains as the walk goes on.
   practice, kumite, kata training and the like, and the book on his list is
   one of his (The Art of War, Hagakure, Go Rin no Sho…). The rest of the list
   is the same. Same body, gait and strength as hers; only the look, the voice
-  and the bow differ. Tap the owner's portrait on the
-  strength card (or press O) to hand over the leash at any moment. A puff of
-  dust covers the swap and the newcomer says hello. The choice is remembered
-  for the next walks; `?owner=samurai` forces it.
+  and the bow differ. The options screen
+  picks who walks Miwa (and the level): it comes up before the first walk, and
+  over a paused walk when you tap the owner's portrait on the strength card or
+  press O / Esc. Picking the other owner mid-walk hands over the leash: a puff
+  of dust covers the swap and the newcomer says hello. Both choices are
+  remembered for the next walks; `?owner=samurai` and `?level=hard` force them,
+  `?nomenu` skips the screen.
 - **Miwa**: a red shiba inu with cream _urajiro_
   markings. Spirited, proud, affectionate on her own terms. A drama queen.
 
@@ -94,16 +97,16 @@ cosmetics, a photo album.
 
 One action layer; keyboard and touch from day one, gamepad later.
 
-| Verb   | Keyboard   | Touch         | Notes                                                                      |
-| ------ | ---------- | ------------- | -------------------------------------------------------------------------- |
-| Walk   | hold → / D | hold anywhere | Releasing = stop and wait. Waiting is often the right call.                |
-| Tug    | tap Space  | Tug button    | Short yank. Costs strength, hurts mood.                                    |
-| Brace  | hold Space | hold Tug      | Strong anchor, fast drain. For a cat chase.                                |
-| Scream | S          | Scream button | Miwa stops dead and does the shiba scream. Pure expression; 4 s cooldown.  |
-| Voice  | C          | Call button   | Context-sensitive: "Come on!" when she misbehaves, praise when she's good. |
-| Treat  | T          | Treat button  | Effect depends on timing (see §6).                                         |
-| Enter  | W / ↑ / E  | Enter button  | At a shop door: pop in with Miwa (not while she's fighting you). See §8.   |
-| Owner  | O          | tap portrait  | Switch between the two owners, mid-walk if you like.                       |
+| Verb    | Keyboard   | Touch         | Notes                                                                      |
+| ------- | ---------- | ------------- | -------------------------------------------------------------------------- |
+| Walk    | hold → / D | hold anywhere | Releasing = stop and wait. Waiting is often the right call.                |
+| Tug     | tap Space  | Tug button    | Short yank. Costs strength, hurts mood.                                    |
+| Brace   | hold Space | hold Tug      | Strong anchor, fast drain. For a cat chase.                                |
+| Scream  | S          | Scream button | Miwa stops dead and does the shiba scream. Pure expression; 4 s cooldown.  |
+| Voice   | C          | Call button   | Context-sensitive: "Come on!" when she misbehaves, praise when she's good. |
+| Treat   | T          | Treat button  | Effect depends on timing (see §6).                                         |
+| Enter   | W / ↑ / E  | Enter button  | At a shop door: pop in with Miwa (not while she's fighting you). See §8.   |
+| Options | O / Esc    | tap portrait  | Options screen (pauses): who walks Miwa, and the level.                    |
 
 Every input is buffered so taps are never lost, keys are bound by physical
 position, and all controls will be remappable.
@@ -128,6 +131,17 @@ Long-term, the owner's body shows it instead: posture, breathing, an arm
 tremble.
 
 ## 6. The shiba
+
+### Levels
+
+Picked on the options screen. Normal is the tuned default. A level changed
+mid-walk starts with the next walk, or straight away with "New walk now".
+
+| Level  | Errands | Deadline                   | Animals      |
+| ------ | ------- | -------------------------- | ------------ |
+| Easy   | 4       | roomy (×1.45 an easy pace) | fewer (×0.6) |
+| Normal | 6       | fair (×1.2)                | as tuned     |
+| Hard   | 7       | tight (×0.95: no dawdling) | more (×1.35) |
 
 ### State
 

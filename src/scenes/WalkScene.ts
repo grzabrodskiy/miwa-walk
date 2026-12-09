@@ -1,7 +1,7 @@
 import { BlurFilter, Container, Point, Sprite } from 'pixi.js';
 import { clamp, clamp01, damp, lerp, smoothstep } from '@/core/math';
 import type { InputManager } from '@/input/InputManager';
-import { TUNING } from '@/sim/tuning';
+import { TUNING, type Level } from '@/sim/tuning';
 import { createSnapshot, type BehaviorId, type InputFrame, type SimEvent } from '@/sim/types';
 import { WalkSim } from '@/sim/WalkSim';
 import { itemName, itemPhrase, SHOP_ITEMS } from '@/view/shopItems';
@@ -44,6 +44,10 @@ export interface WalkSceneOptions {
   owner?: OwnerId;
   /** The player handed the leash to the other owner. */
   onOwnerChange?: (id: OwnerId) => void;
+  /** Easy, normal or hard (default normal). */
+  level?: Level;
+  /** The owner's portrait was tapped: open the options screen (else: hand over). */
+  onOptions?: () => void;
 }
 
 /**
@@ -124,7 +128,7 @@ export class WalkScene implements Scene {
   private readonly cover = { x0: 0, x1: 0, y: 0 };
 
   constructor(opts: WalkSceneOptions) {
-    this.sim = new WalkSim({ seed: opts.seed });
+    this.sim = new WalkSim({ seed: opts.seed, level: opts.level });
     this.ownerId = opts.owner ?? 'woman';
     this.voice = VOICES[this.ownerId];
     this.owner = new OwnerView(this.ownerId);
@@ -171,7 +175,7 @@ export class WalkScene implements Scene {
     this.hud = new Hud(opts.input, opts.isTouch);
     this.hud.onNewWalk = opts.onNewWalk ?? null;
     this.hud.setOwner(this.ownerId);
-    this.hud.onSwitchOwner = () => this.switchOwner();
+    this.hud.onSwitchOwner = opts.onOptions ?? (() => this.switchOwner());
     this.hud.reason = this.reason.shown;
     this.onNewWalk = opts.onNewWalk ?? null;
     this.root.addChild(this.sky, this.rain.sky, this.world, this.vignette, this.hud.root);
@@ -758,6 +762,11 @@ export class WalkScene implements Scene {
    * The other owner takes the leash, there and then: same street, same list, same
    * basket. A puff of dust covers the swap.
    */
+  /** The HUD is hidden behind the options screen before the walk starts. */
+  set hudVisible(v: boolean) {
+    this.hud.root.visible = v;
+  }
+
   switchOwner(): void {
     const id: OwnerId = this.ownerId === 'woman' ? 'samurai' : 'woman';
     const old = this.owner;
