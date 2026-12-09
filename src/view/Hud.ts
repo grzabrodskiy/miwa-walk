@@ -65,11 +65,12 @@ export class Hud {
   private listKey = '';
   private readonly listPulse = new Graphics();
   private listW = LIST_W;
-  /** The clock, in its own pill under the list: story minutes till she must be home. */
+  /** The clock, in its own pill bottom left: story minutes till she must be home. */
   private readonly clockPill = new Container();
   private readonly clockBg = new Graphics();
-  private readonly timer = label('', 20, U.text, '500');
+  private readonly timer = label('', 22, U.text, '500');
   private clockW = 0;
+  private clockLevel = '';
   /** What she has to be home for ("your nap"), set by the scene. */
   reason = '';
   private tickKind: string | null = null;
@@ -145,12 +146,13 @@ export class Hud {
     this.moodNudgeText.alpha = 0;
     const listTitle = label('Shopping list', 17, U.textDim, '600');
     listTitle.position.set(18, 10);
-    this.timer.anchor.set(1, 0.5);
+    this.timer.anchor.set(0, 0.5);
+    this.timer.x = 18;
     this.clockPill.addChild(this.clockBg, this.timer);
-    this.list.addChild(this.listBg, this.listIcons, this.listPulse, listTitle, this.clockPill);
+    this.list.addChild(this.listBg, this.listIcons, this.listPulse, listTitle);
     this.win.visible = false;
     this.stats.addChild(moodTitle, this.moodBar, this.moodWord, this.moodNudgeText);
-    this.root.addChild(this.list, this.toastText, this.win);
+    this.root.addChild(this.list, this.clockPill, this.toastText, this.win);
 
     for (const spec of BUTTONS) this.buttons.push(this.makeButton(spec, isTouch));
     this.enterButton = this.makeButton(ENTER_BUTTON, isTouch);
@@ -168,6 +170,9 @@ export class Hud {
       .fill({ color: U.panel, alpha: 0.86 });
     this.stats.scale.set(ui);
     this.list.scale.set(ui);
+    // The clock sits in the bottom-left corner (the buttons are bottom right).
+    this.clockPill.scale.set(ui);
+    this.clockPill.position.set(16 * ui, height - (16 + CLOCK_H / 2) * ui);
     // Toasts grow less (they're long), and wrap rather than run off a narrow screen.
     const toastUi = Math.min(ui, 1.25);
     this.toastScale = toastUi;
@@ -181,7 +186,7 @@ export class Hud {
       this.toastText.position.set(x, 100 * ui + 30 * toastUi);
     } else {
       this.toastMaxW = width * 0.9;
-      const cards = (16 + Math.max(166, LIST_H + CLOCK_GAP + CLOCK_H)) * ui;
+      const cards = (16 + Math.max(166, LIST_H)) * ui;
       this.toastText.position.set(width / 2, cards + 60 * toastUi);
     }
     this.fitToast();
@@ -213,7 +218,7 @@ export class Hud {
     const across = (width - 48) / (BAR_W + 40 + LIST_W + 16);
     const row = (width - 32) / ((BUTTONS.length + 1) * 104 + 24);
     // (keeping a clear band of street, ~330 units, between them for the walk itself).
-    const down = (height - 330) / (16 + LIST_H + CLOCK_GAP + CLOCK_H + 70 + BUTTON_R);
+    const down = (height - 330) / (16 + LIST_H + 70 + BUTTON_R);
     return Math.max(1, Math.min(want, across, row, down, 2.4));
   }
 
@@ -427,29 +432,39 @@ export class Hud {
         }
       });
     }
-    // The clock: story minutes till she has to be home (amber in the last few).
+    // The clock: story minutes till she has to be home: amber in the last five, red in
+    // the last two (and a pulse each story minute, so you feel it running out).
     const left = sim.minutesLeft;
     const time = sim.won
       ? `Home in time for ${this.reason} ✓`
       : sim.timeUp
         ? `Time for ${this.reason}`
         : `⏱ ${Math.ceil(left)} min till ${this.reason}`;
-    if (this.timer.text !== time) {
+    const level = sim.won
+      ? 'done'
+      : left <= LATE_MIN
+        ? 'late'
+        : left <= LOW_TIME_MIN
+          ? 'low'
+          : 'ok';
+    const color = { done: DONE, late: LATE, low: HURRY, ok: U.text }[level];
+    if (this.timer.text !== time || this.clockLevel !== level) {
       this.timer.text = time;
-      this.clockW = this.timer.width + 32;
+      this.clockLevel = level;
+      this.clockW = this.timer.width + 36;
       this.clockBg
         .clear()
-        .roundRect(-this.clockW, -CLOCK_H / 2, this.clockW, CLOCK_H, CLOCK_H / 2)
+        .roundRect(0, -CLOCK_H / 2, this.clockW, CLOCK_H, CLOCK_H / 2)
         .fill({ color: U.panel, alpha: 0.86 });
+      if (level === 'late' || level === 'low')
+        this.clockBg
+          .roundRect(0, -CLOCK_H / 2, this.clockW, CLOCK_H, CLOCK_H / 2)
+          .stroke({ width: 2.5, color, alpha: 0.9 });
     }
-    // Under the list card, right-aligned with it.
-    this.clockPill.position.set(this.listW, LIST_TOP + n * LIST_ROW + 12 + CLOCK_GAP + CLOCK_H / 2);
-    this.timer.x = -16;
-    const hurry = !sim.won && left <= LOW_TIME_MIN;
-    this.timer.style.fill = sim.won ? DONE : hurry ? HURRY : U.text;
-    // In the last minutes it pulses once a story minute, so you feel it running out.
+    this.timer.style.fill = color;
+    const hurry = level === 'late' || level === 'low';
     const beat = hurry && !sim.timeUp ? Math.max(0, 1 - (Math.ceil(left) - left) * 4) : 0;
-    this.timer.scale.set(1 + 0.12 * beat);
+    this.clockPill.scale.set(this.ui * (1 + (level === 'late' ? 0.1 : 0.05) * beat));
     this.list.position.set(this.width - (this.listW + 16) * this.ui, 16 * this.ui);
     // A ring that pops out from the item just ticked off.
     this.tickPop = Math.max(0, this.tickPop - dt / 0.6);
@@ -588,10 +603,13 @@ export class Hud {
 }
 
 const DONE = 0x8fc6a8;
-/** Running out of time: warm amber (red is reserved for the owner's hair and Miwa). */
+/** Running low on time: warm amber… */
 const HURRY = 0xf2b544;
-/** The clock turns amber with this many story minutes left. */
+/** …and nearly out: the warning red of her "AAAA!" (asked for; otherwise red is hers). */
+const LATE = 0xe0533d;
+/** The clock turns amber, then red, with this many story minutes left. */
 const LOW_TIME_MIN = 5;
+const LATE_MIN = 2;
 /** HUD text runs a size up from the design sizes, for reading at a glance. */
 const HUD_TEXT = 1.15;
 /** Buttons and key hints: Quicksand, a soft rounded print face (loaded in main.ts). */
@@ -602,10 +620,9 @@ const WIN_H = 360;
 const LIST_W = 260;
 const LIST_TOP = 46;
 const LIST_ROW = 50;
-/** The list card's height with four things on it, and the clock pill under it. */
+/** The list card's height with four things on it; the clock pill's. */
 const LIST_H = LIST_TOP + 4 * LIST_ROW + 12;
-const CLOCK_H = 40;
-const CLOCK_GAP = 8;
+const CLOCK_H = 46;
 const MOOD_GRUMPY = 0x7d8fa6;
 const MOOD_HAPPY = 0xf2c46b;
 

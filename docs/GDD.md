@@ -53,8 +53,8 @@ kind. Each thing can be sold out once at most, and that shop stays out of it (ro
 when the walk starts, so the time limit can allow for it).
 
 **The clock.** There's a time limit: she has to be home for something ("25 minutes
-till your nap, Miwa. Let's go!", the reason and lines vary). A pill under the list
-counts down in story minutes, turning amber in the last 5. She nudges at 10 and 5
+till your nap, Miwa. Let's go!", the reason and lines vary). A pill
+counts down in story minutes in the bottom-left corner, turning amber in the last 5 and red in the last 2. She nudges at 10 and 5
 minutes left. Each walk's limit is fitted to its own list (the walk to the furthest
 shop it needs, the next one along where one is sold out, plus a visit per shop,
 times a slack of 1.2, rounded to 5 story minutes), so a decent walk finishes close
