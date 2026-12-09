@@ -65,6 +65,9 @@ export class Hud {
   private listKey = '';
   private readonly listPulse = new Graphics();
   private listW = LIST_W;
+  /** Folded down to its header ("Shopping list 2/6 ▸"): tap / click the card to toggle. */
+  private listCollapsed = false;
+  private readonly listCount = label('', 17, U.text, '600');
   /** The clock, in its own pill bottom left: story minutes till she must be home. */
   private readonly clockPill = new Container();
   private readonly clockBg = new Graphics();
@@ -149,7 +152,16 @@ export class Hud {
     this.timer.anchor.set(0, 0.5);
     this.timer.x = 18;
     this.clockPill.addChild(this.clockBg, this.timer);
-    this.list.addChild(this.listBg, this.listIcons, this.listPulse, listTitle);
+    this.listCount.anchor.set(1, 0);
+    this.listCount.y = 10;
+    this.list.addChild(this.listBg, this.listIcons, this.listPulse, listTitle, this.listCount);
+    this.list.eventMode = 'static';
+    this.list.cursor = 'pointer';
+    this.list.on('pointerdown', (ev) => {
+      ev.stopPropagation(); // (a tap on the list doesn't walk her)
+      this.listCollapsed = !this.listCollapsed;
+      this.listKey = '';
+    });
     this.win.visible = false;
     this.stats.addChild(moodTitle, this.moodBar, this.moodWord, this.moodNudgeText);
     this.root.addChild(this.list, this.clockPill, this.toastText, this.win);
@@ -397,16 +409,25 @@ export class Hud {
         this.listRows.push(name);
       }
     }
-    const key = sim.list.map((e) => `${e.kind}${e.got}`).join() + n;
+    const key = sim.list.map((e) => `${e.kind}${e.got}`).join() + n + this.listCollapsed;
     if (key !== this.listKey) {
       this.listKey = key;
+      const got = sim.list.filter((e) => e.got).length;
+      const folded = this.listCollapsed;
+      this.listCount.text = `${got}/${n}  ${folded ? '▸' : '▾'}`;
+      this.listCount.style.fill = got === n ? DONE : U.text;
+      for (const r of this.listRows) r.visible = !folded;
+      this.listIcons.visible = !folded;
       // Wide enough for this walk's longest name ("The Brothers Karamazov").
       sim.list.forEach((e, i) => (this.listRows[i]!.text = itemName(e.kind, sim.seed)));
-      const w = Math.max(LIST_W, 66 + Math.max(...this.listRows.map((r) => r.width)) + 24);
+      const w = folded
+        ? 18 + LIST_TITLE_W + 22 + this.listCount.width + 16
+        : Math.max(LIST_W, 66 + Math.max(...this.listRows.map((r) => r.width)) + 24);
       this.listW = w;
+      this.listCount.x = w - 16;
       this.listBg
         .clear()
-        .roundRect(0, 0, w, LIST_TOP + n * LIST_ROW + 12, 16)
+        .roundRect(0, 0, w, folded ? LIST_FOLDED_H : LIST_TOP + n * LIST_ROW + 12, 16)
         .fill({ color: U.panel, alpha: 0.86 });
       this.listIcons.clear();
       sim.list.forEach((e, i) => {
@@ -470,7 +491,9 @@ export class Hud {
     this.tickPop = Math.max(0, this.tickPop - dt / 0.6);
     this.listPulse.clear();
     const at = sim.list.findIndex((e) => e.kind === this.tickKind);
-    if (this.tickPop > 0 && at >= 0) {
+    // Folded, the count itself pops instead.
+    this.listCount.scale.set(this.listCollapsed ? 1 + 0.3 * this.tickPop : 1);
+    if (this.tickPop > 0 && at >= 0 && !this.listCollapsed) {
       const r = 22 + (1 - this.tickPop) * 18;
       this.listPulse
         .circle(34, LIST_TOP + at * LIST_ROW + LIST_ROW / 2, r)
@@ -622,6 +645,9 @@ const LIST_TOP = 46;
 const LIST_ROW = 46;
 /** The list card's height (a full list); the clock pill's. */
 const LIST_H = LIST_TOP + TUNING.errands.count * LIST_ROW + 12;
+/** Folded: just the header row (the "Shopping list" title is about this wide). */
+const LIST_TITLE_W = 116;
+const LIST_FOLDED_H = 42;
 const CLOCK_H = 46;
 const MOOD_GRUMPY = 0x7d8fa6;
 const MOOD_HAPPY = 0xf2c46b;
