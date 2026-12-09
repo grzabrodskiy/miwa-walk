@@ -6,6 +6,7 @@ import { Owner } from './Owner';
 import { Shiba } from './Shiba';
 import {
   FACADE_CHUNK_M,
+  doorAt,
   nearestDoor,
   nearestShelter,
   shopAt,
@@ -29,6 +30,8 @@ export interface WalkSimOptions {
   shopWhims?: boolean;
   /** Shops sometimes out of what's on the list. Default on. */
   soldOuts?: boolean;
+  /** The time limit (sim seconds). Default: fitted to the list (see TUNING.deadline). */
+  deadline?: number;
 }
 
 export interface LeashState {
@@ -70,6 +73,12 @@ export class WalkSim {
   /** Everything on the list is in the basket (and when: sim seconds). */
   won = false;
   wonAt = 0;
+  /** The time limit (sim seconds) and how it reads in story minutes ("25 minutes"). */
+  readonly deadline: number;
+  readonly deadlineMinutes: number;
+  /** Ran out of time before the list was done: the walk's over. */
+  timeUp = false;
+  private warned = 0;
 
   private events: SimEvent[] = [];
   private wasTaut = false;
@@ -90,9 +99,12 @@ export class WalkSim {
   private readonly shopWhims: boolean;
   /** Doors she's already had her feelings about (chunk indices): one roll per door. */
   private readonly doorsSeen = new Set<number>();
-  /** Running out of stock: its own stream; which doors are out, which things have been. */
-  private readonly stockRng: Rng;
-  private readonly soldOuts: boolean;
+  /**
+   * Running out of stock, rolled up front (so the time limit can allow for it): the
+   * things on the list whose first shop you try will be out of them. Then which doors
+   * are out, and which things have been.
+   */
+  private readonly outOf = new Set<ShopKind>();
   private readonly soldOutDoors = new Set<number>();
   private readonly soldOutKinds = new Set<ShopKind>();
   /** Whether somebody in a shop feeds Miwa: its own stream. */
@@ -106,12 +118,25 @@ export class WalkSim {
     this.weather = new Weather(new Rng(opts.seed ^ 0x7a17));
     this.shopRng = new Rng(opts.seed ^ 0x5409);
     this.shopWhims = opts.shopWhims ?? true;
-    this.stockRng = new Rng(opts.seed ^ 0x501d0);
-    this.soldOuts = opts.soldOuts ?? true;
     this.feedRng = new Rng(opts.seed ^ 0xfeed);
     this.treats = opts.treats ?? TUNING.treats.start;
     this.routeLength = opts.routeLength ?? TUNING.route.length;
     this.list = (opts.list ?? rollList(opts.seed)).map((kind) => ({ kind, got: false }));
+    const stockRng = new Rng(opts.seed ^ 0x501d0);
+    for (const e of this.list) {
+      if ((opts.soldOuts ?? true) && stockRng.chance(TUNING.errands.soldOutChance))
+        this.outOf.add(e.kind);
+    }
+    const fit = fitDeadline(
+      opts.seed,
+      this.list.map((e) => e.kind),
+      this.outOf,
+    );
+    this.deadline = opts.deadline ?? fit.seconds;
+    this.deadlineMinutes =
+      opts.deadline === undefined
+        ? fit.minutes
+        : Math.round(opts.deadline / TUNING.deadline.secondsPerMinute);
     this.shiba = new Shiba(this.rng, (e) => this.events.push(e), {
       x: TUNING.shiba.trotOffset,
       bond: opts.bond ?? 30,
@@ -203,6 +228,27 @@ export class WalkSim {
     const change = owner.applyEffort(dt, leash.strain);
     if (change === 'exhausted') this.events.push({ type: 'ownerExhausted' });
     if (change === 'recovered') this.events.push({ type: 'ownerRecovered' });
+    this.stepClock();
+  }
+
+  /** Story minutes left before she has to be home (0 once time's up). */
+  get minutesLeft(): number {
+    return Math.max(0, ((this.deadline - this.time) / this.deadline) * this.deadlineMinutes);
+  }
+
+  private stepClock(): void {
+    if (this.won || this.timeUp) return;
+    if (this.time >= this.deadline) {
+      this.timeUp = true;
+      this.events.push({ type: 'timeUp' });
+      return;
+    }
+    const warnAt = TUNING.deadline.warnAt;
+    const next = warnAt[this.warned];
+    if (next !== undefined && next < this.deadlineMinutes && this.minutesLeft <= next) {
+      this.warned++;
+      this.events.push({ type: 'timeWarn', minutesLeft: next });
+    }
   }
 
   private stepWalk(dt: number, input: InputFrame): void {
@@ -406,10 +452,8 @@ export class WalkSim {
           const needed = this.needs(v.kind);
           v.soldOut =
             needed &&
-            this.soldOuts &&
             (this.soldOutDoors.has(v.chunk) ||
-              (!this.soldOutKinds.has(v.kind) &&
-                this.stockRng.chance(TUNING.errands.soldOutChance)));
+              (this.outOf.has(v.kind) && !this.soldOutKinds.has(v.kind)));
           if (v.soldOut) {
             this.soldOutDoors.add(v.chunk);
             this.soldOutKinds.add(v.kind);
@@ -451,7 +495,7 @@ export class WalkSim {
     entry.got = true;
     const left = this.list.filter((e) => !e.got).length;
     this.events.push({ type: 'bought', kind, left });
-    if (left === 0 && !this.won) {
+    if (left === 0 && !this.won && !this.timeUp) {
       this.won = true;
       this.wonAt = this.time;
       this.events.push({ type: 'listDone', time: this.time });
@@ -773,6 +817,37 @@ export interface ShopVisit {
  * within TUNING.errands.within m of home (so every list can be done on this street).
  * Its own random stream, so it doesn't shift anything else the seed decides.
  */
+/**
+ * This walk's time limit, fitted to its list (TUNING.deadline): out to the furthest
+ * shop it takes (the next one along where the first is sold out) at an easy pace plus a
+ * visit per shop, with some slack, shown as a round number of story minutes.
+ */
+export function fitDeadline(
+  seed: number,
+  list: readonly ShopKind[],
+  outOf: ReadonlySet<ShopKind> = new Set(),
+): { seconds: number; minutes: number } {
+  const D = TUNING.deadline;
+  let furthest = 0;
+  let visits = 0;
+  for (const kind of list) {
+    const tries = outOf.has(kind) ? 2 : 1;
+    let i = 0;
+    for (let n = 0; n < tries; n++) {
+      i++;
+      while (shopAt(i).kind !== kind && i < 1000) i++;
+    }
+    furthest = Math.max(furthest, doorAt(seed, i).x);
+    visits += tries;
+  }
+  const seconds = (furthest / D.pace + visits * D.perShop) * D.slack;
+  const minutes = Math.max(
+    D.roundTo,
+    Math.round(seconds / D.secondsPerMinute / D.roundTo) * D.roundTo,
+  );
+  return { seconds, minutes };
+}
+
 export function rollList(seed: number): ShopKind[] {
   const E = TUNING.errands;
   const kinds: ShopKind[] = [];

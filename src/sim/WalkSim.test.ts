@@ -4,7 +4,7 @@ import { createSnapshot, EMPTY_INPUT, type InputFrame } from './types';
 import type { CatTraits } from './Cat';
 import type { Breed } from './NpcDog';
 import { doorAt, nearestShelter, shopAt, underAwning } from './street';
-import { rollList, WalkSim } from './WalkSim';
+import { fitDeadline, rollList, WalkSim } from './WalkSim';
 
 const DT = 1 / TUNING.sim.hz;
 const input = (over: Partial<InputFrame> = {}): InputFrame => ({ ...EMPTY_INPUT, ...over });
@@ -998,6 +998,36 @@ describe('WalkSim', () => {
         return n;
       };
       expect(balks(0.1)).toBeGreaterThan(balks(0.9) * 3);
+    });
+  });
+
+  describe('the clock', () => {
+    it('warns as time runs low, and time up ends the walk (no win after it)', () => {
+      const sim = new WalkSim({ seed: 5 });
+      sim.cats.length = 0;
+      sim.dogs.length = 0;
+      expect(sim.deadlineMinutes % TUNING.deadline.roundTo).toBe(0);
+      const events: string[] = [];
+      run(sim, sim.deadline + 1, () => {
+        for (const e of sim.drainEvents()) {
+          if (e.type === 'timeWarn') events.push(`warn${e.minutesLeft}`);
+          if (e.type === 'timeUp') events.push('up');
+        }
+        return input();
+      });
+      expect(events).toEqual(['warn10', 'warn5', 'up']);
+      expect(sim.timeUp).toBe(true);
+      expect(sim.minutesLeft).toBe(0);
+      expect(sim.won).toBe(false);
+    });
+
+    it("each walk's limit fits its list: further shops and sold-outs get more time", () => {
+      const near = fitDeadline(1, ['bakery']);
+      const far = fitDeadline(1, ['bakery', 'pet', 'books', 'tea']);
+      expect(far.seconds).toBeGreaterThan(near.seconds);
+      // Out of it at the first shop: time to walk on to the next one of that kind.
+      const out = fitDeadline(1, ['bakery'], new Set(['bakery'] as const));
+      expect(out.seconds).toBeGreaterThan(near.seconds + TUNING.deadline.perShop);
     });
   });
 });

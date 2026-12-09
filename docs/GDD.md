@@ -45,13 +45,25 @@ treats wisely and keep moving.
 from a different kind of shop on the street (a baguette, mixed tulips, a classic like “Little Women”, lamb kibble…).
 Find the shops, get Miwa through their doors, and buy each one: it goes into the
 basket on the owner's leash hand and is ticked off the list as they come back out.
-A timer on the list shows how long the shopping is taking. Coming out with something,
+Coming out with something,
 she's pleased with it ("What a nice fresh basil!", rotating lines per item). Now and
 then (20%) a shop is out of it (she takes it in her stride: "Out of sencha tea! No worries, we'll find another tea
 house."): find another of that
-kind. Each thing can be sold out once at most, and that shop stays out of it.
-Everything ticked off wins the walk (a summary card: time, Miwa's mood, bond,
-treats left; then a new walk with a new list). The list only names shops within
+kind. Each thing can be sold out once at most, and that shop stays out of it (rolled
+when the walk starts, so the time limit can allow for it).
+
+**The clock.** There's a time limit: she has to be home for something ("25 minutes
+till your nap, Miwa. Let's go!", the reason and lines vary). A pill under the list
+counts down in story minutes, turning amber in the last 5. She nudges at 10 and 5
+minutes left. Each walk's limit is fitted to its own list (the walk to the furthest
+shop it needs, the next one along where one is sold out, plus a visit per shop,
+times a slack of 1.2, rounded to 5 story minutes), so a decent walk finishes close
+to the limit. Target: about 3 in 4 walks make it. A bot with human-ish reactions
+makes it 86% of the time, finishing at about 0.7–0.8 of the limit. In time: "Great
+job, Miwa! Right on time for your nap." and a summary card (minutes to spare, Miwa's
+mood, bond). Out of time: "It's time to go home. We'll finish the shopping another
+day.", and a "Time to go home" card with what got bought (the rest greyed).
+Everything ticked off in time wins the walk; then a new walk with a new list. The list only names shops within
 the first 200 m. Later: a **stop vignette** per destination (post office, café,
 pet shop, park).
 

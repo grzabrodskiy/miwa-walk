@@ -85,6 +85,10 @@ export type SimEvent =
   | { type: 'bought'; kind: ShopKind; left: number }
   /** Came out empty-handed: the shop was out of the thing on the list. */
   | { type: 'soldOut'; kind: ShopKind }
+  /** The clock: this many (story) minutes left to get home in time. */
+  | { type: 'timeWarn'; minutesLeft: number }
+  /** Out of time before the list was done: the walk is over (home, shop another day). */
+  | { type: 'timeUp' }
   /** The last thing on the list: the walk is won. */
   | { type: 'listDone'; time: number }
   /** Owner and Miwa head into a shop / come back out (with what the visit gave them). */

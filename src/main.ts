@@ -1,3 +1,4 @@
+import '@fontsource/lexend/latin-400.css';
 import '@fontsource/lexend/latin-500.css';
 import '@fontsource/lexend/latin-600.css';
 import '@fontsource/quicksand/latin-700.css'; // (buttons)
@@ -22,6 +23,7 @@ if (!host) throw new Error('#app element missing');
 const game = new Game(readLaunchFlags());
 // Text is drawn to canvas, so the font has to be in before the first label is made.
 const fontsReady = Promise.all([
+  document.fonts.load('400 32px "Lexend"'),
   document.fonts.load('500 32px "Lexend"'),
   document.fonts.load('600 32px "Lexend"'),
   document.fonts.load('700 32px "Quicksand"'),

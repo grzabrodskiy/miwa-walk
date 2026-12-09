@@ -121,15 +121,16 @@ export class WalkScene implements Scene {
   private readonly rainStartBag = new LineBag(RAIN_START_LINES);
   private readonly rainStopBag = new LineBag(RAIN_STOP_LINES);
   private readonly onNewWalk: (() => void) | null;
-  private readonly doneBag = new LineBag([
-    "That's everything! Home, Miwa.",
-    'List done. You were very helpful. Mostly.',
-    'All done! Treat for you at home.',
-  ]);
+  /** What they have to be home for (picked per walk): "25 minutes till your nap". */
+  private readonly reason: string;
+  private readonly doneBag = new LineBag(DONE_LINES);
+  private readonly timeUpBag = new LineBag(TIME_UP_LINES);
+  private readonly warnBag = new LineBag(TIME_WARN_LINES);
   private readonly cover = { x0: 0, x1: 0, y: 0 };
 
   constructor(opts: WalkSceneOptions) {
     this.sim = new WalkSim({ seed: opts.seed });
+    this.reason = DEADLINE_REASONS[Math.abs(opts.seed) % DEADLINE_REASONS.length]!;
     this.sim.snapshotInto(this.prev);
     this.sim.snapshotInto(this.curr);
 
@@ -170,13 +171,18 @@ export class WalkScene implements Scene {
 
     this.hud = new Hud(opts.input, opts.isTouch);
     this.hud.onNewWalk = opts.onNewWalk ?? null;
+    this.hud.reason = this.reason;
     this.onNewWalk = opts.onNewWalk ?? null;
     this.root.addChild(this.sky, this.rain.sky, this.world, this.vignette, this.hud.root);
   }
 
   enter(): void {
-    this.hud.toast(`Shopping day! ${this.sim.list.length} things on the list`, 3.5);
-    this.owner.say('Right, Miwa. Shopping!', 2.2);
+    const min = this.sim.deadlineMinutes;
+    this.hud.toast(
+      `Shopping day! ${this.sim.list.length} things on the list · ${min} minutes till ${this.reason}`,
+      3.5,
+    );
+    this.owner.say(this.fill(pick(START_LINES)), 2.6);
   }
 
   exit(): void {}
@@ -199,6 +205,7 @@ export class WalkScene implements Scene {
       if (e.type === 'tug') this.owner.tugKick(this.sim.shiba.x > this.sim.owner.x);
       this.ownerSpeech(e);
       this.shopEvent(e);
+      this.clockEvent(e);
       if (e.type === 'rainStart') this.owner.say(this.rainStartBag.next(), 2.2);
       if (e.type === 'rainStop') this.owner.say(this.rainStopBag.next(), 2.2);
       if (e.type === 'shakeOff') this.rain.shakeSpray(this.sim.shiba.x, this.shiba.root.y - 70);
@@ -303,7 +310,7 @@ export class WalkScene implements Scene {
       this.hud.update(this.sim, frameDt);
       if (this.winDelay > 0) {
         this.winDelay -= frameDt;
-        if (this.winDelay <= 0) this.hud.showWin(this.sim);
+        if (this.winDelay <= 0) this.hud.showWin(this.sim, this.reason);
       }
       if (this.nextLine && (this.nextLine.wait -= frameDt) <= 0) {
         this.owner.say(this.nextLine.text, 2.2);
@@ -347,11 +354,8 @@ export class WalkScene implements Scene {
       this.owner.setBasket(this.basket);
     }
     const beat = doorBeat(visit);
-    const label = near
-      ? this.sim.needs(near.kind)
-        ? `▲ Enter ${shopFor(near.chunk).name}  ·  ${itemName(near.kind, sim.seed)}`
-        : `▲ Enter ${shopFor(near.chunk).name}`
-      : null;
+    // Just the shop: which ones are worth going into is the shopping list's job.
+    const label = near ? `▲ Enter ${shopFor(near.chunk).name}` : null;
     if (frameDt > 0) this.door.update(beat?.door ?? 0, beat?.lit ?? 0, label, frameDt);
     // Inside, the beats assume the window is to the right; mirror them if it's left.
     const wd = this.door.windowDir;
@@ -474,9 +478,11 @@ export class WalkScene implements Scene {
       const soldOut = this.soldOutThisVisit;
       this.boughtThisVisit = this.soldOutThisVisit = null;
       // Somebody in there fed Miwa: she says so (after the shopping line, if there is one).
-      const fedLine = e.fed ? this.lineFor(this.fedBags, e.kind, FED_LINES[e.kind] ?? FED_ANY) : null;
+      const fedLine = e.fed
+        ? this.lineFor(this.fedBags, e.kind, FED_LINES[e.kind] ?? FED_ANY)
+        : null;
       if (this.sim.won && !this.hud.winVisible) {
-        this.owner.say(this.doneBag.next(), 2.4);
+        this.owner.say(this.fill(this.doneBag.next()), 2.4);
         this.winDelay = 1.8; // let her line land, then the card
       } else if (bought) {
         // Pleased with what she got (a fresh line each time).
@@ -525,6 +531,23 @@ export class WalkScene implements Scene {
       this.hud.toast("Miwa won't go in. A treat (T) might change her mind, or walk on", 3);
     }
     if (e.type === 'shopGiveUp') this.owner.say(this.giveUpBag.next());
+  }
+
+  /** The clock: a nudge when it's getting late; out of time, home (the card follows). */
+  private clockEvent(e: SimEvent): void {
+    if (e.type === 'timeWarn') {
+      this.owner.say(this.fill(this.warnBag.next(), e.minutesLeft), 2.2);
+      this.hud.toast(`${e.minutesLeft} minutes till ${this.reason}`, 2);
+    }
+    if (e.type === 'timeUp') {
+      this.owner.say(this.fill(this.timeUpBag.next()), 3);
+      this.winDelay = 2.4;
+    }
+  }
+
+  /** A clock line with this walk's numbers and reason filled in. */
+  private fill(line: string, minutes = this.sim.deadlineMinutes): string {
+    return line.replace('{min}', String(minutes)).replace('{reason}', this.reason);
   }
 
   /** The next line from a per-kind rotating set. */
@@ -842,6 +865,44 @@ const FED_LINES: Partial<Record<ShopKind, readonly string[]>> = {
   ],
 };
 const FED_ANY = ['Somebody spoiled you in there!'] as const;
+/** What she has to be home in time for (one per walk). */
+const DEADLINE_REASONS = [
+  'your nap',
+  'lunch',
+  'your playdate',
+  "Grandma's visit",
+  'teatime',
+] as const;
+/** Setting off: how long they've got, and what for. */
+const START_LINES = [
+  "{min} minutes till {reason}, Miwa. Let's go!",
+  'We have {min} minutes before {reason}. Quick shop!',
+  'Shopping first, then {reason}. {min} minutes, Miwa!',
+  '{min} minutes to get it all before {reason}. Easy!',
+] as const;
+/** Getting late ({min} = minutes left). */
+const TIME_WARN_LINES = [
+  '{min} minutes till {reason}, Miwa!',
+  "Only {min} minutes left. Let's hurry!",
+  'Hurry, Miwa! {min} minutes to go.',
+] as const;
+/** Everything bought in time. */
+const DONE_LINES = [
+  'Great job, Miwa! Right on time for {reason}.',
+  'All done, and just in time for {reason}!',
+  'Well done, Miwa! Home in time for {reason}.',
+  "That's everything! Off home for {reason}.",
+] as const;
+/** Out of time: no drama, another day. */
+const TIME_UP_LINES = [
+  "It's time to go home. We'll finish the shopping another day.",
+  'Oh well, time for {reason}! The rest can wait.',
+  "Time's up, Miwa. Home for {reason}, we'll shop another day.",
+  'That was a lovely walk anyway. The rest another day!',
+] as const;
+
+const pick = <T>(xs: readonly T[]): T => xs[Math.floor(Math.random() * xs.length)]!;
+
 /** Rain coming on: she takes it in her stride. */
 const RAIN_START_LINES = [
   'Ooh, rain! Umbrella time.',

@@ -447,7 +447,8 @@ export class ShibaView {
       case 'shakeOff':
         this.shakeT = SHAKE_S;
         this.showEmote('~', 0x8fb3d9, 0.9);
-        if (this.pendingAnswer) this.pendingAnswer.delay = Math.max(this.pendingAnswer.delay, SHAKE_S);
+        if (this.pendingAnswer)
+          this.pendingAnswer.delay = Math.max(this.pendingAnswer.delay, SHAKE_S);
         break;
       case 'shopExit':
         if (e.fed) this.answer('♥', PALETTE.ui.treat, 1.4);

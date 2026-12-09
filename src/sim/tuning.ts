@@ -304,6 +304,22 @@ export const TUNING = {
   /** The street: cats and dogs are placed along this much of it (m). */
   route: { length: 260 },
 
+  /**
+   * The time limit: "25 minutes till your nap". Each walk's limit is fitted to its own
+   * list: walking to the furthest shop on it at `pace` m/s plus `perShop` s a visit,
+   * times `slack`, so a decent walk finishes close to the limit (most make it, some
+   * don't). It's shown in story minutes rounded to `roundTo` (the clock runs at
+   * whatever speed makes that fit). Warnings at these many story minutes left.
+   */
+  deadline: {
+    pace: 1.35,
+    perShop: 20,
+    slack: 1.2,
+    roundTo: 5,
+    secondsPerMinute: 7,
+    warnAt: [10, 5],
+  },
+
   /** The morning's shopping list: one thing each from different kinds of shop. */
   errands: {
     count: 4,
