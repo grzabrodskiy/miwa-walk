@@ -17,13 +17,13 @@ export function ownerStep(e: AudioEngine, pan: number, samurai: boolean, wet: bo
     e.noise({ dur: 0.05, gain: 0.2, filter: 'bandpass', freq: rnd(2200, 2800), q: 2.2, pan });
     e.tone({ f0: rnd(110, 130), f1: 60, dur: 0.07, gain: 0.12, pan });
   }
-  if (wet) e.noise({ dur: 0.14, gain: 0.09, filter: 'highpass', freq: 2500, pan, at: 0.01 });
+  if (wet) e.noise({ dur: 0.14, gain: 0.05, filter: 'bandpass', freq: 2600, q: 0.8, pan, at: 0.01 });
 }
 
 /** A paw landing: the tick of claws on pavement (quiet: four of them per stride). */
 export function pawStep(e: AudioEngine, pan: number, wet: boolean): void {
   e.noise({ dur: 0.025, gain: 0.119, filter: 'bandpass', freq: rnd(4200, 5600), q: 4, pan });
-  if (wet) e.noise({ dur: 0.07, gain: 0.068, filter: 'highpass', freq: 3000, pan });
+  if (wet) e.noise({ dur: 0.07, gain: 0.04, filter: 'bandpass', freq: 3000, q: 0.8, pan });
 }
 
 // ------------------------------------------------------------------ leash

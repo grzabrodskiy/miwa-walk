@@ -46,7 +46,9 @@ export class GameAudio {
 
   constructor() {
     this.engine.onReady.push(() => {
-      this.rainHiss = this.engine.loop(false, 'highpass', 1600, 'amb');
+      // (A wide band around 2 kHz, not open treble: on phone speakers hiss above
+      // that reads as a wall of noise, far louder than its level suggests.)
+      this.rainHiss = this.engine.loop(false, 'bandpass', 2200, 'amb', 0.6);
       this.rainLow = this.engine.loop(true, 'lowpass', 900, 'amb');
       this.music.start();
     });
@@ -83,8 +85,8 @@ export class GameAudio {
     this.wet = f.rain > 0.2;
     const muffle = f.inside ? 0.35 : 1;
     // (Rain sits well under everything: a soft patter, not a wall of hiss.)
-    e.setLevel(this.rainHiss, 0.022 * f.rain * muffle, 0.8);
-    e.setLevel(this.rainLow, 0.02 * f.rain * muffle, 0.8);
+    e.setLevel(this.rainHiss, 0.014 * f.rain * muffle, 0.8);
+    e.setLevel(this.rainLow, 0.016 * f.rain * muffle, 0.8);
     this.music.setQuiet(f.rain);
     if (f.paused || f.inside) return;
     // No constant background bed (a hum under everything just reads as noise): only
