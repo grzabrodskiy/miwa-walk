@@ -364,7 +364,25 @@ export function buildSamuraiSide(p: SideParts): SideLayers {
       .closePath()
       .fill(S.band),
   );
-  p.head.addChild(face, p.eyes, p.hair);
+  // Round wire-rimmed glasses: in profile, the near lens stands just in front of the
+  // eye, the bridge rests on the nose and the arm runs back over the ear. (Not in the
+  // eyes container, which squashes to blink.)
+  const glasses = new Graphics()
+    .ellipse(29, -53, 3.2, 7.2)
+    .fill({ color: 0xe4eef2, alpha: 0.22 })
+    .ellipse(29, -53, 3.2, 7.2)
+    .stroke({ width: 1.8, color: S.glasses })
+    .moveTo(30.5, -57.5)
+    .quadraticCurveTo(32, -58.5, 32.6, -57.4)
+    .stroke({ width: 1.6, color: S.glasses, cap: 'round' }) // bridge, on the nose
+    .moveTo(26.6, -55.5)
+    .lineTo(1, -54)
+    .quadraticCurveTo(-3, -54, -4, -50.5)
+    .stroke({ width: 1.6, color: S.glasses, cap: 'round' }) // arm, hooked over the ear
+    .moveTo(28.6, -58)
+    .quadraticCurveTo(29.8, -57, 30, -55)
+    .stroke({ width: 1, color: 0xffffff, alpha: 0.7, cap: 'round' }); // glint
+  p.head.addChild(face, p.eyes, glasses, p.hair);
 
   const behind = new Container();
   behind.addChild(sword);

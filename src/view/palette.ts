@@ -70,6 +70,7 @@ export const PALETTE = {
     tsuka: 0x2b3552,
     tsuba: 0xb8923e,
     eye: 0x231a16,
+    glasses: 0x24272f,
   },
   shiba: {
     fur: 0xd8772b,

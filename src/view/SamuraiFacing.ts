@@ -389,6 +389,41 @@ export class SamuraiFacing extends OwnerFacing {
     g.moveTo(mx - 3 * lerp(0.5, 1, c), y + 30)
       .quadraticCurveTo(mx, y + 31.5, mx + 3 * lerp(0.5, 1, c), y + 30)
       .stroke({ width: 1, color: S.skinShade, alpha: 0.8, cap: 'round' }); // chin
+    // Round wire-rimmed glasses, riding round the face like the eyes; the arms run
+    // back to the ears.
+    const lens: { x: number; k: number }[] = [];
+    for (const ex of [-11, 11]) {
+      const z = this.pz(ex, 24);
+      if (z < 3) continue;
+      const k = clamp01(z / 24);
+      const x = this.px(ex, 24);
+      lens.push({ x, k });
+      g.ellipse(x, y - 1, 7 * lerp(0.4, 1, k), 6.8)
+        .fill({ color: 0xe4eef2, alpha: 0.2 })
+        .ellipse(x, y - 1, 7 * lerp(0.4, 1, k), 6.8)
+        .stroke({ width: 1.7, color: S.glasses });
+      g.moveTo(x - 4 * k, y - 5)
+        .quadraticCurveTo(x - 2 * k, y - 6.5, x, y - 6.3)
+        .stroke({ width: 1, color: 0xffffff, alpha: 0.7, cap: 'round' }); // glint
+      // The arm, from the lens's outer edge back to the ear.
+      const side = ex < 0 ? -1 : 1;
+      if (this.pz(side * HEAD_W, 0) > -6) {
+        const out = Math.sign(this.px(side * HEAD_W, 0) - x) || side;
+        g.moveTo(x + out * 7 * lerp(0.4, 1, k), y - 2)
+          .lineTo(this.px(side * HEAD_W, 0), y - 3)
+          .stroke({ width: 1.5, color: S.glasses, cap: 'round' });
+      }
+    }
+    if (lens.length === 2) {
+      const [a, b] = lens as [{ x: number; k: number }, { x: number; k: number }];
+      const l = Math.min(a.x, b.x);
+      const r = Math.max(a.x, b.x);
+      const w = (l === a.x ? a : b).k;
+      const v = (r === a.x ? a : b).k;
+      g.moveTo(l + 7 * lerp(0.4, 1, w), y - 2)
+        .quadraticCurveTo((l + r) / 2, y - 5, r - 7 * lerp(0.4, 1, v), y - 2)
+        .stroke({ width: 1.6, color: S.glasses, cap: 'round' }); // bridge
+    }
   }
 
   protected override drawBackOfHead(g: Graphics, y: number, turn: number): void {
@@ -404,6 +439,14 @@ export class SamuraiFacing extends OwnerFacing {
     g.ellipse(bx, y - 6, HEAD_W, 32).fill(S.skin);
     g.ellipse(bx - lead * 8, y + 4, HEAD_W * 0.55, 25).fill({ color: S.skinShade, alpha: 0.35 });
     g.ellipse(bx + 8, y - 28, 10, 5).fill({ color: 0xffffff, alpha: 0.2 }); // shine
+    // The glasses' arms, hooked over the ears.
+    for (const side of [-1, 1] as const) {
+      if (this.pz(side * HEAD_W, 0) <= -6) continue;
+      const x = this.px(side * HEAD_W, 0);
+      g.moveTo(x + side * 2, y - 4)
+        .quadraticCurveTo(x - side * 1, y - 7, x - side * 4, y + 2)
+        .stroke({ width: 1.5, color: S.glasses, cap: 'round' });
+    }
     // Headband round the back, knotted off-centre, its tails falling by the nape.
     g.moveTo(bx - HEAD_W - 1, y - 14)
       .quadraticCurveTo(bx, y - 9, bx + HEAD_W + 1, y - 14)
