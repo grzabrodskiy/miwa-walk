@@ -247,9 +247,13 @@ export const TUNING = {
     outAside: 0.24,
     outAheadAt: 1.7,
     outAhead: 0.8,
-    /** Food shops slip Miwa a biscuit. */
-    biscuitMood: 0.1,
-    biscuitBond: 0.5,
+    /**
+     * Sometimes somebody in a café, restaurant or pet shop gives Miwa a little something
+     * (a puppuccino, a bit of chicken, a sample treat). Chance per visit, by shop class.
+     */
+    feedChance: { pet: 0.5, food: 0.4, other: 0 },
+    fedMood: 0.15,
+    fedBond: 0.5,
     /** Pet shop: refill treats to this many. */
     treatsMax: 5,
     /**

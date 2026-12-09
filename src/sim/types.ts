@@ -89,7 +89,8 @@ export type SimEvent =
   | { type: 'listDone'; time: number }
   /** Owner and Miwa head into a shop / come back out (with what the visit gave them). */
   | { type: 'shopEnter'; kind: ShopKind }
-  | { type: 'shopExit'; kind: ShopKind; gift: ShopGift }
+  /** `fed`: somebody in there gave Miwa a little something (a café, restaurant or pet shop). */
+  | { type: 'shopExit'; kind: ShopKind; gift: ShopGift; fed: boolean }
   /** Tried to go in, but Miwa is busy with something (sort her out first). */
   | { type: 'enterBlocked'; behavior: BehaviorId }
   /** She's locked onto a shop door and wants in. */
@@ -99,8 +100,8 @@ export type SimEvent =
   /** She held out: the errand is off. */
   | { type: 'shopGiveUp'; kind: ShopKind };
 
-/** What a shop visit did: restocked treats, a coffee for her, a biscuit for Miwa, or nothing. */
-export type ShopGift = 'treats' | 'coffee' | 'biscuit' | 'browse';
+/** What a shop visit did for the owner: restocked treats, a hot drink, or nothing. */
+export type ShopGift = 'treats' | 'coffee' | 'browse';
 
 /** Interpolatable state, copied every tick so rendering can blend prev -> current. */
 export interface SimSnapshot {

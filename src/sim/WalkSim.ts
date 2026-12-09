@@ -95,6 +95,8 @@ export class WalkSim {
   private readonly soldOuts: boolean;
   private readonly soldOutDoors = new Set<number>();
   private readonly soldOutKinds = new Set<ShopKind>();
+  /** Whether somebody in a shop feeds Miwa: its own stream. */
+  private readonly feedRng: Rng;
   /** The door she's pulling for (shopPull), if any. */
   private pullDoor: { chunk: number; x: number; kind: ShopKind } | null = null;
 
@@ -106,6 +108,7 @@ export class WalkSim {
     this.shopWhims = opts.shopWhims ?? true;
     this.stockRng = new Rng(opts.seed ^ 0x501d0);
     this.soldOuts = opts.soldOuts ?? true;
+    this.feedRng = new Rng(opts.seed ^ 0xfeed);
     this.treats = opts.treats ?? TUNING.treats.start;
     this.routeLength = opts.routeLength ?? TUNING.route.length;
     this.list = (opts.list ?? rollList(opts.seed)).map((kind) => ({ kind, got: false }));
@@ -392,6 +395,11 @@ export class WalkSim {
           v.phase = 'inside';
           v.t = 0;
           v.gift = this.shopGift(v.kind);
+          v.fed = this.feedRng.chance(S.feedChance[shopClass(v.kind)]);
+          if (v.fed) {
+            shiba.mood = Math.min(1, shiba.mood + S.fedMood);
+            shiba.bond = Math.min(100, shiba.bond + S.fedBond);
+          }
           shiba.mood = Math.min(1, shiba.mood + S.visitMood[shopClass(v.kind)]);
           // Bought in here (into the basket); it's ticked off the list once they're out.
           // Unless they're out of it: then it's another shop of this kind.
@@ -423,7 +431,12 @@ export class WalkSim {
         if (v.t >= S.outTime) {
           if (v.buying) this.buy(v.kind);
           if (v.soldOut) this.events.push({ type: 'soldOut', kind: v.kind });
-          this.events.push({ type: 'shopExit', kind: v.kind, gift: v.gift ?? 'browse' });
+          this.events.push({
+            type: 'shopExit',
+            kind: v.kind,
+            gift: v.gift ?? 'browse',
+            fed: v.fed === true,
+          });
           this.visit = null;
           shiba.force('trot');
         }
@@ -456,13 +469,6 @@ export class WalkSim {
       case 'tea':
         this.owner.strength = this.owner.endurance; // a hot drink: back on her feet
         return 'coffee';
-      case 'bakery':
-      case 'patisserie':
-      case 'bento':
-      case 'ramen':
-        this.shiba.mood = Math.min(1, this.shiba.mood + S.biscuitMood);
-        this.shiba.bond = Math.min(100, this.shiba.bond + S.biscuitBond);
-        return 'biscuit';
       default:
         return 'browse';
     }
@@ -748,6 +754,8 @@ export interface ShopVisit {
   chunk: number;
   kind: ShopKind;
   gift?: ShopGift;
+  /** Somebody in there gave Miwa a little something. */
+  fed?: boolean;
   /** She asked to go in (pulled for the door): extra happy about it. */
   eager?: boolean;
   /** She'll refuse at the door. */

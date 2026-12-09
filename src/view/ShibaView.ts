@@ -129,9 +129,12 @@ const REACTIONS: Record<Exclude<Feeling, 'ignore'>, { glyph: string; color: numb
   excited: { glyph: '!!', color: 0x7fb2e5 },
   wary: { glyph: 'grr', color: 0xd9a55a },
   startled: { glyph: '?!', color: 0xe0a24a },
-  wet: { glyph: 'brr!', color: 0x8fb3d9 },
+  wet: { glyph: '😖 brr!', color: 0x8fb3d9 },
   nope: { glyph: 'nope', color: 0xe08a3d },
 };
+
+/** Her face when the rain starts (she hates it) and when it stops (all smiles). */
+const RAIN_FACES = { start: '😖', stop: '😄' } as const;
 
 /** Accessibility "assist tells": a glyph per intent, so tells never rely on animation alone. */
 const TELL_GLYPHS: Partial<Record<BehaviorId, { glyph: string; color: number }>> = {
@@ -432,12 +435,22 @@ export class ShibaView {
         this.springs.ears.impulse(-5);
         this.springs.head.impulse(-3);
         break;
+      // Rain: she hates it starting (at once: it's on her too) and is all smiles when it
+      // stops, after the owner's line (and after her shake, if she's soaked).
+      case 'rainStart':
+        this.showEmote(RAIN_FACES.start, REACTIONS.wet.color, 1.6);
+        this.springs.ears.impulse(-5);
+        break;
+      case 'rainStop':
+        this.answer(RAIN_FACES.stop, 0xf2b544, 1.6);
+        break;
       case 'shakeOff':
         this.shakeT = SHAKE_S;
         this.showEmote('~', 0x8fb3d9, 0.9);
+        if (this.pendingAnswer) this.pendingAnswer.delay = Math.max(this.pendingAnswer.delay, SHAKE_S);
         break;
       case 'shopExit':
-        if (e.gift === 'biscuit') this.showEmote('♥', PALETTE.ui.treat, 1.2);
+        if (e.fed) this.answer('♥', PALETTE.ui.treat, 1.4);
         break;
       case 'treat':
         this.answer('♥', PALETTE.ui.treat, 1.2);

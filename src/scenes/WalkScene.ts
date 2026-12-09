@@ -115,6 +115,11 @@ export class WalkScene implements Scene {
     'No {item} today? Not to worry. Off we go!',
   ]);
   private winDelay = 0;
+  /** A second line she says once the first has landed (seconds to wait). */
+  private nextLine: { text: string; wait: number } | null = null;
+  private readonly fedBags = new Map<ShopKind, LineBag>();
+  private readonly rainStartBag = new LineBag(RAIN_START_LINES);
+  private readonly rainStopBag = new LineBag(RAIN_STOP_LINES);
   private readonly onNewWalk: (() => void) | null;
   private readonly doneBag = new LineBag([
     "That's everything! Home, Miwa.",
@@ -194,6 +199,8 @@ export class WalkScene implements Scene {
       if (e.type === 'tug') this.owner.tugKick(this.sim.shiba.x > this.sim.owner.x);
       this.ownerSpeech(e);
       this.shopEvent(e);
+      if (e.type === 'rainStart') this.owner.say(this.rainStartBag.next(), 2.2);
+      if (e.type === 'rainStop') this.owner.say(this.rainStopBag.next(), 2.2);
       if (e.type === 'shakeOff') this.rain.shakeSpray(this.sim.shiba.x, this.shiba.root.y - 70);
       if (e.type === 'scream') this.trauma = Math.min(1, this.trauma + 0.3);
       if (e.type === 'leashSnap') {
@@ -297,6 +304,10 @@ export class WalkScene implements Scene {
       if (this.winDelay > 0) {
         this.winDelay -= frameDt;
         if (this.winDelay <= 0) this.hud.showWin(this.sim);
+      }
+      if (this.nextLine && (this.nextLine.wait -= frameDt) <= 0) {
+        this.owner.say(this.nextLine.text, 2.2);
+        this.nextLine = null;
       }
     }
     this.lastOwnerPx = ownerPx + this.ownerShiftPx;
@@ -462,6 +473,8 @@ export class WalkScene implements Scene {
       const bought = this.boughtThisVisit;
       const soldOut = this.soldOutThisVisit;
       this.boughtThisVisit = this.soldOutThisVisit = null;
+      // Somebody in there fed Miwa: she says so (after the shopping line, if there is one).
+      const fedLine = e.fed ? this.lineFor(this.fedBags, e.kind, FED_LINES[e.kind] ?? FED_ANY) : null;
       if (this.sim.won && !this.hud.winVisible) {
         this.owner.say(this.doneBag.next(), 2.4);
         this.winDelay = 1.8; // let her line land, then the card
@@ -469,12 +482,16 @@ export class WalkScene implements Scene {
         // Pleased with what she got (a fresh line each time).
         const line = this.lineFor(this.boughtBags, bought, BOUGHT_LINES[bought]);
         this.owner.say(line.replace('{item}', itemName(bought, this.sim.seed)), 2.4);
+        if (fedLine) this.nextLine = { text: fedLine, wait: 2.6 };
       } else if (soldOut) {
         const line = this.soldOutBag
           .next()
           .replace('{item}', itemPhrase(soldOut, this.sim.seed))
           .replace('{shop}', SHOP_ITEMS[soldOut].shop);
         this.owner.say(line, 2.6);
+        if (fedLine) this.nextLine = { text: fedLine, wait: 2.8 };
+      } else if (fedLine) {
+        this.owner.say(fedLine, 2.2);
       } else {
         // A dig at whatever Miwa got up to in there (a fresh line each time).
         let bag = this.exitBags.get(e.kind);
@@ -487,8 +504,17 @@ export class WalkScene implements Scene {
         ? `${itemName(bought, this.sim.seed)} in the basket · ${left > 0 ? `${left} to go` : 'list done!'}`
         : soldOut
           ? `No ${itemPhrase(soldOut, this.sim.seed)} here · another ${SHOP_ITEMS[soldOut].shop} will have it`
-          : SHOP_TOASTS[e.gift];
-      this.hud.toast(this.lastVisitEager ? `${gift} · she asked to go in (mood ↑)` : gift, 2.6);
+          : e.fed && e.gift === 'browse'
+            ? null
+            : SHOP_TOASTS[e.gift];
+      const toast = [
+        gift,
+        e.fed ? 'Miwa got a little treat (mood ↑)' : null,
+        this.lastVisitEager ? 'she asked to go in (mood ↑)' : null,
+      ]
+        .filter(Boolean)
+        .join(' · ');
+      this.hud.toast(toast, 2.6);
     }
     if (e.type === 'shopPull') {
       this.owner.say(this.pullBag.next());
@@ -734,10 +760,9 @@ const BOUGHT_LINES: Record<ShopKind, readonly string[]> = {
 
 const EXIT_LINES: Record<ShopKind, readonly string[]> = {
   cafe: [
-    'How was your puppuccino?',
     'You charmed the barista again.',
     "No, you can't have my croissant.",
-    'Whipped cream on your nose, Miwa!',
+    'Everyone wanted to pet you!',
   ],
   tea: [
     'You napped through the whole tea!',
@@ -745,18 +770,18 @@ const EXIT_LINES: Record<ShopKind, readonly string[]> = {
     "You can't drink matcha, silly.",
   ],
   bakery: [
-    'One biscuit means one, Miwa.',
     "You didn't have to stare at the baguettes.",
-    'Crumbs on your nose!',
+    'You sniffed every single loaf!',
+    'I know, it smelled amazing in there.',
   ],
   patisserie: [
     'That éclair was NOT for you.',
     'You left nose prints on the glass!',
-    'They gave you a macaron? Really?',
+    'No cake for dogs, sorry Miwa.',
   ],
   bento: [
-    'The chef likes you more than me.',
-    'You sat so nicely for that chicken.',
+    'You watched the chef the whole time.',
+    'Sushi is not for dogs, Miwa.',
     'Stop licking your lips, Miwa.',
   ],
   ramen: [
@@ -787,10 +812,52 @@ const EXIT_LINES: Record<ShopKind, readonly string[]> = {
   pet: [
     'Okay, ONE squeaky toy.',
     'You picked the biggest treat bag again.',
-    'Say thanks to the nice lady!',
     'You sniffed every single shelf.',
   ],
 };
+/** Coming out after somebody in there gave Miwa a little something (not every visit). */
+const FED_LINES: Partial<Record<ShopKind, readonly string[]>> = {
+  cafe: [
+    'A puppuccino! Lucky girl.',
+    'Whipped cream on your nose, Miwa!',
+    'The barista spoiled you again!',
+  ],
+  tea: ['A rice cracker, just for you!', 'They saved you a biscuit. So kind!'],
+  bakery: [
+    'A dog biscuit, fresh from the oven!',
+    'One biscuit means one, Miwa.',
+    'Crumbs on your nose!',
+  ],
+  patisserie: ['A pup cake, just for you!', 'They made you a doggy macaron!'],
+  bento: [
+    'The chef likes you more than me.',
+    'You sat so nicely for that chicken.',
+    'A bit of salmon! Lucky girl.',
+  ],
+  ramen: ['A slice of chashu, just for you!', 'The chef saved you a bit of egg!'],
+  pet: [
+    'A free sample! Say thanks, Miwa.',
+    'Was that treat yummy, Miwa?',
+    'The nice lady gave you a chew!',
+  ],
+};
+const FED_ANY = ['Somebody spoiled you in there!'] as const;
+/** Rain coming on: she takes it in her stride. */
+const RAIN_START_LINES = [
+  'Ooh, rain! Umbrella time.',
+  'A little rain never hurt, Miwa!',
+  'Good thing I brought the umbrella!',
+  'Smell the rain. Lovely!',
+  'Puddles! Careful, Miwa.',
+];
+/** The rain's over. */
+const RAIN_STOP_LINES = [
+  'The sun is back! Lovely.',
+  'Blue sky again, Miwa!',
+  'Maybe there is a rainbow somewhere!',
+  'That was refreshing!',
+  'All fresh and clean. Onward!',
+];
 /** Extra lines when she was the one who wanted to go in. */
 const EAGER_EXIT_LINES = [
   'Happy now, Miwa?',
@@ -806,7 +873,6 @@ const GIVE_UP_LINES = ['Fine, next time.', "Okay, we'll skip it.", 'You win this
 const SHOP_TOASTS = {
   treats: `Treats restocked (${TUNING.shops.treatsMax})`,
   coffee: 'A hot drink: strength restored',
-  biscuit: 'Miwa got a biscuit (mood ↑)',
   browse: 'Just browsing',
 } as const;
 

@@ -689,6 +689,32 @@ describe('WalkSim', () => {
       expect(cafe.owner.strength).toBeGreaterThan(10);
     });
 
+    it('sometimes somebody feeds Miwa in a café, restaurant or pet shop (mood up), never elsewhere', () => {
+      const visit = (seed: number, kind: string) => {
+        const { sim } = atShop(seed, kind);
+        sim.shiba.mood = 0.3;
+        sim.step(DT, input({ enterPressed: true }));
+        let fed: boolean | null = null;
+        let moodInside = 0;
+        run(sim, visitTime, () => {
+          if (sim.visit?.phase === 'inside') moodInside = sim.shiba.mood;
+          for (const e of sim.drainEvents()) if (e.type === 'shopExit') fed = e.fed;
+          return input();
+        });
+        return { fed, moodInside };
+      };
+      for (const kind of ['cafe', 'ramen', 'pet']) {
+        const runs = Array.from({ length: 16 }, (_, k) => visit(100 + k, kind));
+        const fed = runs.filter((r) => r.fed);
+        const unfed = runs.filter((r) => r.fed === false);
+        expect(fed.length).toBeGreaterThan(0); // it happens…
+        expect(unfed.length).toBeGreaterThan(0); // …but not every time
+        const avg = (rs: typeof runs) => rs.reduce((a, r) => a + r.moodInside, 0) / rs.length;
+        expect(avg(fed) - avg(unfed)).toBeCloseTo(S.fedMood, 5);
+      }
+      for (let k = 0; k < 8; k++) expect(visit(200 + k, 'books').fed).toBe(false);
+    });
+
     it("won't go in while Miwa is fighting you (planted): sort her out first", () => {
       const { sim } = atShop(4);
       sim.shiba.force('plant', 'active');

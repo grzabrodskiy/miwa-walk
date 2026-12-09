@@ -183,7 +183,7 @@ that the director fills based on day, weather and time of day.
 - **Food**: crumbs, a dropped ice cream.
 - **Scent spots**: lamp posts, hydrants, bushes. These are already placed in
   the graybox street.
-- **Weather**: light and heavy rain (cover seeking, puddles, shaking off),
+- **Weather**: light and heavy rain (cover seeking, puddles, shaking off; when it starts the owner takes it cheerfully ("Ooh, rain! Umbrella time.") and Miwa pulls a 😖 face, and when it stops she says something bright and Miwa answers 😄),
   thunder (fear), wind (leaves to chase), snow later (shibas love snow).
 - **People**: kids who want to pet her, a neighbor with treats, cyclists
   passing along the curb.
@@ -211,10 +211,13 @@ toward the camera: her hand takes the handle and pulls the door open, she steps
 aside toward the hinge holding it, Miwa slips past on the open side (heading the
 way they're walking), she lets go, it swings shut and she turns back to the street. The umbrella is folded indoors. Inside, perspective is kept (heads
 stay level, feet climb toward the horizon as they go deeper). Coming out, she teases
-Miwa about whatever she got up to in there ("How was your puppuccino?", "You did not
+Miwa about whatever she got up to in there ("You charmed the barista again.", "You did not
 have to eat that book."): a rotating set of lines per kind of shop. Pet shop: treats back up to 5. Café or tea house:
-strength restored. Bakery, patisserie, bento or ramen: a biscuit for Miwa
-(mood and bond ↑). Anything else: just browsing. Inside counts as shelter from
+strength restored. Sometimes (not every visit: 50% in a pet shop, 40% in a café,
+tea house, bakery, patisserie, bento or ramen place, never elsewhere) somebody gives
+Miwa a little something: mood and bond ↑, a ♥ from her, and the owner says so on the
+way out ("A puppuccino! Lucky girl.", after the shopping line if she bought something).
+Anything else: just browsing. Inside counts as shelter from
 rain. Miwa won't come in while she's planting, chasing or pulling. She has opinions
 about shops too: see "Wants in" and "Won't go in" above.
 
