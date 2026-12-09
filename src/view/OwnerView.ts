@@ -1,13 +1,17 @@
 import { Container, Graphics, Point, Text, type PointData } from 'pixi.js';
-import { createTwoBoneSolution, solveTwoBone, type TwoBoneSolution } from '@/core/ik';
+import { createTwoBoneSolution, solveTwoBone } from '@/core/ik';
 import { clamp, clamp01, damp, lerp, sign, smoothstep } from '@/core/math';
 import { Spring } from '@/core/Spring';
 import type { Owner } from '@/sim/Owner';
 import { createFootPose, footAt, STANCE, type FootGeometry, type FootPose } from './rig/gait';
 import { legFK, sampleGait, type GaitAngles, type LegFK } from './rig/humanGait';
 import { OwnerFacing, type FacingPose, type FacingView } from './OwnerFacing';
+import { SamuraiFacing } from './SamuraiFacing';
 import { PALETTE, UI_FONT, UI_FONT_SCALE } from './palette';
 import { drawBasket } from './shopItems';
+import { Limb, type LimbShape } from './rig/limb';
+import { buildSamuraiSide, SAMURAI_LIMBS } from './OwnerSamurai';
+import type { OwnerId } from '@/scenes/voices';
 import type { ShopKind } from '@/sim/street';
 
 const C = PALETTE.owner;
@@ -172,6 +176,26 @@ function advanceStep(s: SettleFoot, target: number, dt: number): void {
   }
 }
 
+/** Her limbs: thigh 32→22 (hamstring), shin 22→15 (calf); sleeves 22→17→14. */
+const WOMAN_LIMBS: Record<'nearLeg' | 'farLeg' | 'nearArm' | 'farArm', LimbShape> = {
+  nearLeg: { widths: [32, 22, 15], bulge: [3, 4], color: C.pants },
+  farLeg: { widths: [32, 22, 15], bulge: [3, 4], color: C.pantsShade },
+  nearArm: { widths: [23, 18, 15], bulge: [1, 2], color: C.coat, rim: COAT_RIM },
+  // (rimmed so the far sleeve reads as an arm, not as part of her back)
+  farArm: { widths: [22, 17, 14], bulge: [1, 2], color: C.coatShade, rim: COAT_RIM },
+};
+
+/** Costume layers of the side figure, by depth (see the constructor). */
+export interface SideLayers {
+  /** Between the far arm and the body (a sword on the far hip). */
+  behind: Container;
+  torso: Container;
+  /** Over the head and torso, under the near arm (a scarf end). */
+  front: Container;
+  /** Over the near arm's shoulder (a scarf wrap, a collar). */
+  neck: Container;
+}
+
 const ARM_SWING = 0.34; // rad, far arm
 const LEASH_ARM_SWING = 0.16; // rad, leash hand swings less: it's holding something
 const RELAXED_ARM = 1.52; // rad below horizontal: hanging nearly straight down
@@ -193,75 +217,6 @@ export interface OwnerPoseInput {
   scriptedVelocity?: number;
 }
 
-interface LimbShape {
-  /** Widths at root, joint and tip (px). */
-  widths: readonly [number, number, number];
-  /** Extra width on the +y side (calf, hamstring, forearm belly) of each segment. */
-  bulge: readonly [number, number];
-  color: number;
-  /** Rim drawn 2 px outside the limb so it reads against a same-coloured body. */
-  rim?: number;
-}
-
-/**
- * One tapered segment along +x: round ends, straight top edge, the +y edge
- * swelling by `bulge` a third of the way down (the back of a bent limb in
- * facing-right space: hamstring, calf).
- */
-function segment(
-  g: Graphics,
-  len: number,
-  w0: number,
-  w1: number,
-  bulge: number,
-  grow = 0,
-  rootCap = true,
-): Graphics {
-  const a = w0 / 2 + grow;
-  const b = w1 / 2 + grow;
-  g.moveTo(0, -a)
-    .lineTo(len, -b)
-    .lineTo(len, b)
-    .quadraticCurveTo(len * 0.35, Math.max(a, b) + bulge * 1.6, 0, a)
-    .closePath();
-  if (rootCap) g.circle(0, 0, a);
-  return g.circle(len, 0, b);
-}
-
-/** Two bones (drawn along +x) plus an end piece, posed by angles. */
-class Limb {
-  readonly root = new Container();
-  readonly upper = new Container();
-  readonly lower = new Container();
-  readonly end = new Container();
-
-  constructor(upperLen: number, lowerLen: number, shape: LimbShape) {
-    const [w0, w1, w2] = shape.widths;
-    const [b0, b1] = shape.bulge;
-    const up = new Graphics();
-    const low = new Graphics();
-    if (shape.rim !== undefined) {
-      // No rim around the shoulder ball: it melts into the coat (a rim there reads as a hump).
-      segment(up, upperLen, w0, w1, b0, 2, false).fill(shape.rim);
-      segment(low, lowerLen, w1, w2, b1, 2).fill(shape.rim);
-    }
-    segment(up, upperLen, w0, w1, b0).fill(shape.color);
-    segment(low, lowerLen, w1, w2, b1).fill(shape.color);
-    this.upper.addChild(up);
-    this.lower.addChild(low);
-    this.end.position.set(lowerLen, 0);
-    this.lower.addChild(this.end);
-    this.root.addChild(this.upper, this.lower);
-  }
-
-  set(ox: number, oy: number, s: TwoBoneSolution): void {
-    this.upper.position.set(ox, oy);
-    this.upper.rotation = s.upper;
-    this.lower.position.set(s.jointX, s.jointY);
-    this.lower.rotation = s.lower;
-  }
-}
-
 /**
  * Placeholder rig for the owner: short asymmetric red bob, teal coat.
  *
@@ -278,7 +233,7 @@ export class OwnerView {
   readonly root = new Container();
   private readonly flip = new Container();
   private readonly turnBox = new Container();
-  private readonly facingFig = new OwnerFacing();
+  private readonly facingFig: OwnerFacing;
   /** Front/back pose requested by a scripted moment (shop doors), or null for the side view. */
   private facingPose: FacingPose | null = null;
   private shownView: 'side' | FacingView = 'side';
@@ -295,31 +250,12 @@ export class OwnerView {
   private readonly body = new Container();
   private readonly head = new Container();
   private readonly hair = new Container();
-  // Tapered limbs: thigh 32→22 (hamstring), shin 22→15 (calf); sleeves 22→17→14.
-  private readonly nearLeg = new Limb(THIGH, SHIN, {
-    widths: [32, 22, 15],
-    bulge: [3, 4],
-    color: C.pants,
-  });
-  private readonly farLeg = new Limb(THIGH, SHIN, {
-    widths: [32, 22, 15],
-    bulge: [3, 4],
-    color: C.pantsShade,
-  });
+  private readonly nearLeg: Limb;
+  private readonly farLeg: Limb;
   private readonly nearShoe = new Container();
   private readonly farShoe = new Container();
-  private readonly nearArm = new Limb(UPPER_ARM, FOREARM, {
-    widths: [23, 18, 15],
-    bulge: [1, 2],
-    color: C.coat,
-    rim: COAT_RIM,
-  });
-  private readonly farArm = new Limb(UPPER_ARM, FOREARM, {
-    widths: [22, 17, 14],
-    bulge: [1, 2],
-    color: C.coatShade,
-    rim: COAT_RIM, // so the far sleeve reads as an arm, not as part of her back
-  });
+  private readonly nearArm: Limb;
+  private readonly farArm: Limb;
   private readonly eyes = new Container();
   private blinkClock = 0;
   /** Speech bubble (light, so her words read apart from Miwa's dark feeling bubbles). */
@@ -393,9 +329,64 @@ export class OwnerView {
   private lastVelocity = 0;
   private readonly scratch = new Point();
 
-  constructor() {
+  constructor(look: OwnerId = 'woman') {
+    const limbs = look === 'samurai' ? SAMURAI_LIMBS : WOMAN_LIMBS;
+    this.facingFig = look === 'samurai' ? new SamuraiFacing() : new OwnerFacing();
+    this.nearLeg = new Limb(THIGH, SHIN, limbs.nearLeg);
+    this.farLeg = new Limb(THIGH, SHIN, limbs.farLeg);
+    this.nearArm = new Limb(UPPER_ARM, FOREARM, limbs.nearArm);
+    this.farArm = new Limb(UPPER_ARM, FOREARM, limbs.farArm);
     const shadow = new Graphics().ellipse(0, 0, 62, 10).fill({ color: 0x000000, alpha: 0.18 });
+    this.nearLeg.root.addChild(this.nearShoe);
+    this.farLeg.root.addChild(this.farShoe);
+    const layers =
+      look === 'samurai'
+        ? buildSamuraiSide({
+            nearLeg: this.nearLeg,
+            farLeg: this.farLeg,
+            nearArm: this.nearArm,
+            farArm: this.farArm,
+            nearShoe: this.nearShoe,
+            farShoe: this.farShoe,
+            head: this.head,
+            eyes: this.eyes,
+            hair: this.hair,
+            umbrellaFist: this.umbrellaFist,
+            foot: FOOT,
+          })
+        : this.buildWomanSide();
 
+    this.body.position.set(0, -STAND_HIP);
+    this.buildUmbrella();
+    // Umbrella in the far hand: the shaft passes behind her head, the canopy sits over it.
+    this.body.addChild(
+      this.farArm.root,
+      layers.behind,
+      this.umbrellaShaft,
+      this.umbrellaFist,
+      layers.torso,
+      this.head,
+      this.umbrellaCanopy,
+      layers.front,
+      this.basket, // its handle loops over the forearm, which is drawn on top
+      this.nearArm.root,
+      layers.neck,
+    );
+    this.basket.addChild(this.basketArt);
+    this.setBasket([]);
+    // Coat overlaps the tops of both legs.
+    this.flip.addChild(this.farLeg.root, this.nearLeg.root, this.body);
+    this.speechText.anchor.set(0.5);
+    this.speech.addChild(this.speechBg, this.speechText);
+    this.speech.scale.set(0);
+    // Side rig and the turntable figure (front/back and the angles in between).
+    this.facingFig.root.visible = false;
+    this.turnBox.addChild(this.flip, this.facingFig.root);
+    this.root.addChild(shadow, this.turnBox, this.speech);
+  }
+
+  /** Her art: red bob, teal coat with tie belt, knit scarf, cream gloves, ankle boots. */
+  private buildWomanSide(): SideLayers {
     // Ankle boots (ankle at the origin, ground at y = ankleHeight).
     for (const [shoe, color] of [
       [this.nearShoe, C.shoe],
@@ -424,8 +415,6 @@ export class OwnerView {
     ] as const) {
       leg.end.addChild(new Graphics().roundRect(-10, -9.5, 12, 19, 5).fill(color));
     }
-    this.nearLeg.root.addChild(this.nearShoe);
-    this.farLeg.root.addChild(this.farShoe);
 
     // Gloved hands, drawn along the forearm (+x): sleeve cuff, ribbed knit glove cuff,
     // then the hand. Cream knit, a set with the scarf.
@@ -628,33 +617,8 @@ export class OwnerView {
       .stroke({ width: 4, color: C.hairHi, cap: 'round' });
     this.hair.addChild(hair);
     this.head.addChild(face, this.eyes, this.hair);
-
-    this.body.position.set(0, -STAND_HIP);
-    this.buildUmbrella();
-    // Umbrella in the far hand: the shaft passes behind her head, the canopy sits over it.
-    this.body.addChild(
-      this.farArm.root,
-      this.umbrellaShaft,
-      this.umbrellaFist,
-      torso,
-      this.head,
-      this.umbrellaCanopy,
-      scarf,
-      this.basket, // its handle loops over the forearm, which is drawn on top
-      this.nearArm.root,
-      scarfWrap,
-    );
-    this.basket.addChild(this.basketArt);
-    this.setBasket([]);
-    // Coat overlaps the tops of both legs.
-    this.flip.addChild(this.farLeg.root, this.nearLeg.root, this.body);
-    this.speechText.anchor.set(0.5);
-    this.speech.addChild(this.speechBg, this.speechText);
-    this.speech.scale.set(0);
-    // Side rig and the turntable figure (front/back and the angles in between).
-    this.facingFig.root.visible = false;
-    this.turnBox.addChild(this.flip, this.facingFig.root);
-    this.root.addChild(shadow, this.turnBox, this.speech);
+    this.drawWomanUmbrellaFist();
+    return { behind: new Container(), torso, front: scarf, neck: scarfWrap };
   }
 
   update(p: OwnerPoseInput): void {
@@ -964,6 +928,11 @@ export class OwnerView {
         .arc(-CROOK_R, H1, CROOK_R - 1.5, 0, Math.PI * 0.6)
         .stroke({ width: 2, color: 0xb07a4c, alpha: 0.8, cap: 'round' }), // varnish highlight
     );
+    this.umbrellaCanopy.addChild(this.canopyG);
+    this.canopyG.position.set(0, -L);
+  }
+
+  private drawWomanUmbrellaFist(): void {
     // Fist in forearm space (x toward the fingers), like the hands in the rig. The handle
     // runs through the palm at (GRIP_PALM, 0); fingers wrap over its front.
     this.umbrellaFist.addChild(
@@ -986,8 +955,6 @@ export class OwnerView {
         .lineTo(17.5, 6)
         .stroke({ width: 1.1, color: GLOVE_RIB, cap: 'round' }), // finger seams
     );
-    this.umbrellaCanopy.addChild(this.canopyG);
-    this.canopyG.position.set(0, -L);
   }
 
   /** Canopy at `open` (0 = furled, 1 = fully open), drawn around the shaft top (0,0). */

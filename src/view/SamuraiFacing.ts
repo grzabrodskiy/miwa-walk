@@ -1,0 +1,345 @@
+import type { Graphics } from 'pixi.js';
+import { clamp01, lerp } from '@/core/math';
+import { COLLAR_Y, HEAD_Y, HEM_Y, OwnerFacing, SHOULDER_Y } from './OwnerFacing';
+import { PALETTE } from './palette';
+
+const S = PALETTE.samurai;
+/** His landmarks (px above the ground) where they differ from hers. */
+const OBI_TOP = -271;
+const OBI_BOTTOM = -251;
+const SHOULDER_W = 43; // a broad back: the sleeves' bulk beyond the shoulder joints
+const WAIST_W = 31;
+const HAKAMA_W = 45;
+const HEAD_W = 28;
+const TORSO_DEPTH = 0.8;
+
+/**
+ * The samurai as a turntable figure (front, back and the angles between): the same
+ * pose and projection as hers (OwnerFacing), dressed as he is in profile.
+ */
+export class SamuraiFacing extends OwnerFacing {
+  protected override paintLeg(
+    g: Graphics,
+    hx: number,
+    hy: number,
+    kx: number,
+    ky: number,
+    fx: number,
+    fy: number,
+    isFar: boolean,
+    front: boolean,
+    toe: number,
+  ): void {
+    // Wide hakama legs, flaring toward the ankle, a pleat down each.
+    const col = isFar ? S.hakamaShade : S.hakama;
+    this.limb(g, hx, hy, kx, ky, 21, 19, col);
+    this.limb(g, kx, ky, fx, fy - 4, 19, 22, col);
+    g.moveTo(hx, hy + 4)
+      .lineTo(kx, ky)
+      .lineTo(fx, fy - 8)
+      .stroke({ width: 1.6, color: S.pleat });
+    g.roundRect(fx - 22, fy - 12, 44, 8, 4).fill(isFar ? S.pleat : S.hakamaShade); // hem
+    // Tabi on a straw sandal; the toe points toward his front.
+    const sx = fx - 9 + Math.min(0, toe) * 14;
+    const sw = 18 + Math.abs(toe) * 14;
+    g.roundRect(sx - 1, fy + 8, sw + 2, 5, 2.5).fill(S.straw);
+    g.roundRect(sx, fy - 4, sw, 14, 6).fill(isFar ? S.tabiShade : S.tabi);
+    if (front && this.c > 0.3) {
+      const tx = fx + toe * 9;
+      g.moveTo(fx - 7, fy - 1)
+        .lineTo(tx, fy + 6)
+        .lineTo(fx + 7, fy - 1)
+        .stroke({ width: 2.4, color: S.thong, cap: 'round', join: 'round' });
+    }
+  }
+
+  protected override paintArm(
+    g: Graphics,
+    sx: number,
+    sy: number,
+    ex: number,
+    ey: number,
+    hx: number,
+    hy: number,
+    isFar: boolean,
+  ): void {
+    // Thick bare forearm, then the sleeve (tied back, bunched at the elbow), then the fist.
+    const skin = isFar ? S.skinShade : S.skin;
+    this.limb(g, ex, ey, hx, hy, 11.5, 8.5, skin);
+    this.limb(g, sx, sy, ex, ey, 16.5, 15, S.kimonoRim);
+    this.limb(g, sx, sy, ex, ey, 15, 13.5, isFar ? S.kimonoShade : S.kimono);
+    g.circle(ex, ey, 14.5).fill(S.kimonoRim);
+    g.circle(ex, ey, 13).fill(isFar ? S.kimonoShade : S.kimono);
+    // The tasuki cord round the sleeve, just above the elbow.
+    const dx = ex - sx;
+    const dy = ey - sy;
+    const len = Math.hypot(dx, dy) || 1;
+    const cx = ex - (dx / len) * 12;
+    const cy = ey - (dy / len) * 12;
+    g.moveTo(cx - (dy / len) * 14, cy + (dx / len) * 14)
+      .lineTo(cx + (dy / len) * 14, cy - (dx / len) * 14)
+      .stroke({ width: 3, color: S.band, cap: 'round' });
+    g.ellipse(hx, hy + 9, 9, 11.5).fill(skin); // fist
+    g.moveTo(hx - 6, hy + 13)
+      .lineTo(hx + 6, hy + 13)
+      .stroke({ width: 1.2, color: isFar ? 0xa06f50 : S.skinShade, cap: 'round' });
+  }
+
+  protected override drawProps(g: Graphics, front: boolean, y0: number, over: boolean): void {
+    // The katana through his obi on his left hip: hilt forward and up, scabbard back.
+    const L = front ? 1 : -1; // his left, in figure X
+    const F = front ? 1 : -1; // his forward, in figure Z
+    const pt = (X: number, Z: number, y: number) => ({ x: this.px(L * X, F * Z), y: y + y0, Z });
+    const guard = pt(30, 18, -262);
+    const hilt = pt(26, 72, -280);
+    const tail = pt(35, -168, -205);
+    const shown = (a: { Z: number }, b: { Z: number }) =>
+      this.pz(L * 30, (F * (a.Z + b.Z)) / 2) > 0 === over;
+    if (shown(guard, tail)) {
+      g.moveTo(guard.x, guard.y)
+        .lineTo(tail.x, tail.y)
+        .stroke({ width: 9, color: S.saya, cap: 'round' });
+    }
+    if (shown(guard, hilt)) {
+      g.moveTo(guard.x, guard.y)
+        .lineTo(hilt.x, hilt.y)
+        .stroke({ width: 8, color: S.tsuka, cap: 'round' });
+      g.circle(hilt.x, hilt.y, 4.6).fill(S.tsuba);
+      // The guard, seen edge-on in profile and face-on square to us.
+      g.ellipse(guard.x, guard.y, 3 + 8 * this.c, 11).fill(S.tsuba);
+    }
+  }
+
+  protected override drawTorso(g: Graphics, front: boolean, y0: number, turn: number): void {
+    const k = Math.hypot(this.c, TORSO_DEPTH * this.s);
+    const X = (x: number) => x * k;
+    const Y = (y: number) => y + y0;
+    // Hakama: from the waist, flaring over the hips.
+    g.moveTo(X(-WAIST_W), Y(OBI_TOP + 10))
+      .bezierCurveTo(X(-34), Y(-230), X(-40), Y(-200), X(-HAKAMA_W), Y(HEM_Y + 2))
+      .bezierCurveTo(X(-15), Y(HEM_Y + 6), X(15), Y(HEM_Y + 6), X(HAKAMA_W), Y(HEM_Y + 2))
+      .bezierCurveTo(X(40), Y(-200), X(34), Y(-230), X(WAIST_W), Y(OBI_TOP + 10))
+      .closePath()
+      .fill(S.hakama);
+    // Kimono: a broad, deep chest over a narrower waist.
+    g.moveTo(X(-12), Y(COLLAR_Y - 2))
+      .bezierCurveTo(
+        X(-26),
+        Y(COLLAR_Y),
+        X(-SHOULDER_W),
+        Y(SHOULDER_Y - 6),
+        X(-SHOULDER_W),
+        Y(SHOULDER_Y + 10),
+      )
+      .bezierCurveTo(X(-42), Y(-300), X(-34), Y(-284), X(-WAIST_W), Y(OBI_TOP))
+      .lineTo(X(WAIST_W), Y(OBI_TOP))
+      .bezierCurveTo(X(34), Y(-284), X(42), Y(-300), X(SHOULDER_W), Y(SHOULDER_Y + 10))
+      .bezierCurveTo(X(SHOULDER_W), Y(SHOULDER_Y - 6), X(26), Y(COLLAR_Y), X(12), Y(COLLAR_Y - 2))
+      .closePath()
+      .fill(S.kimono);
+    // Shade on the side away from the light and, as he turns, the far flank.
+    const shadeW = 14 + 22 * Math.abs(turn);
+    const sx = turn >= 0 ? -1 : 1;
+    g.moveTo(X(sx * SHOULDER_W), Y(SHOULDER_Y + 10))
+      .lineTo(X(sx * WAIST_W), Y(OBI_TOP))
+      .lineTo(X(sx * WAIST_W) - sx * shadeW * 0.5, Y(OBI_TOP))
+      .lineTo(X(sx * SHOULDER_W) - sx * shadeW * 0.6, Y(SHOULDER_Y + 4))
+      .closePath()
+      .fill({ color: S.kimonoShade, alpha: 0.8 });
+    g.moveTo(X(sx * WAIST_W), Y(OBI_TOP + 12))
+      .lineTo(X(sx * HAKAMA_W), Y(HEM_Y + 2))
+      .lineTo(X(sx * HAKAMA_W) - sx * shadeW, Y(HEM_Y + 4))
+      .lineTo(X(sx * WAIST_W) - sx * shadeW * 0.5, Y(OBI_TOP + 12))
+      .closePath()
+      .fill({ color: S.hakamaShade, alpha: 0.7 });
+    // Pleats ride round with the turn (and slip over the edge).
+    const D = 24;
+    for (const pl of [-26, -12, 4, 18, 30]) {
+      if (this.pz(pl, D) <= 2) continue;
+      const x0 = this.px(pl * 0.75, D);
+      const x1 = this.px(pl, D);
+      g.moveTo(x0, Y(OBI_BOTTOM)).lineTo(x1, Y(HEM_Y + 4));
+    }
+    g.stroke({ width: 1.6, color: S.pleat });
+    // Obi, and the hakama ties over it.
+    g.rect(X(-WAIST_W - 1), Y(OBI_TOP), X(2 * WAIST_W + 2), OBI_BOTTOM - OBI_TOP).fill(S.obi);
+    g.moveTo(X(-WAIST_W), Y(OBI_TOP + 10))
+      .lineTo(X(WAIST_W), Y(OBI_TOP + 10))
+      .stroke({ width: 1.4, color: S.obiShade });
+    g.rect(X(-WAIST_W - 1), Y(OBI_BOTTOM - 4), X(2 * WAIST_W + 2), 4).fill(S.hakamaShade);
+    if (front) {
+      if (this.pz(0, D) > 2) {
+        const cx = this.px(0, D);
+        g.roundRect(cx - 6 * this.c - 2, Y(OBI_BOTTOM - 7), 12 * this.c + 4, 10, 3).fill(
+          S.hakamaShade,
+        ); // the ties' knot
+      }
+    } else {
+      // The back board, and the tasuki crossed over his back.
+      const cx = this.px(0, D);
+      if (this.pz(0, D) > 2) {
+        g.moveTo(cx - 20 * this.c, Y(OBI_BOTTOM - 10))
+          .lineTo(cx + 20 * this.c, Y(OBI_BOTTOM - 10))
+          .lineTo(cx + 16 * this.c, Y(OBI_BOTTOM + 16))
+          .lineTo(cx - 16 * this.c, Y(OBI_BOTTOM + 16))
+          .closePath()
+          .fill(S.hakamaShade);
+      }
+      const a = this.px(-30, D * 0.6);
+      const b = this.px(30, D * 0.6);
+      const wa = this.px(-24, D);
+      const wb = this.px(24, D);
+      g.moveTo(a, Y(SHOULDER_Y + 2))
+        .lineTo(wb, Y(OBI_TOP))
+        .moveTo(b, Y(SHOULDER_Y + 2))
+        .lineTo(wa, Y(OBI_TOP))
+        .stroke({ width: 3, color: S.band, cap: 'round' });
+    }
+  }
+
+  protected override drawNeckAndScarf(g: Graphics, front: boolean, y0: number): void {
+    const HEAD = HEAD_Y;
+    const nk = 14 * Math.hypot(this.c, 0.9 * this.s);
+    const nx = this.px(0, front ? 2 : -2);
+    g.roundRect(nx - nk, HEAD + 8 + y0, nk * 2, COLLAR_Y - HEAD + 4, 7).fill(
+      front ? S.skin : S.skinShade,
+    );
+    // The collar round the back of the neck…
+    const cw = 19 * Math.hypot(this.c, 0.95 * this.s);
+    g.moveTo(-cw, COLLAR_Y + 4 + y0)
+      .quadraticCurveTo(0, COLLAR_Y - (front ? 6 : -4) + y0, cw, COLLAR_Y + 4 + y0)
+      .stroke({ width: 7, color: S.collar, cap: 'round' });
+    if (!front) return;
+    // …and crossing in front, left over right (a "y": the top lapel runs from his left
+    // shoulder down to his right hip), white under-collar at the throat.
+    const D = 24;
+    const lapel = (x0: number, y0a: number, x1: number, y1: number, w: number, color: number) => {
+      if (this.pz(x0, D) <= 0 && this.pz(x1, D) <= 0) return;
+      g.moveTo(this.px(x0, D * 0.7), y0a + y0)
+        .lineTo(this.px(x1, D), y1 + y0)
+        .stroke({ width: w, color, cap: 'round' });
+    };
+    lapel(-14, COLLAR_Y + 2, 2, -300, 9, S.juban);
+    lapel(-15, COLLAR_Y + 2, 2, -300, 6, S.collar);
+    lapel(13, COLLAR_Y + 2, -20, OBI_TOP, 10, S.juban);
+    lapel(15, COLLAR_Y + 2, -18, OBI_TOP, 7, S.collar);
+  }
+
+  protected override drawFace(g: Graphics, y: number, blink: boolean, turn: number): void {
+    const { c } = this;
+    const sgn = Math.sign(this.s) || 1;
+    // Bald head (a touch broader than hers), ears out at the sides.
+    const hx = this.px(0, -2);
+    this.ears(g, y);
+    g.ellipse(hx, y - 6, HEAD_W * (0.9 + 0.1 * c), 33).fill(S.skin);
+    // Jaw: square and broad, under the beard.
+    const fx = this.px(0, 6);
+    const fw = 25 * (0.75 + 0.25 * c);
+    g.moveTo(fx - fw, y)
+      .bezierCurveTo(fx - fw, y + 20, fx - fw * 0.6, y + 32, fx + this.s * 6, y + 33)
+      .bezierCurveTo(fx + fw * 0.6, y + 32, fx + fw, y + 20, fx + fw, y)
+      .fill(S.skin);
+    g.ellipse(hx - 9 - 6 * this.s, y - 28, 11, 5).fill({ color: 0xffffff, alpha: 0.22 }); // shine
+    // Beard round the jaw and chin, leaving the mouth.
+    g.moveTo(fx - fw, y + 4)
+      .bezierCurveTo(fx - fw, y + 22, fx - fw * 0.6, y + 36, fx + this.s * 6, y + 37)
+      .bezierCurveTo(fx + fw * 0.6, y + 36, fx + fw, y + 22, fx + fw, y + 4)
+      .bezierCurveTo(fx + fw * 0.8, y + 16, fx + fw * 0.4, y + 22, fx + this.s * 6, y + 22)
+      .bezierCurveTo(fx - fw * 0.4, y + 22, fx - fw * 0.8, y + 16, fx - fw, y + 4)
+      .fill(S.beard);
+    // Hachimaki across the forehead.
+    const bw = HEAD_W * (0.9 + 0.1 * c) + 1;
+    g.moveTo(hx - bw, y - 16)
+      .quadraticCurveTo(hx, y - 22, hx + bw, y - 16)
+      .stroke({ width: 10, color: S.band, cap: 'round' });
+    g.moveTo(hx - bw + 3, y - 12)
+      .quadraticCurveTo(hx, y - 17, hx + bw - 3, y - 12)
+      .stroke({ width: 1.6, color: S.bandShade, cap: 'round' });
+    // Heavy brows; narrow, steady eyes with smile creases (stern, but fond of her).
+    for (const ex of [-11, 11]) {
+      const z = this.pz(ex, 22);
+      if (z < 3) continue;
+      const k = clamp01(z / 22);
+      const x = this.px(ex, 22);
+      const out = Math.sign(x - fx) || 1;
+      g.moveTo(x - out * 4 * k, y - 9.5)
+        .quadraticCurveTo(x + out * 2 * k, y - 11.5, x + out * 7.5 * k, y - 9)
+        .stroke({ width: 4.2, color: S.beard, cap: 'round' });
+      if (blink) {
+        g.moveTo(x - 5 * k, y - 1)
+          .quadraticCurveTo(x, y + 1.5, x + 5 * k, y - 1)
+          .stroke({ width: 2, color: S.eye, cap: 'round' });
+      } else {
+        g.ellipse(x, y - 1, 3.4 * lerp(0.45, 1, k), 3.4).fill(S.eye);
+        g.circle(x + 1.1 * k, y - 2.3, 1.1).fill(0xffffff);
+        // Cheeks pushed up by a smile: a warm lower lid.
+        g.moveTo(x - 4 * k, y + 3)
+          .quadraticCurveTo(x, y + 1.2, x + 4 * k, y + 3)
+          .stroke({ width: 1.2, color: S.skinShade, cap: 'round' });
+      }
+      g.moveTo(x + out * 6 * k, y + 1)
+        .lineTo(x + out * 8.5 * k, y + 3)
+        .stroke({ width: 1, color: S.skinShade, cap: 'round' });
+    }
+    // A broad nose: a short ridge square on; turned, it juts past the cheek.
+    const nx = this.px(0, 28);
+    if (Math.abs(turn) < 0.35) {
+      g.moveTo(nx - 1, y + 2)
+        .quadraticCurveTo(nx + 3, y + 9, nx - 1, y + 11)
+        .stroke({ width: 1.8, color: S.skinShade, cap: 'round' });
+      g.moveTo(nx - 5, y + 12)
+        .quadraticCurveTo(nx, y + 14, nx + 5, y + 12)
+        .stroke({ width: 1.4, color: S.skinShade, cap: 'round' });
+    } else {
+      g.poly([nx - sgn * 3, y - 3, nx + sgn * 7, y + 10, nx - sgn * 2, y + 12]).fill(S.skin);
+    }
+    // Moustache, and a small smile under it.
+    const mx = this.px(0, 26);
+    const mw = 11 * lerp(0.5, 1, c);
+    g.moveTo(mx, y + 14)
+      .bezierCurveTo(mx + mw * 0.6, y + 13, mx + mw, y + 15, mx + mw * 1.1, y + 20)
+      .bezierCurveTo(mx + mw * 0.6, y + 18, mx + mw * 0.3, y + 18, mx, y + 18)
+      .bezierCurveTo(mx - mw * 0.3, y + 18, mx - mw * 0.6, y + 18, mx - mw * 1.1, y + 20)
+      .bezierCurveTo(mx - mw, y + 15, mx - mw * 0.6, y + 13, mx, y + 14)
+      .fill(S.beard);
+    g.moveTo(mx - mw * 0.6, y + 20)
+      .quadraticCurveTo(mx, y + 25, mx + mw * 0.6, y + 20)
+      .stroke({ width: 1.8, color: 0x8a4f3d, cap: 'round' });
+  }
+
+  protected override drawBackOfHead(g: Graphics, y: number, turn: number): void {
+    const a = Math.abs(turn);
+    const lead = Math.sign(turn) || 1;
+    this.ears(g, y);
+    const bx = -lead * 6 * a;
+    g.ellipse(bx, y - 6, HEAD_W, 33).fill(S.skin);
+    // Beard edge round the jaw as he turns.
+    if (a > 0.35) {
+      const k = clamp01((a - 0.35) / 0.65);
+      g.ellipse(lead * (20 + 6 * k), y + 20, 5 + 8 * k, 12).fill(S.beard);
+    }
+    g.ellipse(bx - lead * 8, y + 4, HEAD_W * 0.55, 26).fill({ color: S.skinShade, alpha: 0.35 });
+    g.ellipse(bx + 8, y - 28, 10, 5).fill({ color: 0xffffff, alpha: 0.2 }); // shine
+    // Headband and its knot, the tails hanging down the nape.
+    g.moveTo(bx - HEAD_W - 1, y - 14)
+      .quadraticCurveTo(bx, y - 9, bx + HEAD_W + 1, y - 14)
+      .stroke({ width: 10, color: S.band, cap: 'round' });
+    // The knot sits off-centre, its tails falling to one side of the nape.
+    const kx = bx + 9;
+    g.poly([kx - 1, y - 9, kx + 8, y + 22, kx + 13, y + 20, kx + 4, y - 9]).fill(S.bandShade);
+    g.poly([kx + 2, y - 9, kx + 17, y + 14, kx + 21, y + 10, kx + 6, y - 10]).fill(S.band);
+    g.ellipse(kx - 5, y - 13, 5.5, 4.5).ellipse(kx + 6, y - 13, 5.5, 4.5).fill(S.band);
+    g.circle(kx, y - 12, 3.6).fill(S.bandShade);
+  }
+
+  private ears(g: Graphics, y: number): void {
+    for (const side of [-1, 1] as const) {
+      if (this.pz(side * HEAD_W, 0) > -6) {
+        const x = this.px(side * HEAD_W, 0);
+        const w = 4.5 * (0.5 + 0.5 * Math.abs(this.s)) + 2;
+        g.ellipse(x, y + 2, w, 9).fill(S.skin);
+        g.ellipse(x, y + 2, w * 0.5, 5.5).fill(S.skinShade);
+      }
+    }
+  }
+}

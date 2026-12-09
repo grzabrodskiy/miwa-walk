@@ -6,6 +6,7 @@ import type { SimEvent } from '@/sim/types';
 import type { WalkSim } from '@/sim/WalkSim';
 import { PALETTE, UI_FONT, UI_FONT_SCALE } from './palette';
 import { drawItem, itemName } from './shopItems';
+import type { OwnerId } from '@/scenes/voices';
 
 const U = PALETTE.ui;
 const BAR_W = 380;
@@ -53,6 +54,11 @@ export class Hud {
   private readonly walkArea = new Container();
   private readonly panel = new Graphics();
   private readonly faces = new Graphics();
+  /** The owner's portrait doubles as the button that hands the leash to the other one. */
+  private readonly ownerButton = new Container();
+  private readonly ownerFace = new Graphics();
+  /** The player tapped the portrait (or pressed O): switch owners. */
+  onSwitchOwner: (() => void) | null = null;
   private readonly bar = new Graphics();
   private readonly treatText = label('', 26);
   private readonly bondText = label('', 26);
@@ -135,7 +141,16 @@ export class Hud {
     title.position.set(70, CARD1_Y + 16);
     this.treatText.anchor.set(1, 0);
     this.treatText.position.set(BAR_W + 36, CARD1_Y + 10);
-    drawOwnerFace(this.faces, 48, CARD1_Y + 28);
+    this.ownerButton.position.set(48, CARD1_Y + 28);
+    this.ownerButton.addChild(this.ownerFace);
+    this.ownerButton.eventMode = 'static';
+    this.ownerButton.cursor = 'pointer';
+    this.ownerButton.hitArea = new Rectangle(-30, -28, 60, 56);
+    this.ownerButton.on('pointerdown', (ev) => {
+      ev.stopPropagation(); // (not a walk tap)
+      this.onSwitchOwner?.();
+    });
+    this.setOwner('woman');
     drawMiwaFace(this.faces, 48, CARD2_Y + 28);
 
     this.toastText.anchor.set(0.5);
@@ -150,7 +165,15 @@ export class Hud {
     };
 
     this.root.addChild(this.walkArea, this.stats);
-    this.stats.addChild(this.panel, this.faces, title, this.bar, this.treatText, this.bondText);
+    this.stats.addChild(
+      this.panel,
+      this.faces,
+      this.ownerButton,
+      title,
+      this.bar,
+      this.treatText,
+      this.bondText,
+    );
     const moodTitle = label("Miwa's mood", 18, U.textDim, '600');
     moodTitle.position.set(70, CARD2_Y + 16);
     this.bondText.anchor.set(1, 0);
@@ -179,6 +202,22 @@ export class Hud {
 
     for (const spec of BUTTONS) this.buttons.push(this.makeButton(spec, isTouch));
     this.enterButton = this.makeButton(ENTER_BUTTON, isTouch);
+  }
+
+  /** Whose portrait is on the strength card (with a small ⇄ badge: tap to switch). */
+  setOwner(id: OwnerId): void {
+    const g = this.ownerFace.clear();
+    if (id === 'samurai') drawSamuraiFace(g, 0, 0);
+    else drawOwnerFace(g, 0, 0);
+    g.circle(11, 11, 7.5)
+      .fill(U.text)
+      .moveTo(7.5, 9)
+      .lineTo(14.5, 9)
+      .lineTo(12.5, 7)
+      .moveTo(14.5, 13)
+      .lineTo(7.5, 13)
+      .lineTo(9.5, 15)
+      .stroke({ width: 1.6, color: U.panel, cap: 'round', join: 'round' });
   }
 
   resize(width: number, height: number): void {
@@ -686,7 +725,7 @@ function lerpColor(a: number, b: number, t: number): number {
   return mix(16) | mix(8) | mix(0);
 }
 
-/** A little portrait of the owner for her card: face, red bob, fringe. */
+/** A little portrait of her for the card: face, red bob, fringe. */
 function drawOwnerFace(g: Graphics, x: number, y: number): void {
   g.circle(x, y + 1, 13)
     .fill(PALETTE.owner.hair) // the bob behind
@@ -698,6 +737,26 @@ function drawOwnerFace(g: Graphics, x: number, y: number): void {
     .fill(PALETTE.owner.hair)
     .rect(x + 9, y - 4, 4, 13)
     .fill(PALETTE.owner.hair);
+}
+
+/** …or of him: bald head, white headband, black beard. */
+function drawSamuraiFace(g: Graphics, x: number, y: number): void {
+  const S = PALETTE.samurai;
+  g.ellipse(x - 12, y + 2, 3, 4.5)
+    .ellipse(x + 12, y + 2, 3, 4.5)
+    .fill(S.skin) // ears
+    .circle(x, y, 12)
+    .fill(S.skin)
+    .moveTo(x - 10, y + 2)
+    .quadraticCurveTo(x - 9, y + 14, x, y + 14)
+    .quadraticCurveTo(x + 9, y + 14, x + 10, y + 2)
+    .quadraticCurveTo(x, y + 9, x - 10, y + 2)
+    .fill(S.beard)
+    .roundRect(x - 12.5, y - 7, 25, 5, 2.5)
+    .fill(S.band)
+    .rect(x - 6, y - 0.5, 4.5, 2)
+    .rect(x + 1.5, y - 0.5, 4.5, 2)
+    .fill(S.beard); // brows
 }
 
 /** …and of Miwa for hers: red head, pointed ears, cream cheeks. */

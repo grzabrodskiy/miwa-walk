@@ -19,7 +19,16 @@ patience, while your own strength drains as the walk goes on.
 ### Characters
 
 - **The owner**: a young woman with a short, asymmetric red bob and a teal
-  coat. Name _(placeholder: none yet)_.
+  coat. Name _(placeholder: none yet)_. Warm, chatty, a little teasing.
+- **The samurai** (the other owner, the player's choice): a big, bald,
+  bearded man with a white hachimaki, an indigo kimono with the sleeves tied
+  back, a charcoal hakama, tabi and straw sandals, and a katana through his
+  ochre obi. He talks in short, warrior-ish lines ("Victory, Miwa! Just in time
+  for your nap.") and is plainly soft on Miwa. Same body, gait and strength
+  as hers; only the look and the voice differ. Tap the owner's portrait on the
+  strength card (or press O) to hand over the leash at any moment. A puff of
+  dust covers the swap and the newcomer says hello. The choice is remembered
+  for the next walks; `?owner=samurai` forces it.
 - **Miwa**: a red shiba inu with cream _urajiro_
   markings. Spirited, proud, affectionate on her own terms. A drama queen.
 
@@ -87,6 +96,7 @@ One action layer; keyboard and touch from day one, gamepad later.
 | Voice  | C          | Call button   | Context-sensitive: "Come on!" when she misbehaves, praise when she's good. |
 | Treat  | T          | Treat button  | Effect depends on timing (see §6).                                         |
 | Enter  | W / ↑ / E  | Enter button  | At a shop door: pop in with Miwa (not while she's fighting you). See §8.   |
+| Owner  | O          | tap portrait  | Switch between the two owners, mid-walk if you like.                       |
 
 Every input is buffered so taps are never lost, keys are bound by physical
 position, and all controls will be remappable.
@@ -138,23 +148,23 @@ Each behavior runs as **tell → active → recover**. The tell is a readable
 wind-up of 0.5–1.2 s (ears, head turn, body lean, plus an optional emote
 glyph). **Calling during the tell is the skill shot.**
 
-| Behavior                    | What happens                                                                                                      | Counterplay                                                                                                   |
-| --------------------------- | ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| Trot                        | Walks along at her preferred spot ahead of you                                                                    | Praise it                                                                                                     |
-| Pull ahead                  | Excited. Drags the pair faster than walking pace                                                                  | Call, brace                                                                                                   |
-| Sniff                       | Stops dead at a spot for a few seconds                                                                            | Wait (mood ↑) or call                                                                                         |
-| **Plant** (sit-down strike) | Full stop: she sits down, chin up, ears back. Very heavy; if dragged she skids along on her bottom                | Wait, call, treat. Dragging works but is very costly                                                          |
-| Pull back / go other way    | Turns around toward something, or toward home                                                                     | Call, treat                                                                                                   |
-| Lured                       | Follows a treat eagerly                                                                                           | —                                                                                                             |
-| _Flop (M1)_                 | Lies flat. Heaviest of all. Classic refusal near home                                                             | Treat, patience                                                                                               |
-| Chase                       | Spots a cat ahead: stalks (crouch, "!!"), then sprints for it until the cat bolts over the fence                  | Call during the stalk, brace, treat                                                                           |
-| Greet dog / snub            | Friendly dog: ears up, "♡", pulls over to sniff (mood and bond ↑ if allowed). Or a nose-up "hmph"                 | Wait (pays off) or call her on                                                                                |
-| Take cover                  | Rain: "brr!", ears flat, runs for the nearest awning (within 7 m) and sits tight until it stops; shakes off after | Share your umbrella (walk up to her: ♡, bond ↑, she heels under it); call, treat or tug her out (she retries) |
-| Wants in                    | Passing a pet shop (70%) or a food place (35%): "♡!", ears up, she pulls for the door and sits there, tail going  | Go in (▲): she's delighted (mood, bond ↑); or tug or call her on. She doesn't ask twice for the same door     |
-| Won't go in                 | At the door of a quieter shop (books, flowers… 35%): plants, turns away from it, "nope"                           | A treat coaxes her in; walk on (or wait 5 s) and the errand's off. Her mind's made up: asking again at that door gets the same answer until she's been to another shop's door                                             |
-| _Shiba scream (M2)_         | Tugged too much while grumpy. Passers-by stare                                                                    | Stop tugging                                                                                                  |
-| _Snatch food (M4)_          | Grabs café crumbs                                                                                                 | "Leave it!" said at the right time                                                                            |
-| _Zoomies (M4)_              | Chaotic burst of energy                                                                                           | Hold on                                                                                                       |
+| Behavior                    | What happens                                                                                                      | Counterplay                                                                                                                                                                   |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Trot                        | Walks along at her preferred spot ahead of you                                                                    | Praise it                                                                                                                                                                     |
+| Pull ahead                  | Excited. Drags the pair faster than walking pace                                                                  | Call, brace                                                                                                                                                                   |
+| Sniff                       | Stops dead at a spot for a few seconds                                                                            | Wait (mood ↑) or call                                                                                                                                                         |
+| **Plant** (sit-down strike) | Full stop: she sits down, chin up, ears back. Very heavy; if dragged she skids along on her bottom                | Wait, call, treat. Dragging works but is very costly                                                                                                                          |
+| Pull back / go other way    | Turns around toward something, or toward home                                                                     | Call, treat                                                                                                                                                                   |
+| Lured                       | Follows a treat eagerly                                                                                           | —                                                                                                                                                                             |
+| _Flop (M1)_                 | Lies flat. Heaviest of all. Classic refusal near home                                                             | Treat, patience                                                                                                                                                               |
+| Chase                       | Spots a cat ahead: stalks (crouch, "!!"), then sprints for it until the cat bolts over the fence                  | Call during the stalk, brace, treat                                                                                                                                           |
+| Greet dog / snub            | Friendly dog: ears up, "♡", pulls over to sniff (mood and bond ↑ if allowed). Or a nose-up "hmph"                 | Wait (pays off) or call her on                                                                                                                                                |
+| Take cover                  | Rain: "brr!", ears flat, runs for the nearest awning (within 7 m) and sits tight until it stops; shakes off after | Share your umbrella (walk up to her: ♡, bond ↑, she heels under it); call, treat or tug her out (she retries)                                                                 |
+| Wants in                    | Passing a pet shop (70%) or a food place (35%): "♡!", ears up, she pulls for the door and sits there, tail going  | Go in (▲): she's delighted (mood, bond ↑); or tug or call her on. She doesn't ask twice for the same door                                                                     |
+| Won't go in                 | At the door of a quieter shop (books, flowers… 35%): plants, turns away from it, "nope"                           | A treat coaxes her in; walk on (or wait 5 s) and the errand's off. Her mind's made up: asking again at that door gets the same answer until she's been to another shop's door |
+| _Shiba scream (M2)_         | Tugged too much while grumpy. Passers-by stare                                                                    | Stop tugging                                                                                                                                                                  |
+| _Snatch food (M4)_          | Grabs café crumbs                                                                                                 | "Leave it!" said at the right time                                                                                                                                            |
+| _Zoomies (M4)_              | Chaotic burst of energy                                                                                           | Hold on                                                                                                                                                                       |
 
 ### How the verbs interact
 

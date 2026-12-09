@@ -1,3 +1,5 @@
+import { OWNER_IDS, type OwnerId } from '@/scenes/voices';
+
 /** Logical design height; the world is laid out in a 1080-tall space and scaled to fit. */
 export const DESIGN_HEIGHT = 1080;
 /** Narrowest aspect we lay out for (4:3); narrower screens get more sky, not less street. */
@@ -9,6 +11,8 @@ export interface LaunchFlags {
   /** Debug overlay visible at launch. */
   showOverlay: boolean;
   seed: number;
+  /** `?owner=samurai` (or `woman`) picks who walks Miwa; otherwise the last choice. */
+  owner: OwnerId | null;
 }
 
 /** URL flags: `?debug` opens the overlay (and enables tools in prod), `?seed=123` pins randomness. */
@@ -19,5 +23,6 @@ export function readLaunchFlags(search = window.location.search): LaunchFlags {
     debugTools: params.has('debug') || import.meta.env.DEV,
     showOverlay: params.has('debug'),
     seed: Number.isFinite(seedParam) && seedParam > 0 ? seedParam : (Date.now() & 0x7fffffff) >>> 0,
+    owner: OWNER_IDS.find((id) => id === params.get('owner')) ?? null,
   };
 }

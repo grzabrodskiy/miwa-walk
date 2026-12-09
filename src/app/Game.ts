@@ -4,6 +4,7 @@ import { DebugOverlay } from '@/debug/DebugOverlay';
 import { InputManager } from '@/input/InputManager';
 import { SceneManager } from '@/scenes/SceneManager';
 import { WalkScene } from '@/scenes/WalkScene';
+import { OWNER_IDS, type OwnerId } from '@/scenes/voices';
 import type { BehaviorId } from '@/sim/types';
 import { TUNING } from '@/sim/tuning';
 import { PALETTE } from '@/view/palette';
@@ -17,6 +18,16 @@ const DEBUG_BEHAVIOR_KEYS: Record<string, BehaviorId> = {
   Digit4: 'pullBack',
 };
 const TIME_SCALES = [0.1, 0.25, 0.5, 1, 2, 4];
+/** Remembers who walked Miwa last (the player's choice), across visits. */
+const OWNER_KEY = 'shiba-walk.owner';
+
+function savedOwner(): OwnerId | null {
+  try {
+    return OWNER_IDS.find((id) => id === localStorage.getItem(OWNER_KEY)) ?? null;
+  } catch {
+    return null; // (storage blocked)
+  }
+}
 
 /**
  * Composition root: renderer, fixed-step loop, input, scenes, debug tools.
@@ -34,6 +45,7 @@ export class Game {
   private timeScaleIndex = TIME_SCALES.indexOf(1);
   private isTouch = false;
   private seed = 0;
+  private owner: OwnerId = 'woman';
   /** A new walk was asked for (swapped in between frames, never mid-update). */
   private newWalkPending = false;
   private paused = false;
@@ -65,7 +77,12 @@ export class Game {
       window.matchMedia('(pointer: coarse)').matches ||
       new URLSearchParams(window.location.search).has('touch');
     this.isTouch = isTouch;
+    this.owner = this.flags.owner ?? savedOwner() ?? 'woman';
     this.startWalk(this.flags.seed);
+    // O hands the leash to the other owner (as does tapping the portrait).
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'KeyO' && !e.repeat) this.walk.switchOwner();
+    });
 
     if (this.flags.debugTools) {
       this.debug = new DebugOverlay(this.flags.showOverlay, [
@@ -94,6 +111,15 @@ export class Game {
       input: this.input,
       isTouch: this.isTouch,
       onNewWalk: () => (this.newWalkPending = true),
+      owner: this.owner,
+      onOwnerChange: (id) => {
+        this.owner = id;
+        try {
+          localStorage.setItem(OWNER_KEY, id);
+        } catch {
+          // (storage blocked: the choice lasts this visit)
+        }
+      },
     });
     this.scenes.change(this.walk);
   }

@@ -37,21 +37,21 @@ const PANTS_SHADE = 0x31344a; // the far leg: a touch darker, not black
  */
 
 // Body landmarks (px above the ground), matching the side rig's body space.
-const HIP_Y = -191;
-const KNEE_Y = -101;
-const ANKLE_Y = -12;
-const HEM_Y = -149;
-const BELT_Y = -259;
-const SHOULDER_Y = -323;
-const COLLAR_Y = -341;
-const HEAD_Y = -385; // face centre
-const LEG_X = 12;
-const SHOULDER_X = 33;
+export const HIP_Y = -191;
+export const KNEE_Y = -101;
+export const ANKLE_Y = -12;
+export const HEM_Y = -149;
+export const BELT_Y = -259;
+export const SHOULDER_Y = -323;
+export const COLLAR_Y = -341;
+export const HEAD_Y = -385; // face centre
+export const LEG_X = 12;
+export const SHOULDER_X = 33;
 const UPPER_ARM = 70;
 const FOREARM = 62;
 /** Torso depth relative to its width (the coat is ~0.85 as deep as it is wide). */
 const TORSO_DEPTH = 0.85;
-const HEAD_R = 25;
+export const HEAD_R = 25;
 
 export type FacingView = 'front' | 'back';
 
@@ -84,8 +84,8 @@ export class OwnerFacing {
   private readonly g = new Graphics();
   private readonly ik = createTwoBoneSolution();
   // Per-draw projection.
-  private c = 1;
-  private s = 0;
+  protected c = 1;
+  protected s = 0;
 
   constructor() {
     this.root.addChild(this.g);
@@ -95,12 +95,12 @@ export class OwnerFacing {
   /** Debug: shoulder→hand distance of the last reaching arm. */
   reachProbe = 0;
 
-  private px(X: number, Z: number): number {
+  protected px(X: number, Z: number): number {
     return X * this.c + Z * this.s;
   }
 
   /** Depth of a body point after the turn (positive = toward the viewer). */
-  private pz(X: number, Z: number): number {
+  protected pz(X: number, Z: number): number {
     return Z * this.c - X * this.s;
   }
 
@@ -125,7 +125,9 @@ export class OwnerFacing {
     this.drawLeg(g, far, true, front, ph, w, y0, sway);
     this.drawArm(g, far, true, p, ph, w, y0);
     this.drawLeg(g, near, false, front, ph, w, y0, sway);
+    this.drawProps(g, front, y0, false);
     this.drawTorso(g, front, y0, turn);
+    this.drawProps(g, front, y0, true);
     this.drawArm(g, near, false, p, ph, w, y0);
     this.drawNeckAndScarf(g, front, y0);
     const hy = HEAD_Y + y0;
@@ -133,6 +135,9 @@ export class OwnerFacing {
     else this.drawBackOfHead(g, hy, turn);
     this.mouth.set(this.px(0, 24), hy + 18);
   }
+
+  /** Things worn on the body (a sword), behind the torso or over it. */
+  protected drawProps(_g: Graphics, _front: boolean, _y0: number, _over: boolean): void {}
 
   /**
    * Holding a door that's swung past arm's length, she leans into it from the ankles
@@ -184,11 +189,27 @@ export class OwnerFacing {
     const fy = ANKLE_Y - lift + (front ? 1 : -1) * k * 4 * w * this.c;
     const kx = (hx + fx) / 2 + side * lift * 0.25 * this.c;
     const ky = KNEE_Y + y0 - lift * 0.45;
+    const toe = (front ? 1 : -1) * this.s; // the toe's screen direction as she turns
+    this.paintLeg(g, hx, HIP_Y + y0, kx, ky, fx, fy, isFar, front, toe);
+  }
+
+  /** Thigh, shin and foot along the posed joints (toe: the foot's screen direction). */
+  protected paintLeg(
+    g: Graphics,
+    hx: number,
+    hy: number,
+    kx: number,
+    ky: number,
+    fx: number,
+    fy: number,
+    isFar: boolean,
+    front: boolean,
+    toe: number,
+  ): void {
     const col = isFar ? PANTS_SHADE : C.pants;
-    this.limb(g, hx, HIP_Y + y0, kx, ky, 12, 10, col);
+    this.limb(g, hx, hy, kx, ky, 12, 10, col);
     this.limb(g, kx, ky, fx, fy, 10, 8, col);
     // Pant hem and ankle boot; the toe points toward her front.
-    const toe = (front ? 1 : -1) * this.s; // the toe's screen direction as she turns
     g.roundRect(fx - 9, fy - 6, 18, 8, 3).fill(isFar ? PANTS_SHADE : C.pantsShade);
     g.roundRect(fx - 10 + Math.min(0, toe) * 14, fy - 2, 20 + Math.abs(toe) * 14, 16, 6).fill(
       isFar ? 0x141418 : C.shoe,
@@ -242,15 +263,29 @@ export class OwnerFacing {
       drawBasket(g, this.basket, 0.55 + 0.45 * Math.abs(this.s));
       g.restore();
     }
+    this.paintArm(g, sx, sy, ex, ey, hx, hy, isFar);
+    if (side === p.leashSide) this.leashHand.set(hx, hy + 12);
+  }
+
+  /** Upper arm, forearm and hand along the posed joints. */
+  protected paintArm(
+    g: Graphics,
+    sx: number,
+    sy: number,
+    ex: number,
+    ey: number,
+    hx: number,
+    hy: number,
+    isFar: boolean,
+  ): void {
     const sleeve = isFar ? C.coatShade : C.coat;
     this.limb(g, sx, sy, ex, ey, 11, 9.5, sleeve);
     this.limb(g, ex, ey, hx, hy, 9.5, 8, sleeve);
     g.roundRect(hx - 6, hy - 4, 12, 7, 3).fill(GLOVE_RIB); // ribbed cuff
     g.ellipse(hx, hy + 9, 7.5, 10).fill(isFar ? GLOVE_SHADE : GLOVE); // gloved hand
-    if (side === p.leashSide) this.leashHand.set(hx, hy + 12);
   }
 
-  private drawTorso(g: Graphics, front: boolean, y0: number, turn: number): void {
+  protected drawTorso(g: Graphics, front: boolean, y0: number, turn: number): void {
     // Silhouette: an elliptical cross-section seen at angle θ.
     const k = Math.hypot(this.c, TORSO_DEPTH * this.s);
     const X = (x: number) => x * k;
@@ -323,7 +358,7 @@ export class OwnerFacing {
     }
   }
 
-  private drawNeckAndScarf(g: Graphics, front: boolean, y0: number): void {
+  protected drawNeckAndScarf(g: Graphics, front: boolean, y0: number): void {
     // A real neck: a column from inside the scarf up into the head (under the bob).
     const nk = 10 * Math.hypot(this.c, 0.9 * this.s);
     const nx = this.px(0, front ? 2 : -2);
@@ -346,7 +381,7 @@ export class OwnerFacing {
   }
 
   /** Tapered limb segment with round ends. */
-  private limb(
+  protected limb(
     g: Graphics,
     x0: number,
     y0: number,
@@ -378,7 +413,7 @@ export class OwnerFacing {
   }
 
   /** Front view of the head, turned: features ride round the skull and foreshorten. */
-  private drawFace(g: Graphics, y: number, blink: boolean, turn: number): void {
+  protected drawFace(g: Graphics, y: number, blink: boolean, turn: number): void {
     const { c } = this;
     const sgn = Math.sign(this.s) || 1;
     const back = -this.s * 12; // the bob's mass sits behind the face
@@ -473,7 +508,7 @@ export class OwnerFacing {
   }
 
   /** The back of her head, turned: the near ear and a sliver of cheek come round the edge. */
-  private drawBackOfHead(g: Graphics, y: number, turn: number): void {
+  protected drawBackOfHead(g: Graphics, y: number, turn: number): void {
     const a = Math.abs(turn);
     const lead = Math.sign(turn) || 1; // the side her face is turning toward
     if (a > 0.35) {
