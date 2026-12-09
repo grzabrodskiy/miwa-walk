@@ -19,6 +19,7 @@ const CARD2_Y = CARD1_Y + CARD_H + 10;
 const BUTTON_R = 42;
 /** The options (gear) button, bottom-left corner beside the clock: radius (the pill's height). */
 const OPTIONS_R = 23;
+const OPTIONS_R_TOUCH = 36;
 
 const label = (text: string, size: number, color: number = U.text, weight = '600') =>
   new Text({
@@ -60,6 +61,7 @@ export class Hud {
   private readonly ownerButton = new Container();
   private readonly ownerFace = new Graphics();
   private readonly optionsButton = new Container();
+  private gearR = 23;
   /** The player tapped the portrait (or pressed O): switch owners. */
   /** The options button was pressed. */
   onOptions: (() => void) | null = null;
@@ -164,15 +166,14 @@ export class Hud {
         .fill(U.text);
     }
     gear.circle(0, 0, 12).fill(U.text).circle(0, 0, 5).fill(U.panel);
+    // (Bigger under a thumb: about as wide as the action buttons' rings.)
+    this.gearR = isTouch ? OPTIONS_R_TOUCH : OPTIONS_R;
+    gear.scale.set(this.gearR / OPTIONS_R);
     this.optionsButton.addChild(gear);
     this.optionsButton.eventMode = 'static';
     this.optionsButton.cursor = 'pointer';
-    this.optionsButton.hitArea = new Rectangle(
-      -OPTIONS_R - 6,
-      -OPTIONS_R - 6,
-      OPTIONS_R * 2 + 12,
-      OPTIONS_R * 2 + 12,
-    );
+    const hit = this.gearR + (isTouch ? 14 : 6);
+    this.optionsButton.hitArea = new Rectangle(-hit, -hit, hit * 2, hit * 2);
     this.optionsButton.on('pointerdown', (ev) => {
       ev.stopPropagation(); // (not a walk tap)
       this.onOptions?.();
@@ -258,8 +259,10 @@ export class Hud {
     // The clock sits in the bottom-left corner (the buttons are bottom right).
     this.clockPill.scale.set(ui);
     // The options gear in the very corner, the clock beside it (both out of the action).
-    this.optionsButton.position.set((16 + OPTIONS_R) * ui, height - (16 + CLOCK_H / 2) * ui);
-    this.clockPill.position.set((16 + OPTIONS_R * 2 + 10) * ui, height - (16 + CLOCK_H / 2) * ui);
+    const r = this.gearR;
+    const rowY = height - (16 + Math.max(r, CLOCK_H / 2)) * ui;
+    this.optionsButton.position.set((16 + r) * ui, rowY);
+    this.clockPill.position.set((16 + r * 2 + 12) * ui, rowY);
     // Toasts grow less (they're long), and wrap rather than run off a narrow screen.
     const toastUi = Math.min(ui, 1.25);
     this.toastScale = toastUi;

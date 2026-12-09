@@ -23,14 +23,83 @@ const LEVEL_LINES: Record<Level, string> = {
   hard: `${TUNING.levels.hard.count} errands · a tight deadline · more animals`,
 };
 
-const PANEL_W = 1060;
-const PANEL_H = 890;
+/** Card size (its own units: a card is scaled as a whole by the layout). */
 const CARD_W = 400;
 const CARD_H = 370;
-const PILL_W = 210;
-const PILL_H = 64;
-const BTN_W = 330;
-const BTN_H = 78;
+
+interface Spot {
+  x: number;
+  y: number;
+}
+/** Where everything goes (panel units: x from the centre, y from the top). */
+interface Layout {
+  panelW: number;
+  panelH: number;
+  title: Spot & { size: number };
+  ask: Spot & { size: number };
+  cardScale: number;
+  cards: [Spot, Spot];
+  levelTitle: Spot & { size: number };
+  pill: { w: number; h: number; size: number; y: number; xs: [number, number, number] };
+  levelLine: Spot & { size: number; wrap: number };
+  note: Spot & { size: number; wrap: number };
+  btn: { w: number; h: number; size: number };
+  /** Button spots: one alone, or the pair when the level changed mid-walk. */
+  one: Spot;
+  pair: [Spot, Spot];
+  hint: Spot | null;
+}
+
+/** Desktop (and tablets): one column, cards above the level and the button. */
+const COLUMN: Layout = {
+  panelW: 1060,
+  panelH: 890,
+  title: { x: 0, y: 34, size: 60 },
+  ask: { x: 0, y: 112, size: 26 },
+  cardScale: 1,
+  cards: [
+    { x: -CARD_W - 14, y: 164 },
+    { x: 14, y: 164 },
+  ],
+  levelTitle: { x: 0, y: 566, size: 24 },
+  pill: { w: 210, h: 64, size: 26, y: 602, xs: [-333, -105, 123] },
+  levelLine: { x: 0, y: 678, size: 24, wrap: 1000 },
+  note: { x: 0, y: 710, size: 21, wrap: 1000 },
+  btn: { w: 330, h: 78, size: 28 },
+  one: { x: -165, y: 750 },
+  pair: [
+    { x: -342, y: 750 },
+    { x: 12, y: 750 },
+  ],
+  hint: { x: 0, y: 842 },
+};
+
+/**
+ * Phones (landscape): two columns filling the screen height, so the owners are big,
+ * the type reads at arm's length and every button is a comfortable thumb target.
+ */
+const WIDE: Layout = {
+  panelW: 2000,
+  panelH: 1000,
+  title: { x: 0, y: 30, size: 92 },
+  ask: { x: 0, y: 140, size: 42 },
+  cardScale: 1.55,
+  cards: [
+    { x: -960, y: 240 },
+    { x: -960 + CARD_W * 1.55 + 24, y: 240 },
+  ],
+  levelTitle: { x: 650, y: 240, size: 42 },
+  pill: { w: 180, h: 120, size: 38, y: 304, xs: [360, 560, 760] },
+  levelLine: { x: 650, y: 450, size: 34, wrap: 580 },
+  note: { x: 650, y: 552, size: 30, wrap: 580 },
+  btn: { w: 580, h: 128, size: 48 },
+  one: { x: 360, y: 700 },
+  pair: [
+    { x: 360, y: 664 },
+    { x: 360, y: 818 },
+  ],
+  hint: null,
+};
 
 const label = (text: string, size: number, color: number = U.text, weight = '600') =>
   new Text({
@@ -77,6 +146,14 @@ export class OptionsMenu {
   private readonly hint = label('← → who  ·  ↑ ↓ level  ·  Enter', 19, U.textDim, '400');
   private readonly primary: { c: Container; text: Text };
   private readonly secondary: { c: Container; text: Text };
+  private readonly bg = new Graphics();
+  private readonly title = label('Shiba Walk', 60);
+  private readonly ask = label("Who's walking Miwa today?", 26, U.textDim, '400');
+  private readonly levelTitle = label('Level', 24, U.textDim, '600');
+  private readonly mainBg = new Graphics();
+  private readonly altBg = new Graphics();
+  private L: Layout = COLUMN;
+  private touch = false;
   private choice: MenuChoice = { owner: 'woman', level: 'normal' };
   /** The level the current walk is on (pause mode): changing it needs a new walk. */
   private walkLevel: Level | null = null;
@@ -91,18 +168,9 @@ export class OptionsMenu {
     this.root.on('pointerdown', (e: FederatedPointerEvent) => e.stopPropagation());
     this.root.addChild(this.dim, this.panel);
 
-    const bg = new Graphics()
-      .roundRect(-PANEL_W / 2, 0, PANEL_W, PANEL_H, 32)
-      .fill({ color: U.panel, alpha: 0.97 })
-      .roundRect(-PANEL_W / 2, 0, PANEL_W, PANEL_H, 32)
-      .stroke({ width: 2, color: U.textDim, alpha: 0.18 });
-    const title = label('Shiba Walk', 60);
-    title.anchor.set(0.5, 0);
-    title.y = 34;
-    const ask = label("Who's walking Miwa today?", 26, U.textDim, '400');
-    ask.anchor.set(0.5, 0);
-    ask.y = 112;
-    this.panel.addChild(bg, title, ask);
+    this.title.anchor.set(0.5, 0);
+    this.ask.anchor.set(0.5, 0);
+    this.panel.addChild(this.bg, this.title, this.ask);
 
     OWNER_IDS.forEach((id, i) => {
       const c = new Container();
@@ -115,7 +183,6 @@ export class OptionsMenu {
       // each other, an x-ray look.)
       const veil = new Graphics().roundRect(0, 0, CARD_W, CARD_H, 24).fill(U.panel);
       c.addChild(cardBg, view.root, veil);
-      c.position.set((i === 0 ? -1 : 1) * (CARD_W / 2 + 14) - CARD_W / 2, 164);
       c.eventMode = 'static';
       c.cursor = 'pointer';
       c.hitArea = new Rectangle(0, 0, CARD_W, CARD_H);
@@ -124,36 +191,85 @@ export class OptionsMenu {
       this.cards.push({ id, c, bg: cardBg, veil, view, standIn: new Owner() });
     });
 
-    const levelTitle = label('Level', 24, U.textDim, '600');
-    levelTitle.anchor.set(0.5, 0);
-    levelTitle.y = 566;
-    this.panel.addChild(levelTitle);
-    LEVELS.forEach((id, i) => {
+    this.levelTitle.anchor.set(0.5, 0);
+    this.panel.addChild(this.levelTitle);
+    LEVELS.forEach((id) => {
       const c = new Container();
       const pillBg = new Graphics();
       const text = label(LEVEL_NAMES[id], 26);
       text.anchor.set(0.5);
-      text.position.set(PILL_W / 2, PILL_H / 2);
       c.addChild(pillBg, text);
-      c.position.set((i - 1) * (PILL_W + 18) - PILL_W / 2, 602);
       c.eventMode = 'static';
       c.cursor = 'pointer';
-      c.hitArea = new Rectangle(0, 0, PILL_W, PILL_H);
       c.on('pointertap', () => this.pickLevel(id));
       this.panel.addChild(c);
       this.pills.push({ id, c, bg: pillBg, text });
     });
     this.levelLine.anchor.set(0.5, 0);
-    this.levelLine.y = 678;
     this.note.anchor.set(0.5, 0);
-    this.note.y = 710;
+    for (const t of [this.levelLine, this.note]) {
+      t.style.align = 'center';
+      t.style.wordWrap = true;
+    }
     this.panel.addChild(this.levelLine, this.note);
 
-    this.primary = this.button(true, () => this.confirm());
-    this.secondary = this.button(false, () => this.done('newWalk'));
+    this.primary = this.button(this.mainBg, true, () => this.confirm());
+    this.secondary = this.button(this.altBg, false, () => this.done('newWalk'));
     this.hint.anchor.set(0.5, 0);
-    this.hint.y = PANEL_H - 48; // (inside the panel, under the buttons)
     this.panel.addChild(this.primary.c, this.secondary.c, this.hint);
+    this.layout();
+  }
+
+  /** Touch screens get no key hints (and, when wide enough, the two-column layout). */
+  setTouch(touch: boolean): void {
+    this.touch = touch;
+    this.layout();
+  }
+
+  /** Places everything for the current layout (sizes, spots, hit areas). */
+  private layout(): void {
+    const L = this.L;
+    const at = (t: Text, p: Spot & { size: number }) => {
+      t.style.fontSize = p.size * UI_FONT_SCALE;
+      t.position.set(p.x, p.y);
+    };
+    this.bg
+      .clear()
+      .roundRect(-L.panelW / 2, 0, L.panelW, L.panelH, 32)
+      .fill({ color: U.panel, alpha: 0.97 })
+      .roundRect(-L.panelW / 2, 0, L.panelW, L.panelH, 32)
+      .stroke({ width: 2, color: U.textDim, alpha: 0.18 });
+    at(this.title, L.title);
+    at(this.ask, L.ask);
+    at(this.levelTitle, L.levelTitle);
+    this.cards.forEach((card, i) => {
+      card.c.scale.set(L.cardScale);
+      card.c.position.set(L.cards[i]!.x, L.cards[i]!.y);
+    });
+    this.pills.forEach((pill, i) => {
+      pill.c.position.set(L.pill.xs[i]!, L.pill.y);
+      pill.c.hitArea = new Rectangle(0, 0, L.pill.w, L.pill.h);
+      pill.text.style.fontSize = L.pill.size * UI_FONT_SCALE;
+      pill.text.position.set(L.pill.w / 2, L.pill.h / 2);
+    });
+    at(this.levelLine, L.levelLine);
+    this.levelLine.style.wordWrapWidth = L.levelLine.wrap;
+    at(this.note, L.note);
+    this.note.style.wordWrapWidth = L.note.wrap;
+    for (const [b, g, main] of [
+      [this.primary, this.mainBg, true],
+      [this.secondary, this.altBg, false],
+    ] as const) {
+      g.clear()
+        .roundRect(0, 0, L.btn.w, L.btn.h, L.btn.h / 2)
+        .fill({ color: main ? U.strength : U.buttonHi, alpha: 1 });
+      b.text.style.fontSize = L.btn.size * UI_FONT_SCALE;
+      b.text.position.set(L.btn.w / 2, L.btn.h / 2);
+      b.c.hitArea = new Rectangle(0, 0, L.btn.w, L.btn.h);
+    }
+    this.hint.visible = L.hint !== null && !this.touch;
+    if (L.hint) this.hint.position.set(L.hint.x, L.hint.y);
+    this.refresh();
   }
 
   get isOpen(): boolean {
@@ -169,6 +285,7 @@ export class OptionsMenu {
     this.walkLevel = walkLevel;
     this.wanted = 1;
     this.root.visible = true;
+    this.root.eventMode = 'static';
     window.addEventListener('keydown', this.keys, true);
     this.refresh();
   }
@@ -194,9 +311,15 @@ export class OptionsMenu {
   resize(width: number, height: number): void {
     this.dim.clear().rect(0, 0, width, height).fill({ color: 0x0e1214, alpha: 0.62 });
     this.root.hitArea = new Rectangle(0, 0, width, height);
-    this.baseScale = Math.min(1, (height - 32) / PANEL_H, (width - 40) / PANEL_W);
+    // Phones in landscape (a wide, short design space): the big two-column layout.
+    const L = this.touch && width / height >= 1.6 ? WIDE : COLUMN;
+    if (L !== this.L) {
+      this.L = L;
+      this.layout();
+    }
+    this.baseScale = Math.min(1, (height - 32) / L.panelH, (width - 40) / L.panelW);
     this.panel.scale.set(this.baseScale);
-    this.panel.pivot.set(0, PANEL_H / 2);
+    this.panel.pivot.set(0, L.panelH / 2);
     this.panel.position.set(width / 2, height / 2);
   }
 
@@ -220,6 +343,7 @@ export class OptionsMenu {
 
   private done(action: MenuAction): void {
     this.wanted = 0;
+    this.root.eventMode = 'none'; // (fading out: taps go straight through to the walk)
     window.removeEventListener('keydown', this.keys, true);
     this.onChoose?.({ ...this.choice }, action);
   }
@@ -281,11 +405,12 @@ export class OptionsMenu {
     }
     for (const pill of this.pills) {
       const on = pill.id === this.choice.level;
+      const { w, h } = this.L.pill;
       pill.bg
         .clear()
-        .roundRect(0, 0, PILL_W, PILL_H, PILL_H / 2)
+        .roundRect(0, 0, w, h, h / 2)
         .fill({ color: on ? PICK : U.button, alpha: 1 })
-        .roundRect(0, 0, PILL_W, PILL_H, PILL_H / 2)
+        .roundRect(0, 0, w, h, h / 2)
         .stroke({ width: 2, color: on ? PICK : U.textDim, alpha: on ? 1 : 0.25 });
       pill.text.style.fill = on ? U.panel : U.text;
     }
@@ -296,14 +421,14 @@ export class OptionsMenu {
       ? `This walk stays ${LEVEL_NAMES[this.walkLevel!]}: ${LEVEL_NAMES[this.choice.level]} starts with the next one`
       : '';
     this.primary.text.text = pausing ? 'Resume' : 'Start walk';
-    this.secondary.text.text = 'New walk now (N)';
+    this.secondary.text.text = this.touch ? 'New walk now' : 'New walk now (N)';
     this.secondary.c.visible = changed;
-    const y = 750;
+    const L = this.L;
     if (changed) {
-      this.primary.c.position.set(-BTN_W - 12, y);
-      this.secondary.c.position.set(12, y);
+      this.primary.c.position.set(L.pair[0].x, L.pair[0].y);
+      this.secondary.c.position.set(L.pair[1].x, L.pair[1].y);
     } else {
-      this.primary.c.position.set(-BTN_W / 2, y);
+      this.primary.c.position.set(L.one.x, L.one.y);
     }
     this.note.visible = changed;
     this.levelLine.visible = true;
@@ -312,18 +437,13 @@ export class OptionsMenu {
       : '← → who  ·  ↑ ↓ level  ·  Enter to start';
   }
 
-  private button(main: boolean, run: () => void): { c: Container; text: Text } {
+  private button(g: Graphics, main: boolean, run: () => void): { c: Container; text: Text } {
     const c = new Container();
-    const g = new Graphics()
-      .roundRect(0, 0, BTN_W, BTN_H, BTN_H / 2)
-      .fill({ color: main ? U.strength : U.buttonHi, alpha: 1 });
     const text = label('', 28, main ? U.panel : U.text, '600');
     text.anchor.set(0.5);
-    text.position.set(BTN_W / 2, BTN_H / 2);
     c.addChild(g, text);
     c.eventMode = 'static';
     c.cursor = 'pointer';
-    c.hitArea = new Rectangle(0, 0, BTN_W, BTN_H);
     c.on('pointertap', run);
     return { c, text };
   }

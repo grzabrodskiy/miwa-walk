@@ -38,7 +38,8 @@ patience, while your own strength drains as the walk goes on.
   O / Esc. Picking the other owner mid-walk hands over the leash: a puff
   of dust covers the swap and the newcomer says hello. Both choices are
   remembered for the next walks; `?owner=samurai` and `?level=hard` force them,
-  `?nomenu` skips the screen.
+  `?nomenu` skips the screen. On phones (landscape)
+  it switches to a two-column layout with large type and thumb-sized buttons.
 - **Miwa**: a red shiba inu with cream _urajiro_
   markings. Spirited, proud, affectionate on her own terms. A drama queen.
 

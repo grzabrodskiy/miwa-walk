@@ -96,6 +96,9 @@ export class Game {
       window.matchMedia('(pointer: coarse)').matches ||
       new URLSearchParams(window.location.search).has('touch');
     this.isTouch = isTouch;
+    this.menu.setTouch(isTouch);
+    this.screenW = 0; // (lay out again: the menu picks its touch layout)
+    this.layout();
     this.owner = this.flags.owner ?? saved(OWNER_KEY, OWNER_IDS) ?? 'woman';
     this.level = this.flags.level ?? saved(LEVEL_KEY, LEVELS) ?? 'normal';
     this.startWalk(this.flags.seed);
