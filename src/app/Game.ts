@@ -84,6 +84,8 @@ export class Game {
   private newWalkPending = false;
   private paused = false;
   private readonly rotateHint = new RotateHint();
+  /** The system's reduce-motion setting (live: it can change mid-walk). */
+  private readonly reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   private stepRequested = false;
   private screenW = 0;
   private screenH = 0;
@@ -211,6 +213,7 @@ export class Game {
         if (!this.menu.isOpen) this.openMenu(false);
       },
       onSimEvent: (e) => this.haptics.onEvent(e),
+      reducedMotion: () => this.reducedMotion.matches,
       audio: this.audio,
       // (No button once it's launched from the home screen: it's full screen already.)
       fullscreen: isStandalone() ? undefined : { toggle: toggleFullscreen, isOn: isFullscreen },

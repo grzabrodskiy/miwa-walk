@@ -55,6 +55,8 @@ export interface WalkSceneOptions {
   onSimEvent?: (e: SimEvent) => void;
   /** Full screen (the app owns the DOM side); a message to show if it can't be done. */
   fullscreen?: { toggle: () => string | null; isOn: () => boolean };
+  /** The player's system asks for reduced motion: no camera shake. */
+  reducedMotion?: () => boolean;
 }
 
 /**
@@ -95,6 +97,7 @@ export class WalkScene implements Scene {
   private readonly dust = new Dust();
   /** Camera trauma 0..1; shake = trauma^2 (Eiserloh, GDC 2016). */
   private trauma = 0;
+  private readonly reducedMotion: () => boolean;
   /** Visual taut blend for the rope (0 = rest length, 1 = exactly the hand-collar gap). */
   private ropeTaut = 0;
   private shakeTime = 0;
@@ -150,6 +153,7 @@ export class WalkScene implements Scene {
     this.owner = new OwnerView(this.ownerId);
     this.onOwnerChange = opts.onOwnerChange ?? null;
     this.audio = opts.audio ?? null;
+    this.reducedMotion = opts.reducedMotion ?? (() => false);
     this.owner.onFootfall = () => this.audio?.footfall('owner');
     this.shiba.onFootfall = () => this.audio?.footfall('shiba');
     this.audio?.setOwner(this.ownerId === 'samurai');
@@ -889,7 +893,7 @@ export class WalkScene implements Scene {
   private updateShake(dt: number): void {
     this.trauma = Math.max(0, this.trauma - dt * 1.8);
     this.shakeTime += dt;
-    const k = this.trauma * this.trauma;
+    const k = this.reducedMotion() ? 0 : this.trauma * this.trauma;
     const t = this.shakeTime;
     this.world.x = 14 * k * (Math.sin(t * 47) * 0.6 + Math.sin(t * 83 + 1.3) * 0.4);
     this.world.y =

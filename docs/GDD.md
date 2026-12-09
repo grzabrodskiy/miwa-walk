@@ -341,6 +341,10 @@ strength-drain multiplier, hold or toggle for brace and walk, remapping, a
 one-handed layout, a reduced-motion option (no shake or bob), subtitles for
 voice and barks, and a colorblind-safe UI.
 
+In the first release: tells are always on, every action has a key and a
+button, and the system's reduce-motion setting is respected (no camera shake;
+it's read live, so changing it mid-walk works).
+
 ## 12. Art direction
 
 Illustrated vector art: clean shapes, soft gradients, rim light, a light
