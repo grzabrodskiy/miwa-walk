@@ -211,6 +211,9 @@ export class WalkScene implements Scene {
       if (e.type === 'rainStart') this.speak(this.line('rainStart', this.voice.rainStart), 2.2);
       if (e.type === 'rainStop') this.speak(this.line('rainStop', this.voice.rainStop), 2.2);
       if (e.type === 'shakeOff') this.rain.shakeSpray(this.sim.shiba.x, this.shiba.root.y - 70);
+      if (e.type === 'behaviorStart' && e.behavior === 'flop') {
+        this.speak(this.line('flop', this.voice.flop), 2);
+      }
       if (e.type === 'scream') this.trauma = Math.min(1, this.trauma + 0.3);
       if (e.type === 'leashSnap') {
         this.owner.snapJolt(e.shibaAhead, e.intensity);

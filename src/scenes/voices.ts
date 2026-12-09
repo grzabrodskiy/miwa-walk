@@ -23,6 +23,8 @@ export interface Voice {
   pull: readonly string[];
   balk: readonly string[];
   giveUp: readonly string[];
+  /** She's flopped flat on the pavement. */
+  flop: readonly string[];
   soldOut: readonly string[];
   /** Coming out with something off the list; teasing Miwa about what she got up to. */
   bought: Readonly<Record<ShopKind, readonly string[]>>;
@@ -95,6 +97,12 @@ const WOMAN: Voice = {
   pull: ['What is it, Miwa?', 'You smell something, huh?', 'Again?!', 'Okay, okay…'],
   balk: ['Come on, Miwa!', "It's just a shop!", "Don't be silly.", 'Pretty please?'],
   giveUp: ['Fine, next time.', "Okay, we'll skip it.", 'You win this one.'],
+  flop: [
+    'Not the flop, Miwa!',
+    'Pancake mode. Great.',
+    'The pavement is not a bed!',
+    "Oh no, she's melted.",
+  ],
   soldOut: [
     "Out of {item}! No worries, we'll find another {shop}.",
     'No {item} here. Another {shop}, Miwa. Onward!',
@@ -302,6 +310,12 @@ const SAMURAI: Voice = {
     'Please, little one.',
   ],
   giveUp: ['Fine. Another time.', 'We skip it, then.', 'You win this battle.'],
+  flop: [
+    'A warrior does not lie down, Miwa.',
+    'Rise, little one.',
+    'The flop. Again.',
+    'Up. Please.',
+  ],
   soldOut: [
     'No {item}! No matter. Another {shop} awaits.',
     'Out of {item}. We press on to another {shop}.',

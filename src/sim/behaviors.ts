@@ -103,6 +103,20 @@ export const BEHAVIORS: Record<BehaviorId, BehaviorDef> = {
     utility: (c) => 0.2 + (1 - c.mood) * 1.2,
     desiredVelocity: () => 0,
   },
+  flop: {
+    id: 'flop',
+    cooperative: false,
+    // The shiba flop: she sinks down and lies flat on the pavement, chin down, ears
+    // pinned. The heaviest refusal of all, and hard to tug out of; a tired, fed-up
+    // Miwa's move, so it comes late in a walk. A treat gets her up; so does waiting.
+    tell: 1.0,
+    duration: [4, 7],
+    anchor: 4.2,
+    resolve: 1.6,
+    facing: 1,
+    utility: (c) => (1 - c.energy) * (0.25 + (1 - c.mood) * 1.4),
+    desiredVelocity: () => 0,
+  },
   chase: {
     id: 'chase',
     cooperative: false,
@@ -188,5 +202,6 @@ export const SELECTABLE_BEHAVIORS: readonly BehaviorId[] = [
   'pullAhead',
   'sniff',
   'plant',
+  'flop',
   'pullBack',
 ];

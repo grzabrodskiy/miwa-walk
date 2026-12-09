@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { BEHAVIORS } from './behaviors';
 import { TUNING } from './tuning';
 import { createSnapshot, EMPTY_INPUT, type InputFrame } from './types';
 import type { CatTraits } from './Cat';
@@ -56,6 +57,62 @@ describe('WalkSim', () => {
 
     expect(dragged.owner.strength).toBeLessThan(TUNING.owner.maxStrength - 10);
     expect(dragged.owner.x).toBeLessThan(free.owner.x);
+  });
+
+  describe('the flop', () => {
+    it('is heavier to drag than a plant', () => {
+      const ownerAfterDrag = (id: 'plant' | 'flop') => {
+        const sim = new WalkSim({ seed: 2 });
+        sim.shiba.force(id, 'active');
+        sim.shiba.phaseDuration = 999;
+        run(sim, 6, () => input({ move: 1 }));
+        return sim.owner.x;
+      };
+      expect(ownerAfterDrag('flop')).toBeLessThan(ownerAfterDrag('plant'));
+    });
+
+    it('takes far more tugs to break than a plant', () => {
+      const tugsToBreak = (id: 'plant' | 'flop') => {
+        const sim = new WalkSim({ seed: 5 });
+        sim.shiba.force(id, 'active');
+        sim.shiba.phaseDuration = 999;
+        run(sim, 3, () => input({ move: 1 })); // (leash taut)
+        let tugs = 0;
+        while (sim.shiba.behavior === id && tugs < 60) {
+          tugs++;
+          sim.step(DT, input({ move: 1, tugPressed: true }));
+          run(sim, TUNING.owner.tugCooldown + 0.05, () => input({ move: 1 }));
+          sim.owner.strength = sim.owner.endurance; // (a fresh arm every time)
+        }
+        return tugs;
+      };
+      expect(tugsToBreak('flop')).toBeGreaterThan(tugsToBreak('plant'));
+    });
+
+    it('a treat gets her up (she follows it)', () => {
+      const sim = new WalkSim({ seed: 4, treats: 1 });
+      sim.shiba.force('flop', 'active');
+      sim.step(DT, input({ treatPressed: true }));
+      expect(sim.shiba.behavior).toBe('lured');
+    });
+
+    it('and so does waiting: she gets up on her own', () => {
+      const sim = new WalkSim({ seed: 6 });
+      sim.shiba.force('flop', 'active');
+      run(sim, 8, () => input());
+      expect(sim.shiba.behavior).not.toBe('flop');
+    });
+
+    it('is a tired, fed-up Miwa’s move: never when fresh, likeliest late and grumpy', () => {
+      const u = BEHAVIORS.flop.utility;
+      expect(u({ energy: 1, mood: 0.2, bond01: 0.3 })).toBe(0);
+      expect(u({ energy: 0.2, mood: 0.2, bond01: 0.3 })).toBeGreaterThan(
+        u({ energy: 0.2, mood: 0.9, bond01: 0.3 }),
+      );
+      expect(u({ energy: 0.2, mood: 0.2, bond01: 0.3 })).toBeGreaterThan(
+        u({ energy: 0.7, mood: 0.2, bond01: 0.3 }),
+      );
+    });
   });
 
   it('waiting with a slack leash regenerates strength up to endurance', () => {

@@ -16,6 +16,7 @@ const DEBUG_BEHAVIOR_KEYS: Record<string, BehaviorId> = {
   Digit2: 'sniff',
   Digit3: 'plant',
   Digit4: 'pullBack',
+  Digit9: 'flop',
 };
 const TIME_SCALES = [0.1, 0.25, 0.5, 1, 2, 4];
 /** Remembers who walked Miwa last (the player's choice), across visits. */

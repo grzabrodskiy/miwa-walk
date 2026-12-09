@@ -126,6 +126,7 @@ export class Shiba {
     return (
       this.screaming ||
       this.behavior === 'plant' ||
+      this.behavior === 'flop' ||
       this.behavior === 'pullBack' ||
       this.behavior === 'sniff'
     );

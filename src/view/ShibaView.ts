@@ -82,6 +82,9 @@ const ACTIVE_POSES: Record<BehaviorId, Partial<Pose>> = {
   sniff: { head: 0.6, body: 0.08, ears: 0.1 },
   // The full stop: a sit-down strike. Chin up, ears back, not moving.
   plant: { sit: 1, head: 0.3, ears: -0.6, tail: 0.25 },
+  // The flop: belly flat on the pavement, front legs out ahead, hind legs splayed out
+  // behind, chin down, ears pinned. A pancake of refusal.
+  flop: { sit: -0.8, frontLegs: -1.4, backLegs: 1.0, head: 0.42, ears: -0.8, tail: 0.35 },
   pullBack: { body: 0.06, head: 0.1, ears: -0.2 },
   // Full sprint at the cat: stretched out, head low and forward, ears pricked.
   chase: { body: 0.12, head: 0.05, ears: 0.5, backLegs: 0.3, frontLegs: -0.15 },
@@ -101,6 +104,8 @@ const TELL_POSES: Record<BehaviorId, Partial<Pose>> = {
   pullAhead: { ears: 0.35, body: 0.05 },
   sniff: { head: 0.25, ears: 0.15 },
   plant: { ears: -0.45, sit: 0.18, head: 0.08 },
+  // Sinking: shoulders drop, head hangs, ears go back. (The sigh is the glyph.)
+  flop: { ears: -0.55, sit: -0.25, head: 0.35, tail: 0.2 },
   pullBack: { head: -0.2, ears: -0.15 },
   // The stalk: crouched, ears up and forward, locked on.
   chase: { ears: 0.55, sit: -0.12, head: 0.12, body: 0.05, tail: -0.2 },
@@ -144,6 +149,7 @@ const TELL_GLYPHS: Partial<Record<BehaviorId, { glyph: string; color: number }>>
   pullAhead: { glyph: '!', color: 0xf2b544 },
   sniff: { glyph: '?', color: 0x8fc6a8 },
   plant: { glyph: '…', color: 0xe0533d },
+  flop: { glyph: '😩', color: 0xc9a0dc },
   pullBack: { glyph: '!?', color: 0xe08a3d },
   chase: { glyph: '!!', color: 0x7fb2e5 },
   shopPull: { glyph: '♡!', color: 0xf2a65a },
@@ -643,7 +649,10 @@ export class ShibaView {
   }
 
   isSkidding(shiba: Shiba): boolean {
-    return shiba.phase === 'active' && (shiba.behavior === 'plant' || shiba.behavior === 'sniff');
+    return (
+      shiba.phase === 'active' &&
+      (shiba.behavior === 'plant' || shiba.behavior === 'flop' || shiba.behavior === 'sniff')
+    );
   }
 
   /** Where dust comes from while skidding (local x, facing right): her bottom when sitting, paws otherwise. */

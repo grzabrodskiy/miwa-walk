@@ -27,6 +27,7 @@ export type BehaviorId =
   | 'pullAhead'
   | 'sniff'
   | 'plant'
+  | 'flop'
   | 'pullBack'
   | 'lured'
   | 'chase'

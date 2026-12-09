@@ -106,6 +106,7 @@ export class Hud {
   private shownStrength: number = TUNING.owner.maxStrength;
   private toastTime = 0;
   private catHintShown = false;
+  private flopHintShown = false;
   private greetHintShown = false;
   private rainHintShown = false;
   private flash = 0;
@@ -368,6 +369,12 @@ export class Hud {
 
   onEvent(e: SimEvent): void {
     switch (e.type) {
+      case 'behaviorStart':
+        if (e.behavior === 'flop' && !this.flopHintShown) {
+          this.flopHintShown = true;
+          this.toast("The flop! Tugging won't shift her: a treat (T), or wait her out", 3);
+        }
+        break;
       case 'catSpotted':
         if (!e.ignored && !this.catHintShown) {
           this.catHintShown = true;
