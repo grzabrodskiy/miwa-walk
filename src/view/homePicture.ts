@@ -4,7 +4,7 @@ import type { OwnerId } from '@/scenes/voices';
 import { NpcDog } from '@/sim/NpcDog';
 import { Shiba } from '@/sim/Shiba';
 import type { ShopKind } from '@/sim/street';
-import { HEAD_Y, OwnerFacing, SHOULDER_Y, BELT_Y, type FacingPose } from './OwnerFacing';
+import { OwnerFacing, SHOULDER_Y, type FacingPose } from './OwnerFacing';
 import { NpcDogView } from './NpcDogView';
 import { SamuraiFacing } from './SamuraiFacing';
 import { ShibaView, type ShibaScript } from './ShibaView';
@@ -134,7 +134,8 @@ export function buildHomePicture(o: {
   const actors = new Container();
   const front = new Graphics();
   const fx = new Container();
-  scene.addChild(back, props, basket, actors, front, fx);
+  const held = new Graphics();
+  scene.addChild(back, props, basket, actors, front, held, fx);
 
   const samurai = o.owner === 'samurai';
   const fig = samurai ? new SamuraiFacing() : new OwnerFacing();
@@ -179,6 +180,10 @@ export function buildHomePicture(o: {
     if (blinkAt < -0.12) blinkAt = 2.5 + ((t * 7.3) % 2.5);
     life.update(t, dt);
     fig.draw({ ...pose, blink: life.eyesShut || blinkAt < 0 });
+    // What's in her hand goes where her hand really is (it can't be stretched).
+    held.clear();
+    if (life.hold && pose.reach)
+      life.hold(held, fig.root.x + fig.reachHand.x, fig.root.y + fig.reachHand.y, t);
   };
   tick(0);
   return { root, caption: CAPTIONS[o.activity][o.won ? 0 : 1], tick };
@@ -186,6 +191,8 @@ export function buildHomePicture(o: {
 
 interface Life {
   update(t: number, dt: number): void;
+  /** Draws what's in her reaching hand, at the hand (after the figure is posed). */
+  hold?: (g: Graphics, x: number, y: number, t: number) => void;
   eyesShut: boolean;
   basketX: number;
   shibaInFront?: boolean;
@@ -200,10 +207,20 @@ function stage(
   fx: Container,
   scene: Container,
 ): Life {
-  const { fig, pose, shiba, shibaView } = a;
-  const placeFig = (x: number, y: number, turn: number) => {
-    fig.root.position.set(x, y);
+  const { pose, shiba, shibaView } = a;
+  // Every pose is one a person standing there would really hold: the free arm hangs,
+  // the other holds something close to the body or makes a small gesture, well within
+  // the arm's reach; she's turned three-quarters toward Miwa and looks at her.
+  const placeFig = (x: number, turn: number, look: number, nod: number) => {
+    a.fig.root.position.set(x, 30);
     pose.turn = turn;
+    pose.look = look;
+    pose.nod = nod;
+  };
+  // Things are held in the near hand (turned toward Miwa, that's the one on screen
+  // left), in front of the body where you can see it; x is relative to her centre.
+  const hand = (x: number, y: number, side: -1 | 1 = -1) => {
+    pose.reach = { side, x, y, amount: 1 };
   };
   const placeMiwa = (x: number, y: number, facing: 1 | -1, script: ShibaScript, yaw?: number) => {
     shibaView.root.position.set(x, y);
@@ -212,18 +229,17 @@ function stage(
     shibaView.setScript(script);
     if (yaw !== undefined) shibaView.setYawOverride(yaw);
   };
-  const still: Life = { update: () => undefined, eyesShut: false, basketX: -330 };
+  const still: Life = { update: () => undefined, eyesShut: false, basketX: -345 };
   switch (act) {
     case 'nap': {
-      sofa(props, 40, 380);
-      placeFig(-190, 30, 0.45);
-      pose.nod = 0.3;
-      pose.look = 0.15;
+      // Asleep on the sofa under a blanket; she looks on, a hand on her heart.
+      sofa(props, 20, 370);
+      placeFig(-170, 0.5, 0.35, 0.3);
+      hand(4, SHOULDER_Y + 52);
       shiba.force('flop', 'active');
       placeMiwa(215, -118, -1, { sleep: true, ears: -0.6, tail: 0.1, wag: 0 });
-      // A blanket over her back half.
       front
-        .roundRect(225, -150, 150, 52, 22)
+        .roundRect(225, -150, 140, 52, 22)
         .fill(0x6f9a96)
         .rect(240, -150, 10, 52)
         .fill(0xe8c48a)
@@ -232,20 +248,32 @@ function stage(
         .rect(310, -150, 10, 52)
         .fill(0xe8c48a);
       const zs = zzz(fx, 150, -205);
-      return { ...still, basketX: -340, update: (t) => zs(t) };
+      return { ...still, basketX: -335, update: (t) => zs(t) };
     }
     case 'lunch': {
-      diningTable(props, front, -80, 230, -165);
-      placeFig(-215, 30, 0.35);
-      pose.reach = { side: 1, x: 105, y: -180, amount: 1 };
-      pose.nod = 0.2;
-      placeMiwa(285, 40, -1, { sit: 1, head: -0.35, ears: 0.8, tail: 0.6, wag: 1 }, Math.PI - 0.5);
-      bowl(props, 250, 52);
-      return { ...still, basketX: -345 };
+      // Her lunch on a plate in her hand; Miwa sits at her feet, begging, by an empty
+      // bowl (the table's set behind them).
+      diningTable(props, front, 200, 390, -165);
+      placeFig(-150, 0.45, 0.35, 0.3);
+      hand(14, -248);
+      placeMiwa(85, 40, -1, { sit: 1, head: -0.5, ears: 0.9, tail: 0.6, wag: 1 }, Math.PI - 0.45);
+      bowl(props, 150, 52);
+      return {
+        ...still,
+        hold: (g, x, y) => {
+          g.ellipse(x + 6, y - 4, 40, 9)
+            .fill(0xf8f4ea)
+            .ellipse(x + 6, y - 6, 32, 6)
+            .fill(0xece4d2);
+          g.poly([x - 16, y - 8, x + 26, y - 8, x + 6, y - 30]).fill(0xe8c48a);
+          g.rect(x - 14, y - 13, 38, 5).fill(0x8cbf6a);
+        },
+      };
     }
     case 'playdate': {
-      placeFig(-300, 30, 0.3);
-      pose.reach = { side: 1, x: 70, y: HEAD_Y - 40, amount: 1 };
+      // Two dogs and a ball; she waves from the side (a small wave, elbow bent).
+      placeFig(-270, 0.4, 0.25, 0);
+      hand(78, -392, 1);
       placeMiwa(40, 40, 1, { sit: -0.45, head: 0.15, ears: 1, tail: 0.7, wag: 1 });
       const dog = new NpcDog(1, 0, 'friendly', 'spaniel');
       const view = new NpcDogView(dog, { free: true });
@@ -262,28 +290,32 @@ function stage(
       return {
         ...still,
         update: (t) => {
-          // The ball bobs between them; she waves.
           ball.position.set(175, 20 - Math.abs(Math.sin(t * 3.2)) * 60);
-          pose.reach = { side: 1, x: 70 + Math.sin(t * 7) * 14, y: HEAD_Y - 40, amount: 1 };
+          hand(78 + Math.sin(t * 6) * 9, -392 + Math.cos(t * 6) * 3, 1);
         },
       };
     }
     case 'grandma': {
+      // Grandma's cake on the table and a slice on her plate; Miwa in her new scarf.
       armchair(props, 225, 385);
-      sideTable(props, -80, 50, -120);
-      cake(props, -15, -120);
-      cup(props, -65, -120);
-      cup(props, 30, -120);
+      sideTable(props, -60, 60, -120);
+      cake(props, 0, -120);
+      cup(props, -45, -120);
+      cup(props, 45, -120);
       knitting(props, 340, 22);
-      placeFig(-240, 30, 0.4);
-      pose.nod = 0.15;
-      placeMiwa(140, 40, -1, { sit: 1, head: -0.1, ears: 0.9, tail: 0.5, wag: 0.6 }, Math.PI - 0.7);
-      // Her new scarf (knitted: yellow and teal stripes), round her neck.
+      placeFig(-230, 0.45, 0.4, 0.25);
+      hand(14, -248);
+      placeMiwa(
+        140,
+        40,
+        -1,
+        { sit: 1, head: -0.15, ears: 0.9, tail: 0.5, wag: 0.6 },
+        Math.PI - 0.7,
+      );
       const scarf = new Graphics();
       fx.addChild(scarf);
       return {
         ...still,
-        basketX: -345,
         update: () => {
           const p = shibaView.collarPosition(scene, tmp);
           scarf
@@ -299,16 +331,22 @@ function stage(
             .rect(p.x - 4, p.y + 20, 16, 6)
             .fill(0x5f8a86);
         },
+        hold: (g, x, y) => {
+          g.ellipse(x + 6, y - 4, 34, 8).fill(0xf8f4ea);
+          g.poly([x - 12, y - 7, x + 24, y - 7, x + 24, y - 30]).fill(0xf0d6a0);
+          g.rect(x - 12, y - 19, 36, 5).fill(0xfff3df);
+          g.circle(x + 18, y - 34, 4).fill(0xc9a0dc);
+        },
       };
     }
     case 'teatime': {
-      sideTable(props, -40, 220, -95);
-      teapot(props, 20, -95);
-      cup(props, 120, -95);
-      cakeStand(props, 185, -95);
-      placeFig(-215, 30, 0.35);
-      pose.reach = { side: 1, x: 40, y: SHOULDER_Y + 40, amount: 1 };
-      pose.nod = 0.1;
+      // A cup and saucer held low, the pot steaming on the table; Miwa after the
+      // shortbread.
+      sideTable(props, -20, 220, -95);
+      teapot(props, 40, -95);
+      cakeStand(props, 175, -95);
+      placeFig(-200, 0.45, 0.3, 0.2);
+      hand(12, -256);
       placeMiwa(
         285,
         40,
@@ -316,114 +354,90 @@ function stage(
         { sit: 1, head: -0.45, ears: 1, tail: 0.5, wag: 0.5, snuffle: true },
         Math.PI - 0.35,
       );
-      const handCup = new Graphics();
-      fx.addChild(handCup);
-      const steam = wisps(fx, 32, -165, 2);
+      const steam = wisps(fx, 52, -165, 2);
       return {
         ...still,
-        basketX: -345,
-        update: (t) => {
-          steam(t);
-          const hx = fig.root.x + 40;
-          const hy = fig.root.y + SHOULDER_Y + 40;
-          handCup.clear();
-          cup(handCup, hx + 6, hy + 4);
+        update: (t) => steam(t),
+        hold: (g, x, y) => {
+          g.ellipse(x + 4, y - 4, 26, 6).fill(0xf8f4ea);
+          cup(g, x + 4, y - 6);
         },
       };
     }
     case 'shodo': {
-      // The paper on a low desk, the character drawn, and a paw print beside it.
-      props.roundRect(-120, -36, 300, 30, 6).fill(0x2b2522).rect(-100, -58, 260, 26).fill(0xf7f1e1);
+      // The sheet on the floor, today's character done; he looks it over, brush still in
+      // hand. Miwa's inky paw prints lead from the sheet to her.
+      props.poly([-150, 6, 150, 6, 175, 44, -175, 44]).fill(0xf7f1e1);
+      props.poly([-150, 6, 150, 6, 152, 9, -152, 9]).fill({ color: 0x000000, alpha: 0.06 });
       const kanji = new Text({
         text: '犬',
-        style: { fontFamily: BRUSH_FONT, fontSize: 30, fill: INK, fontWeight: '700' },
+        style: { fontFamily: BRUSH_FONT, fontSize: 84, fill: INK, fontWeight: '700' },
       });
       kanji.anchor.set(0.5);
-      kanji.scale.y = 0.55; // (flat on the desk, foreshortened)
-      kanji.position.set(10, -45);
+      kanji.scale.y = 0.42; // (flat on the floor, foreshortened)
+      kanji.position.set(-20, 25);
       scene.addChild(kanji);
-      pawPrint(props, 120, -45, 0.55, INK);
-      // Inky paw prints across the tatami, toward Miwa.
-      for (let i = 0; i < 3; i++) pawPrint(props, 170 + i * 34, 10 + (i % 2) * 14, 0.6, INK);
-      props.roundRect(-150, -52, 34, 18, 5).fill(0x3a3634); // inkstone
-      placeFig(-230, 30, 0.4);
-      pose.nod = 0.45;
-      pose.reach = { side: 1, x: 118, y: -150, amount: 1 };
+      pawPrint(props, 95, 26, 0.7, INK);
+      for (let i = 0; i < 3; i++) pawPrint(props, 185 + i * 30, 22 + (i % 2) * 12, 0.6, INK);
+      props.roundRect(-235, 16, 44, 20, 5).fill(0x3a3634); // inkstone
+      placeFig(-210, 0.4, 0.25, 0.45);
+      hand(8, -276);
       placeMiwa(
-        285,
+        300,
         40,
         -1,
         { sit: 1, head: 0.1, ears: 0.6, tail: 0.5, wag: 0.8, look: 0.4 },
         Math.PI - 0.6,
       );
-      const brush = new Graphics();
-      fx.addChild(brush);
       return {
         ...still,
-        update: () => {
-          const hx = fig.root.x + 118;
-          const hy = fig.root.y - 150;
-          brush
-            .clear()
-            .moveTo(hx - 6, hy - 30)
-            .lineTo(hx + 4, hy + 34)
+        hold: (g, x, y) => {
+          g.moveTo(x - 2, y - 44)
+            .lineTo(x + 2, y + 30)
             .stroke({ width: 6, color: 0x8a6a3c, cap: 'round' })
-            .poly([hx + 1, hy + 30, hx + 9, hy + 30, hx + 7, hy + 50])
+            .poly([x - 2, y + 28, x + 6, y + 28, x + 3, y + 48])
             .fill(INK);
         },
       };
     }
     case 'bushido': {
-      placeFig(-170, 30, 0.75);
-      pose.nod = 0.55;
+      // A formal bow to his student, who bows back (more or less).
+      placeFig(-170, 0.65, 0.2, 0.5);
       placeMiwa(150, 40, -1, { sit: 1, head: 0.55, ears: 0.2, tail: 0.3, wag: 0.2 });
       return still;
     }
     case 'kumite': {
-      placeFig(-170, 30, 0.6);
-      pose.reach = { side: 1, x: 75, y: SHOULDER_Y + 25, amount: 1 };
-      pose.look = 0.2;
-      placeMiwa(190, 40, -1, { sit: -0.45, head: 0.1, ears: 1, tail: 0.8, wag: 1 });
-      return {
-        ...still,
-        update: (t) => {
-          pose.reach = { side: 1, x: 75 + Math.sin(t * 2.2) * 6, y: SHOULDER_Y + 25, amount: 1 };
-        },
-      };
+      // Squared up to his sparring partner, who is in a play bow, ready.
+      placeFig(-170, 0.55, 0.25, 0.1);
+      placeMiwa(170, 40, -1, { sit: -0.45, head: 0.1, ears: 1, tail: 0.8, wag: 1 });
+      return still;
     }
     case 'kata': {
-      placeFig(-160, 30, 0.55);
-      pose.reach = { side: 1, x: 40, y: HEAD_Y - 75, amount: 1 };
-      pose.nod = -0.15;
-      placeMiwa(180, 40, -1, { sit: 0, head: -0.35, ears: 1, tail: 0.9, wag: 0 });
-      const bokken = new Graphics();
-      fx.addChild(bokken);
+      // Chudan no kamae: the bokken held at the belly, its tip up toward the eyes of an
+      // opponent who is, today, a shiba.
+      placeFig(-170, 0.55, 0.25, 0.05);
+      hand(6, -236);
+      placeMiwa(170, 40, -1, { sit: 0, head: -0.3, ears: 1, tail: 0.9, wag: 0 });
       return {
         ...still,
-        update: () => {
-          const hx = fig.root.x + 40;
-          const hy = fig.root.y + HEAD_Y - 75;
-          bokken
-            .clear()
-            .moveTo(hx - 8, hy + 22)
-            .lineTo(hx + 140, hy - 120)
+        hold: (g, x, y) => {
+          g.moveTo(x - 22, y + 14)
+            .lineTo(x + 150, y - 112)
             .stroke({ width: 9, color: 0xc49a62, cap: 'round' });
         },
       };
     }
     case 'zazen': {
-      // The zafu, Miwa curled up on it; incense on a little stand.
+      // The zafu's taken: Miwa's asleep on it. He looks down at her, and lets her be.
       props.ellipse(170, 12, 90, 30).fill(0x2f3a4a).ellipse(170, 2, 86, 24).fill(0x3b4a5e);
       shiba.force('flop', 'active');
       placeMiwa(185, 4, -1, { sleep: true, ears: -0.5, tail: 0.2, wag: 0 });
       props.roundRect(-30, -12, 46, 22, 5).fill(0x4b3527).rect(-9, -72, 3, 62).fill(0x7a5a3c);
-      placeFig(-210, 30, 0.35);
-      pose.nod = 0.2;
+      placeFig(-200, 0.45, 0.35, 0.4);
       const smoke = wisps(fx, -7, -80, 1, 0xd9d4cc);
       const zs = zzz(fx, 120, -95);
       return {
         ...still,
-        eyesShut: true,
         shibaInFront: true,
         update: (t) => {
           smoke(t);
@@ -432,30 +446,25 @@ function stage(
       };
     }
     case 'kendo': {
-      // The men (helmet) on the floor: grille, padding; Miwa guarding it.
+      // At ease after class: the shinai upright at his side, its tip on the floor; Miwa
+      // sits by the helmet, guarding it.
       props
         .roundRect(240, -40, 110, 70, 30)
         .fill(0x23304a)
         .roundRect(255, -30, 80, 46, 18)
         .fill(0x3d4a64);
       for (let i = 0; i < 6; i++) props.rect(262 + i * 13, -28, 2.5, 42).fill(0xc9c1b6);
-      placeFig(-170, 30, 0.5);
-      pose.reach = { side: 1, x: 55, y: BELT_Y + 10, amount: 1 };
+      placeFig(-170, 0.45, 0.3, 0.15);
+      hand(-46, -212);
       placeMiwa(150, 40, 1, { sit: 1, head: -0.15, ears: 0.9, tail: 0.4, wag: 0.4 }, 0.6);
-      const shinai = new Graphics();
-      fx.addChild(shinai);
       return {
         ...still,
-        update: () => {
-          const hx = fig.root.x + 55;
-          const hy = fig.root.y + BELT_Y + 10;
-          shinai
-            .clear()
-            .moveTo(hx - 20, hy + 26)
-            .lineTo(hx + 150, hy - 150)
+        hold: (g, x, y) => {
+          g.moveTo(x + 2, y - 40)
+            .lineTo(x + 8, y + 240)
             .stroke({ width: 8, color: 0xd9c27a, cap: 'round' })
-            .moveTo(hx - 20, hy + 26)
-            .lineTo(hx + 12, hy - 6)
+            .moveTo(x + 1, y - 40)
+            .lineTo(x + 2, y + 18)
             .stroke({ width: 10, color: 0xf2ead8, cap: 'round' });
         },
       };
@@ -658,21 +667,20 @@ function sofa(g: Graphics, x0: number, x1: number): void {
 }
 
 function diningTable(g: Graphics, front: Graphics, x0: number, x1: number, top: number): void {
-  // Plates, a sandwich, a salad, a glass of water on the top; legs in front.
+  // The rest of lunch on the top (a salad, a glass of water: her sandwich is in her
+  // hand); the legs and apron in front.
   g.roundRect(x0 - 10, top - 4, x1 - x0 + 20, 14, 5).fill(0x8d6040);
-  g.ellipse(20, top - 8, 46, 10)
+  const sx = x0 + 60;
+  g.ellipse(sx, top - 8, 44, 10)
     .fill(0xf8f4ea)
-    .poly([0, top - 12, 44, top - 12, 22, top - 34])
-    .fill(0xe8c48a)
-    .rect(2, top - 16, 40, 5)
-    .fill(0x8cbf6a);
-  g.ellipse(130, top - 8, 44, 10)
-    .fill(0xf8f4ea)
-    .ellipse(130, top - 15, 30, 9)
+    .ellipse(sx, top - 15, 30, 9)
     .fill(0x7fb069)
-    .circle(122, top - 19, 5)
-    .fill(0xf2c46b);
-  g.roundRect(190, top - 46, 18, 40, 4).fill({ color: 0xcfe6f0, alpha: 0.85 });
+    .circle(sx - 8, top - 19, 5)
+    .fill(0xf2c46b)
+    .circle(sx + 9, top - 17, 4)
+    .fill(0xf8f4ea);
+  g.roundRect(x0 + 125, top - 46, 18, 42, 4).fill({ color: 0xcfe6f0, alpha: 0.85 });
+  g.rect(x0 + 127, top - 30, 14, 2).fill({ color: 0xffffff, alpha: 0.7 });
   front
     .rect(x0, top + 10, 16, -top + 20)
     .fill(0x7a5236)

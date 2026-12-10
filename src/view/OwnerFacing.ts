@@ -85,6 +85,8 @@ export class OwnerFacing {
   readonly root = new Container();
   /** Leash hand and mouth, in root space (updated by `draw`). */
   readonly leashHand = new Point();
+  /** Where the reaching hand actually is (root space; for drawing what it holds). */
+  readonly reachHand = new Point();
   readonly mouth = new Point(0, HEAD_Y + 18);
   /** What's in the shopping basket on her leash arm. */
   basket: readonly ShopKind[] = [];
@@ -281,6 +283,15 @@ export class OwnerFacing {
       const a = clamp01(reach.amount);
       hx += (reach.x - hx) * a;
       hy += (reach.y - hy) * a;
+      // Never past the arm's length: a target out of reach gets a straight arm
+      // pointing at it, not a stretched one.
+      const span = (UPPER_ARM + FOREARM) * 0.98;
+      const d = Math.hypot(hx - sx, hy - sy);
+      if (d > span) {
+        hx = sx + ((hx - sx) * span) / d;
+        hy = sy + ((hy - sy) * span) / d;
+      }
+      this.reachHand.set(hx, hy);
     }
     // Elbow: of the two ways the arm can bend, the one pointing out from her body and
     // down. (A fixed bend per arm folds the elbow into her back when she's seen from
