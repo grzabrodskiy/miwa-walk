@@ -14,6 +14,7 @@ import type { WalkSim } from '@/sim/WalkSim';
 import { PALETTE, UI_FONT, UI_FONT_SCALE } from './palette';
 import { buildEndCard, END_H, END_W, moodWord } from './EndCard';
 import { drawItem, itemName } from './shopItems';
+import type { Activity } from './homePicture';
 import type { WalkDiary } from './walkDiary';
 import type { OwnerId } from '@/scenes/voices';
 
@@ -117,6 +118,8 @@ export class Hud {
   /** The win card, once everything's in the basket. */
   private readonly win = new Container();
   private readonly winDim = new Graphics();
+  /** The end card's picture, kept alive while it's up. */
+  private endTick: ((dt: number) => void) | null = null;
   private winShown = false;
   /** Called when the player asks for a new walk from the win card. */
   onNewWalk: (() => void) | null = null;
@@ -431,6 +434,7 @@ export class Hud {
   }
 
   update(sim: WalkSim, frameDt: number): void {
+    this.endTick?.(frameDt);
     const { owner } = sim;
     const max = TUNING.owner.maxStrength;
     this.shownStrength = damp(this.shownStrength, owner.strength, 14, frameDt);
@@ -741,21 +745,21 @@ export class Hud {
   }
 
   /** The walk's over (everything bought in time, or out of time): the end card. */
-  showWin(sim: WalkSim, reason: string, diary: WalkDiary): void {
+  showWin(sim: WalkSim, reason: string, diary: WalkDiary, activity: Activity): void {
     if (this.winShown) return;
     this.winShown = true;
     // A dim over the street behind it (sized in placeWin), then the card.
-    this.win.addChild(
-      this.winDim,
-      buildEndCard({
-        sim,
-        diary,
-        reason,
-        owner: this.ownerId,
-        isTouch: this.isTouch,
-        onNewWalk: () => this.onNewWalk?.(),
-      }),
-    );
+    const card = buildEndCard({
+      sim,
+      diary,
+      reason,
+      activity,
+      owner: this.ownerId,
+      isTouch: this.isTouch,
+      onNewWalk: () => this.onNewWalk?.(),
+    });
+    this.endTick = card.tick;
+    this.win.addChild(this.winDim, card.root);
     this.win.eventMode = 'static'; // (taps on the card don't walk her)
     // The play HUD steps aside (the card says it all), and the card goes on top.
     for (const c of this.root.children) c.visible = false;

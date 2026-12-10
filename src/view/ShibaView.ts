@@ -78,6 +78,8 @@ export interface ShibaScript {
   snuffle?: boolean;
   /** Tail wag: 0 none, 0.5 an easy wag, 1 a happy blur. */
   wag?: number;
+  /** Eyes shut (asleep, or blissed out). */
+  sleep?: boolean;
 }
 
 interface Pose {
@@ -255,6 +257,8 @@ export class ShibaView {
   /** Neck pivot: nods; holds the 2.5D head parts. */
   private readonly head = new Container({ sortableChildren: true });
   private readonly headParts: HeadPart[] = [];
+  private readonly eyesOpen: Graphics[] = [];
+  private readonly eyesShut: Graphics[] = [];
   private mouth!: HeadPart;
   private noseG!: Container;
   private ignoreCount = 0;
@@ -451,6 +455,9 @@ export class ShibaView {
       target.sit = 0;
     }
     const sc = this.script;
+    const asleep = sc?.sleep === true;
+    for (const e of this.eyesOpen) e.visible = !asleep;
+    for (const e of this.eyesShut) e.visible = asleep;
     if (sc) {
       for (const k of ['sit', 'head', 'ears', 'tail'] as const) {
         const v = sc[k];
@@ -942,15 +949,20 @@ export class ShibaView {
         0.83 * side,
         3,
       ); // brow
-      part(
-        new Graphics().circle(0, 0, 4.2).fill(C.nose).circle(1.5, -1.5, 1.4).fill(0xffffff),
-        33,
-        12 * side,
-        -27,
-        0.55,
-        0.83 * side,
-        3,
-      ); // eye
+      // The eye, open (a bright dot) or shut (a soft curve: asleep).
+      const open = new Graphics()
+        .circle(0, 0, 4.2)
+        .fill(C.nose)
+        .circle(1.5, -1.5, 1.4)
+        .fill(0xffffff);
+      const shut = new Graphics()
+        .moveTo(-4.6, -0.6)
+        .quadraticCurveTo(0, 3.2, 4.6, -0.6)
+        .stroke({ width: 2.4, color: C.nose, cap: 'round' });
+      shut.visible = false;
+      this.eyesOpen.push(open);
+      this.eyesShut.push(shut);
+      part(new Container({ children: [open, shut] }), 33, 12 * side, -27, 0.55, 0.83 * side, 3); // eye
     }
     // Open mouth (scream): sits on the jaw under the muzzle; hidden while closed.
     this.mouth = part(

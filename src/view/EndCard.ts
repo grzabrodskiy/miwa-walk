@@ -5,6 +5,7 @@ import { TUNING } from '@/sim/tuning';
 import type { WalkSim } from '@/sim/WalkSim';
 import { PALETTE, shade, UI_FONT } from './palette';
 import { drawItem, itemName } from './shopItems';
+import { type Activity, buildHomePicture, PICTURE_ASPECT } from './homePicture';
 import { type WalkDiary, writeStory } from './walkDiary';
 
 const U = PALETTE.ui;
@@ -16,7 +17,7 @@ const RAIN = 0x7fa6c9;
 
 /** The card's design size (the HUD scales it to the screen). */
 export const END_W = 1500;
-export const END_H = 880;
+export const END_H = 920;
 
 const text = (
   s: string,
@@ -45,27 +46,39 @@ export interface EndCardOptions {
   diary: WalkDiary;
   /** "Miwa's playdate". */
   reason: string;
+  /** What they hurried home for (the picture). */
+  activity: Activity;
   owner: OwnerId;
   isTouch: boolean;
   onNewWalk: () => void;
 }
 
+export interface EndCard {
+  root: Container;
+  /** Keeps the picture alive (a wagging tail, sleepy z's, steam). */
+  tick(dt: number): void;
+}
+
 /**
- * The end of the walk: most of the screen. A title and a stamp, how it went against the
- * clock and a few sentences of what happened; then the basket (what got bought, what
- * didn't and why), Miwa (her mood over the whole walk, with the showers marked) and the
- * walk in numbers; and a new walk.
+ * The end of the walk: most of the screen, in two columns. On the left, a picture of
+ * the owner and Miwa at home doing what they hurried back for, then Miwa (her mood over
+ * the whole walk, showers marked) and the walk in numbers. On the right, a title and a
+ * stamp, how it went against the clock, a few sentences of what happened, the basket
+ * (what got bought, what didn't and why), and a new walk.
  */
-export function buildEndCard(o: EndCardOptions): Container {
+export function buildEndCard(o: EndCardOptions): EndCard {
   const { sim, diary } = o;
   const won = sim.won;
   const accent = won ? DONE : HURRY;
   const card = new Container();
   const W = END_W;
   const H = END_H;
-  const L = -W / 2 + 64; // left margin
-  const R = W / 2 - 64;
   const top = -H / 2;
+  const LX = -W / 2 + 60; // left column
+  const LW = 540;
+  const RX = LX + LW + 56; // right column
+  const R = W / 2 - 60;
+  const RW = R - RX;
 
   card.addChild(
     new Graphics()
@@ -75,10 +88,66 @@ export function buildEndCard(o: EndCardOptions): Container {
       .stroke({ width: 3, color: accent, alpha: 0.75 }),
   );
 
-  // ---- Header: title, stamp, against the clock, the story.
+  // ---- Left: the picture and its caption.
+  const picH = Math.round(LW / PICTURE_ASPECT);
+  const picture = buildHomePicture({
+    owner: o.owner,
+    activity: o.activity,
+    items: sim.list.filter((e) => e.got).map((e) => e.kind),
+    seed: sim.seed,
+    won,
+    w: LW,
+    h: picH,
+  });
+  picture.root.position.set(LX, top + 48);
+  const frame = new Graphics()
+    .roundRect(LX, top + 48, LW, picH, 18)
+    .stroke({ width: 3, color: shade(U.textDim, 0.45), alpha: 0.8 });
+  const caption = text(picture.caption, 22, U.textDim, '500', LW);
+  caption.position.set(LX + 2, top + 48 + picH + 12);
+  card.addChild(picture.root, frame, caption);
+
+  // ---- Left, below: Miwa and the walk in numbers.
+  const miwaTop = caption.y + caption.height + 26;
+  card.addChild(section('Miwa', LX, miwaTop));
+  card.addChild(moodRibbon(diary, sim.shiba.mood, LX, miwaTop + 42, LW, 104));
+  const finished = text(
+    `Finished the walk ${moodWord(sim.shiba.moodState).toLowerCase()}${diary.smiles ? `, and smiled ${diary.smiles === 1 ? 'once' : `${diary.smiles} times`} along the way` : ''}.`,
+    20,
+    U.textDim,
+    '500',
+    LW,
+  );
+  finished.position.set(LX, miwaTop + 154);
+  card.addChild(finished);
+
   const got = sim.list.filter((e) => e.got).length;
   const end = won ? sim.wonAt : sim.deadline;
   const minutes = Math.round((end / sim.deadline) * sim.deadlineMinutes);
+  const stats: [string, string][] = [
+    ['Walked', `${Math.round(diary.distance)} m`],
+    ['Took', `${minutes} min`],
+    ['Shops', `${diary.shopVisits}`],
+    ['Came back', diary.calls ? `${diary.callsAnswered} of ${diary.calls}` : '–'],
+    ['Treats', `${diary.treats}`],
+    ['Tugs', `${diary.tugs}`],
+    ['Cats chased', `${diary.chases}`],
+    ['Dogs met', `${diary.dogsMet.length + diary.yappy.length}`],
+  ];
+  const statsTop = finished.y + finished.height + 18;
+  const colW = LW / 4;
+  stats.forEach(([k, v], i) => {
+    const x = LX + (i % 4) * colW;
+    const y = statsTop + Math.floor(i / 4) * 70;
+    const value = text(v, 30, U.text, '600');
+    value.position.set(x, y);
+    const key = text(k, 18, U.textDim, '500');
+    key.position.set(x, y + 38);
+    if (key.width > colW - 10) key.scale.set((colW - 10) / key.width);
+    card.addChild(value, key);
+  });
+
+  // ---- Right: title, stamp, against the clock, the story.
   const spare = won
     ? Math.floor(((sim.deadline - sim.wonAt) / sim.deadline) * sim.deadlineMinutes)
     : 0;
@@ -94,47 +163,38 @@ export function buildEndCard(o: EndCardOptions): Container {
   });
   const title = text(
     won ? (o.owner === 'samurai' ? 'Training complete' : 'Shopping done') : 'Time to go home',
-    66,
+    62,
   );
-  title.position.set(L, top + 44);
-  const verdict = stamp(story.verdict, accent, R - 10, top + 92);
-  // The subtitle keeps clear of the stamp: shrinks a little, or wraps, if it's long.
-  const subtitle = text(story.subtitle, 30, accent, '500');
-  const room = verdict.x - verdict.width / 2 - 28 - L;
-  if (subtitle.width > room) subtitle.scale.set(Math.max(0.86, room / subtitle.width));
-  if (subtitle.width > room) {
-    subtitle.style.wordWrap = true;
-    subtitle.style.wordWrapWidth = room / subtitle.scale.x;
-  }
-  subtitle.position.set(L, top + 132);
-  const tale = text(story.story, 29, U.text, '400', W - 128);
-  tale.position.set(L, subtitle.y + subtitle.height + 16);
+  title.position.set(RX, top + 40);
+  // The verdict: a stamp on the photo's corner, like a sticker on a snapshot.
+  const verdict = stamp(story.verdict, accent, LX + LW + 14, top + 52);
+  const subtitle = text(story.subtitle, 28, accent, '500', RW);
+  subtitle.position.set(RX, top + 124);
+  const tale = text(story.story, 27, U.text, '400', RW);
+  tale.position.set(RX, subtitle.y + subtitle.height + 16);
   card.addChild(title, subtitle, tale, verdict);
 
-  const ruleY = top + 318;
-  card.addChild(new Graphics().rect(L, ruleY, R - L, 2).fill({ color: U.textDim, alpha: 0.25 }));
-
-  // ---- Left: the basket.
-  const colTop = ruleY + 34;
-  card.addChild(section('The basket', L, colTop));
-  const tileW = 316;
-  const tileH = 88;
+  // ---- Right, below: the basket.
+  const basketTop = tale.y + tale.height + 34;
+  card.addChild(section('The basket', RX, basketTop));
+  const tileW = (RW - 16) / 2;
+  const tileH = 80;
   sim.list.forEach((e, i) => {
-    const x = L + (i % 2) * (tileW + 16);
-    const y = colTop + 44 + Math.floor(i / 2) * (tileH + 12);
+    const x = RX + (i % 2) * (tileW + 16);
+    const y = basketTop + 44 + Math.floor(i / 2) * (tileH + 10);
     const soldOut = diary.soldOut.includes(e.kind);
     const tile = new Graphics()
       .roundRect(x, y, tileW, tileH, 16)
       .fill({ color: e.got ? 0x2c3d36 : 0x262c2f, alpha: 1 })
-      .roundRect(x + 10, y + 10, tileH - 20, tileH - 20, 12)
+      .roundRect(x + 9, y + 9, tileH - 18, tileH - 18, 12)
       .fill({ color: e.got ? 0x3d5a4a : 0x2f3639 });
-    drawItem(tile, e.kind, x + tileH / 2, y + tileH - 16, 1.1, 0, sim.seed);
+    drawItem(tile, e.kind, x + tileH / 2, y + tileH - 15, 1.0, 0, sim.seed);
     if (!e.got)
       tile
-        .roundRect(x + 10, y + 10, tileH - 20, tileH - 20, 12)
+        .roundRect(x + 9, y + 9, tileH - 18, tileH - 18, 12)
         .fill({ color: U.panel, alpha: 0.55 });
-    const name = text(itemName(e.kind, sim.seed, o.owner), 24, e.got ? U.text : U.textDim);
-    name.position.set(x + tileH + 6, y + 14);
+    const name = text(itemName(e.kind, sim.seed, o.owner), 23, e.got ? U.text : U.textDim);
+    name.position.set(x + tileH + 6, y + 11);
     if (name.width > tileW - tileH - 18) name.scale.set((tileW - tileH - 18) / name.width);
     const status = text(
       e.got
@@ -144,52 +204,15 @@ export function buildEndCard(o: EndCardOptions): Container {
         : soldOut
           ? 'Sold out'
           : 'Another day',
-      21,
+      20,
       e.got ? DONE : U.textDim,
       '500',
     );
-    status.position.set(x + tileH + 6, y + 50);
+    status.position.set(x + tileH + 6, y + 45);
     card.addChild(tile, name, status);
   });
 
-  // ---- Right: Miwa and the walk in numbers.
-  const RX = 70; // right column's left edge (card space)
-  const RW = R - RX;
-  card.addChild(section('Miwa', RX, colTop));
-  card.addChild(moodRibbon(diary, sim.shiba.mood, RX, colTop + 44, RW, 136));
-  const finished = text(
-    `Finished the walk ${moodWord(sim.shiba.moodState).toLowerCase()}${diary.smiles ? `, and smiled ${diary.smiles === 1 ? 'once' : `${diary.smiles} times`} along the way` : ''}.`,
-    21,
-    U.textDim,
-    '500',
-  );
-  finished.position.set(RX, colTop + 190);
-  card.addChild(finished);
-
-  const stats: [string, string][] = [
-    ['Walked', `${Math.round(diary.distance)} m`],
-    ['Took', `${minutes} min`],
-    ['Shops visited', `${diary.shopVisits}`],
-    ['Came when called', diary.calls ? `${diary.callsAnswered} of ${diary.calls}` : '–'],
-    ['Treats', `${diary.treats}`],
-    ['Tugs', `${diary.tugs}`],
-    ['Cats chased', `${diary.chases}`],
-    ['Dogs met', `${diary.dogsMet.length + diary.yappy.length}`],
-  ];
-  const statsTop = colTop + 236;
-  const colW = RW / 4;
-  stats.forEach(([k, v], i) => {
-    const x = RX + (i % 4) * colW;
-    const y = statsTop + Math.floor(i / 4) * 78;
-    const value = text(v, 32, U.text, '600');
-    value.position.set(x, y);
-    const key = text(k, 20, U.textDim, '500');
-    key.position.set(x, y + 41);
-    if (key.width > colW - 12) key.scale.set((colW - 12) / key.width);
-    card.addChild(value, key);
-  });
-
-  // ---- New walk.
+  // ---- New walk (bottom of the right column).
   const button = new Container();
   button.eventMode = 'static';
   button.cursor = 'pointer';
@@ -198,13 +221,13 @@ export function buildEndCard(o: EndCardOptions): Container {
   const bl = text(o.isTouch ? 'New walk' : 'New walk  (Enter)', 28, U.panel, '600');
   bl.anchor.set(0.5);
   button.addChild(bl);
-  button.position.set(0, H / 2 - 64);
+  button.position.set(RX + RW / 2, H / 2 - 64);
   button.on('pointerdown', (ev) => {
     ev.stopPropagation();
     o.onNewWalk();
   });
   card.addChild(button);
-  return card;
+  return { root: card, tick: picture.tick };
 }
 
 /** A small caps-style section heading with a short rule under it. */
@@ -217,7 +240,7 @@ function section(title: string, x: number, y: number): Container {
   return c;
 }
 
-/** The verdict as a rubber stamp, tilted, top right (its right edge at x). */
+/** The verdict as a rubber stamp, tilted (its right edge at x). */
 function stamp(verdict: string, color: number, x: number, y: number): Container {
   const c = new Container();
   const t = text(verdict.toUpperCase(), 24, color, '700');
@@ -227,6 +250,8 @@ function stamp(verdict: string, color: number, x: number, y: number): Container 
   const h = 60;
   c.addChild(
     new Graphics()
+      .roundRect(-w / 2, -h / 2, w, h, 10)
+      .fill({ color: U.panel, alpha: 0.94 })
       .roundRect(-w / 2, -h / 2, w, h, 10)
       .stroke({ width: 3, color, alpha: 0.85 })
       .roundRect(-w / 2 + 6, -h / 2 + 6, w - 12, h - 12, 6)

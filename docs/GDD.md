@@ -84,7 +84,14 @@ job, Miwa! Right on time for your nap." Out of time: "It's time to go home. We'l
 finish the shopping another day." Either way the **end card** fills most of the
 screen (the play HUD steps aside):
 
-- A title, a tilted stamp for the walk ("A model walk", "A lively walk", "So close", …),
+- A picture of the owner and Miwa at home, doing what they hurried back for (the
+  real rigs, posed in a small set: a living room, the garden, or the dojo). Miwa asleep
+  on the sofa for her nap, begging at lunch, a playdate with a ball, Grandma's cake and
+  a knitted scarf, teatime; for the samurai, shodo (犬, with Miwa's inky paw print),
+  bushido, kumite, kata, zazen (Miwa took the cushion) and kendo. A caption under it,
+  with a "late" version when time ran out. Small things move: her tail, sleepy z's,
+  steam, incense smoke.
+- A title, a tilted stamp for the walk (on the photo's corner) ("A model walk", "A lively walk", "So close", …),
   and how it went against the clock.
 - A short story: the three most telling moments of the walk in plain sentences (a
   titbit at the café, a chase you braced, a yappy terrier, a shower under the

@@ -48,7 +48,11 @@ export class NpcDogView {
   private readonly reachY = new Spring(0, 140, 18);
   private readonly headBase = new Point();
 
-  constructor(private readonly dog: NpcDog) {
+  /** `free`: not tied up (a friend at home, off the street): no post, no leash. */
+  constructor(
+    private readonly dog: NpcDog,
+    opts: { free?: boolean } = {},
+  ) {
     const look = BREED_LOOKS[dog.breed];
     const coat = look.coats[dog.id % look.coats.length]!;
     this.time = dog.id * 2.3;
@@ -94,6 +98,7 @@ export class NpcDogView {
     this.bubble.y = (this.head.y - 60) * dog.size - 30;
     this.bubble.scale.set(0);
 
+    post.visible = this.leash.visible = !opts.free;
     this.root.addChild(shadow, post, this.leash, this.flip, this.bubble);
   }
 

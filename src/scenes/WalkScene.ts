@@ -9,6 +9,7 @@ import { itemName, itemPhrase, SHOP_ITEMS } from '@/view/shopItems';
 import { type ShopKind, doorAt, FACADE_CHUNK_M, GROUND_SALT } from '@/sim/street';
 import { BirdView } from '@/view/BirdView';
 import { CatView } from '@/view/CatView';
+import type { Activity } from '@/view/homePicture';
 import { WalkDiary } from '@/view/walkDiary';
 import { doorBeat, DOORSTEP, INSIDE_BEATS } from '@/view/doorChoreo';
 import { DoorView } from '@/view/DoorView';
@@ -405,7 +406,8 @@ export class WalkScene implements Scene {
       }
       if (this.winDelay > 0 && !this.inShop && !this.heldLine) {
         this.winDelay -= frameDt;
-        if (this.winDelay <= 0) this.hud.showWin(this.sim, this.reason.shown, this.diary);
+        if (this.winDelay <= 0)
+          this.hud.showWin(this.sim, this.reason.shown, this.diary, this.reason.activity);
       }
       // (A queued line waits while they're in a shop: nobody can see her say it.)
       if (this.nextLine && !this.inShop && (this.nextLine.wait -= frameDt) <= 0) {
@@ -1116,22 +1118,24 @@ function lerpColor(a: number, b: number, t: number): number {
 interface DeadlineReason {
   said: string;
   shown: string;
+  /** The end card's picture of it. */
+  activity: Activity;
 }
 const DEADLINE_REASONS: Readonly<Record<OwnerId, readonly DeadlineReason[]>> = {
   woman: [
-    { said: 'your nap', shown: "Miwa's nap" },
-    { said: 'lunch', shown: 'lunch' },
-    { said: 'your playdate', shown: "Miwa's playdate" },
-    { said: "Grandma's visit", shown: "Grandma's visit" },
-    { said: 'teatime', shown: 'teatime' },
+    { said: 'your nap', shown: "Miwa's nap", activity: 'nap' },
+    { said: 'lunch', shown: 'lunch', activity: 'lunch' },
+    { said: 'your playdate', shown: "Miwa's playdate", activity: 'playdate' },
+    { said: "Grandma's visit", shown: "Grandma's visit", activity: 'grandma' },
+    { said: 'teatime', shown: 'teatime', activity: 'teatime' },
   ],
   samurai: [
-    { said: 'shodo practice', shown: 'shodo practice' },
-    { said: 'bushido practice', shown: 'bushido practice' },
-    { said: 'kumite', shown: 'kumite' },
-    { said: 'kata training', shown: 'kata training' },
-    { said: 'zazen', shown: 'zazen' },
-    { said: 'kendo class', shown: 'kendo class' },
+    { said: 'shodo practice', shown: 'shodo practice', activity: 'shodo' },
+    { said: 'bushido practice', shown: 'bushido practice', activity: 'bushido' },
+    { said: 'kumite', shown: 'kumite', activity: 'kumite' },
+    { said: 'kata training', shown: 'kata training', activity: 'kata' },
+    { said: 'zazen', shown: 'zazen', activity: 'zazen' },
+    { said: 'kendo class', shown: 'kendo class', activity: 'kendo' },
   ],
 };
 

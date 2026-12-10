@@ -90,6 +90,8 @@ export class OwnerFacing {
   basket: readonly ShopKind[] = [];
   /** The walk's seed (which bouquet is in it). */
   basketSeed = 0;
+  /** The basket on her arm (off for a picture at home: it's been put down). */
+  showBasket = true;
 
   private readonly g = new Graphics();
   private readonly ik = createTwoBoneSolution();
@@ -299,7 +301,7 @@ export class OwnerFacing {
     const ey = my + ((first ? ay : this.ik.jointY) - my) * ELBOW_SCREEN;
     // The shopping basket hangs from the leash hand (as in profile): its handle in the
     // fist, which is drawn over it. Seen from the front it's end-on, so narrower.
-    if (side === p.leashSide) {
+    if (side === p.leashSide && this.showBasket) {
       g.save().transform(0.94, 0, 0, 0.94, hx, hy + 9 - 4); // (composes in local space)
       drawBasket(g, this.basket, 0.55 + 0.45 * Math.abs(this.s), this.basketSeed);
       g.restore();
