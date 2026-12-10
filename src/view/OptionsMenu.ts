@@ -404,7 +404,7 @@ export class OptionsMenu {
       .fill({ color: U.button, alpha: 1 })
       .roundRect(0, 0, A.w, A.h, A.h / 2)
       .stroke({ width: 2, color: U.textDim, alpha: 0.25 });
-    this.about.setMode(this.touch, L === WIDE);
+    this.about.setMode(this.touch, L === WIDE, { w: L.panelW, h: L.panelH });
     const So = L.sound;
     this.soundBtn.position.set(So.x, So.y);
     this.musicBtn.position.set(So.x + So.gap, So.y);
@@ -474,9 +474,9 @@ export class OptionsMenu {
     this.panel.scale.set(this.baseScale);
     this.panel.pivot.set(0, L.panelH / 2);
     this.panel.position.set(width / 2, height / 2);
-    const ah = this.about.height;
-    this.about.root.scale.set(Math.min(1, (height - 32) / ah, (width - 40) / L.panelW));
-    this.about.root.pivot.set(0, ah / 2);
+    // (About takes the panel's place: the same size, at the same spot.)
+    this.about.root.scale.set(this.baseScale);
+    this.about.root.pivot.set(0, L.panelH / 2);
     this.about.root.position.set(width / 2, height / 2);
   }
 

@@ -157,10 +157,17 @@ export class Game {
     const isTouch =
       window.matchMedia('(pointer: coarse)').matches ||
       new URLSearchParams(window.location.search).has('touch');
-    this.isTouch = isTouch;
-    this.menu.setTouch(isTouch);
-    this.screenW = 0; // (lay out again: the menu picks its touch layout)
-    this.layout();
+    this.setTouch(isTouch);
+    // A finger on the screen means touch, whatever the browser said at load (a tablet
+    // with a trackpad, a phone asking for the desktop site, a window switched to a phone
+    // view): the menu, About and the next walk's buttons speak of taps from then on.
+    window.addEventListener(
+      'pointerdown',
+      (e) => {
+        if (e.pointerType === 'touch' && !this.isTouch) this.setTouch(true);
+      },
+      true,
+    );
     this.owner = this.flags.owner ?? saved(OWNER_KEY, OWNER_IDS) ?? 'woman';
     this.duration = this.flags.duration ?? saved(DURATION_KEY, DURATIONS) ?? 'normal';
     this.startWalk(this.flags.seed);
@@ -197,6 +204,13 @@ export class Game {
     }
 
     this.app.ticker.add((ticker) => this.frame(ticker.deltaMS / 1000));
+  }
+
+  private setTouch(touch: boolean): void {
+    this.isTouch = touch;
+    this.menu.setTouch(touch);
+    this.screenW = 0; // (lay out again: the menu picks its touch layout)
+    this.layout();
   }
 
   /** A fresh walk: new seed, new street, new shopping list. */
@@ -253,9 +267,12 @@ export class Game {
       this.newWalkPending = true;
     } else if (
       action === 'start' &&
-      (choice.owner !== this.owner || choice.duration !== this.walk.sim.duration)
+      (choice.owner !== this.owner ||
+        choice.duration !== this.walk.sim.duration ||
+        this.isTouch !== this.walk.isTouch)
     ) {
-      // Before the walk starts: the same street, set up for this owner and walk length.
+      // Before the walk starts: the same street, set up for this owner, walk length and
+      // screen (touch buttons or keys).
       this.owner = choice.owner;
       save(OWNER_KEY, choice.owner);
       this.startWalk(this.seed);

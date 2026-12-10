@@ -36,45 +36,33 @@ const howTo = (touch: boolean): string[] =>
         'At a shop door: ↑, W or E, or click the door, to go in. F: full screen. M: sound. O or Esc: options.',
       ];
 
-const CREDITS =
-  'Made with TypeScript and PixiJS. Kiwi Maru, Yusei Magic and the shop-sign fonts: SIL Open Font License.';
-
 interface Layout {
-  panelW: number;
-  panelH: number;
   titleSize: number;
   bodySize: number;
   /** Story column (x from the panel's left edge), width. */
   story: { x: number; y: number; w: number };
   /** How-to column: beside the story (phones) or below it (desktop). */
   how: { x: number; y: number; w: number };
-  credits: { y: number; size: number };
   btn: { w: number; h: number; size: number };
   face: number;
 }
 
-/** Desktop and tablets: one column. */
+/** Desktop and tablets: one column (in the options screen's panel, its exact size). */
 const COLUMN: Layout = {
-  panelW: 1100,
-  panelH: 880,
   titleSize: 52,
   bodySize: 21,
-  story: { x: 60, y: 120, w: 980 },
-  how: { x: 60, y: 470, w: 980 },
-  credits: { y: 712, size: 17 },
+  story: { x: 44, y: 124, w: 972 },
+  how: { x: 44, y: 488, w: 972 },
   btn: { w: 260, h: 70, size: 26 },
   face: 2.2,
 };
 
 /** Phones in landscape: the story left, how to walk right, big type. */
 const WIDE: Layout = {
-  panelW: 2000,
-  panelH: 1000,
   titleSize: 80,
   bodySize: 31,
   story: { x: 70, y: 150, w: 900 },
   how: { x: 1030, y: 150, w: 900 },
-  credits: { y: 790, size: 24 },
   btn: { w: 420, h: 110, size: 42 },
   face: 3.4,
 };
@@ -96,8 +84,8 @@ const text = (size: number, color: number, weight = '400', wrap = 0) =>
   });
 
 /**
- * About Miwa: her story, how to walk her, credits. Opened from the options screen
- * (which owns the keyboard while it's open: Esc / Enter close this).
+ * About Miwa: her story and how to walk her. Opened from the options screen, in place
+ * of it and the same size (it owns the keyboard while it's open: Esc / Enter close this).
  */
 export class AboutPanel {
   readonly root = new Container();
@@ -109,12 +97,12 @@ export class AboutPanel {
   private readonly story = text(21, U.text, '400', 980);
   private readonly howTitle = text(24, U.textDim, '600');
   private readonly how = text(21, U.text, '400', 980);
-  private readonly credits = text(17, U.textDim, '400', 980);
   private readonly btn = new Container();
   private readonly btnBg = new Graphics();
   private readonly btnText = text(26, U.panel, '600');
   private L: Layout = COLUMN;
   private touch = false;
+  private size = { w: 1060, h: 890 };
   private dirty = true;
 
   constructor() {
@@ -123,9 +111,6 @@ export class AboutPanel {
     this.title.text = 'About Miwa';
     this.title.anchor.set(0.5, 0);
     this.howTitle.text = 'How to walk her';
-    this.credits.text = CREDITS;
-    this.credits.anchor.set(0.5, 0);
-    this.credits.style.align = 'center';
     this.btnText.text = 'Back';
     this.btnText.anchor.set(0.5);
     this.btn.addChild(this.btnBg, this.btnText);
@@ -139,17 +124,20 @@ export class AboutPanel {
       this.story,
       this.howTitle,
       this.how,
-      this.credits,
       this.btn,
     );
     // (Laid out on first show: measuring text now, before the fonts are in, would size
     // it for the fallback font and clip the real one.)
   }
 
-  /** Phones (wide, touch): two columns; the how-to speaks of buttons, not keys. */
-  setMode(touch: boolean, wide: boolean): void {
+  /**
+   * Phones (wide, touch): two columns; the how-to speaks of taps, not keys. `size`: the
+   * options screen's panel, which this one replaces.
+   */
+  setMode(touch: boolean, wide: boolean, size: { w: number; h: number }): void {
     this.touch = touch;
     this.L = wide ? WIDE : COLUMN;
+    this.size = size;
     if (this.root.visible) this.layout();
     else this.dirty = true;
   }
@@ -162,18 +150,15 @@ export class AboutPanel {
     this.root.visible = on;
   }
 
-  get height(): number {
-    return this.L.panelH;
-  }
-
   private layout(): void {
     const L = this.L;
-    const left = -L.panelW / 2;
+    const { w: panelW, h: panelH } = this.size;
+    const left = -panelW / 2;
     this.bg
       .clear()
-      .roundRect(left, 0, L.panelW, L.panelH, 32)
+      .roundRect(left, 0, panelW, panelH, 32)
       .fill({ color: U.panel, alpha: 0.98 })
-      .roundRect(left, 0, L.panelW, L.panelH, 32)
+      .roundRect(left, 0, panelW, panelH, 32)
       .stroke({ width: 2, color: U.textDim, alpha: 0.18 });
     this.title.style.fontSize = L.titleSize * UI_FONT_SCALE;
     this.title.position.set(0, L.titleSize * 0.55);
@@ -200,9 +185,6 @@ export class AboutPanel {
       .map((l) => `•  ${l}`)
       .join('\n');
     this.how.position.set(left + L.how.x, L.how.y + this.howTitle.height + 12);
-    this.credits.style.fontSize = L.credits.size * UI_FONT_SCALE;
-    this.credits.style.wordWrapWidth = L.panelW - 120;
-    this.credits.position.set(0, L.credits.y);
     this.btnBg
       .clear()
       .roundRect(0, 0, L.btn.w, L.btn.h, L.btn.h / 2)
@@ -210,6 +192,6 @@ export class AboutPanel {
     this.btnText.style.fontSize = L.btn.size * UI_FONT_SCALE;
     this.btnText.position.set(L.btn.w / 2, L.btn.h / 2);
     this.btn.hitArea = new Rectangle(0, 0, L.btn.w, L.btn.h);
-    this.btn.position.set(-L.btn.w / 2, L.panelH - L.btn.h - 34);
+    this.btn.position.set(-L.btn.w / 2, panelH - L.btn.h - 34);
   }
 }

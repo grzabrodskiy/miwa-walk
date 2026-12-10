@@ -101,7 +101,8 @@ export class WalkScene implements Scene {
   /** Visual taut blend for the rope (0 = rest length, 1 = exactly the hand-collar gap). */
   private ropeTaut = 0;
   private shakeTime = 0;
-  private readonly isTouch: boolean;
+  /** Built for a touch screen (buttons without key hints). */
+  readonly isTouch: boolean;
   private readonly hud: Hud;
   private readonly onSimEvent: ((e: SimEvent) => void) | null;
   private readonly audio: GameAudio | null;
