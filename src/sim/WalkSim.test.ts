@@ -217,19 +217,28 @@ describe('WalkSim', () => {
           sim.step(DT, input({ enterPressed: true }));
           expect(sim.visit?.phase).toBe('approach');
           let t = 0;
+          let lastV = sim.owner.velocity;
           while (Math.abs(sim.owner.x - door) > 1e-6 && t < 3) {
             sim.step(DT, input());
             t += DT;
-            // Each step short of the door is at a real walking speed (only the last, which
-            // lands her on it, is shorter).
-            if (Math.abs(sim.owner.x - door) > 1e-6)
+            // She eases up to speed like any walk (no standing jump to full pace)...
+            expect(Math.abs(sim.owner.velocity - lastV)).toBeLessThanOrEqual(
+              TUNING.owner.accel * DT + 1e-9 + (Math.abs(sim.owner.x - door) < 1e-6 ? 1 : 0),
+            );
+            // ... and once up to it, each step short of the door is at a real walking
+            // speed (only the last, which lands her on it, is shorter).
+            if (
+              t > TUNING.shops.approachMinSpeed / TUNING.owner.accel + DT &&
+              Math.abs(sim.owner.x - door) > 1e-6
+            )
               expect(Math.abs(sim.owner.velocity)).toBeGreaterThanOrEqual(
                 TUNING.shops.approachMinSpeed - 1e-9,
               );
+            lastV = sim.owner.velocity;
           }
           expect(Math.abs(sim.owner.x - door)).toBeLessThan(1e-6);
           // Brisk: no longer than walking it at the slowest pace allowed.
-          expect(t).toBeLessThan(from / TUNING.shops.approachMinSpeed + 0.1);
+          expect(t).toBeLessThan(from / TUNING.shops.approachMinSpeed + 0.3);
         }
       }
     });

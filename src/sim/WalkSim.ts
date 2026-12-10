@@ -511,7 +511,14 @@ export class WalkSim {
       S.approachSpeed,
       Math.max(S.approachMinSpeed, Math.sqrt(2 * S.approachDecel * Math.abs(toDoor))),
     );
-    const ownerV = Math.abs(toDoor) <= pace * dt ? toDoor / dt : Math.sign(toDoor) * pace;
+    // She sets off the way she always does (easing up to speed, owner.accel), not at a
+    // standing jump: her legs blend into the stride as she speeds up, and a body already
+    // at full speed would glide her first step on straight legs.
+    const step = approach(owner.velocity, Math.sign(toDoor) * pace, TUNING.owner.accel * dt);
+    const ownerV =
+      Math.abs(toDoor) <= Math.abs(step) * dt && Math.sign(step) === Math.sign(toDoor)
+        ? toDoor / dt
+        : step;
     owner.velocity = v.phase === 'approach' ? ownerV : 0;
     owner.walking = Math.abs(owner.velocity) > 0.05;
     if (owner.walking) owner.heading = owner.velocity > 0 ? 1 : -1;
