@@ -47,6 +47,27 @@ const UMB_SHADE = 0xbf8a2c;
 const UMB_RIB = 0x9c6d22;
 const UMB_SHAFT = 0x33373d;
 const UMB_HANDLE = 0x8a5a35;
+/**
+ * The samurai's umbrella: a janome-gasa. Sumi-black oiled paper with a ring of cream
+ * washi, a flat wide cone on many fine bamboo ribs, a dark cap over the crown, a bamboo
+ * shaft and a straight rattan-wrapped grip. (No red; clear of his indigo kimono.)
+ */
+const WAGASA = {
+  paper: 0x2a2b31,
+  shade: 0x18191e,
+  ring: 0xe6dcc3,
+  ringShade: 0xc4b99f,
+  rib: 0x4a4b54,
+  under: 0x1f1d1b,
+  underRib: 0x8c7650,
+  cap: 0x111115,
+  bamboo: 0xbea26a,
+  node: 0x8d7340,
+  grip: 0x3a2a1f,
+  wrap: 0x6e5438,
+  /** Canopy half-width (px): a wagasa is broad. */
+  r: 118,
+} as const;
 /** Shaft length (px), canopy half-width (px, ~0.5 m) and grip (body space, in front of the chest). */
 const UMBRELLA_SHAFT = 205;
 const UMBRELLA_R = 104;
@@ -370,7 +391,10 @@ export class OwnerView {
   private bowLeft = 0;
   private bowRest = 0;
 
+  private readonly samurai: boolean;
+
   constructor(look: OwnerId = 'woman') {
+    this.samurai = look === 'samurai';
     const limbs = look === 'samurai' ? SAMURAI_LIMBS : WOMAN_LIMBS;
     this.facingFig = look === 'samurai' ? new SamuraiFacing() : new OwnerFacing();
     this.nearLeg = new Limb(THIGH, SHIN, limbs.nearLeg);
@@ -1017,6 +1041,30 @@ export class OwnerView {
 
   private buildUmbrella(): void {
     const L = UMBRELLA_SHAFT;
+    if (this.samurai) {
+      // Bamboo shaft (a node every so often) and a straight grip bound in rattan.
+      const W = WAGASA;
+      const g = new Graphics()
+        .moveTo(0, -HANDLE_LEN / 2 - 4)
+        .lineTo(0, -L)
+        .stroke({ width: 4.5, color: W.bamboo, cap: 'round' });
+      for (const y of [-70, -128, -176]) g.roundRect(-3.2, y - 1.5, 6.4, 3, 1.2).fill(W.node);
+      g.moveTo(-1, -HANDLE_LEN / 2 - 4)
+        .lineTo(-1, -L + 6)
+        .stroke({ width: 1.2, color: 0xffffff, alpha: 0.22 }); // sheen down the cane
+      const g0 = -HANDLE_LEN / 2 - 6;
+      const g1 = HANDLE_LEN / 2 + 12;
+      g.roundRect(-5, g0, 10, g1 - g0, 4).fill(W.grip);
+      for (let y = g0 + 4; y < g1 - 2; y += 4.5)
+        g.moveTo(-5, y)
+          .lineTo(5, y - 2.5)
+          .stroke({ width: 1.4, color: W.wrap, cap: 'round' }); // the rattan binding
+      g.roundRect(-5.5, g1 - 3, 11, 5, 2).fill(W.node); // end cap
+      this.umbrellaShaft.addChild(g);
+      this.umbrellaCanopy.addChild(this.canopyG);
+      this.canopyG.position.set(0, -L);
+      return;
+    }
     // Shaft origin is the centre of her grip. Metal shaft above, a wooden handle through
     // the fist, and the crook curling back below it.
     const H0 = -HANDLE_LEN / 2;
@@ -1068,6 +1116,10 @@ export class OwnerView {
 
   /** Canopy at `open` (0 = furled, 1 = fully open), drawn around the shaft top (0,0). */
   private drawCanopy(open: number): void {
+    if (this.samurai) {
+      this.drawWagasa(open);
+      return;
+    }
     const g = this.canopyG.clear();
     const R = lerp(10, UMBRELLA_R, open); // half-width
     const H = lerp(70, 56, open); // apex to rim
@@ -1101,6 +1153,77 @@ export class OwnerView {
       alpha: 0.25 * open,
     });
     g.roundRect(-2.5, top - 9, 5, 11, 2).fill(UMB_SHAFT); // ferrule
+  }
+
+  /**
+   * The janome-gasa at `open` (0 = furled, 1 = open), around the shaft top (0,0). Seen
+   * from the side and a little below: a flat cone, a sliver of the ribbed underside under
+   * the rim, and the cream ring as a chevron band (the ring's circle, side on).
+   */
+  private drawWagasa(open: number): void {
+    const W = WAGASA;
+    const g = this.canopyG.clear();
+    const R = lerp(9, W.r, open);
+    const H = lerp(84, 40, open); // apex to rim
+    const top = -10;
+    const rim = top + H;
+    // The cone's side outline at scale f (1 = the whole canopy) about the apex: gently
+    // convex, as the paper bellies between the ribs.
+    const cone = (f: number, fill: number | { color: number; alpha: number }) => {
+      const r = R * f;
+      const b = top + H * f;
+      g.moveTo(-r, b)
+        .bezierCurveTo(-r * 0.72, b - H * f * 0.45, -r * 0.26, top + H * f * 0.06, 0, top)
+        .bezierCurveTo(r * 0.26, top + H * f * 0.06, r * 0.72, b - H * f * 0.45, r, b)
+        .quadraticCurveTo(0, b + 4 * f * open, -r, b)
+        .fill(fill);
+    };
+    // Underside: the near half of the open rim seen from below, ribs running to the
+    // runner on the shaft.
+    if (open > 0.05) {
+      g.ellipse(0, rim + 1, R, 9 * open).fill(W.under);
+      for (let i = 1; i < 16; i++) {
+        const x = R * Math.cos((i / 16) * Math.PI);
+        g.moveTo(x, rim + Math.sin((i / 16) * Math.PI) * 8 * open)
+          .lineTo(0, rim + 16 * open)
+          .stroke({ width: 1, color: W.underRib, alpha: 0.75 * open });
+      }
+    }
+    cone(1, W.paper);
+    // The janome ring: cream band, then the dark crown over it.
+    if (open > 0.05) {
+      cone(0.74, W.ring);
+      cone(0.5, W.paper);
+    }
+    // Shade: the far half sits in shadow (the cream ring a little greyer there).
+    g.moveTo(-R, rim)
+      .bezierCurveTo(-R * 0.72, rim - H * 0.45, -R * 0.26, top + H * 0.06, 0, top)
+      .lineTo(0, rim + 4 * open)
+      .quadraticCurveTo(-R * 0.5, rim + 3 * open, -R, rim)
+      .fill({ color: W.shade, alpha: 0.45 });
+    // Ribs: many fine bamboo ribs from the crown to the rim (spaced as a circle of them,
+    // seen side on), each showing as a faint ridge and a point at the rim.
+    for (let i = 1; i < 24; i++) {
+      const x = R * Math.cos((i / 24) * Math.PI);
+      const sag = Math.sin((i / 24) * Math.PI) * 4 * open;
+      g.moveTo(0, top + 3)
+        .quadraticCurveTo(x * 0.55, top + H * 0.28, x, rim + sag)
+        .stroke({ width: 0.9, color: W.rib, alpha: 0.55 * open });
+    }
+    // The bound edge: a thin dark hem.
+    g.moveTo(-R, rim)
+      .quadraticCurveTo(0, rim + 8 * open, R, rim)
+      .stroke({ width: 2, color: W.shade, alpha: open });
+    // A soft sheen on the near shoulder of the oiled paper.
+    g.moveTo(R * 0.18, top + H * 0.2)
+      .quadraticCurveTo(R * 0.5, top + H * 0.38, R * 0.74, top + H * 0.68)
+      .stroke({ width: 4, color: 0xffffff, alpha: 0.1 * open, cap: 'round' });
+    // Crown cap (atama-gami) and the knob of the shaft through it.
+    g.moveTo(-R * 0.16 - 3, top + H * 0.13)
+      .quadraticCurveTo(0, top - 3, R * 0.16 + 3, top + H * 0.13)
+      .quadraticCurveTo(0, top + H * 0.17, -R * 0.16 - 3, top + H * 0.13)
+      .fill(W.cap);
+    g.roundRect(-3, top - 9, 6, 10, 2.5).fill(W.cap);
   }
 
   private updateUmbrella(
