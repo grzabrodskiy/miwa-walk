@@ -51,6 +51,11 @@ const UPPER_ARM = 70;
 const FOREARM = 62;
 /** Torso depth relative to its width (the coat is ~0.85 as deep as it is wide). */
 const TORSO_DEPTH = 0.85;
+/** Seated: how far forward the knees are (px, toward us), on a chair and in seiza. */
+const SEAT_THIGH = 92;
+const KNEEL_THIGH = 82;
+/** Depth shown as a little drop on screen (the camera looks slightly down). */
+const SEAT_DEPTH_DROP = 0.3;
 export const HEAD_R = 25;
 
 export type FacingView = 'front' | 'back';
@@ -79,6 +84,17 @@ export interface FacingPose {
   shrug?: number;
   /** Something held in the reaching hand (taken off a shelf), drawn in her fingers. */
   holding?: ShopKind | null;
+  /** The reaching hand is open, palm out (a wave), rather than a relaxed mitten. */
+  openHand?: boolean;
+  /** The reaching arm bends across the picture (a wave), not back away from us. */
+  elbowFlat?: boolean;
+  /** The other hand's target, when both are busy (a two-handed grip, a guard). */
+  reachOther?: { side: -1 | 1; x: number; y: number; amount: number } | null;
+  /**
+   * Seated: her hips this high off the floor (px). `kneel`: in seiza, shins folded
+   * under her (else on a chair or sofa, shins down to the floor).
+   */
+  seat?: { height: number; kneel?: boolean };
 }
 
 export class OwnerFacing {
@@ -87,6 +103,8 @@ export class OwnerFacing {
   readonly leashHand = new Point();
   /** Where the reaching hand actually is (root space; for drawing what it holds). */
   readonly reachHand = new Point();
+  /** Where the other hand is, when it reaches too (FacingPose.reachOther). */
+  readonly otherHand = new Point();
   readonly mouth = new Point(0, HEAD_Y + 18);
   /** What's in the shopping basket on her leash arm. */
   basket: readonly ShopKind[] = [];
@@ -94,6 +112,8 @@ export class OwnerFacing {
   basketSeed = 0;
   /** The basket on her arm (off for a picture at home: it's been put down). */
   showBasket = true;
+  /** Seated this frame (see FacingPose.seat). */
+  protected seat: { height: number; kneel?: boolean } | null = null;
 
   private readonly g = new Graphics();
   private readonly ik = createTwoBoneSolution();
@@ -143,7 +163,11 @@ export class OwnerFacing {
     this.s = (front ? 1 : -1) * Math.sin(th);
     const w = p.walk;
     const ph = Math.sin(p.phase * Math.PI * 2);
-    const y0 = -Math.abs(Math.cos(p.phase * Math.PI * 2)) * 3 * w; // walking bob
+    // Walking bob; seated, the whole upper body comes down to the seat.
+    this.seat = p.seat ?? null;
+    const y0 = this.seat
+      ? -this.seat.height - HIP_Y
+      : -Math.abs(Math.cos(p.phase * Math.PI * 2)) * 3 * w;
     const sway = ph * this.swayPx * w * this.c;
 
     // Draw order by depth: far limbs, torso, near limbs, head.
@@ -156,6 +180,7 @@ export class OwnerFacing {
     this.drawProps(g, front, y0, false);
     this.drawTorso(g, front, y0, turn);
     this.drawProps(g, front, y0, true);
+    if (this.seat) this.drawLap(g, near, front, y0);
     this.drawArm(g, near, false, p, ph, w, y0);
     this.drawNeckAndScarf(g, front, y0);
     // The head can lead the body (a glance along the shelf) and tip up or down. It's
@@ -219,6 +244,10 @@ export class OwnerFacing {
     y0: number,
     sway: number,
   ): void {
+    if (this.seat) {
+      this.drawSeatedLeg(g, side, isFar, front, y0);
+      return;
+    }
     // The swinging leg bends and its foot lifts; seen end-on a step reads as the foot
     // rising, and as she turns toward profile the stride opens up sideways.
     const k = side * ph; // >0: this leg is swinging
@@ -231,6 +260,68 @@ export class OwnerFacing {
     const ky = KNEE_Y + y0 - lift * 0.45;
     const toe = (front ? 1 : -1) * this.s; // the toe's screen direction as she turns
     this.paintLeg(g, hx, HIP_Y + y0, kx, ky, fx, fy, isFar, front, toe, k * w);
+  }
+
+  /**
+   * Seated: the thigh runs forward from the hip (toward us: it projects sideways as she
+   * turns, and a little down, as the camera looks slightly down on her), then the shin
+   * goes down to the floor (a chair) or folds back under her (seiza).
+   */
+  /** Seated, the thigh runs forward from the hip to the knee (root space). */
+  protected seatedThigh(side: -1 | 1, front: boolean, y0: number) {
+    const kneel = this.seat?.kneel === true;
+    const dir = front ? 1 : -1;
+    const kz = kneel ? KNEEL_THIGH : SEAT_THIGH;
+    const hx = this.px(side * LEG_X, 0);
+    const hy = HIP_Y + y0;
+    const kx = this.px(side * (LEG_X + 5), dir * kz);
+    const ky = (kneel ? ANKLE_Y - 14 : hy - 4) + SEAT_DEPTH_DROP * kz * this.c * dir;
+    return { hx, hy, kx, ky, kz };
+  }
+
+  /**
+   * Seated, the lap: what lies over the near thigh, drawn over the torso so the thigh
+   * reads as coming forward out of the body (it's otherwise hidden by the skirt). Here,
+   * the coat's skirt, falling over the thigh to just short of the knee.
+   */
+  protected drawLap(g: Graphics, side: -1 | 1, front: boolean, y0: number): void {
+    const { hx, hy, kx, ky } = this.seatedThigh(side, front, y0);
+    const t = 0.68;
+    const ex = hx + (kx - hx) * t;
+    const ey = hy + (ky - hy) * t;
+    // From the hip (inside the coat's outline) and hanging a touch low at the hem.
+    this.limb(g, hx, hy + 2, ex, ey + 3, this.thighHalf + 2, this.thighHalf + 5, C.coat);
+    const n = Math.hypot(kx - hx, ky - hy) || 1;
+    const ux = -(ky - hy) / n;
+    const uy = (kx - hx) / n;
+    const w = this.thighHalf + 5;
+    g.moveTo(ex + ux * w, ey + 3 + uy * w)
+      .lineTo(ex - ux * w, ey + 3 - uy * w)
+      .stroke({ width: 2.5, color: C.coatShade, cap: 'round' }); // the hem
+  }
+
+  /** paintArm's hand is open (a wave). */
+  protected handOpen = false;
+
+  /** Half the thigh's width (seated, a resting hand lies on top of it). */
+  protected thighHalf = 12;
+
+  private drawSeatedLeg(
+    g: Graphics,
+    side: -1 | 1,
+    isFar: boolean,
+    front: boolean,
+    y0: number,
+  ): void {
+    const seat = this.seat!;
+    const dir = front ? 1 : -1;
+    const drop = (z: number) => SEAT_DEPTH_DROP * z * this.c * dir;
+    const { hx, hy, kx, ky, kz } = this.seatedThigh(side, front, y0);
+    const fz = seat.kneel ? -12 : kz + 6;
+    const fx = this.px(side * (LEG_X + 3), dir * fz);
+    const fy = ANKLE_Y + (seat.kneel ? -6 : drop(fz));
+    const toe = dir * this.s;
+    this.paintLeg(g, hx, hy, kx, ky, fx, fy, isFar, front, toe, 0);
   }
 
   /**
@@ -274,11 +365,24 @@ export class OwnerFacing {
     const shrug = clamp01(p.shrug ?? 0);
     const sx = this.px(side * this.shoulderX, 0);
     const sy = SHOULDER_Y + 8 + y0 - 7 * shrug;
-    const reach = p.reach && p.reach.side === side ? p.reach : null;
+    const reach =
+      p.reach && p.reach.side === side
+        ? p.reach
+        : p.reachOther && p.reachOther.side === side
+          ? p.reachOther
+          : null;
     // Arms swing opposite the legs: fore/aft in Z, foreshortened square on.
     const swing = -side * ph * w;
     let hx = this.px(side * (this.handRestX + 12 * shrug), (front ? 1 : -1) * swing * 22);
     let hy = HIP_Y + 8 + y0 - Math.abs(swing) * 8 * this.c - 26 * shrug;
+    if (this.seat) {
+      // Seated, a resting hand lies on top of its own thigh, a little over halfway to
+      // the knee (the fist's underside just on the cloth; the elbow bends to put it there).
+      const th = this.seatedThigh(side, front, y0);
+      const t = this.seat.kneel ? 0.55 : 0.6;
+      hx = th.hx + (th.kx - th.hx) * t;
+      hy = th.hy + (th.ky - th.hy) * t - this.thighHalf - 15;
+    }
     if (reach) {
       const a = clamp01(reach.amount);
       hx += (reach.x - hx) * a;
@@ -291,7 +395,7 @@ export class OwnerFacing {
         hx = sx + ((hx - sx) * span) / d;
         hy = sy + ((hy - sy) * span) / d;
       }
-      this.reachHand.set(hx, hy);
+      (reach === p.reach ? this.reachHand : this.otherHand).set(hx, hy);
     }
     // Elbow: of the two ways the arm can bend, the one pointing out from her body and
     // down. (A fixed bend per arm folds the elbow into her back when she's seen from
@@ -308,8 +412,9 @@ export class OwnerFacing {
     // sits much nearer the shoulder–hand line than a flat 2D bend would put it.
     const mx = (sx + hx) / 2;
     const my = (sy + hy) / 2;
-    const ex = mx + ((first ? ax : this.ik.jointX) - mx) * ELBOW_SCREEN;
-    const ey = my + ((first ? ay : this.ik.jointY) - my) * ELBOW_SCREEN;
+    const k = reach && reach === p.reach && p.elbowFlat ? 1 : ELBOW_SCREEN;
+    const ex = mx + ((first ? ax : this.ik.jointX) - mx) * k;
+    const ey = my + ((first ? ay : this.ik.jointY) - my) * k;
     // The shopping basket hangs from the leash hand (as in profile): its handle in the
     // fist, which is drawn over it. Seen from the front it's end-on, so narrower.
     if (side === p.leashSide && this.showBasket) {
@@ -317,7 +422,9 @@ export class OwnerFacing {
       drawBasket(g, this.basket, 0.55 + 0.45 * Math.abs(this.s), this.basketSeed);
       g.restore();
     }
+    this.handOpen = !!(reach && reach === p.reach && p.openHand);
     this.paintArm(g, sx, sy, ex, ey, hx, hy, isFar);
+    this.handOpen = false;
     // Whatever she's taken off the shelf, standing in her fingers.
     if (reach && p.holding && reach.amount > 0.05) {
       drawItem(g, p.holding, hx, hy + 12, 0.72, 0, this.basketSeed);
@@ -337,10 +444,60 @@ export class OwnerFacing {
     isFar: boolean,
   ): void {
     const sleeve = isFar ? C.coatShade : C.coat;
+    if (!isFar) {
+      // A darker edge first, so the near arm reads where it crosses the coat (a plate or
+      // a cup held in front of her would otherwise float over a lone glove).
+      this.limb(g, sx, sy, ex, ey, 12.5, 11, C.coatShade);
+      this.limb(g, ex, ey, hx, hy, 11, 9.5, C.coatShade);
+      g.circle(ex, ey, 11).fill(C.coatShade);
+    }
     this.limb(g, sx, sy, ex, ey, 11, 9.5, sleeve);
     this.limb(g, ex, ey, hx, hy, 9.5, 8, sleeve);
-    g.roundRect(hx - 6, hy - 4, 12, 7, 3).fill(GLOVE_RIB); // ribbed cuff
-    g.ellipse(hx, hy + 9, 7.5, 10).fill(isFar ? GLOVE_SHADE : GLOVE); // gloved hand
+    if (!isFar) g.circle(ex, ey, 9.5).fill(sleeve); // the elbow, rounded
+    // The hand carries on from the forearm (hanging, it points down; raised to wave,
+    // up), not stuck below the wrist whatever the arm's doing.
+    const fl = Math.hypot(hx - ex, hy - ey) || 1;
+    const ux = (hx - ex) / fl;
+    const uy = (hy - ey) / fl;
+    const glove = isFar ? GLOVE_SHADE : GLOVE;
+    if (this.handOpen) {
+      // Open, palm to us: a broader mitten, the thumb out toward her head, finger
+      // seams at the tip.
+      const cx = hx + ux * 11;
+      const cy = hy + uy * 11;
+      let nx = -uy;
+      let ny = ux;
+      if (nx * Math.sign(sx || 1) > 0) {
+        nx = -nx;
+        ny = -ny;
+      }
+      orientedEllipse(
+        g,
+        hx + ux * 7 + nx * 8,
+        hy + uy * 7 + ny * 8,
+        ux + nx * 0.9,
+        uy + ny * 0.9,
+        3.6,
+        7.5,
+        glove,
+      ); // thumb
+      orientedEllipse(g, cx, cy, ux, uy, 8.5, 12, glove);
+      for (const o of [-3.2, 0, 3.2])
+        g.moveTo(cx + ux * 5 + nx * o, cy + uy * 5 + ny * o)
+          .lineTo(cx + ux * 11 + nx * o, cy + uy * 11 + ny * o)
+          .stroke({ width: 1.2, color: GLOVE_SHADE, cap: 'round' });
+    } else {
+      orientedEllipse(g, hx + ux * 9, hy + uy * 9, ux, uy, 7.5, 10, glove); // gloved hand
+    }
+    this.limb(g, hx - ux * 4, hy - uy * 4, hx + ux * 3, hy + uy * 3, 6, 6, GLOVE_RIB); // ribbed cuff
+  }
+
+  /**
+   * The hand again, over something it grips (a stick drawn after the figure): at the
+   * hand point (x, y) in `g`'s space, as paintArm draws it.
+   */
+  drawFist(g: Graphics, x: number, y: number, isFar = false): void {
+    g.ellipse(x, y + 9, 7.5, 10).fill(isFar ? GLOVE_SHADE : GLOVE);
   }
 
   protected drawTorso(g: Graphics, front: boolean, y0: number, turn: number): void {
@@ -599,4 +756,28 @@ export class OwnerFacing {
       .bezierCurveTo(bx + 20, y - 38, bx + 26, y - 30, bx + 28, y - 20)
       .stroke({ width: 3, color: C.hairHi, cap: 'round' });
   }
+}
+
+/** An ellipse whose long axis (radius `along`) points along the unit vector (ux, uy). */
+function orientedEllipse(
+  g: Graphics,
+  cx: number,
+  cy: number,
+  ux: number,
+  uy: number,
+  across: number,
+  along: number,
+  color: number,
+): void {
+  const l = Math.hypot(ux, uy) || 1;
+  const ax = ux / l;
+  const ay = uy / l;
+  const pts: number[] = [];
+  for (let i = 0; i < 20; i++) {
+    const a = (i / 20) * Math.PI * 2;
+    const u = Math.cos(a) * along;
+    const v = Math.sin(a) * across;
+    pts.push(cx + ax * u - ay * v, cy + ay * u + ax * v);
+  }
+  g.poly(pts).fill(color);
 }

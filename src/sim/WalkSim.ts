@@ -197,7 +197,7 @@ export class WalkSim {
     const K = TUNING.cats;
     const sparse = 1 / L.distractions;
     for (
-      let x = K.firstAt;
+      let x = this.catRng.range(...K.firstAt);
       x < this.routeLength - 8;
       x += this.catRng.range(...K.spacing) * sparse
     ) {
@@ -208,12 +208,11 @@ export class WalkSim {
     this.dogRng = new Rng(opts.seed ^ 0xd06d06);
     const D = TUNING.dogs;
     for (
-      let x = D.firstAt;
+      let x = this.dogRng.range(...D.firstAt);
       x < this.routeLength - 8;
       x += this.dogRng.range(...D.spacing) * sparse
     ) {
       if (!this.dogRng.chance(D.chance)) continue;
-      if (this.cats.some((c) => Math.abs(c.x - x) < D.minGapToCat)) continue;
       const breed = this.dogRng.pick(BREEDS);
       const temperament =
         D.breeds[breed] < D.yappyMaxSize && this.dogRng.chance(D.yappyChance)
@@ -222,12 +221,18 @@ export class WalkSim {
       // Tied up beside a shop, never across its doorway.
       const at = clearOfDoors(opts.seed, x, D.tiedHalfBase + D.tiedHalfPerSize * D.breeds[breed]);
       if (at === null) continue;
+      // (Checked where it ends up: stepping aside from a door can bring it near a cat.)
+      if (this.cats.some((c) => Math.abs(c.x - at) < D.minGapToCat)) continue;
       this.dogs.push(new NpcDog(this.dogs.length, at, temperament, breed));
     }
     // Pigeons: their own stream too, in the gaps between the cats and dogs.
     const birdRng = new Rng(opts.seed ^ 0xb12d5);
     const B = TUNING.birds;
-    for (let x = B.firstAt; x < this.routeLength - 8; x += birdRng.range(...B.spacing) * sparse) {
+    for (
+      let x = birdRng.range(...B.firstAt);
+      x < this.routeLength - 8;
+      x += birdRng.range(...B.spacing) * sparse
+    ) {
       const count = birdRng.int(...B.count);
       const tempting = birdRng.chance(B.temptChance);
       if (!birdRng.chance(B.chance)) continue;

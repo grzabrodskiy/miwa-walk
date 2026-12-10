@@ -53,7 +53,8 @@ patience, while your own strength drains as the walk goes on.
 3. **The leash is the controller.** You can see, hear and (on mobile) feel
    tension. Most of the game's feel comes from the rope.
 4. **A living town.** Streets are designed by hand and have random events on
-   top (cats, dogs, rain, people), so no two walks play the same.
+   top (cats, dogs, rain, people), so no two walks play the same. Even the opening
+   varies: where the first cat, dog and pigeons turn up is rolled each walk.
 
 ## 3. Core loops
 
@@ -85,10 +86,13 @@ finish the shopping another day." Either way the **end card** fills most of the
 screen (the play HUD steps aside):
 
 - A picture of the owner and Miwa at home, doing what they hurried back for (the
-  real rigs, posed in a small set: a living room, the garden, or the dojo). Miwa asleep
-  on the sofa for her nap, begging at lunch, a playdate with a ball, Grandma's cake and
-  a knitted scarf, teatime; for the samurai, shodo (犬, with Miwa's inky paw print),
-  bushido, kumite, kata, zazen (Miwa took the cushion) and kendo. A caption under it,
+  real rigs, posed in a small set: a living room, the garden, or the dojo). The rig can
+  sit (sofa, armchair) and kneel in seiza, with the lap drawn over the thighs and the
+  hands resting on them. Miwa asleep on the sofa beside her for the nap, begging at
+  lunch, a playdate with a ball (an open-handed wave), Grandma's cake and a knitted
+  scarf, teatime in the armchair; for the samurai, shodo kneeling at a low desk (犬, with
+  Miwa's inky paw prints), bushido, kumite (guard up), kata (both hands on the bokken),
+  zazen in seiza (Miwa took the cushion) and kendo. A caption under it,
   with a "late" version when time ran out. Small things move: her tail, sleepy z's,
   steam, incense smoke.
 - A title, a tilted stamp for the walk (on the photo's corner) ("A model walk", "A lively walk", "So close", …),

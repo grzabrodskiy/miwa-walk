@@ -123,6 +123,29 @@ export class SamuraiFacing extends OwnerFacing {
       .stroke({ width: 1.2, color: isFar ? 0xa06f50 : S.skinShade, cap: 'round' });
   }
 
+  protected override thighHalf = 20;
+
+  /** Seiza: the hakama runs from the waist over the thigh to the knee, pleat and all. */
+  protected override drawLap(g: Graphics, side: -1 | 1, front: boolean, y0: number): void {
+    const { hx, hy, kx, ky } = this.seatedThigh(side, front, y0);
+    const bx = hx - (kx - hx) * 0.2;
+    const by = hy - (ky - hy) * 0.2 - 6;
+    this.limb(g, bx, by, kx, ky, 24, 20, S.hakama);
+    g.circle(kx, ky, 20).fill(S.hakama); // the knee, rounded under the cloth
+    g.moveTo(bx, by + 6)
+      .lineTo(kx - 4, ky + 2)
+      .stroke({ width: 1.6, color: S.pleat });
+  }
+
+  override drawFist(g: Graphics, x: number, y: number, isFar = false): void {
+    const skin = isFar ? S.skinShade : S.skin;
+    g.ellipse(x, y + 9, 9.5, 12).fill(skin);
+    // Knuckle creases, as on the arm's own fist.
+    g.moveTo(x - 6.5, y + 13)
+      .lineTo(x + 6.5, y + 13)
+      .stroke({ width: 1.2, color: isFar ? 0xa06f50 : S.skinShade, cap: 'round' });
+  }
+
   protected override drawProps(g: Graphics, front: boolean, y0: number, over: boolean): void {
     // The katana through his obi on his left hip: hilt forward and up, scabbard back.
     const L = front ? 1 : -1; // his left, in figure X

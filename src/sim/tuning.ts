@@ -157,8 +157,11 @@ export const TUNING = {
 
   /** Street cats: the chase distraction. Distances in m, speeds in m/s. */
   cats: {
-    /** Route positions: the first cat, then spacing between cats, and the chance each slot has one. */
-    firstAt: 16,
+    /**
+     * Route positions: where the first cat may be (rolled per walk, so walks don't all
+     * open the same way), then spacing between cats, and the chance each slot has one.
+     */
+    firstAt: [10, 30] as const,
     spacing: [16, 28] as const,
     chance: 0.8,
     /**
@@ -196,7 +199,8 @@ export const TUNING = {
   /** Dogs tied up outside shops: greet, snub, or get barked at. */
   /** Pigeons pecking on the pavement: a quick lunge, never a catch. */
   birds: {
-    firstAt: 10,
+    /** Where the first flock may be (rolled per walk), then the spacing. */
+    firstAt: [8, 26] as const,
     spacing: [18, 32] as const,
     chance: 0.75,
     /** Keep them clear of cats and dogs (m) so encounters don't pile up. */
@@ -246,7 +250,8 @@ export const TUNING = {
     readAt: 0.25,
   },
   dogs: {
-    firstAt: 24,
+    /** Where the first dog may be tied (rolled per walk), then the spacing. */
+    firstAt: [12, 34] as const,
     spacing: [18, 32] as const,
     chance: 0.85,
     /** Keep dog spots clear of cat spots (m) so encounters don't overlap. */
