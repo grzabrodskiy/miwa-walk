@@ -488,6 +488,7 @@ export class WalkSim {
       doorX: door.x,
       chunk: door.chunk,
       kind: door.kind,
+      onward: this.owner.heading,
       eager,
       balk,
       // She waits on whichever side of the door she's already on (no doubling back).
@@ -621,6 +622,9 @@ export class WalkSim {
         }
         break;
       case 'out':
+        // Squared up to the street, she'll turn the way she's going on (the view turns
+        // her at its turnSide beat): onward, or whichever way you're holding.
+        owner.heading = input.move !== 0 ? input.move : v.onward;
         if (v.t >= S.outTime) {
           if (v.buying) this.buy(v.kind);
           if (v.soldOut) this.events.push({ type: 'soldOut', kind: v.kind });
@@ -1074,6 +1078,12 @@ export interface ShopVisit {
   doorX: number;
   chunk: number;
   kind: ShopKind;
+  /**
+   * The way she was walking when she decided to go in. Coming out she turns straight
+   * that way (or the way you're holding): a quarter turn off the doorstep, not a turn
+   * back toward a door she'd just passed and then round again.
+   */
+  onward: 1 | -1;
   gift?: ShopGift;
   /** Somebody in there gave Miwa a little something. */
   fed?: boolean;

@@ -15,7 +15,7 @@ function frames(): NonNullable<ReturnType<typeof doorBeat>>[] {
     ['out', S.outTime],
   ] as const) {
     for (let t = 0; t <= len; t += DT) {
-      const v: ShopVisit = { phase, t, doorX: 0, chunk: 0, kind: 'cafe', side: -1 };
+      const v: ShopVisit = { phase, t, doorX: 0, chunk: 0, kind: 'cafe', side: -1, onward: 1 };
       out.push(doorBeat(v)!);
     }
   }
@@ -72,7 +72,7 @@ describe('door choreography', () => {
     expect(Math.max(...f.map((b) => b.ownerShift))).toBe(1);
     expect(Math.max(...f.map((b) => b.shibaShift))).toBe(1);
     const at = (phase: 'inside' | 'out', t: number) =>
-      doorBeat({ phase, t, doorX: 0, chunk: 0, kind: 'cafe', side: -1 })!;
+      doorBeat({ phase, t, doorX: 0, chunk: 0, kind: 'cafe', side: -1, onward: 1 })!;
     expect(at('inside', S.insideTime).ownerShift).toBe(0);
     expect(at('inside', S.insideTime).shibaShift).toBe(0);
     expect(at('inside', S.insideTime).ownerView).toBe('front');
@@ -96,6 +96,7 @@ describe('browsing inside', () => {
         chunk,
         kind: 'bakery',
         side: -1,
+        onward: 1,
         ...extra,
       };
       out.push({ t, b: doorBeat(v)! });

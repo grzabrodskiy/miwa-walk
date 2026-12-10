@@ -174,6 +174,36 @@ describe('WalkSim', () => {
       expect(sim.visit).toBeNull();
     });
 
+    it('coming out of a door she doubled back to, she turns the way she was going', () => {
+      // `hold`: the direction held while she's in the shop (0 = nothing).
+      const exitHeading = (hold: -1 | 0 | 1) => {
+        const sim = walk({ seed: 5, shopWhims: false });
+        sim.cats.length = 0;
+        sim.dogs.length = 0;
+        sim.birds.length = 0;
+        const door = doorAt(5, 2).x;
+        // Walking on (heading +1), just past the door: she turns back to go in.
+        sim.owner.x = sim.owner.prevX = door + 0.6;
+        sim.shiba.x = sim.shiba.prevX = sim.owner.x + TUNING.shiba.trotOffset;
+        sim.owner.heading = 1;
+        sim.step(DT, input({ enterPressed: true }));
+        expect(sim.visit).not.toBeNull();
+        sim.visit!.balk = false;
+        let backToDoor = 0;
+        for (let t = 0; t < 30 && sim.visit; t += DT) {
+          if (sim.visit.phase === 'approach' && (sim.owner.heading as number) === -1) backToDoor++;
+          sim.step(DT, input({ move: sim.visit?.phase === 'out' ? hold : 0 }));
+          if (sim.visit?.phase === 'out' && sim.visit.t > 0.5)
+            return { h: sim.owner.heading, backToDoor };
+        }
+        throw new Error('never came out');
+      };
+      const r = exitHeading(0);
+      expect(r.backToDoor).toBeGreaterThan(0); // (she did turn back to reach it)
+      expect(r.h).toBe(1); // ... and comes out facing on, not back where she came from
+      expect(exitHeading(-1).h).toBe(-1); // holding the other way: that way
+    });
+
     it('walks to the door at a walking pace and stops on it (no slow-motion creep)', () => {
       for (const from of [0.25, 0.6, 1.5]) {
         for (const dir of [-1, 1]) {
