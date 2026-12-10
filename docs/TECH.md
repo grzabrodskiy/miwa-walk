@@ -127,7 +127,7 @@ where the bones will go. M2 formalizes this:
 ## Rendering and post-processing
 
 Layer stack: sky → clouds → far → mid → facades → ground → actors (sorted by
-lane) → foreground (blurred) → weather → post-processing → HUD.
+lane) → weather → post-processing → HUD.
 
 Planned post-processing: color grading per time of day (LUT), vignette (M0
 uses a texture), bloom on lights, rain on the lens, paper grain, a wet-ground

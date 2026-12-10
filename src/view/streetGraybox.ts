@@ -465,24 +465,6 @@ function buildGround(seed: number, i: number, rng: Rng, w: number): Container {
   return new Container({ children: [g] });
 }
 
-/** Out-of-focus objects between camera and sidewalk (blurred by the layer). */
-export function buildForeground(_i: number, rng: Rng, w: number): Container {
-  const g = new Graphics();
-  const roll = rng.next();
-  const x = rng.range(0.15, 0.85) * w;
-  if (roll < 0.25) {
-    g.roundRect(x - 22, -200, 44, 1500, 18).fill(PALETTE.fg);
-    g.roundRect(x - 34, 1010, 68, 90, 14).fill(PALETTE.fg);
-  } else if (roll < 0.5) {
-    for (let k = 0; k < 6; k++) {
-      g.circle(x + (k - 3) * 70, 1100 - rng.range(0, 40), rng.range(70, 110)).fill(
-        k % 2 ? PALETTE.fg : shade(PALETTE.fg, -0.08),
-      );
-    }
-  }
-  return new Container({ children: [g] });
-}
-
 /** Garden flowers (no red: that's the owner's hair and Miwa). */
 const BLOOMS = [0xf3d35b, 0xf6f1e8, 0xb9a3d6, 0xeab0c0, 0xf2c27a, 0x9fb8e0, 0x8c6bb1, 0xf6c9a8];
 const LEAF_C = 0x5f8a4a;

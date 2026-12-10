@@ -1,5 +1,5 @@
 import type { GameAudio } from '@/audio/GameAudio';
-import { BlurFilter, Container, Graphics, Point, Sprite } from 'pixi.js';
+import { Container, Graphics, Point, Sprite } from 'pixi.js';
 import { clamp, clamp01, damp, lerp, smoothstep } from '@/core/math';
 import type { InputManager } from '@/input/InputManager';
 import { TUNING, type Level } from '@/sim/tuning';
@@ -28,7 +28,6 @@ import {
   facadeBuilder,
   shopFor,
   buildFar,
-  buildForeground,
   groundBuilder,
   GROUND_CHUNK_M,
   buildMid,
@@ -80,7 +79,6 @@ export class WalkScene implements Scene {
   /** Wisps over fresh scent spots (behind everyone on the pavement). */
   private readonly scentWisps = new Graphics();
   private readonly layers: ParallaxLayer[];
-  private readonly foreground: ParallaxLayer;
   private readonly vignette = new Sprite(vignette());
   private owner: OwnerView;
   private ownerId: OwnerId;
@@ -174,8 +172,6 @@ export class WalkScene implements Scene {
       new ParallaxLayer(1, FACADE_CHUNK_M * PX_PER_M, s ^ 0x4, facadeBuilder(s)),
       new ParallaxLayer(1, GROUND_CHUNK_M * PX_PER_M, s ^ GROUND_SALT, groundBuilder(s)),
     ];
-    this.foreground = new ParallaxLayer(1.35, 2000, s ^ 0x6, buildForeground);
-    this.foreground.container.filters = [new BlurFilter({ strength: 6, quality: 3 })];
 
     for (const layer of this.layers) this.world.addChild(layer.container);
     this.owner.root.zIndex = 10;
@@ -199,7 +195,6 @@ export class WalkScene implements Scene {
       this.rain.ground,
       this.actors,
       this.door.prompt,
-      this.foreground.container,
       this.rain.front,
     );
 
@@ -318,7 +313,6 @@ export class WalkScene implements Scene {
     const anchorX = this.viewW * this.anchor;
     const cameraPx = this.cameraX * PX_PER_M;
     for (const layer of this.layers) layer.update(cameraPx, anchorX, this.viewW);
-    this.foreground.update(cameraPx, anchorX, this.viewW);
 
     const ownerPx = ownerX * PX_PER_M;
     const shibaPx = shibaX * PX_PER_M;

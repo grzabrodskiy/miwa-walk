@@ -9,7 +9,7 @@ content.
 - Vite + TypeScript + PixiJS v8 scaffold; lint, format, tests.
 - Fixed-step deterministic sim with seeded randomness; render interpolation.
 - Input action layer (keyboard plus touch buttons and hold-to-walk).
-- Graybox street: 6 parallax layers, blurred foreground, 3 lanes.
+- Graybox street: 5 parallax layers, 3 lanes (the blurred foreground layer was removed).
 - Owner strength/endurance model; leash tug-of-war; Verlet leash visual.
 - Shiba behaviors: trot, pull ahead, sniff, plant, pull back, lured, each with
   a tell.

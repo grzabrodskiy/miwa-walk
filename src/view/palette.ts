@@ -29,7 +29,6 @@ export const PALETTE = {
   roadMark: 0xe8e2d0,
   lamp: 0x3b4549,
   hydrant: 0xd6a03a,
-  fg: 0x26302f,
 
   owner: {
     skin: 0xf2c6a5,

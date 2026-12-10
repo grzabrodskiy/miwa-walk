@@ -36,7 +36,7 @@ Fix flaws in this area before adding new scope.
    on every joint that should overshoot (ears, tail, hair, leash hand).
 3. **Contact and grounding.** Contact shadows under every actor and prop;
    characters never float or sink. Props sit on the ground plane.
-4. **Depth.** Atmospheric tint on far layers, blurred foreground, lanes
+4. **Depth.** Atmospheric tint on far layers, lanes
    scaled and sorted by depth.
 5. **Color hierarchy.** Red belongs to the heroes; backgrounds are lower
    contrast than actors.
