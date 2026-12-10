@@ -342,9 +342,12 @@ export class WalkScene implements Scene {
         owner: this.sim.owner,
         movedPx: ownerPx + this.ownerShiftPx - this.lastOwnerPx,
         facing: this.ownerFacing ?? undefined,
-        // Walking over to the shop window and back is the scene's doing, not the sim's.
+        // In a visit she's walked two ways: by the sim (over to the door) and by the
+        // scene (to the shop window and back). Her legs need the sum of both, or a walk
+        // the rig doesn't know about drags her planted feet and buckles her knees.
         scriptedVelocity: this.sim.visit
-          ? (this.ownerShiftPx - this.lastOwnerShiftPx) / PX_PER_M / frameDt
+          ? this.sim.owner.actualVelocity +
+            (this.ownerShiftPx - this.lastOwnerShiftPx) / PX_PER_M / frameDt
           : undefined,
         collar: this.collar,
         tension: this.sim.leash.tension,
