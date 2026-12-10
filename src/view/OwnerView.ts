@@ -37,8 +37,13 @@ const COAT_RIM = 0x1b373a;
 const SPEECH_BG = 0xfbf4e6;
 /** A quarter turn between profile and front/back (s). */
 const TURN_S = 0.34;
-/** Past this |turn| the side rig draws her (the turntable figure covers the rest). */
-const TURN_SWAP = 0.82;
+/**
+ * Past this |turn| (about 45°) the side rig draws her; the turntable figure covers
+ * square on to three-quarters. Further round, a front-on face slid to the edge of the
+ * head reads as a profile with a front eye stuck on it: the profile drawing does that
+ * part of the turn properly.
+ */
+const TURN_SWAP = 0.5;
 /** Turning round in the street (a quarter turn, s): quicker than at a door. */
 const STREET_TURN_S = 0.15;
 /** Umbrella: mustard canopy (red is reserved), dark shaft, wooden hook. */

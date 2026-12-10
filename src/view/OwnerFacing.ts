@@ -49,14 +49,20 @@ export const LEG_X = 12;
 export const SHOULDER_X = 33;
 const UPPER_ARM = 70;
 const FOREARM = 62;
-/** Torso depth relative to its width (the coat is ~0.85 as deep as it is wide). */
-const TORSO_DEPTH = 0.85;
+/**
+ * Torso depth relative to its width: what the side rig's profile shows (~0.6), so the
+ * body narrows steadily through a turn and arrives at the profile's width, instead of
+ * staying square on until it snaps to the side rig.
+ */
+const TORSO_DEPTH = 0.6;
 /** Seated: how far forward the knees are (px, toward us), on a chair and in seiza. */
 const SEAT_THIGH = 92;
 const KNEEL_THIGH = 82;
 /** Depth shown as a little drop on screen (the camera looks slightly down). */
 const SEAT_DEPTH_DROP = 0.3;
 export const HEAD_R = 25;
+/** How far round a face is drawn on the turntable head (|turn|, ~45°). */
+const FACE_TURN_MAX = 0.5;
 /** Her face's midline in profile: (y below the eyes, depth) from brow to under the chin. */
 const FACE_PROFILE: readonly (readonly [number, number])[] = [
   [-20, 18.5],
@@ -202,7 +208,13 @@ export class OwnerFacing {
     this.drawNeckAndScarf(g, front, y0);
     // The head can lead the body (a glance along the shelf) and tip up or down. It's
     // drawn with its own turn, then the body's is put back.
-    const headTurn = Math.max(-1, Math.min(1, turn + Math.max(-0.5, Math.min(0.5, p.look ?? 0))));
+    // Face on, never further round than three-quarters (past that a front face drawn on
+    // the turntable head looks wrong: see OwnerView's TURN_SWAP); from behind, any way.
+    const maxHead = front ? FACE_TURN_MAX : 1;
+    const headTurn = Math.max(
+      -maxHead,
+      Math.min(maxHead, turn + Math.max(-0.5, Math.min(0.5, p.look ?? 0))),
+    );
     const bodyC = this.c;
     const bodyS = this.s;
     const hth = (headTurn * Math.PI) / 2;

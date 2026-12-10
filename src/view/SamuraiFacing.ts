@@ -18,7 +18,8 @@ const HEAD_W = 27;
  * this shallow (depth): about 40° round, before the lens would stand off his face.
  */
 const FAR_EYE_HIDES = 10;
-const TORSO_DEPTH = 0.78;
+/** Torso depth relative to width: his profile's (see OwnerFacing's TORSO_DEPTH). */
+const TORSO_DEPTH = 0.6;
 
 /**
  * The samurai as a turntable figure (front, back and the angles between): the same
