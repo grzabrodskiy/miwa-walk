@@ -59,7 +59,6 @@ const SAMURAI_BOOKS = [
   'Hagakure',
   'Go Rin no Sho',
   'Bushido',
-  'Tao Te Ching',
   'The Analects',
   'Tsurezuregusa',
   'Tale of Heike',
