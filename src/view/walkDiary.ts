@@ -15,7 +15,6 @@ export class WalkDiary {
   readonly mood: number[] = [];
   readonly rain: boolean[] = [];
   distance = 0;
-  bondStart: number;
   chases = 0;
   braces = 0;
   catsIgnored = 0;
@@ -49,7 +48,6 @@ export class WalkDiary {
   private sampleT = 0;
 
   constructor(sim: WalkSim) {
-    this.bondStart = sim.shiba.bond;
     this.lastX = sim.owner.x;
   }
 

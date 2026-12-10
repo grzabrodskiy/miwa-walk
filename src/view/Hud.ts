@@ -62,7 +62,7 @@ const ENTER_BUTTON: ButtonSpec = { action: 'enter', title: 'Enter', key: 'W / �
 
 /**
  * Minimal HUD. Long-term most of this goes diegetic (owner posture shows
- * strength, collar tag shows bond); see docs/GDD.md "UI & feedback".
+ * strength); see docs/GDD.md "UI & feedback".
  */
 export class Hud {
   readonly root = new Container();
@@ -84,7 +84,6 @@ export class Hud {
   private fsShown: boolean | null = null;
   private readonly bar = new Graphics();
   private readonly treatText = label('', 26);
-  private readonly bondText = label('', 26);
   /** Miwa's mood: a bar that runs from grumpy (cool) to delighted (warm), and a word. */
   private readonly moodBar = new Graphics();
   private readonly moodWord = label('', 22, U.text, '600');
@@ -197,7 +196,7 @@ export class Hud {
     this.walkArea.on('pointercancel', holdEnd);
 
     // Two cards, so it's clear whose is whose: hers (strength, treats in her pocket) and
-    // Miwa's (mood, bond), each with a little face.
+    // Miwa's (her mood), each with a little face.
     const title = label('Your strength', 18, U.textDim, '600');
     title.position.set(70, CARD1_Y + 16);
     this.treatText.anchor.set(1, 0);
@@ -258,19 +257,9 @@ export class Hud {
     };
 
     this.root.addChild(this.walkArea, this.stats);
-    this.stats.addChild(
-      this.panel,
-      this.faces,
-      this.ownerButton,
-      title,
-      this.bar,
-      this.treatText,
-      this.bondText,
-    );
+    this.stats.addChild(this.panel, this.faces, this.ownerButton, title, this.bar, this.treatText);
     const moodTitle = label("Miwa's mood", 18, U.textDim, '600');
     moodTitle.position.set(70, CARD2_Y + 16);
-    this.bondText.anchor.set(1, 0);
-    this.bondText.position.set(BAR_W + 36, CARD2_Y + 10);
     this.moodWord.anchor.set(1, 0.5);
     this.moodNudgeText.anchor.set(1, 0.5);
     this.moodNudgeText.alpha = 0;
@@ -472,9 +461,6 @@ export class Hud {
 
     const treats = `🦴 ${sim.treats}`;
     if (this.treatText.text !== treats) this.treatText.text = treats;
-    const bond = `♥ ${Math.round(sim.shiba.bond)}`;
-    if (this.bondText.text !== bond) this.bondText.text = bond;
-    this.bondText.style.fill = U.bond;
 
     this.updateMood(sim.shiba.mood, sim.shiba.moodState, frameDt);
     this.updateList(sim, frameDt);
@@ -568,7 +554,7 @@ export class Hud {
         }
         break;
       case 'umbrellaShare':
-        this.toast('Sharing the umbrella (bond ↑) She sticks close now', 2.4);
+        this.toast('Sharing the umbrella: she sticks close now', 2.4);
         break;
       case 'ownerExhausted':
         this.toast('Out of breath! Miwa takes you back the way you came till you recover', 2.8);
@@ -580,7 +566,7 @@ export class Hud {
       case 'treat':
         this.toast(
           e.kind === 'reward'
-            ? 'Good girl! (bond ↑↑) Eyes on your pocket now'
+            ? 'Good girl! Eyes on your pocket now'
             : e.kind === 'lure'
               ? 'Treat! For a bit she ignores cats, dogs, everything'
               : 'Snack time: eyes on your pocket for a bit',
@@ -601,7 +587,7 @@ export class Hud {
         if (!e.success) this.toast(`She ignores you (${Math.round(e.chance * 100)}%)`, 1.2);
         break;
       case 'praise':
-        this.toast('Praise! (bond ↑)', 1.2);
+        this.toast('Praise! She liked that', 1.2);
         break;
       case 'bought':
         // The tick lands with a pop (the scene's toast says what it was).
@@ -623,25 +609,26 @@ export class Hud {
     }
     this.moodNudge = Math.max(0, this.moodNudge - dt);
     this.moodNudgeText.alpha = clamp01(this.moodNudge);
-    // A bar across the card, the word (and any ▲/▼) on it, right-aligned.
+    // A bar across the card (like her strength bar); the word, and any ▲/▼, top right
+    // (where the treats are on her card).
     const x = 36;
     const y = CARD2_Y + 54;
-    const w = BAR_W - 180;
+    const w = BAR_W;
     const m = clamp01(this.shownMood);
     const color = lerpColor(MOOD_GRUMPY, MOOD_HAPPY, m);
     this.moodBar
       .clear()
-      .roundRect(x, y, w, 16, 8)
+      .roundRect(x, y, w, BAR_H, BAR_H / 2)
       .fill(U.lost)
-      .roundRect(x, y, Math.max(16, w * m), 16, 8)
+      .roundRect(x, y, Math.max(BAR_H, w * m), BAR_H, BAR_H / 2)
       .fill(color);
     // Where she turns grumpy and where she turns happy: two small notches.
     for (const at of [TUNING.mood.grumpyAt, TUNING.mood.happyAt])
-      this.moodBar.rect(x + w * at - 1, y + 2, 2, 12).fill({ color: 0xffffff, alpha: 0.55 });
+      this.moodBar.rect(x + w * at - 1, y + 3, 2, BAR_H - 6).fill({ color: 0xffffff, alpha: 0.55 });
     const word = moodWord(state);
     if (this.moodWord.text !== word) this.moodWord.text = word;
-    this.moodWord.position.set(BAR_W + 36, y + 8);
-    this.moodNudgeText.position.set(BAR_W + 36 - this.moodWord.width - 8, y + 8);
+    this.moodWord.position.set(BAR_W + 36, CARD2_Y + 26);
+    this.moodNudgeText.position.set(BAR_W + 36 - this.moodWord.width - 8, CARD2_Y + 26);
     this.moodWord.style.fill = color;
   }
 

@@ -92,8 +92,11 @@ screen (the play HUD steps aside):
 - The basket: each item on the list, either in the basket, sold out, or left for
   another day.
 - Miwa: her mood across the whole walk as a line through the Smiley, Aloof and
-  Stubborn bands, with showers shaded, plus the bond she ends on and what the walk
-  added to it.
+  Stubborn bands, with showers shaded.
+
+Bond (her trust in you) is never shown as a number, in the HUD or on the card. It
+resets each walk and only moves a little, so a score would mean nothing; it works
+quietly through her mood and how often she comes when called.
 - The walk in numbers: metres walked, minutes taken, shops visited, came when called,
   treats, tugs, cats chased, dogs met.
 

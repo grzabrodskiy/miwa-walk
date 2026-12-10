@@ -53,8 +53,8 @@ export interface EndCardOptions {
 /**
  * The end of the walk: most of the screen. A title and a stamp, how it went against the
  * clock and a few sentences of what happened; then the basket (what got bought, what
- * didn't and why), Miwa (her mood over the whole walk, with the showers marked, and the
- * bond she ends on) and the walk in numbers; and a new walk.
+ * didn't and why), Miwa (her mood over the whole walk, with the showers marked) and the
+ * walk in numbers; and a new walk.
  */
 export function buildEndCard(o: EndCardOptions): Container {
   const { sim, diary } = o;
@@ -156,18 +156,6 @@ export function buildEndCard(o: EndCardOptions): Container {
   const RX = 70; // right column's left edge (card space)
   const RW = R - RX;
   card.addChild(section('Miwa', RX, colTop));
-  const bondEnd = Math.round(sim.shiba.bond);
-  const bondStart = Math.round(diary.bondStart);
-  const delta = bondEnd - bondStart;
-  const bond = text(
-    `♥ ${bondEnd}${delta !== 0 ? `  (${delta > 0 ? '+' : ''}${delta} this walk)` : ''}`,
-    22,
-    U.bond,
-    '600',
-  );
-  bond.anchor.set(1, 0);
-  bond.position.set(R, colTop + 2);
-  card.addChild(bond);
   card.addChild(moodRibbon(diary, sim.shiba.mood, RX, colTop + 44, RW, 136));
   const finished = text(
     `Finished the walk ${moodWord(sim.shiba.moodState).toLowerCase()}${diary.smiles ? `, and smiled ${diary.smiles === 1 ? 'once' : `${diary.smiles} times`} along the way` : ''}.`,
