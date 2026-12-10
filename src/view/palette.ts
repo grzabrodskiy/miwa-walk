@@ -109,9 +109,12 @@ export function shade(color: number, amount: number): number {
 }
 
 /**
- * Lexend: designed for easy reading (open shapes, generous spacing), self-hosted
- * (@fontsource, loaded before the game starts in main.ts).
+ * Fraunces: a soft, slightly wonky storybook serif, for everything the game itself
+ * says (HUD, toasts, menus, buttons). Self-hosted (@fontsource, loaded before the
+ * game starts in main.ts).
  */
-export const UI_FONT = '"Lexend", "Avenir Next", "Segoe UI", system-ui, sans-serif';
+export const UI_FONT = '"Fraunces", "Iowan Old Style", Georgia, serif';
+/** Shantell Sans: hand lettering, for what people say (speech bubbles). */
+export const SPEECH_FONT = '"Shantell Sans", "Comic Neue", "Segoe Print", sans-serif';
 /** All UI font sizes are scaled by this (room to tune the face without touching every label). */
 export const UI_FONT_SCALE = 1;

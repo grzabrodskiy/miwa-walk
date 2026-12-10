@@ -888,8 +888,8 @@ const LOW_TIME_MIN = 5;
 const LATE_MIN = 2;
 /** HUD text runs a size up from the design sizes, for reading at a glance. */
 const HUD_TEXT = 1.15;
-/** Buttons and key hints: Quicksand, a soft rounded print face (loaded in main.ts). */
-const KEY_FONT = '"Quicksand", "Helvetica Neue", "Segoe UI", Roboto, Arial, sans-serif';
+/** Buttons and key hints: the UI face, bold. */
+const KEY_FONT = UI_FONT;
 const WIN_W = 720;
 const WIN_H = 360;
 /** Shopping list card: width, header height, row height. */

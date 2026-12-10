@@ -76,8 +76,14 @@ export function buildSamuraiSide(p: SideParts): SideLayers {
   ] as const) {
     const L = leg.end.x; // ankle, along the shin
     leg.lower.addChild(
+      // One panel from the knee (as wide as the thigh ends: no step) widening steadily
+      // to the hem, the sides bowing out a touch the way the cloth hangs.
       new Graphics()
-        .poly([L - 52, -21, L - 2, -25, L - 2, 25, L - 52, 21])
+        .moveTo(0, -22)
+        .quadraticCurveTo(L * 0.55, -24.5, L - 2, -25)
+        .lineTo(L - 2, 25)
+        .quadraticCurveTo(L * 0.55, 24.5, 0, 22)
+        .closePath()
         .fill(cloth)
         .rect(L - 9, -25, 7, 50)
         .fill(edge)

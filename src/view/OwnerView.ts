@@ -15,7 +15,7 @@ import {
 import { legFK, sampleGait, type GaitAngles, type LegFK } from './rig/humanGait';
 import { OwnerFacing, type FacingPose, type FacingView } from './OwnerFacing';
 import { SamuraiFacing } from './SamuraiFacing';
-import { PALETTE, UI_FONT, UI_FONT_SCALE } from './palette';
+import { PALETTE, SPEECH_FONT, UI_FONT_SCALE } from './palette';
 import { drawBasket } from './shopItems';
 import { Limb, type LimbShape } from './rig/limb';
 import { buildSamuraiSide, SAMURAI_LIMBS } from './OwnerSamurai';
@@ -298,7 +298,7 @@ export class OwnerView {
   private readonly speechText = new Text({
     text: '',
     style: {
-      fontFamily: UI_FONT,
+      fontFamily: SPEECH_FONT,
       fontWeight: '600',
       fontSize: 30 * UI_FONT_SCALE,
       fill: SPEECH_INK,

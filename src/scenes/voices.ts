@@ -125,7 +125,11 @@ const WOMAN: Voice = {
     'The pavement is not a bed!',
     "Oh no, she's melted.",
   ],
-  moodHappy: ["There's that shiba smile!", 'Look at that curly tail go!', 'Happy girl, happy walk!'],
+  moodHappy: [
+    "There's that shiba smile!",
+    'Look at that curly tail go!',
+    'Happy girl, happy walk!',
+  ],
   moodGrumpy: [
     'Uh-oh, full shiba stubborn mode.',
     'Okay, okay, I hear you, Miwa.',
@@ -393,11 +397,7 @@ const SAMURAI: Voice = {
     'A warrior does not lie down, Miwa.',
     'The flop. Again.',
   ],
-  moodHappy: [
-    'A light heart walks far.',
-    'You smile like a fox, little one.',
-    'Harmony. Good.',
-  ],
+  moodHappy: ['A light heart walks far.', 'You smile like a fox, little one.', 'Harmony. Good.'],
   moodGrumpy: [
     'A small dog, a mountain of stubbornness.',
     'I have offended the general.',

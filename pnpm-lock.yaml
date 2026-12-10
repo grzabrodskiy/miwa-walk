@@ -20,10 +20,10 @@ dependencies:
   '@fontsource/comfortaa':
     specifier: ^5.3.1
     version: 5.3.1
-  '@fontsource/josefin-sans':
+  '@fontsource/fraunces':
     specifier: ^5.3.1
     version: 5.3.1
-  '@fontsource/lexend':
+  '@fontsource/josefin-sans':
     specifier: ^5.3.1
     version: 5.3.1
   '@fontsource/lobster':
@@ -35,10 +35,10 @@ dependencies:
   '@fontsource/playfair-display':
     specifier: ^5.3.1
     version: 5.3.1
-  '@fontsource/quicksand':
+  '@fontsource/righteous':
     specifier: ^5.3.1
     version: 5.3.1
-  '@fontsource/righteous':
+  '@fontsource/shantell-sans':
     specifier: ^5.3.1
     version: 5.3.1
   pixi.js:
@@ -180,12 +180,12 @@ packages:
     resolution: {integrity: sha512-3uVQwVrnKzJWL5Y8NAKOMQXb91glk/f9fUJLjN+3x2a/Z3nA/weCYrtmFaXUNMbd2BB2odsY178Z1me67wz33A==}
     dev: false
 
-  /@fontsource/josefin-sans@5.3.1:
-    resolution: {integrity: sha512-wjzZhlR2KVpMXxNiWjF89TpAKiPbz6IRcpJE/7cb9qTb+t8l0dQdLodaLiuTcH5+z/TvqOIHbFIqu5CbuCNXRA==}
+  /@fontsource/fraunces@5.3.1:
+    resolution: {integrity: sha512-xQ5RjYmlAIBKInSZ2uRbpwxXOm6kXRSe9BsMqu7z5Tx8nIzJjPH7MmRsVUTuWODhGpDnTKjcI0TP1Y/hRCJkUg==}
     dev: false
 
-  /@fontsource/lexend@5.3.1:
-    resolution: {integrity: sha512-gaHeY5TWiquQA/t7G7fixNChNdzQkUv3/EV9NeqyvvYRMb0b3Bh7SrKFzwDiDV5Ln06a7LlbhMrpNTXo4C/+EA==}
+  /@fontsource/josefin-sans@5.3.1:
+    resolution: {integrity: sha512-wjzZhlR2KVpMXxNiWjF89TpAKiPbz6IRcpJE/7cb9qTb+t8l0dQdLodaLiuTcH5+z/TvqOIHbFIqu5CbuCNXRA==}
     dev: false
 
   /@fontsource/lobster@5.3.1:
@@ -200,12 +200,12 @@ packages:
     resolution: {integrity: sha512-PiMKXAJBm2zIICOFnOMVF/RR4i3ebwyrS/YSMq6w1qLEkQchKAJjHuDG73ikB0VPQ5yZk/h2K6tUxX+oFrubiQ==}
     dev: false
 
-  /@fontsource/quicksand@5.3.1:
-    resolution: {integrity: sha512-F8a4vSpx7CSpdvo/mMDs8cw3fki45Na0/SuEM8nctk2vz2Q1DtrYCZW9lnEONMD4AL8Kbfd29Q2zSnJ4VTlDRg==}
-    dev: false
-
   /@fontsource/righteous@5.3.1:
     resolution: {integrity: sha512-fVbPFYEW2YjmaV2x87wdT42JaC1247ok3FAEi6SiXpJJh32N5gAMIbLQp1ML5wk/4ocmMCychUr9Ht4bFTKSOA==}
+    dev: false
+
+  /@fontsource/shantell-sans@5.3.1:
+    resolution: {integrity: sha512-uO9hOmgEh1f92v01p4zu3ffszZKheVLVLOAoNxfNw5vW69PUxhzSukxbHYn4qTc2Lj9yrTvc65ofiS7D/QPhdQ==}
     dev: false
 
   /@humanfs/core@0.19.2:
