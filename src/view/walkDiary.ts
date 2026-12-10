@@ -1,0 +1,319 @@
+import type { OwnerId } from '@/scenes/voices';
+import type { Breed } from '@/sim/NpcDog';
+import type { ShopKind } from '@/sim/street';
+import type { SimEvent } from '@/sim/types';
+import type { WalkSim } from '@/sim/WalkSim';
+import { SHOP_ITEMS } from './shopItems';
+
+/**
+ * What happened on a walk, kept from the sim's events (presentation side: the sim
+ * keeps no history) for the end card: tallies, the highlights, and Miwa's mood over
+ * the walk.
+ */
+export class WalkDiary {
+  /** Miwa's mood (0..1) every SAMPLE_S of walk time, and whether it was raining. */
+  readonly mood: number[] = [];
+  readonly rain: boolean[] = [];
+  distance = 0;
+  bondStart: number;
+  chases = 0;
+  braces = 0;
+  catsIgnored = 0;
+  birdsFlushed = 0;
+  /** Friendly dogs she met (by breed), and the ones she actually sniffed hello. */
+  dogsMet: Breed[] = [];
+  greeted = 0;
+  yappy: Breed[] = [];
+  barks = 0;
+  calls = 0;
+  callsAnswered = 0;
+  praise = 0;
+  tugs = 0;
+  treats = 0;
+  sniffs = 0;
+  posts = 0;
+  plants = 0;
+  flops = 0;
+  screams = 0;
+  showers = 0;
+  umbrella = 0;
+  soaked = 0;
+  outOfBreath = 0;
+  shopVisits = 0;
+  /** Where somebody slipped her a titbit. */
+  fedAt: ShopKind[] = [];
+  soldOut: ShopKind[] = [];
+  refused = 0;
+  smiles = 0;
+  private lastX: number;
+  private sampleT = 0;
+
+  constructor(sim: WalkSim) {
+    this.bondStart = sim.shiba.bond;
+    this.lastX = sim.owner.x;
+  }
+
+  /** Once per sim step. */
+  tick(sim: WalkSim, dt: number): void {
+    if (sim.won || sim.timeUp) return;
+    this.distance += Math.abs(sim.owner.x - this.lastX);
+    this.lastX = sim.owner.x;
+    this.sampleT -= dt;
+    if (this.sampleT <= 0) {
+      this.sampleT += SAMPLE_S;
+      this.mood.push(sim.shiba.mood);
+      this.rain.push(sim.weather.raining);
+    }
+  }
+
+  record(e: SimEvent, sim: WalkSim): void {
+    switch (e.type) {
+      case 'behaviorStart':
+        if (e.behavior === 'chase') this.chases++;
+        else if (e.behavior === 'sniff') this.sniffs++;
+        else if (e.behavior === 'scent') this.posts++;
+        else if (e.behavior === 'plant') this.plants++;
+        else if (e.behavior === 'flop') this.flops++;
+        break;
+      case 'perfectBrace':
+        this.braces++;
+        break;
+      case 'catSpotted':
+        if (e.ignored) this.catsIgnored++;
+        break;
+      case 'birdsFlew':
+        this.birdsFlushed++;
+        break;
+      case 'dogSpotted': {
+        const breed = sim.dogs.find((d) => d.id === e.id)?.breed;
+        if (breed) (e.temperament === 'yappy' ? this.yappy : this.dogsMet).push(breed);
+        break;
+      }
+      case 'greetSniff':
+        this.greeted++;
+        break;
+      case 'dogBark':
+        this.barks++;
+        break;
+      case 'call':
+        this.calls++;
+        if (e.success) this.callsAnswered++;
+        break;
+      case 'praise':
+        this.calls++;
+        this.callsAnswered++;
+        this.praise++;
+        break;
+      case 'tug':
+        this.tugs++;
+        break;
+      case 'treat':
+        this.treats++;
+        break;
+      case 'scream':
+        this.screams++;
+        break;
+      case 'rainStart':
+        this.showers++;
+        break;
+      case 'umbrellaShare':
+        this.umbrella++;
+        break;
+      case 'shakeOff':
+        this.soaked++;
+        break;
+      case 'ownerExhausted':
+        this.outOfBreath++;
+        break;
+      case 'shopEnter':
+        this.shopVisits++;
+        break;
+      case 'shopExit':
+        if (e.fed) this.fedAt.push(e.kind);
+        break;
+      case 'soldOut':
+        this.soldOut.push(e.kind);
+        break;
+      case 'doorRefused':
+      case 'shopGiveUp':
+        this.refused++;
+        break;
+      case 'moodShift':
+        if (e.state === 'happy') this.smiles++;
+        break;
+      default:
+        break;
+    }
+  }
+}
+
+/** Mood is sampled this often (s of walk time). */
+export const SAMPLE_S = 2;
+
+const BREED_NAMES: Record<Breed, string> = {
+  chihuahua: 'chihuahua',
+  pomeranian: 'Pomeranian',
+  pug: 'pug',
+  dachshund: 'dachshund',
+  terrier: 'terrier',
+  beagle: 'beagle',
+  spaniel: 'spaniel',
+  poodle: 'poodle',
+  collie: 'collie',
+  lab: 'Labrador',
+  husky: 'husky',
+  shepherd: 'shepherd',
+  dane: 'Great Dane',
+};
+
+/** "a pug", "an Akita". */
+const a = (word: string) => (/^[aeiouAEIOU]/.test(word) ? `an ${word}` : `a ${word}`);
+/** "a, b and c". */
+function list(items: readonly string[]): string {
+  if (items.length <= 1) return items[0] ?? '';
+  return `${items.slice(0, -1).join(', ')} and ${items.at(-1)!}`;
+}
+const NUMBER_WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight'];
+const count = (n: number) => NUMBER_WORDS[n] ?? String(n);
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+const times = (n: number) => (n === 1 ? 'once' : n === 2 ? 'twice' : `${count(n)} times`);
+
+/** What the walk came to, in words, for the end card. */
+export interface WalkStory {
+  /** A stamp for the walk ("A model walk"). */
+  verdict: string;
+  /** Under the title: how it ended, against the clock. */
+  subtitle: string;
+  /** Two or three sentences: the walk's highlights. */
+  story: string;
+}
+
+export interface WalkFacts {
+  won: boolean;
+  got: number;
+  of: number;
+  /** Story minutes to spare (won) and the walk's length in story minutes. */
+  spare: number;
+  minutes: number;
+  /** "Miwa's playdate". */
+  reason: string;
+  moodState: 'happy' | 'okay' | 'grumpy';
+  owner: OwnerId;
+}
+
+/**
+ * The verdict, subtitle and a short story of the walk. Only the most telling moments
+ * make the story (each candidate has a weight; the top three, in walk order of
+ * interest), so a quiet walk reads short and a wild one reads like it was.
+ */
+export function writeStory(d: WalkDiary, f: WalkFacts): WalkStory {
+  const samurai = f.owner === 'samurai';
+  const verdict = !f.won
+    ? f.got >= f.of - 1
+      ? 'So close'
+      : 'Another day'
+    : f.moodState === 'happy' && d.outOfBreath === 0 && f.spare >= 3
+      ? samurai
+        ? 'A flawless march'
+        : 'A model walk'
+      : f.moodState === 'grumpy'
+        ? 'A stubborn day'
+        : d.chases + d.flops + d.plants + d.outOfBreath >= 5
+          ? 'A lively walk'
+          : f.spare <= 1
+            ? 'Just in time'
+            : 'A good walk';
+
+  const subtitle = f.won
+    ? f.spare > 0
+      ? `Home with ${f.spare} minute${f.spare === 1 ? '' : 's'} to spare before ${f.reason}.`
+      : `Home just in time for ${f.reason}.`
+    : `Out of time for ${f.reason}: ${f.got === 0 ? `none of the ${count(f.of)} things` : `${count(f.got)} of ${count(f.of)} things`} bought. The rest can wait.`;
+
+  const lines: { w: number; text: string }[] = [];
+  const add = (w: number, text: string) => lines.push({ w, text });
+  if (d.fedAt.length) {
+    const where = SHOP_ITEMS[d.fedAt[0]!].shop;
+    add(
+      6,
+      d.fedAt.length === 1
+        ? `Somebody at the ${where} slipped Miwa a little something.`
+        : `Miwa was slipped titbits ${times(d.fedAt.length)}, starting at the ${where}.`,
+    );
+  }
+  if (d.chases) {
+    const braced =
+      d.braces > 0
+        ? `, and you stopped ${d.braces === 1 ? 'one' : count(d.braces)} dead with a perfect brace`
+        : '';
+    add(
+      5 + d.chases,
+      d.chases === 1
+        ? `She went after a cat${braced}.`
+        : `She gave chase ${times(d.chases)}${braced}.`,
+    );
+  } else if (d.catsIgnored) {
+    add(3, 'She looked straight through a cat, as only a shiba can.');
+  }
+  if (d.dogsMet.length) {
+    const names = [...new Set(d.dogsMet.map((b) => BREED_NAMES[b]))].slice(0, 2).map(a);
+    add(
+      4,
+      d.greeted
+        ? `She said hello to ${list(names)}.`
+        : `She met ${list(names)} and was not impressed.`,
+    );
+  }
+  if (d.yappy.length) {
+    const yapper = cap(a(BREED_NAMES[d.yappy[0]!]));
+    add(
+      4 + Math.min(3, d.barks / 3),
+      `${yapper} yapped at her${d.barks > 4 ? ', and yapped, and yapped' : ''}.`,
+    );
+  }
+  if (d.showers) {
+    add(
+      5,
+      d.umbrella
+        ? 'A shower caught you out, but she stayed dry under the umbrella.'
+        : d.soaked
+          ? 'A shower caught you both, and she shook it all over you after.'
+          : 'A shower came through on the way.',
+    );
+  }
+  if (d.flops) add(6, `She flopped flat on the pavement ${times(d.flops)}. Classic shiba.`);
+  else if (d.plants >= 2) add(4, `She dug her heels in ${times(d.plants)}.`);
+  if (d.outOfBreath)
+    add(
+      5,
+      samurai
+        ? `${cap(times(d.outOfBreath))} you had to stop for breath, and she led the way back.`
+        : `You ran out of puff ${times(d.outOfBreath)}, and she happily led you backwards.`,
+    );
+  if (d.soldOut.length) {
+    const k = d.soldOut[0]!;
+    add(3, `The ${SHOP_ITEMS[k].shop} was out of what you needed.`);
+  }
+  if (d.calls >= 3)
+    add(
+      3,
+      `She came when called ${d.callsAnswered} time${d.callsAnswered === 1 ? '' : 's'} out of ${d.calls}.`,
+    );
+  if (d.screams) add(4, `She let out the shiba scream ${times(d.screams)}.`);
+  if (d.birdsFlushed >= 2) add(2, `She scattered the pigeons ${times(d.birdsFlushed)}.`);
+  if (!lines.length) add(1, 'A quiet walk: no drama, just the two of you and the shops.');
+
+  // The top three, told in a sensible order (the order they were added).
+  const top = new Set(
+    [...lines]
+      .map((l, i) => ({ ...l, i }))
+      .sort((p, q) => q.w - p.w || p.i - q.i)
+      .slice(0, 3)
+      .map((l) => l.i),
+  );
+  const story = lines
+    .filter((_, i) => top.has(i))
+    .map((l) => l.text)
+    .join(' ');
+  return { verdict, subtitle, story };
+}

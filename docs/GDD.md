@@ -80,9 +80,25 @@ shop it needs, the next one along where one is sold out, plus a visit per shop,
 times the level's slack, rounded to 5 story minutes), so a decent walk finishes close
 to the limit. Target on Normal: 60–70% of walks make it. Bots (100 walks each,
 passive / basic / skilled): Easy 71 / 93 / 100%, Normal 49 / 67 / 98%, Hard 27 / 41 / 95%. In time: "Great
-job, Miwa! Right on time for your nap." and a summary card (minutes to spare, Miwa's
-mood, bond). Out of time: "It's time to go home. We'll finish the shopping another
-day.", and a "Time to go home" card with what got bought (the rest greyed).
+job, Miwa! Right on time for your nap." Out of time: "It's time to go home. We'll
+finish the shopping another day." Either way the **end card** fills most of the
+screen (the play HUD steps aside):
+
+- A title, a tilted stamp for the walk ("A model walk", "A lively walk", "So close", …),
+  and how it went against the clock.
+- A short story: the three most telling moments of the walk in plain sentences (a
+  titbit at the café, a chase you braced, a yappy terrier, a shower under the
+  umbrella, a flop…). A quiet walk says so.
+- The basket: each item on the list, either in the basket, sold out, or left for
+  another day.
+- Miwa: her mood across the whole walk as a line through the Smiley, Aloof and
+  Stubborn bands, with showers shaded, plus the bond she ends on and what the walk
+  added to it.
+- The walk in numbers: metres walked, minutes taken, shops visited, came when called,
+  treats, tugs, cats chased, dogs met.
+
+The tallies come from the sim's events (a presentation-side diary; the sim keeps no
+history).
 Everything ticked off in time wins the walk; then a new walk with a new list. The list only names shops within
 the first 200 m. Later: a **stop vignette** per destination (post office, café,
 pet shop, park).
@@ -218,7 +234,7 @@ a deflated "…" as the cat watches. Read the stalk, then hold.
 | Lured                       | Follows a treat eagerly                                                                                                                                                                                                                                   | —                                                                                                                                                                                                                                                                                                                                                                      |
 | **Flop**                    | Tired and fed up (late in a walk, worse when grumpy), she sinks (😩) and lies flat on the pavement: belly down, front legs out, hind legs splayed. The heaviest anchor, and tugs barely dent it. The owner reacts                                         | A treat gets her up; or wait her out (4–7 s)                                                                                                                                                                                                                                                                                                                           |
 | **Scent spot**              | Some lamp posts and hydrants carry a fresh scent (faint wisps rise off the foot of the post). Coming up to one, her nose goes up (👃) and she trots over to read it, nose down at the post. The owner comments. At most one every 15 s, never in the rain | Let her finish (she has to reach it: keep walking up) for a mood boost; or Call / tug to move on                                                                                                                                                                                                                                                                       |
-| Chase                       | Spots a cat ahead: stalks (crouch, "!!"), then sprints all out (3.4 m/s, ×2.3 anchor) until the cat bolts, and keeps straining after it for 3 s once it's gone                                                                                                                                                         | Call during the stalk, brace, treat                                                                                                                                                                                                                                                                                                                                    |
+| Chase                       | Spots a cat ahead: stalks (crouch, "!!"), then sprints all out (3.4 m/s, ×2.3 anchor) until the cat bolts, and keeps straining after it for 3 s once it's gone                                                                                            | Call during the stalk, brace, treat                                                                                                                                                                                                                                                                                                                                    |
 | Greet dog / snub            | Friendly dog: ears up, "♡", pulls over to sniff (mood and bond ↑ if allowed). Or a nose-up "hmph"                                                                                                                                                         | Wait (pays off) or call her on                                                                                                                                                                                                                                                                                                                                         |
 | Take cover                  | Rain: "brr!", ears flat, runs for the nearest awning (within 7 m) and sits tight until it stops; shakes off after                                                                                                                                         | Share your umbrella (walk up to her: ♡, bond ↑, she heels under it); call, treat or tug her out (she retries)                                                                                                                                                                                                                                                          |
 | Wants in                    | Passing a pet shop (70%) or a food place (35%): "♡!", ears up, she pulls for the door and sits there, tail going                                                                                                                                          | Go in (▲): she's delighted (mood, bond ↑); or tug or call her on. She doesn't ask twice for the same door                                                                                                                                                                                                                                                              |

@@ -9,6 +9,7 @@ import { itemName, itemPhrase, SHOP_ITEMS } from '@/view/shopItems';
 import { type ShopKind, doorAt, FACADE_CHUNK_M, GROUND_SALT } from '@/sim/street';
 import { BirdView } from '@/view/BirdView';
 import { CatView } from '@/view/CatView';
+import { WalkDiary } from '@/view/walkDiary';
 import { doorBeat, DOORSTEP, INSIDE_BEATS } from '@/view/doorChoreo';
 import { DoorView } from '@/view/DoorView';
 import { RainView } from '@/view/RainView';
@@ -144,10 +145,13 @@ export class WalkScene implements Scene {
   private readonly onNewWalk: (() => void) | null;
   /** What they have to be home for (picked per walk): "25 minutes till your nap". */
   private reason: DeadlineReason;
+  /** What happened on this walk, for the end card. */
+  private readonly diary: WalkDiary;
   private readonly cover = { x0: 0, x1: 0, y: 0 };
 
   constructor(opts: WalkSceneOptions) {
     this.sim = new WalkSim({ seed: opts.seed, level: opts.level });
+    this.diary = new WalkDiary(this.sim);
     this.ownerId = opts.owner ?? 'woman';
     this.voice = VOICES[this.ownerId];
     this.owner = new OwnerView(this.ownerId);
@@ -241,6 +245,7 @@ export class WalkScene implements Scene {
     this.sim.snapshotInto(this.prev);
     this.sim.step(dt, input);
     this.sim.snapshotInto(this.curr);
+    this.diary.tick(this.sim, dt);
   }
 
   render(frameDt: number, alpha: number): void {
@@ -263,6 +268,7 @@ export class WalkScene implements Scene {
       });
     }
     for (const e of this.sim.drainEvents()) {
+      this.diary.record(e, this.sim);
       this.onSimEvent?.(e);
       audio?.onEvent(e);
       this.hud.onEvent(e);
@@ -399,7 +405,7 @@ export class WalkScene implements Scene {
       }
       if (this.winDelay > 0 && !this.inShop && !this.heldLine) {
         this.winDelay -= frameDt;
-        if (this.winDelay <= 0) this.hud.showWin(this.sim, this.reason.shown);
+        if (this.winDelay <= 0) this.hud.showWin(this.sim, this.reason.shown, this.diary);
       }
       // (A queued line waits while they're in a shop: nobody can see her say it.)
       if (this.nextLine && !this.inShop && (this.nextLine.wait -= frameDt) <= 0) {

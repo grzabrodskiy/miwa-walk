@@ -12,7 +12,9 @@ import { TUNING } from '@/sim/tuning';
 import type { MoodState, SimEvent } from '@/sim/types';
 import type { WalkSim } from '@/sim/WalkSim';
 import { PALETTE, UI_FONT, UI_FONT_SCALE } from './palette';
+import { buildEndCard, END_H, END_W, moodWord } from './EndCard';
 import { drawItem, itemName } from './shopItems';
+import type { WalkDiary } from './walkDiary';
 import type { OwnerId } from '@/scenes/voices';
 
 const U = PALETTE.ui;
@@ -115,6 +117,7 @@ export class Hud {
   private tickPop = 0;
   /** The win card, once everything's in the basket. */
   private readonly win = new Container();
+  private readonly winDim = new Graphics();
   private winShown = false;
   /** Called when the player asks for a new walk from the win card. */
   onNewWalk: (() => void) | null = null;
@@ -427,10 +430,15 @@ export class Hud {
   }
 
   private placeWin(): void {
-    // (The card is WIN_W × WIN_H; a third of the way down, clear of the top edge.)
-    const s = Math.min(0.9 * this.ui, (this.height * 0.8) / WIN_H, (this.width * 0.94) / WIN_W);
+    // Most of the screen, centred: as big as fits with a margin all round.
+    const s = Math.min((this.width * 0.94) / END_W, (this.height * 0.92) / END_H);
     this.win.scale.set(s);
-    this.win.position.set(this.width / 2, Math.max(this.height * 0.33, (WIN_H / 2) * s + 24));
+    this.win.position.set(this.width / 2, this.height / 2);
+    // The dim covers the whole screen (in the card's scaled space).
+    this.winDim
+      .clear()
+      .rect(-this.width / 2 / s, -this.height / 2 / s, this.width / s, this.height / s)
+      .fill({ color: 0x000000, alpha: 0.5 });
   }
 
   update(sim: WalkSim, frameDt: number): void {
@@ -745,68 +753,26 @@ export class Hud {
     }
   }
 
-  /** The walk's over: everything bought in time (a summary card), or out of time. */
-  showWin(sim: WalkSim, reason = ''): void {
+  /** The walk's over (everything bought in time, or out of time): the end card. */
+  showWin(sim: WalkSim, reason: string, diary: WalkDiary): void {
     if (this.winShown) return;
-    const ok = sim.won;
     this.winShown = true;
-    const W = WIN_W;
-    const H = WIN_H;
-    const bg = new Graphics()
-      .roundRect(-W / 2, -H / 2, W, H, 28)
-      .fill({ color: U.panel, alpha: 0.94 })
-      .roundRect(-W / 2, -H / 2, W, H, 28)
-      .stroke({ width: 3, color: ok ? DONE : HURRY, alpha: 0.8 });
-    const title = label(
-      ok
-        ? this.ownerId === 'samurai'
-          ? 'Training complete!'
-          : 'Shopping done!'
-        : 'Time to go home',
-      52,
-      U.text,
-      '600',
+    // A dim over the street behind it (sized in placeWin), then the card.
+    this.win.addChild(
+      this.winDim,
+      buildEndCard({
+        sim,
+        diary,
+        reason,
+        owner: this.ownerId,
+        isTouch: this.isTouch,
+        onNewWalk: () => this.onNewWalk?.(),
+      }),
     );
-    title.anchor.set(0.5);
-    title.y = -H / 2 + 60;
-    const items = new Graphics();
-    sim.list.forEach((e, i) => {
-      const x = (i - (sim.list.length - 1) / 2) * 110;
-      // Out of time, the things not bought are greyed (another day).
-      items
-        .roundRect(x - 40, -60, 80, 84, 14)
-        .fill({ color: e.got ? 0x3d5a4a : 0x2a3236, alpha: 0.9 });
-      drawItem(items, e.kind, x, 14, 1.4, 0, sim.seed);
-      if (!e.got) items.roundRect(x - 40, -60, 80, 84, 14).fill({ color: U.panel, alpha: 0.55 });
-    });
-    const got = sim.list.filter((e) => e.got).length;
-    const spare = Math.floor(((sim.deadline - sim.wonAt) / sim.deadline) * sim.deadlineMinutes);
-    const stats = label(
-      ok
-        ? `${spare > 0 ? `${spare} min to spare` : 'Just in time'} for ${reason}  ·  Miwa: ${moodWord(sim.shiba.moodState).toLowerCase()}  ·  ♥ ${Math.round(sim.shiba.bond)}`
-        : `${got} of ${sim.list.length} bought  ·  the rest another day  ·  Miwa: ${moodWord(sim.shiba.moodState).toLowerCase()}`,
-      26,
-      U.textDim,
-      '600',
-    );
-    stats.anchor.set(0.5);
-    stats.y = 62;
-    if (stats.width > W - 64) stats.scale.set((W - 64) / stats.width);
-    const button = new Container();
-    button.eventMode = 'static';
-    button.cursor = 'pointer';
-    const bw = 300;
-    button.addChild(new Graphics().roundRect(-bw / 2, -30, bw, 60, 30).fill(DONE));
-    const bl = label(this.isTouch ? 'New walk' : 'New walk  (Enter)', 26, U.panel, '600');
-    bl.anchor.set(0.5);
-    button.addChild(bl);
-    button.y = H / 2 - 62;
-    button.on('pointerdown', (ev) => {
-      ev.stopPropagation();
-      this.onNewWalk?.();
-    });
-    this.win.addChild(bg, title, items, stats, button);
     this.win.eventMode = 'static'; // (taps on the card don't walk her)
+    // The play HUD steps aside (the card says it all), and the card goes on top.
+    for (const c of this.root.children) c.visible = false;
+    this.root.addChild(this.win);
     this.win.visible = true;
     this.placeWin();
   }
@@ -890,8 +856,6 @@ const LATE_MIN = 2;
 const HUD_TEXT = 1.15;
 /** Buttons and key hints: the UI face, bold. */
 const KEY_FONT = UI_FONT;
-const WIN_W = 720;
-const WIN_H = 360;
 /** Shopping list card: width, header height, row height. */
 const LIST_W = 260;
 const LIST_TOP = 46;
@@ -904,13 +868,6 @@ const LIST_FOLDED_H = 42;
 const CLOCK_H = 46;
 const MOOD_GRUMPY = 0x7d8fa6;
 const MOOD_HAPPY = 0xf2c46b;
-
-/** The mood state's word (its effects are in TUNING.mood). */
-function moodWord(state: MoodState): string {
-  // (Shiba words: aloof and cat-like by default, stubborn when crossed, and the famous
-  // shiba smile when she's happy.)
-  return state === 'grumpy' ? 'Stubborn' : state === 'happy' ? 'Smiley' : 'Aloof';
-}
 
 function lerpColor(a: number, b: number, t: number): number {
   const ch = (c: number, s: number) => (c >> s) & 0xff;
