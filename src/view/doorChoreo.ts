@@ -23,6 +23,9 @@ import type { ShibaScript } from './ShibaView';
  *            foot of the shelves, sits, and watches her (and what's in her hand; in a
  *            food or pet shop, tail going), unless somebody's slipping her a titbit.
  *            Miwa's up first when it's time to go; they walk back to the door.
+ * Refused:   she still tries. A turn to the door, half a step toward it, and the leash
+ *            stops her (Miwa's planted); a look back down at Miwa, a step back, and
+ *            round to profile again. Then the standoff.
  * Coming out: she takes the handle and pulls the door open → walks out toward the
  *            camera holding it while Miwa trots out → lets go → steps down → turns
  *            back to profile → it swings shut.
@@ -100,6 +103,16 @@ export const IN_BEATS = {
   miwaIn: [1.6, 2.55],
 } as const;
 
+/** Balking: her try at the door before the standoff (see the header). */
+export const BALK_BEATS = {
+  stepIn: [0.3, 0.75],
+  lookBack: [0.75, 1.0, 1.45, 1.7],
+  stepBack: [1.15, 1.55],
+  turnSide: 1.75,
+} as const;
+/** How far toward the door the half step goes (in depth, short of the doorstep). */
+const BALK_STEP = 0.12;
+
 /**
  * Over to the shelves and back at a stroll (~2 m in 1.8 s). At the shelves she faces
  * into the shop: a look, then (buying) a reach up to the shelf, the thing comes down
@@ -145,8 +158,32 @@ export const OUT_BEATS = {
 } as const;
 
 export function doorBeat(v: ShopVisit | null): DoorBeat | null {
-  if (!v || v.phase === 'approach' || v.phase === 'balk') return null;
+  if (!v || v.phase === 'approach') return null;
   const t = v.t;
+  if (v.phase === 'balk') {
+    const B = BALK_BEATS;
+    if (t >= B.turnSide) return null;
+    const lookMiwa = pulse(t, ...B.lookBack);
+    return {
+      ownerView: 'back',
+      ownerDepth: BALK_STEP * ramp(t, ...B.stepIn) * (1 - ramp(t, ...B.stepBack)),
+      ownerWalk: Math.max(during(t, ...B.stepIn), during(t, ...B.stepBack)),
+      reach: 0,
+      shibaYaw: null,
+      shibaDepth: 0,
+      shibaWalk: 0,
+      door: 0,
+      ownerShift: 0,
+      shibaShift: 0,
+      ownerFacing: null,
+      lit: 0,
+      ownerAside: 0,
+      // Over her shoulder: the head alone hardly shows from behind.
+      lookMiwa,
+      ownerTurn: 0.45 * lookMiwa,
+      ownerNod: 0.7 * lookMiwa,
+    };
+  }
   if (v.phase === 'in') {
     const B = IN_BEATS;
     const ownerDepth = DOORSTEP * ramp(t, ...B.stepUp) + (1 - DOORSTEP) * lin(t, ...B.walkIn);

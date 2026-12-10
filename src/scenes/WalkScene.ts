@@ -453,7 +453,7 @@ export class WalkScene implements Scene {
     const label = !near
       ? null
       : near.chunk === sim.refusedDoorChunk
-        ? '✕ Miwa says no – a treat might change her mind'
+        ? '✕ Miwa says no – try a treat, or another shop first'
         : `▲ Enter ${shopFor(this.sim.seed, near.chunk).name}`;
     if (frameDt > 0) this.door.update(beat?.door ?? 0, beat?.lit ?? 0, label, frameDt);
     // Inside, the beats assume the window is to the right; mirror them if it's left.
@@ -542,7 +542,9 @@ export class WalkScene implements Scene {
     // and the leash moves to the other one (swapped inside, while she's out of view).
     if (beat?.ownerView) {
       const hs = this.door.handleSide;
-      const doorHand = (visit?.phase === 'in' ? hs : -hs) as -1 | 1;
+      // (Trying the door she balks at, it's the going-in hands too.)
+      const goingIn = visit?.phase === 'in' || visit?.phase === 'balk';
+      const doorHand = (goingIn ? hs : -hs) as -1 | 1;
       const handle = this.owner.toFacingLocal(
         this.door.root.toGlobal(this.door.handlePoint(beat.door), this.handleTmp),
         this.handleTmp,
@@ -553,7 +555,7 @@ export class WalkScene implements Scene {
       // go as the handle passes in front of her.
       let grip = beat.reach;
       let gripX = handle.x;
-      if (visit?.phase === 'in') {
+      if (goingIn) {
         const across = doorHand * handle.x; // + on her door-hand side
         grip *= smoothstep(clamp01(across / PUSH_LET_GO));
         gripX = doorHand * Math.max(across, PUSH_HAND_MIN_X);
@@ -581,11 +583,14 @@ export class WalkScene implements Scene {
       }
       // Where she looks, on screen: along the shelf (by the window side), at her hand
       // or the basket (by which hand's which), down at Miwa (on the door side of her).
+      // (At a door she balks at, Miwa's out on the street on her own side of the door.)
+      const miwaSide =
+        visit?.phase === 'balk' ? Math.sign(sim.shiba.x - sim.owner.x) || 1 : -wd;
       const look =
         (beat.ownerScan ?? 0) * wd +
         (beat.lookHand ?? 0) * doorHand * 0.35 -
-        (beat.lookBasket ?? 0) * doorHand * 0.3 -
-        (beat.lookMiwa ?? 0) * wd * 0.4;
+        (beat.lookBasket ?? 0) * doorHand * 0.3 +
+        (beat.lookMiwa ?? 0) * miwaSide * 0.4;
       this.owner.setFacingPose({
         view: beat.ownerView,
         phase: this.doorStepPhase,
@@ -593,7 +598,7 @@ export class WalkScene implements Scene {
         reach,
         leashSide: -doorHand as -1 | 1,
         blink: false,
-        turn: (beat.ownerTurn ?? 0) * doorHand,
+        turn: (beat.ownerTurn ?? 0) * (visit?.phase === 'balk' ? miwaSide : doorHand),
         look,
         nod: beat.ownerNod ?? 0,
         shrug: beat.ownerShrug ?? 0,
@@ -677,19 +682,20 @@ export class WalkScene implements Scene {
         2.6,
       );
     }
+    // One message at a time: the standoff's explained up top while it lasts; after it,
+    // the label over the door says it (so no toast repeats it there).
     if (e.type === 'shopBalk') {
       this.speak(this.line('balk', this.voice.balk));
-      this.hud.toast("Miwa won't go in. A treat (T) might change her mind, or walk on", 3);
+      this.hud.toast(BALK_TOAST, 3);
     }
-    if (e.type === 'shopGiveUp') this.speak(this.line('giveUp', this.voice.giveUp));
+    if (e.type === 'shopGiveUp') {
+      this.speak(this.line('giveUp', this.voice.giveUp));
+      this.hud.dismissToast(BALK_TOAST);
+    }
     if (e.type === 'doorRefused') {
       this.speak(this.line('refused', this.voice.refused));
-      this.hud.toast(
-        e.treat
-          ? 'She ate the treat… and still says no. Try another shop, then come back'
-          : "She won't go in here yet. A treat might change her mind, or visit another shop first",
-        2.8,
-      );
+      // (Only news gets a toast: a treat she ate and still said no to.)
+      if (e.treat) this.hud.toast('She ate the treat… and still says no', 2.2);
     }
     if (e.type === 'reconsidered') {
       this.speak(this.line('reconsider', this.voice.reconsider));
@@ -1084,6 +1090,8 @@ const INSIDE_SCALE = 0.85;
 /** Lit by the shop's warm lamps, a little dimmer than daylight. */
 const INSIDE_TINT = 0xd6c2b0;
 /** How far she steps aside in the doorway to let Miwa out past her (px at the doorstep). */
+/** While she balks at a door (cleared the moment the standoff ends). */
+const BALK_TOAST = "Miwa won't go in. A treat (T) might change her mind, or walk on";
 const OWNER_ASIDE_PX = 0.2 * PX_PER_M * DOORSTEP_SCALE;
 /** Her hand on a shelf just above eye level, in front of her (facing-figure px). */
 const SHELF_REACH = { x: 56, y: -436 } as const;

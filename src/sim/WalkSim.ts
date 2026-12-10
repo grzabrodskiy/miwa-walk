@@ -444,6 +444,12 @@ export class WalkSim {
     const door = this.doorNearby;
     const { shiba } = this;
     if (!door) return;
+    // The door she's refused (whatever she's up to): no, not even for a treat, until
+    // you've been to another shop.
+    if (door.chunk === this.refusedDoor) {
+      this.events.push({ type: 'doorRefused', kind: door.kind });
+      return;
+    }
     // She comes along only when she isn't busy fighting you over something.
     const willing =
       !shiba.screaming &&
@@ -454,11 +460,6 @@ export class WalkSim {
         shiba.behavior === 'shopPull');
     if (!willing) {
       this.events.push({ type: 'enterBlocked', behavior: shiba.behavior });
-      return;
-    }
-    // The door she's refused: no, not even for a treat, until you've been to another shop.
-    if (door.chunk === this.refusedDoor) {
-      this.events.push({ type: 'doorRefused', kind: door.kind });
       return;
     }
     // Going in because she asked to: she's delighted. Otherwise she may balk at the door.
