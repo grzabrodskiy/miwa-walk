@@ -1,4 +1,4 @@
-import { Container, Graphics, Point, Text } from 'pixi.js';
+import { Container, Graphics, Text } from 'pixi.js';
 import { Rng } from '@/core/Rng';
 import type { OwnerId } from '@/scenes/voices';
 import { NpcDog } from '@/sim/NpcDog';
@@ -323,27 +323,28 @@ function stage(
         40,
         -1,
         { sit: 1, head: -0.15, ears: 0.9, tail: 0.5, wag: 0.6 },
-        Math.PI - 0.7,
+        Math.PI - 0.55,
       );
-      const scarf = new Graphics();
-      fx.addChild(scarf);
+      // Grandma's scarf, worn: wrapped round her neck (in the collar's frame, so it
+      // turns and tilts with her), one end hanging down her chest, fringed.
+      const wool = 0xe8c48a;
+      const stripe = 0x5f8a86;
+      const scarf = new Graphics()
+        .roundRect(-6, 10, 14, 44, 6)
+        .fill(wool)
+        .rect(-6, 30, 14, 5)
+        .fill(stripe)
+        .roundRect(-12, -22, 24, 44, 11)
+        .fill(wool)
+        .rect(-6, -22, 4, 44)
+        .fill(stripe)
+        .rect(3, -22, 4, 44)
+        .fill(stripe);
+      for (const fxp of [-4, 0, 4]) scarf.rect(fxp, 53, 2, 6).fill(wool);
+      scarf.rotation = 0.15;
+      shibaView.wearAtCollar(scarf);
       return {
         ...still,
-        update: () => {
-          const p = shibaView.collarPosition(scene, tmp);
-          scarf
-            .clear()
-            .roundRect(p.x - 26, p.y - 9, 52, 18, 9)
-            .fill(0xe8c48a)
-            .rect(p.x - 10, p.y - 9, 6, 18)
-            .fill(0x5f8a86)
-            .rect(p.x + 6, p.y - 9, 6, 18)
-            .fill(0x5f8a86)
-            .roundRect(p.x - 4, p.y + 2, 16, 42, 6)
-            .fill(0xe8c48a)
-            .rect(p.x - 4, p.y + 20, 16, 6)
-            .fill(0x5f8a86);
-        },
         hold: (g, x, y) => {
           g.ellipse(x + 6, y - 4, 34, 8).fill(0xf8f4ea);
           g.poly([x - 12, y - 7, x + 24, y - 7, x + 24, y - 30]).fill(0xf0d6a0);
@@ -505,7 +506,6 @@ function stage(
   }
 }
 
-const tmp = new Point();
 
 /** Little z's drifting up from a sleeper (returns its animation). */
 function zzz(fx: Container, x: number, y: number): (t: number) => void {

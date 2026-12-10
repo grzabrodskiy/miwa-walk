@@ -571,7 +571,9 @@ export class ShibaView {
     this.bodyG.scale.x = flipSign * Math.hypot(cy, BODY_WIDTH_RATIO * sy);
     this.bodyG.zIndex = 0;
     // Chest fur: the crescent in profile, the shield as she turns to face the camera.
-    const facingCam = smoothstep(clamp01((sy - 0.35) / 0.5));
+    // (A short crossfade, only mid-turn: held part-way, the two half-transparent shapes
+    // read as a ghost over her chest and legs.)
+    const facingCam = smoothstep(clamp01((sy - 0.62) / 0.12));
     this.bib.x = 48 * cy;
     this.bib.scale.x = flipSign * lerp(1, 1.15, sy);
     this.bib.alpha = facingCam;
@@ -593,6 +595,9 @@ export class ShibaView {
     this.head.rotation = nod * cy;
     this.head.zIndex = 46 * sy + 20;
     this.collar.zIndex = this.head.zIndex - 0.5;
+    // Sitting, the chest is in front and the forelegs come down from under it (their
+    // tops drawn over the cream read as orange chevrons on her chest).
+    if (sit > 0.45) this.bibSide.zIndex = this.collar.zIndex - 0.5;
     this.shadow.scale.x = Math.hypot(cy, 0.45 * sy);
     this.poseHead(headYaw, ear);
     this.mouth.g.scale.y = open;
@@ -889,6 +894,11 @@ export class ShibaView {
   }
 
   /** Leash attach point, in `space` coordinates. */
+  /** Something worn at the neck (a scarf), drawn in the collar's frame, over it. */
+  wearAtCollar(item: Container): void {
+    this.collar.addChild(item);
+  }
+
   collarPosition(space: Container, out: Point): Point {
     return space.toLocal(this.scratch.set(0, -14), this.collar, out);
   }

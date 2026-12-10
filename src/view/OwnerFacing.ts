@@ -302,6 +302,8 @@ export class OwnerFacing {
 
   /** paintArm's hand is open (a wave). */
   protected handOpen = false;
+  /** Seated, the resting hand lies flat along the thigh (fingers toward the knee). */
+  protected restDir: { x: number; y: number } | null = null;
 
   /** Half the thigh's width (seated, a resting hand lies on top of it). */
   protected thighHalf = 12;
@@ -379,9 +381,13 @@ export class OwnerFacing {
       // Seated, a resting hand lies on top of its own thigh, a little over halfway to
       // the knee (the fist's underside just on the cloth; the elbow bends to put it there).
       const th = this.seatedThigh(side, front, y0);
-      const t = this.seat.kneel ? 0.55 : 0.6;
+      const t = this.seat.kneel ? 0.5 : 0.55;
       hx = th.hx + (th.kx - th.hx) * t;
-      hy = th.hy + (th.ky - th.hy) * t - this.thighHalf - 15;
+      hy = th.hy + (th.ky - th.hy) * t - this.thighHalf * 0.5;
+      if (!reach) {
+        const l = Math.hypot(th.kx - th.hx, th.ky - th.hy) || 1;
+        this.restDir = { x: (th.kx - th.hx) / l, y: (th.ky - th.hy) / l };
+      }
     }
     if (reach) {
       const a = clamp01(reach.amount);
@@ -425,6 +431,7 @@ export class OwnerFacing {
     this.handOpen = !!(reach && reach === p.reach && p.openHand);
     this.paintArm(g, sx, sy, ex, ey, hx, hy, isFar);
     this.handOpen = false;
+    this.restDir = null;
     // Whatever she's taken off the shelf, standing in her fingers.
     if (reach && p.holding && reach.amount > 0.05) {
       drawItem(g, p.holding, hx, hy + 12, 0.72, 0, this.basketSeed);
@@ -486,6 +493,17 @@ export class OwnerFacing {
         g.moveTo(cx + ux * 5 + nx * o, cy + uy * 5 + ny * o)
           .lineTo(cx + ux * 11 + nx * o, cy + uy * 11 + ny * o)
           .stroke({ width: 1.2, color: GLOVE_SHADE, cap: 'round' });
+    } else if (this.restDir) {
+      // Lying on the thigh: a flat mitten along it, the thumb along its inner side.
+      const { x: ax, y: ay } = this.restDir;
+      let nx = -ay;
+      let ny = ax;
+      if (nx * Math.sign(sx || 1) > 0) {
+        nx = -nx;
+        ny = -ny;
+      }
+      orientedEllipse(g, hx + ax * 4 + nx * 6, hy + ay * 4 + ny * 6, ax, ay, 3.4, 7, GLOVE_SHADE);
+      orientedEllipse(g, hx + ax * 10, hy + ay * 10, ax, ay, 7.5, 11, glove);
     } else {
       orientedEllipse(g, hx + ux * 9, hy + uy * 9, ux, uy, 7.5, 10, glove); // gloved hand
     }
@@ -759,7 +777,7 @@ export class OwnerFacing {
 }
 
 /** An ellipse whose long axis (radius `along`) points along the unit vector (ux, uy). */
-function orientedEllipse(
+export function orientedEllipse(
   g: Graphics,
   cx: number,
   cy: number,

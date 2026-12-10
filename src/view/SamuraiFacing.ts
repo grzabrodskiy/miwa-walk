@@ -1,6 +1,6 @@
 import type { Graphics } from 'pixi.js';
 import { clamp01, lerp } from '@/core/math';
-import { COLLAR_Y, HEAD_Y, HEM_Y, OwnerFacing, SHOULDER_Y } from './OwnerFacing';
+import { COLLAR_Y, HEAD_Y, HEM_Y, OwnerFacing, SHOULDER_Y, orientedEllipse } from './OwnerFacing';
 import { PALETTE } from './palette';
 
 const S = PALETTE.samurai;
@@ -41,6 +41,15 @@ export class SamuraiFacing extends OwnerFacing {
     toe: number,
     step: number,
   ): void {
+    if (this.seat?.kneel) {
+      // Seiza: the feet are tucked under him and the near thigh is the lap (drawLap); of
+      // the far leg only the knee shows, beside the near one, in shadow.
+      if (isFar) {
+        this.limb(g, hx, hy, kx, ky, 20, 18, S.hakamaShade);
+        g.circle(kx, ky, 18).fill(S.hakamaShade);
+      }
+      return;
+    }
     // Wide hakama legs, flaring toward the ankle, a pleat down each. The swinging leg's
     // knee pushes the cloth out and its hem kicks forward (toward us, so lower and
     // wider from the front); the leg pushing off behind trails, its hem drawn in.
@@ -117,24 +126,97 @@ export class SamuraiFacing extends OwnerFacing {
         cy + ny * 15,
       )
       .stroke({ width: 1.5, color: S.kimonoRim, alpha: 0.5, cap: 'round' }); // a fold
-    g.ellipse(hx, hy + 9, 9.5, 12).fill(skin); // fist
-    g.moveTo(hx - 6.5, hy + 13)
-      .lineTo(hx + 6.5, hy + 13)
-      .stroke({ width: 1.2, color: isFar ? 0xa06f50 : S.skinShade, cap: 'round' });
+    const crease = isFar ? 0xa06f50 : S.skinShade;
+    if (this.restDir) {
+      this.flatHand(g, hx, hy, this.restDir.x, this.restDir.y, sx, skin, crease);
+      return;
+    }
+    // A fist, carrying on from the forearm; knuckles across its far end.
+    const fl = Math.hypot(hx - ex, hy - ey) || 1;
+    const ux = (hx - ex) / fl;
+    const uy = (hy - ey) / fl;
+    orientedEllipse(g, hx + ux * 9, hy + uy * 9, ux, uy, 9.5, 12, skin);
+    g.moveTo(hx + ux * 13 - uy * 6.5, hy + uy * 13 + ux * 6.5)
+      .lineTo(hx + ux * 13 + uy * 6.5, hy + uy * 13 - ux * 6.5)
+      .stroke({ width: 1.2, color: crease, cap: 'round' });
+  }
+
+  /**
+   * A hand lying flat (on the thigh): the back of it, a broad palm narrowing into the
+   * fingers (pointing along (ax, ay)), the knuckles across, and the thumb along the
+   * inner edge.
+   */
+  private flatHand(
+    g: Graphics,
+    hx: number,
+    hy: number,
+    ax: number,
+    ay: number,
+    sx: number,
+    skin: number,
+    crease: number,
+  ): void {
+    let nx = -ay;
+    let ny = ax;
+    if (nx * Math.sign(sx || 1) > 0) {
+      nx = -nx;
+      ny = -ny;
+    }
+    const at = (u: number, v: number): [number, number] => [
+      hx + ax * u + nx * v,
+      hy + ay * u + ny * v,
+    ];
+    orientedEllipse(g, ...at(7, 8.5), ax + nx * 0.5, ay + ny * 0.5, 3.8, 8, crease); // thumb
+    orientedEllipse(g, ...at(6.5, 8), ax + nx * 0.5, ay + ny * 0.5, 3, 7, skin);
+    g.poly([
+      ...at(-1, -8),
+      ...at(-1, 8),
+      ...at(14, 9.5),
+      ...at(26, 7),
+      ...at(29, 0),
+      ...at(26, -7),
+      ...at(14, -9),
+    ]).fill(skin);
+    // Knuckles, and the fingers' seams running on from them.
+    for (const v of [-5.5, -1.8, 1.8, 5.5]) g.circle(...at(15, v), 1.3).fill(crease);
+    for (const v of [-3.7, 0, 3.7])
+      g.moveTo(...at(18, v))
+        .lineTo(...at(27, v * 0.9))
+        .stroke({ width: 1, color: crease, alpha: 0.8, cap: 'round' });
   }
 
   protected override thighHalf = 20;
 
-  /** Seiza: the hakama runs from the waist over the thigh to the knee, pleat and all. */
+  /**
+   * Seated, the hakama over the lap. In seiza it's one clean wedge: from the hip down
+   * over the thigh to a rounded knee on the mat, and straight down to the mat behind
+   * (the skirt carries on above it), with the pleats running down it.
+   */
   protected override drawLap(g: Graphics, side: -1 | 1, front: boolean, y0: number): void {
     const { hx, hy, kx, ky } = this.seatedThigh(side, front, y0);
-    const bx = hx - (kx - hx) * 0.2;
-    const by = hy - (ky - hy) * 0.2 - 6;
-    this.limb(g, bx, by, kx, ky, 24, 20, S.hakama);
-    g.circle(kx, ky, 20).fill(S.hakama); // the knee, rounded under the cloth
-    g.moveTo(bx, by + 6)
-      .lineTo(kx - 4, ky + 2)
-      .stroke({ width: 1.6, color: S.pleat });
+    const r = 20;
+    const fwd = Math.sign(kx - hx) || 1;
+    const bx = hx - fwd * 8;
+    const floor = ky + r;
+    g.moveTo(bx, hy - 16)
+      .lineTo(kx, ky - r)
+      .arc(kx, ky, r, -Math.PI / 2, Math.PI / 2, fwd < 0)
+      .lineTo(bx, floor)
+      .closePath()
+      .fill(S.hakama);
+    // Shade under the thigh, where it folds onto the calf.
+    g.moveTo(bx, floor - 10)
+      .lineTo(kx - fwd * 6, floor - 4)
+      .lineTo(kx - fwd * 4, floor)
+      .lineTo(bx, floor)
+      .closePath()
+      .fill({ color: S.hakamaShade, alpha: 0.7 });
+    for (const t of [0.35, 0.7]) {
+      const x0 = bx + fwd * 6 * t;
+      g.moveTo(x0, hy - 14 + 6 * t)
+        .lineTo(kx - fwd * (r * 0.9 - 14 * t), ky - r * (0.6 - 0.9 * t))
+        .stroke({ width: 1.6, color: S.pleat, cap: 'round' });
+    }
   }
 
   override drawFist(g: Graphics, x: number, y: number, isFar = false): void {
@@ -299,6 +381,8 @@ export class SamuraiFacing extends OwnerFacing {
       .lineTo(nx - nk - 7, bot)
       .quadraticCurveTo(nx - nk, bot - 10, nx - nk, top)
       .fill(front ? S.skin : S.skinShade);
+    // The jaw's shadow on the neck (painted before the collar, which goes over it).
+    if (front) g.ellipse(nx, top + 4, nk + 1, 6).fill({ color: S.skinShade, alpha: 0.75 });
     if (front && this.c > 0.4) {
       // The neck's muscles, meeting at the throat.
       g.moveTo(nx - nk * 0.75, top + 6)
@@ -338,39 +422,75 @@ export class SamuraiFacing extends OwnerFacing {
     const hx = this.px(0, -2);
     const fx = this.px(0, 6);
     const fw = 25 * (0.75 + 0.25 * c);
-    g.ellipse(fx, y + 35, 17, 6).fill({ color: S.skinShade, alpha: 0.8 }); // under the chin
-    this.ears(g, y);
+    // Turned, the face side juts (brow, cheek, chin come toward where he looks); the back
+    // of the jaw runs into the skull.
+    const jutF = fw + 5 * Math.abs(this.s);
+    const L = sgn > 0 ? fw : jutF;
+    const R = sgn > 0 ? jutF : fw;
+    this.ears(g, y, false);
     // Bald head, and a square, clean-shaven jaw.
-    g.ellipse(hx, y - 6, HEAD_W * (0.9 + 0.1 * c), 32).fill(S.skin);
-    g.moveTo(fx - fw, y - 4)
-      .bezierCurveTo(fx - fw, y + 10, fx - fw + 1, y + 18, fx - fw * 0.7, y + 26)
-      .bezierCurveTo(fx - fw * 0.5, y + 31, fx - 11, y + 33, fx + this.s * 6, y + 33.5)
-      .bezierCurveTo(fx + 11, y + 33, fx + fw * 0.5, y + 31, fx + fw * 0.7, y + 26)
-      .bezierCurveTo(fx + fw - 1, y + 18, fx + fw, y + 10, fx + fw, y - 4)
+    const rw = HEAD_W * (0.9 + 0.1 * c);
+    g.ellipse(hx, y - 6, rw, 32).fill(S.skin);
+    g.moveTo(fx - L, y - 4)
+      .bezierCurveTo(fx - L, y + 10, fx - L + 1, y + 18, fx - L * 0.7, y + 26)
+      .bezierCurveTo(fx - L * 0.5, y + 31, fx - 11, y + 33, fx + this.s * 6, y + 33.5)
+      .bezierCurveTo(fx + 11, y + 33, fx + R * 0.5, y + 31, fx + R * 0.7, y + 26)
+      .bezierCurveTo(fx + R - 1, y + 18, fx + R, y + 10, fx + R, y - 4)
       .fill(S.skin);
-    // Shade down the jaw on the side away from the light, and the scalp's shine.
+    // Shade down the jaw on the side away from the light (square on: turned, that edge
+    // is inside the head's outline, and the ear marks the side instead).
     const sh = turn >= 0 ? -1 : 1;
-    g.moveTo(fx + sh * fw, y - 2)
-      .bezierCurveTo(fx + sh * fw, y + 12, fx + sh * (fw - 1), y + 19, fx + sh * fw * 0.7, y + 26)
-      .bezierCurveTo(
-        fx + sh * fw * 0.55,
-        y + 29,
-        fx + sh * fw * 0.6,
-        y + 22,
-        fx + sh * (fw - 5),
-        y + 12,
-      )
+    const jawShade = 0.5 * clamp01(1 - Math.abs(turn) * 2.5);
+    if (jawShade > 0.02) {
+      g.moveTo(fx + sh * fw, y - 2)
+        .bezierCurveTo(fx + sh * fw, y + 12, fx + sh * (fw - 1), y + 19, fx + sh * fw * 0.7, y + 26)
+        .bezierCurveTo(
+          fx + sh * fw * 0.55,
+          y + 29,
+          fx + sh * fw * 0.6,
+          y + 22,
+          fx + sh * (fw - 5),
+          y + 12,
+        )
+        .closePath()
+        .fill({ color: S.skinShade, alpha: jawShade });
+    }
+    this.ears(g, y, true);
+    // The scalp's shine, up and back from the light (well inside the skull's outline).
+    g.ellipse(hx - 5 - 4 * this.s, y - 27, 8, 3.6).fill({ color: 0xffffff, alpha: 0.2 });
+    // Hachimaki: a band round the skull (its ends are the skull's edges, not past them),
+    // dipping a touch at the front; turned, the knot's tails show at the back.
+    const half = (dy: number) => rw * Math.sqrt(Math.max(0, 1 - (dy / 32) ** 2));
+    const bt = y - 22;
+    const bb = y - 11;
+    g.moveTo(hx - half(bt - (y - 6)), bt)
+      .quadraticCurveTo(fx, bt - 3, hx + half(bt - (y - 6)), bt)
+      .lineTo(hx + half(bb - (y - 6)), bb)
+      .quadraticCurveTo(fx, bb - 2, hx - half(bb - (y - 6)), bb)
       .closePath()
-      .fill({ color: S.skinShade, alpha: 0.5 });
-    g.ellipse(hx - 9 - 6 * this.s, y - 27, 11, 5).fill({ color: 0xffffff, alpha: 0.22 });
-    // Hachimaki across the forehead.
-    const bw = HEAD_W * (0.9 + 0.1 * c) + 1;
-    g.moveTo(hx - bw, y - 16)
-      .quadraticCurveTo(hx, y - 22, hx + bw, y - 16)
-      .stroke({ width: 10, color: S.band, cap: 'round' });
-    g.moveTo(hx - bw + 3, y - 12)
-      .quadraticCurveTo(hx, y - 17, hx + bw - 3, y - 12)
-      .stroke({ width: 1.6, color: S.bandShade, cap: 'round' });
+      .fill(S.band);
+    g.moveTo(hx - half(bb - (y - 6)) + 2, bb - 2.5)
+      .quadraticCurveTo(fx, bb - 4.5, hx + half(bb - (y - 6)) - 2, bb - 2.5)
+      .stroke({ width: 1.4, color: S.bandShade, cap: 'round' });
+    if (Math.abs(turn) > 0.3) {
+      const kx = hx - sgn * half(bb - 3 - (y - 6)) * 0.97;
+      const ky = bb - 5;
+      const a = clamp01((Math.abs(turn) - 0.3) / 0.3);
+      g.ellipse(kx, ky, 3.5 * a, 4.5).fill(S.bandShade); // the knot
+      g.poly([
+        kx,
+        ky - 2,
+        kx - sgn * 9 * a,
+        ky + 14,
+        kx - sgn * 3 * a,
+        ky + 16,
+        kx + sgn * 1,
+        ky + 3,
+      ])
+        .fill(S.band)
+        .poly([kx, ky, kx - sgn * 14 * a, ky + 8, kx - sgn * 10 * a, ky + 12, kx + sgn * 1, ky + 3])
+        .fill(S.band); // the tails
+    }
     // Heavy, level brows; steady eyes with a smile in them.
     for (const ex of [-11, 11]) {
       const z = this.pz(ex, 22);
@@ -419,15 +539,19 @@ export class SamuraiFacing extends OwnerFacing {
       g.poly([nx - sgn * 3, y - 3, nx + sgn * 7, y + 10, nx - sgn * 2, y + 13]).fill(S.skin);
     }
     // A closed, confident smile.
-    const mx = this.px(0, 26);
+    const reach = sgn > 0 ? R : L;
+    const mx = fx + sgn * Math.min(Math.abs(this.px(0, 26) - fx), reach * 0.6);
     const mw = 9 * lerp(0.5, 1, c);
     g.moveTo(mx - mw, y + 19.5)
       .quadraticCurveTo(mx, y + 23.5, mx + mw, y + 19.5)
       .stroke({ width: 2, color: 0x8a4f3d, cap: 'round' });
-    g.ellipse(mx, y + 25, 5 * lerp(0.5, 1, c), 1.4).fill({ color: S.skinShade, alpha: 0.8 });
-    g.moveTo(mx - 3 * lerp(0.5, 1, c), y + 30)
-      .quadraticCurveTo(mx, y + 31.5, mx + 3 * lerp(0.5, 1, c), y + 30)
-      .stroke({ width: 1, color: S.skinShade, alpha: 0.8, cap: 'round' }); // chin
+    const marks = 0.8 * clamp01(1 - Math.abs(turn) * 1.8);
+    if (marks > 0.02) {
+      g.ellipse(mx, y + 25, 5 * lerp(0.5, 1, c), 1.4).fill({ color: S.skinShade, alpha: marks });
+      g.moveTo(mx - 3 * lerp(0.5, 1, c), y + 30)
+        .quadraticCurveTo(mx, y + 31.5, mx + 3 * lerp(0.5, 1, c), y + 30)
+        .stroke({ width: 1, color: S.skinShade, alpha: marks, cap: 'round' }); // chin
+    }
     // Browline glasses: soft, slightly upswept lenses in thin dark-blue rims under a dark
     // brow bar that flicks up at the outer corners; silver rivets, a blue bridge. They ride
     // round the face like the eyes; the arms run back to the ears.
@@ -487,7 +611,7 @@ export class SamuraiFacing extends OwnerFacing {
   protected override drawBackOfHead(g: Graphics, y: number, turn: number): void {
     const a = Math.abs(turn);
     const lead = Math.sign(turn) || 1;
-    this.ears(g, y);
+    this.ears(g, y, false);
     const bx = -lead * 6 * a;
     // The jaw and cheek come round the edge as he turns.
     if (a > 0.35) {
@@ -518,14 +642,23 @@ export class SamuraiFacing extends OwnerFacing {
     g.circle(kx, y - 12, 3.6).fill(S.bandShade);
   }
 
-  private ears(g: Graphics, y: number): void {
+  /**
+   * The ears: at the skull's edge (drawn under it, sticking out) square on; turned, the
+   * one on the side we see sits on the head, a little behind the jaw's hinge.
+   */
+  private ears(g: Graphics, y: number, over: boolean): void {
+    const turned = Math.abs(this.s) > 0.45;
     for (const side of [-1, 1] as const) {
-      if (this.pz(side * HEAD_W, 0) > -6) {
-        const x = this.px(side * HEAD_W, 0);
-        const w = 4.5 * (0.5 + 0.5 * Math.abs(this.s)) + 2;
-        g.ellipse(x, y + 2, w, 9).fill(S.skin);
-        g.ellipse(x, y + 2, w * 0.5, 5.5).fill(S.skinShade);
-      }
+      const z = this.pz(side * HEAD_W, 0);
+      if (over !== (turned && z > 0)) continue;
+      if (!over && z <= -6) continue;
+      const x = over ? this.px(side * HEAD_W * 0.92, -6) : this.px(side * HEAD_W, 0);
+      const w = over ? 5 + 2 * Math.abs(this.s) : 4.5 * (0.5 + 0.5 * Math.abs(this.s)) + 2;
+      g.ellipse(x, y + 4, w, 9.5).fill(over ? S.skinShade : S.skin);
+      g.ellipse(x + (over ? (Math.sign(this.s) || 1) * 1 : 0), y + 4, w * 0.55, 6).fill(
+        over ? S.skin : S.skinShade,
+      );
+      if (over) g.ellipse(x, y + 4.5, w * 0.25, 3).fill({ color: S.skinShade, alpha: 0.9 });
     }
   }
 }
