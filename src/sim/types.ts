@@ -131,7 +131,7 @@ export type SimEvent =
   /** She's locked onto a shop door and wants in. */
   | { type: 'shopPull'; kind: ShopKind; chunk: number }
   /** At the door she won't go in (a treat might change her mind). */
-  | { type: 'shopBalk'; kind: ShopKind }
+  | { type: 'shopBalk'; kind: ShopKind; again?: boolean }
   /** She held out: the errand is off. */
   | { type: 'shopGiveUp'; kind: ShopKind };
 

@@ -639,33 +639,35 @@ export class SamuraiFacing extends OwnerFacing {
 
   protected override drawBackOfHead(g: Graphics, y: number, turn: number): void {
     const a = Math.abs(turn);
-    const lead = Math.sign(turn) || 1;
+    const lead = Math.sign(turn) || 1; // the side his face is turning toward
     this.ears(g, y, false);
     const bx = -lead * 6 * a;
-    // The jaw and cheek come round the edge as he turns.
+    // The jaw comes round low as he turns (slim: a jawline, mostly behind the skull).
     if (a > 0.35) {
       const k = clamp01((a - 0.35) / 0.65);
-      g.ellipse(lead * (20 + 6 * k), y + 14, 6 + 10 * k, 19).fill(S.skin);
+      g.ellipse(lead * (13 + 6 * k), y + 20, 4 + 4 * k, 13).fill(S.skin);
     }
+    // (No glasses arms from behind: what shows of them over the ears reads as specks.)
     g.ellipse(bx, y - 6, HEAD_W, 32).fill(S.skin);
     g.ellipse(bx - lead * 8, y + 4, HEAD_W * 0.55, 25).fill({ color: S.skinShade, alpha: 0.35 });
     g.ellipse(bx + 8, y - 28, 10, 5).fill({ color: 0xffffff, alpha: 0.2 }); // shine
-    // The glasses' arms, hooked over the ears.
-    for (const side of [-1, 1] as const) {
-      if (this.pz(side * HEAD_W, 0) <= -6) continue;
-      const x = this.px(side * HEAD_W, 0);
-      g.moveTo(x + side * 2, y - 5)
-        .quadraticCurveTo(x - side * 1, y - 8, x - side * 4, y + 2)
-        .stroke({ width: 2.2, color: S.glasses, cap: 'round' });
+    // Three-quarters from behind, the near ear's on the side of his head (its back to
+    // us: the rim, and the hollow behind it in shadow).
+    if (a > 0.3) {
+      const k = clamp01((a - 0.3) / 0.35);
+      const ex = bx + lead * (HEAD_W - 4 + 2 * k);
+      g.ellipse(ex, y + 4, 4 + 2 * k, 9.5).fill({ color: S.skinShade, alpha: k });
+      g.ellipse(ex - lead * 1.2, y + 4, 2.6 + 1.6 * k, 7.5).fill({ color: S.skin, alpha: k });
     }
-    // Headband round the back, knotted off-centre, its tails falling by the nape.
+    // Headband round the back, knotted a little off-centre (always the same side), its
+    // tails hanging down the back of his head toward the nape.
     g.moveTo(bx - HEAD_W - 1, y - 14)
       .quadraticCurveTo(bx, y - 9, bx + HEAD_W + 1, y - 14)
       .stroke({ width: 10, color: S.band, cap: 'round' });
-    const kx = bx + 9;
-    g.poly([kx - 1, y - 9, kx + 8, y + 22, kx + 13, y + 20, kx + 4, y - 9]).fill(S.bandShade);
-    g.poly([kx + 2, y - 9, kx + 17, y + 14, kx + 21, y + 10, kx + 6, y - 10]).fill(S.band);
-    g.ellipse(kx - 5, y - 13, 5.5, 4.5)
+    const kx = bx - 6;
+    g.poly([kx - 2, y - 10, kx - 5, y + 20, kx - 1, y + 21, kx + 2, y - 10]).fill(S.bandShade);
+    g.poly([kx, y - 10, kx + 3, y + 15, kx + 7, y + 14, kx + 4, y - 11]).fill(S.band);
+    g.ellipse(kx - 6, y - 13, 5.5, 4.5)
       .ellipse(kx + 6, y - 13, 5.5, 4.5)
       .fill(S.band);
     g.circle(kx, y - 12, 3.6).fill(S.bandShade);

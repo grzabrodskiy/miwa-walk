@@ -103,13 +103,18 @@ export const IN_BEATS = {
   miwaIn: [1.6, 2.55],
 } as const;
 
-/** Balking: her try at the door before the standoff (see the header). */
+/**
+ * Balking: her try at the door before the standoff (see the header). Unhurried, so it
+ * reads: a slower turn than going in (BALK_TURN_S), a beat, then the step.
+ */
 export const BALK_BEATS = {
-  stepIn: [0.3, 0.75],
-  lookBack: [0.75, 1.0, 1.45, 1.7],
-  stepBack: [1.15, 1.55],
-  turnSide: 1.75,
+  stepIn: [0.65, 1.3],
+  lookBack: [1.45, 1.8, 2.55, 2.9],
+  stepBack: [2.35, 3.0],
+  turnSide: 3.1,
 } as const;
+/** A quarter turn, trying the door (s): an uncertain turn, not a brisk one. */
+export const BALK_TURN_S = 0.6;
 /** How far toward the door the half step goes (in depth, short of the doorstep). */
 const BALK_STEP = 0.12;
 

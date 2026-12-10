@@ -277,6 +277,7 @@ export class OwnerView {
   private readonly facingFig: OwnerFacing;
   /** Front/back pose requested by a scripted moment (shop doors), or null for the side view. */
   private facingPose: FacingPose | null = null;
+  private turnS = TURN_S;
   private shownView: 'side' | FacingView = 'side';
   /** Turntable angle: 0 = square on, ±1 = profile facing right/left. */
   private turnAngle = 1;
@@ -948,6 +949,11 @@ export class OwnerView {
     this.facingPose = pose;
   }
 
+  /** How long a quarter turn to or from the door takes (null: the usual). */
+  setTurnTime(seconds: number | null): void {
+    this.turnS = seconds ?? TURN_S;
+  }
+
   /** What's in her basket (shown standing out of it, in buying order). */
   setBasket(items: readonly ShopKind[], seed = 0): void {
     this.basketItems = [...items];
@@ -984,7 +990,7 @@ export class OwnerView {
     }
     // Square on, unless the pose asks to be angled (browsing a shelf three-quarters on).
     const target = pose ? (pose.turn ?? 0) : this.facing;
-    const step = dt / (this.streetTurn ? STREET_TURN_S : TURN_S);
+    const step = dt / (this.streetTurn ? STREET_TURN_S : this.turnS);
     this.turnAngle += Math.max(-step, Math.min(step, target - this.turnAngle));
     if (!pose && this.shownView !== 'side' && this.turnAngle * this.facing >= TURN_SWAP) {
       this.shownView = 'side';

@@ -11,7 +11,7 @@ import { BirdView } from '@/view/BirdView';
 import { CatView } from '@/view/CatView';
 import type { Activity } from '@/view/homePicture';
 import { WalkDiary } from '@/view/walkDiary';
-import { doorBeat, DOORSTEP, INSIDE_BEATS } from '@/view/doorChoreo';
+import { BALK_TURN_S, doorBeat, DOORSTEP, INSIDE_BEATS } from '@/view/doorChoreo';
 import { DoorView } from '@/view/DoorView';
 import { RainView } from '@/view/RainView';
 import { Dust } from '@/view/Dust';
@@ -449,6 +449,7 @@ export class WalkScene implements Scene {
       this.owner.setBasket(this.basket, this.sim.seed);
     }
     const beat = doorBeat(visit);
+    this.owner.setTurnTime(visit?.phase === 'balk' ? BALK_TURN_S : null);
     // Just the shop: which ones are worth going into is the shopping list's job.
     const label = !near
       ? null
@@ -685,7 +686,9 @@ export class WalkScene implements Scene {
     // One message at a time: the standoff's explained up top while it lasts; after it,
     // the label over the door says it (so no toast repeats it there).
     if (e.type === 'shopBalk') {
-      this.speak(this.line('balk', this.voice.balk));
+      // (Trying the door she refused again: "still no?")
+      if (e.again) this.speak(this.line('refused', this.voice.refused));
+      else this.speak(this.line('balk', this.voice.balk));
       this.hud.toast(BALK_TOAST, 3);
     }
     if (e.type === 'shopGiveUp') {

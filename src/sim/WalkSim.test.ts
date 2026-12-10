@@ -1356,17 +1356,26 @@ describe('WalkSim', () => {
         sim.step(DT, input({ move: 1 })); // walk on: errand's off
         expect(sim.visit).toBeNull();
         checked++;
-        // Straight back to the same door: still no, however her mood swings: Enter
-        // doesn't even start a visit.
+        // Straight back to the same door: you can try again (up to the door, she tries
+        // it), but it's still no, however her mood swings.
         sim.shiba.mood = 1;
-        for (let k = 0; k < 4; k++) {
+        for (let k = 0; k < 3; k++) {
           sim.owner.x = sim.owner.prevX = door - 0.4;
           sim.shiba.x = sim.shiba.prevX = door - 0.4 + TUNING.shiba.trotOffset;
           sim.shiba.force('trot', 'active');
           sim.drainEvents();
           sim.step(DT, input({ enterPressed: true }));
+          expect(sim.visit?.phase).toBe('approach');
+          expect(sim.visit?.again).toBe(true);
+          const evs: string[] = [];
+          run(sim, 3.5, () => {
+            for (const e of sim.drainEvents()) if (e.type === 'shopBalk' && e.again) evs.push(e.type);
+            return input();
+          });
+          expect(sim.visit?.phase).toBe('balk');
+          expect(evs).toEqual(['shopBalk']);
+          sim.step(DT, input({ move: 1 })); // walk on again
           expect(sim.visit).toBeNull();
-          expect(sim.drainEvents().some((e) => e.type === 'doorRefused')).toBe(true);
         }
         // Past another shop's door and back: this time she goes in, however grumpy.
         sim.shiba.mood = 0;
@@ -1384,6 +1393,40 @@ describe('WalkSim', () => {
         expect(sim.visit?.phase).not.toBe('balk');
       }
       expect(checked).toBeGreaterThanOrEqual(3);
+    });
+    it('trying a refused door again, a treat in the standoff may or may not win her round', () => {
+      let yes = 0;
+      let no = 0;
+      for (let seed = 1; seed <= 80 && (yes < 2 || no < 2); seed++) {
+        const { sim, door } = atShop(seed, 'books', true);
+        sim.shiba.mood = 0;
+        sim.step(DT, input({ enterPressed: true }));
+        run(sim, 3.5, () => input());
+        if (sim.visit?.phase !== 'balk') continue;
+        sim.step(DT, input({ move: 1 })); // walk on: refused
+        sim.owner.x = sim.owner.prevX = door - 0.4;
+        sim.shiba.x = sim.shiba.prevX = door - 0.4 + TUNING.shiba.trotOffset;
+        sim.shiba.force('trot', 'active');
+        sim.step(DT, input({ enterPressed: true })); // try again
+        run(sim, 3.5, () => input());
+        expect(sim.visit?.phase).toBe('balk');
+        sim.shiba.mood = 0.5;
+        sim.treats = 2;
+        sim.drainEvents();
+        sim.step(DT, input({ treatPressed: true }));
+        const evs = sim.drainEvents();
+        expect(sim.treats).toBe(1); // (eaten either way)
+        if (evs.some((e) => e.type === 'reconsidered')) {
+          yes++;
+          expect(sim.visit?.phase).toBe('in');
+        } else {
+          no++;
+          expect(evs.some((e) => e.type === 'doorRefused' && e.treat)).toBe(true);
+          expect(sim.visit?.phase).toBe('balk'); // (the standoff goes on)
+        }
+      }
+      expect(yes).toBeGreaterThanOrEqual(2);
+      expect(no).toBeGreaterThanOrEqual(2);
     });
     it('a treat at a refused door: sometimes she reconsiders and goes in, sometimes not', () => {
       let yes = 0;

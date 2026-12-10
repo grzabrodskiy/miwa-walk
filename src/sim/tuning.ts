@@ -409,7 +409,7 @@ export const TUNING = {
      */
     reconsiderChance: 0.5,
     reconsiderMood: [0.6, 1.3] as const,
-    balkTime: 5,
+    balkTime: 6.5,
     /**
      * Her mood scales both whims: × lerp(atMood0, atMood1, mood). A grumpy Miwa balks far
      * more and rarely asks to go in; a happy one goes along with almost anything.
