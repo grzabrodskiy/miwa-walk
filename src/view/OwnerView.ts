@@ -264,6 +264,8 @@ export class OwnerView {
    * flip), the leash staying in the hand that had it (screen side, seen from the front).
    */
   private streetTurn = false;
+  /** The way the side rig was last shown facing (turns out of profile start from it). */
+  private shownSideFacing: 1 | -1 = 1;
   private streetLeash: -1 | 1 = 1;
   /** The pivot step she takes as she turns (facing-figure walk phase). */
   private streetTurnPhase = 0;
@@ -949,7 +951,10 @@ export class OwnerView {
   private updateTurn(dt: number): void {
     const pose = this.facingPose;
     if (pose) {
-      if (this.shownView === 'side') this.turnAngle = this.facing * TURN_SWAP; // start turning
+      // Start turning from the profile she was shown in: her heading may change on this
+      // very frame (in a shop, facing the window, then the shelf), and starting from
+      // that would flip her round and turn her the long way.
+      if (this.shownView === 'side') this.turnAngle = this.shownSideFacing * TURN_SWAP;
       this.shownView = pose.view; // (front ↔ back flips happen out of sight, inside a shop)
       this.streetTurn = false;
     }
@@ -962,6 +967,7 @@ export class OwnerView {
       this.streetTurn = false;
     }
     const facing = this.shownView !== 'side';
+    if (!facing) this.shownSideFacing = this.facing;
     this.flip.visible = !facing;
     this.facingFig.root.visible = facing;
     if (facing) {
