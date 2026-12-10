@@ -1,5 +1,5 @@
 import { OWNER_IDS, type OwnerId } from '@/scenes/voices';
-import { LEVELS, type Level } from '@/sim/tuning';
+import { DURATIONS, type Duration } from '@/sim/tuning';
 
 /** Logical design height; the world is laid out in a 1080-tall space and scaled to fit. */
 export const DESIGN_HEIGHT = 1080;
@@ -14,8 +14,8 @@ export interface LaunchFlags {
   seed: number;
   /** `?owner=samurai` (or `woman`) picks who walks Miwa; otherwise the last choice. */
   owner: OwnerId | null;
-  /** `?level=short|normal|long`; otherwise the last choice. */
-  level: Level | null;
+  /** `?duration=short|normal|long`; otherwise the last choice. */
+  duration: Duration | null;
   /** `?nomenu`: straight into the walk, no options screen first (capture scripts). */
   skipMenu: boolean;
 }
@@ -29,7 +29,7 @@ export function readLaunchFlags(search = window.location.search): LaunchFlags {
     showOverlay: params.has('debug'),
     seed: Number.isFinite(seedParam) && seedParam > 0 ? seedParam : (Date.now() & 0x7fffffff) >>> 0,
     owner: OWNER_IDS.find((id) => id === params.get('owner')) ?? null,
-    level: LEVELS.find((id) => id === params.get('level')) ?? null,
+    duration: DURATIONS.find((id) => id === params.get('duration')) ?? null,
     skipMenu: params.has('nomenu'),
   };
 }

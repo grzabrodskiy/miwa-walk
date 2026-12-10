@@ -19,7 +19,7 @@ import {
   type ShopKind,
   clearOfDoors,
 } from './street';
-import { TUNING, type Level } from './tuning';
+import { TUNING, type Duration } from './tuning';
 import { Weather } from './Weather';
 import type { Feeling, InputFrame, ShopGift, SimEvent, SimSnapshot } from './types';
 
@@ -39,8 +39,8 @@ export interface WalkSimOptions {
   soldOuts?: boolean;
   /** The time limit (sim seconds). Default: fitted to the list (see TUNING.deadline). */
   deadline?: number;
-  /** Short, normal or long (TUNING.levels). Default normal. */
-  level?: Level;
+  /** Short, normal or long walk (TUNING.durations). Default normal. */
+  duration?: Duration;
 }
 
 export interface LeashState {
@@ -76,8 +76,8 @@ export class WalkSim {
   visit: ShopVisit | null = null;
   /** Street layout seed (awnings = rain shelters; see street.ts). */
   readonly seed: number;
-  /** Short, normal or long (TUNING.levels). */
-  readonly level: Level;
+  /** Short, normal or long walk (TUNING.durations). */
+  readonly duration: Duration;
 
   treats: number;
   time = 0;
@@ -154,9 +154,10 @@ export class WalkSim {
     this.feedRng = new Rng(opts.seed ^ 0xfeed);
     this.treats = opts.treats ?? TUNING.treats.start;
     this.routeLength = opts.routeLength ?? TUNING.route.length;
-    this.level = opts.level ?? 'normal';
-    const L = TUNING.levels[this.level];
-    this.list = (opts.list ?? rollList(opts.seed, L.count)).map((kind) => ({ kind, got: false }));
+    this.duration = opts.duration ?? 'normal';
+    this.list = (opts.list ?? rollList(opts.seed, TUNING.durations[this.duration].count)).map(
+      (kind) => ({ kind, got: false }),
+    );
     const stockRng = new Rng(opts.seed ^ 0x501d0);
     for (const e of this.list) {
       if ((opts.soldOuts ?? true) && stockRng.chance(TUNING.errands.soldOutChance))
@@ -166,7 +167,6 @@ export class WalkSim {
       opts.seed,
       this.list.map((e) => e.kind),
       this.outOf,
-      L.slack,
     );
     this.deadline = opts.deadline ?? fit.seconds;
     this.deadlineMinutes =
@@ -176,8 +176,6 @@ export class WalkSim {
     this.shiba = new Shiba(this.rng, (e) => this.events.push(e), {
       x: TUNING.shiba.trotOffset,
       bond: opts.bond ?? 30,
-      moodBase: TUNING.levels[this.level].moodBase,
-      whims: TUNING.levels[this.level].whims,
     });
     if (opts.mood !== undefined) {
       this.shiba.mood = opts.mood;
@@ -195,11 +193,10 @@ export class WalkSim {
     // Cats come from their own stream so they don't shift the shiba's random choices.
     this.catRng = new Rng(opts.seed ^ 0xca7ca7);
     const K = TUNING.cats;
-    const sparse = 1 / L.distractions;
     for (
       let x = this.catRng.range(...K.firstAt);
       x < this.routeLength - 8;
-      x += this.catRng.range(...K.spacing) * sparse
+      x += this.catRng.range(...K.spacing)
     ) {
       if (this.catRng.chance(K.chance)) {
         this.cats.push(new Cat(this.cats.length, x, this.rollCatTraits()));
@@ -210,7 +207,7 @@ export class WalkSim {
     for (
       let x = this.dogRng.range(...D.firstAt);
       x < this.routeLength - 8;
-      x += this.dogRng.range(...D.spacing) * sparse
+      x += this.dogRng.range(...D.spacing)
     ) {
       if (!this.dogRng.chance(D.chance)) continue;
       const breed = this.dogRng.pick(BREEDS);
@@ -231,7 +228,7 @@ export class WalkSim {
     for (
       let x = birdRng.range(...B.firstAt);
       x < this.routeLength - 8;
-      x += birdRng.range(...B.spacing) * sparse
+      x += birdRng.range(...B.spacing)
     ) {
       const count = birdRng.int(...B.count);
       const tempting = birdRng.chance(B.temptChance);
@@ -463,7 +460,9 @@ export class WalkSim {
     if (!this.willComeIn) {
       // (At the door she's refused, that's the reason that matters: still no.)
       this.events.push(
-        again ? { type: 'doorRefused', kind: door.kind } : { type: 'enterBlocked', behavior: shiba.behavior },
+        again
+          ? { type: 'doorRefused', kind: door.kind }
+          : { type: 'enterBlocked', behavior: shiba.behavior },
       );
       return;
     }
@@ -1135,7 +1134,7 @@ export interface ShopVisit {
 }
 
 /**
- * The morning's list: `count` (by level) different kinds of shop, each with a shop
+ * The morning's list: `count` (by walk duration) different kinds of shop, each with a shop
  * within TUNING.errands.within m of home (so every list can be done on this street).
  * Its own random stream, so it doesn't shift anything else the seed decides.
  */
@@ -1148,7 +1147,7 @@ export function fitDeadline(
   seed: number,
   list: readonly ShopKind[],
   outOf: ReadonlySet<ShopKind> = new Set(),
-  slack: number = TUNING.levels.normal.slack,
+  slack: number = TUNING.deadline.slack,
 ): { seconds: number; minutes: number } {
   const D = TUNING.deadline;
   let furthest = 0;
@@ -1171,7 +1170,7 @@ export function fitDeadline(
   return { seconds, minutes };
 }
 
-export function rollList(seed: number, count: number = TUNING.levels.normal.count): ShopKind[] {
+export function rollList(seed: number, count: number = TUNING.durations.normal.count): ShopKind[] {
   const E = TUNING.errands;
   const kinds: ShopKind[] = [];
   // (Further along the street only if there aren't enough kinds of shop close by.)

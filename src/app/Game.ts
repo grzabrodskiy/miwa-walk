@@ -15,7 +15,7 @@ import { SceneManager } from '@/scenes/SceneManager';
 import { WalkScene } from '@/scenes/WalkScene';
 import { OWNER_IDS, type OwnerId } from '@/scenes/voices';
 import type { BehaviorId } from '@/sim/types';
-import { LEVELS, TUNING, type Level } from '@/sim/tuning';
+import { DURATIONS, TUNING, type Duration } from '@/sim/tuning';
 import { RotateHint } from '@/view/RotateHint';
 import { OptionsMenu, type MenuAction, type MenuChoice } from '@/view/OptionsMenu';
 import { PALETTE } from '@/view/palette';
@@ -33,8 +33,8 @@ const TIME_SCALES = [0.1, 0.25, 0.5, 1, 2, 4];
 /** Remembers who walked Miwa last (the player's choice), across visits. */
 const OWNER_KEY = 'shiba-walk.owner';
 
-/** …and the level they last picked. */
-const LEVEL_KEY = 'shiba-walk.level';
+/** …and the walk duration they last picked. */
+const DURATION_KEY = 'shiba-walk.duration';
 /** Phone vibration on or off ('on' / 'off'). */
 const VIBRATION_KEY = 'shiba-walk.vibration';
 /** Sound and music on or off ('on' / 'off'). */
@@ -79,7 +79,7 @@ export class Game {
   private isTouch = false;
   private seed = 0;
   private owner: OwnerId = 'woman';
-  private level: Level = 'normal';
+  private duration: Duration = 'normal';
   /** A new walk was asked for (swapped in between frames, never mid-update). */
   private newWalkPending = false;
   private paused = false;
@@ -162,7 +162,7 @@ export class Game {
     this.screenW = 0; // (lay out again: the menu picks its touch layout)
     this.layout();
     this.owner = this.flags.owner ?? saved(OWNER_KEY, OWNER_IDS) ?? 'woman';
-    this.level = this.flags.level ?? saved(LEVEL_KEY, LEVELS) ?? 'normal';
+    this.duration = this.flags.duration ?? saved(DURATION_KEY, DURATIONS) ?? 'normal';
     this.startWalk(this.flags.seed);
     // The options screen first (the street waits behind it), then over a paused walk:
     // O or Esc (or tapping the owner's portrait).
@@ -208,7 +208,7 @@ export class Game {
       isTouch: this.isTouch,
       onNewWalk: () => (this.newWalkPending = true),
       owner: this.owner,
-      level: this.level,
+      duration: this.duration,
       onOwnerChange: (id) => {
         this.owner = id;
         save(OWNER_KEY, id);
@@ -230,15 +230,18 @@ export class Game {
     this.input.releaseAll();
     this.walk.hudVisible = !first; // (a title screen over the street, before the walk)
     this.walk.paused = true;
-    this.menu.open({ owner: this.owner, level: this.level }, first ? null : this.walk.sim.level);
+    this.menu.open(
+      { owner: this.owner, duration: this.duration },
+      first ? null : this.walk.sim.duration,
+    );
   }
 
   private onMenu(choice: MenuChoice, action: MenuAction): void {
     // (Keys and taps that went to the menu mustn't reach the walk as a tug or a step.)
     this.input.releaseAll();
     this.input.sample();
-    this.level = choice.level;
-    save(LEVEL_KEY, choice.level);
+    this.duration = choice.duration;
+    save(DURATION_KEY, choice.duration);
     // On a phone, the walk itself goes full screen (this is a tap, so the browser lets it).
     if (this.isTouch && fullscreenSupported() && !isFullscreen() && !isStandalone())
       enterFullscreen();
@@ -250,9 +253,9 @@ export class Game {
       this.newWalkPending = true;
     } else if (
       action === 'start' &&
-      (choice.owner !== this.owner || choice.level !== this.walk.sim.level)
+      (choice.owner !== this.owner || choice.duration !== this.walk.sim.duration)
     ) {
-      // Before the walk starts: the same street, set up for this owner and level.
+      // Before the walk starts: the same street, set up for this owner and walk length.
       this.owner = choice.owner;
       save(OWNER_KEY, choice.owner);
       this.startWalk(this.seed);

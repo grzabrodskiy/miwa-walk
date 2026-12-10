@@ -855,9 +855,9 @@ const KEY_FONT = UI_FONT;
 const LIST_W = 260;
 const LIST_TOP = 46;
 const LIST_ROW = 46;
-/** The list card at its longest (the hardest level's list), for laying out round it. */
+/** The list card at its longest (the long walk's list), for laying out round it. */
 const LIST_H =
-  LIST_TOP + Math.max(...Object.values(TUNING.levels).map((l) => l.count)) * LIST_ROW + 12;
+  LIST_TOP + Math.max(...Object.values(TUNING.durations).map((l) => l.count)) * LIST_ROW + 12;
 const LIST_FOLDED_H = 42;
 /** The clock pill's height. */
 const CLOCK_H = 46;

@@ -86,7 +86,6 @@ export const TUNING = {
     trotOffset: 1.3,
     followGain: 1.6,
     startMood: 0.55,
-    /** (Default; each level sets its own, TUNING.levels.) */
     moodBase: 0.35,
     moodBondWeight: 0.35,
     /** Mood creeps back toward its baseline this fast (/s): how you treat her lingers. */
@@ -456,6 +455,7 @@ export const TUNING = {
    */
   deadline: {
     pace: 1.35,
+    slack: 1.4,
     perShop: 20,
     roundTo: 5,
     secondsPerMinute: 7,
@@ -474,18 +474,17 @@ export const TUNING = {
   },
 
   /**
-   * Levels (picked on the options screen): how long the list is, how much time over an
-   * easy pace it allows (deadline slack), how often animals turn up (spacing ÷ this), and
-   * where Miwa's mood settles before bond (moodBase) and how often her own whims take
-   * her (whims, × her odds): a sunnier, easier Miwa on a short walk.
-   * Normal is tuned so most walks finish close to the limit, about 3 in 4 in time.
+   * Walk durations (picked on the options screen): only how long the list is. The
+   * difficulty is the same on all three: the deadline is fitted to the list with the
+   * same slack (TUNING.deadline.slack), animals turn up just as often per metre, and
+   * Miwa is the same dog. Normal is tuned so most walks finish close to the limit.
    */
-  levels: {
-    short: { count: 4, slack: 1.8, distractions: 0.6, moodBase: 0.5, whims: 0.6 },
-    normal: { count: 6, slack: 1.4, distractions: 1, moodBase: 0.35, whims: 1 },
-    long: { count: 7, slack: 1.15, distractions: 1.35, moodBase: 0.32, whims: 1 },
+  durations: {
+    short: { count: 4 },
+    normal: { count: 6 },
+    long: { count: 8 },
   },
 } as const;
 
-export type Level = keyof typeof TUNING.levels;
-export const LEVELS = Object.keys(TUNING.levels) as Level[];
+export type Duration = keyof typeof TUNING.durations;
+export const DURATIONS = Object.keys(TUNING.durations) as Duration[];

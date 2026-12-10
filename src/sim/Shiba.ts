@@ -51,10 +51,6 @@ export class Shiba {
   /** Her mood as a state (with hysteresis): see TUNING.mood. */
   moodState: MoodState = 'okay';
   energy = 1;
-  /** Where her mood settles before bond (the level sets it: a sunnier Miwa on a short walk). */
-  private readonly moodBase: number;
-  /** How often her own whims take her (the level's: rarer on a short walk). */
-  private readonly whims: number;
   /** Called back: at heel, no new whims, for this long (s). */
   heelLeft = 0;
   /** After a treat: eyes on your pocket, ignoring every distraction, for this long (s). */
@@ -76,12 +72,10 @@ export class Shiba {
   constructor(
     private readonly rng: Rng,
     private readonly emit: (e: SimEvent) => void,
-    opts: { x: number; bond: number; moodBase?: number; whims?: number },
+    opts: { x: number; bond: number },
   ) {
     this.x = this.prevX = opts.x;
     this.bond = opts.bond;
-    this.moodBase = opts.moodBase ?? S.moodBase;
-    this.whims = opts.whims ?? 1;
     this.phaseDuration = this.rng.range(...BEHAVIORS.trot.duration);
     this.syncMoodState();
   }
@@ -140,7 +134,7 @@ export class Shiba {
     if (this.recoverLeft === 0) this.recoverKind = null;
     this.energy = clamp01(this.energy - S.energyDecay * dt);
 
-    const baseline = this.moodBase + (this.bond / 100) * S.moodBondWeight;
+    const baseline = S.moodBase + (this.bond / 100) * S.moodBondWeight;
     this.mood += clamp(baseline - this.mood, -S.moodDrift * dt, S.moodDrift * dt);
     if (this.misbehaving && this.phase === 'active' && strain > 0.4) {
       this.mood -= S.dragMoodPenalty * strain * dt;
@@ -355,7 +349,7 @@ export class Shiba {
 
   private chooseNext(): void {
     const ctx = { mood: this.mood, energy: this.energy, bond01: this.bond / 100 };
-    const odds = M[this.moodState].odds * this.whims;
+    const odds = M[this.moodState].odds;
     const weights = SELECTABLE_BEHAVIORS.map(
       (id) => BEHAVIORS[id].utility(ctx) * (id === 'trot' ? 1 : odds),
     );

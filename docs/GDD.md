@@ -33,11 +33,11 @@ patience, while your own strength drains as the walk goes on.
   one of his (The Art of War, Hagakure, Go Rin no Sho…). The rest of the list
   is the same. Same body, gait and strength as hers; only the look, the voice
   and the bow differ. The options screen
-  picks who walks Miwa (and the level): it comes up before the first walk, and
+  picks who walks Miwa (and how long a walk): it comes up before the first walk, and
   over a paused walk from the gear button (bottom left, beside the clock) or
   O / Esc. Picking the other owner mid-walk hands over the leash: a puff
   of dust covers the swap and the newcomer says hello. Both choices are
-  remembered for the next walks; `?owner=samurai` and `?level=long` force them,
+  remembered for the next walks; `?owner=samurai` and `?duration=long` force them,
   `?nomenu` skips the screen. On phones (landscape)
   it switches to a two-column layout with large type and thumb-sized buttons.
 - **Miwa**: a red shiba inu with cream _urajiro_
@@ -78,7 +78,7 @@ till your nap, Miwa. Let's go!", the reason and lines vary). A pill
 counts down in story minutes in the bottom-left corner, turning amber in the last 5 and red in the last 2. She nudges at 10 and 5
 minutes left. Each walk's limit is fitted to its own list (the walk to the furthest
 shop it needs, the next one along where one is sold out, plus a visit per shop,
-times the level's slack, rounded to 5 story minutes), so a decent walk finishes close
+times the slack, rounded to 5 story minutes), so a decent walk finishes close
 to the limit. Target on Normal: 60–70% of walks make it. Bots (100 walks each,
 passive / basic / skilled): Short 71 / 93 / 100%, Normal 49 / 67 / 98%, Long 27 / 41 / 95%. In time: "Great
 job, Miwa! Right on time for your nap." Out of time: "It's time to go home. We'll
@@ -137,7 +137,7 @@ One action layer; keyboard and touch from day one, gamepad later.
 | Voice   | C          | Call button   | Context-sensitive: "Come on!" when she misbehaves, praise when she's good.           |
 | Treat   | T          | Treat button  | Effect depends on timing (see §6).                                                   |
 | Enter   | W / ↑ / E  | tap the door  | At a shop door: pop in (also swipe up, the Enter button, or click the door). See §8. |
-| Options | O / Esc    | gear button   | Options screen (pauses): who walks Miwa, and the level.                              |
+| Options | O / Esc    | gear button   | Options screen (pauses): who walks Miwa, and the walk duration.                              |
 
 Every input is buffered so taps are never lost: a press that can't act yet
 (a call still on cooldown, a tug a moment early, Enter just before you reach
@@ -176,23 +176,20 @@ tremble.
 
 ## 6. The shiba
 
-### Levels
+### Walk duration
 
-Picked on the options screen. Normal is the tuned default. A level changed
-mid-walk starts with the next walk, or straight away with "New walk now".
-
-| Level  | Errands | Deadline                   | Animals      | Miwa                                              |
-| ------ | ------- | -------------------------- | ------------ | ------------------------------------------------- |
-| Short  | 4       | roomy (×1.8 an easy pace)  | fewer (×0.6) | sunnier (mood settles higher), fewer whims (×0.6) |
-| Normal | 6       | fair (×1.4)                | as tuned     | as tuned                                          |
-| Long   | 7       | tight (×1.15: no dawdling) | more (×1.35) | a touch grumpier                                  |
+Picked on the options screen: Short (4 errands), Normal (6) or Long (8). Only the
+length of the list changes; the difficulty is the same on all three. The deadline
+is fitted to the list with the same slack, animals turn up just as often along the
+street, and Miwa is the same dog. A duration changed mid-walk starts with the next
+walk, or straight away with "New walk now".
 
 ### State
 
 - **Bond** (0–100, persists between walks): how much she trusts you. It raises
   how often calls succeed and raises her baseline mood.
 - **Mood** (0–1, per walk): how you treat her, and it changes how she handles.
-  It drifts slowly toward a baseline (set by the level and bond), so the way
+  It drifts slowly toward a baseline (set by bond), so the way
   you've handled her lingers. Up: treats, praise, a successful call, a finished
   sniff, greeting a dog, sharing the umbrella, shop visits (pet shop most, then
   cafés and food places), being fed a titbit in a shop, going in when she asked to.

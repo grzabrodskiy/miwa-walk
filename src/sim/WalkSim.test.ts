@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BEHAVIORS } from './behaviors';
 import { GROUND_CHUNK_M, streetProp } from './street';
-import { TUNING } from './tuning';
+import { DURATIONS, TUNING } from './tuning';
 import { createSnapshot, EMPTY_INPUT, type InputFrame } from './types';
 import type { CatTraits } from './Cat';
 import type { Breed } from './NpcDog';
@@ -71,28 +71,28 @@ describe('WalkSim', () => {
     expect(dragged.owner.x).toBeLessThan(free.owner.x);
   });
 
-  describe('levels', () => {
-    it('short: a shorter list, more time for it and fewer animals; long: the reverse', () => {
-      const levelWalk = (level: 'short' | 'normal' | 'long', seed: number) =>
-        new WalkSim({ seed, level, routeLength: 400 });
-      const animals = { short: 0, normal: 0, long: 0 };
-      const perItem = { short: 0, normal: 0, long: 0 };
+  describe('walk durations', () => {
+    it('short and long only change how long the list is: same street, same Miwa, same pace', () => {
       for (let seed = 1; seed <= 20; seed++) {
-        for (const level of ['short', 'normal', 'long'] as const) {
-          const sim = levelWalk(level, seed);
-          expect(sim.list).toHaveLength(TUNING.levels[level].count);
-          animals[level] += sim.cats.length + sim.dogs.length + sim.birds.length;
-          perItem[level] += sim.deadline / sim.list.length;
+        const walks = DURATIONS.map((duration) => new WalkSim({ seed, duration, soldOuts: false }));
+        const [short, normal, long] = walks as [WalkSim, WalkSim, WalkSim];
+        expect(short.list.length).toBeLessThan(normal.list.length);
+        expect(normal.list.length).toBeLessThan(long.list.length);
+        for (const sim of walks) {
+          expect(sim.list).toHaveLength(TUNING.durations[sim.duration].count);
+          // The same animals along the street, and the same Miwa.
+          expect(sim.cats.map((c) => c.x)).toEqual(normal.cats.map((c) => c.x));
+          expect(sim.dogs.map((d) => d.x)).toEqual(normal.dogs.map((d) => d.x));
+          expect(sim.shiba.mood).toBe(normal.shiba.mood);
+          // The deadline fitted with the same slack: a longer list just gets more time.
+          const kinds = sim.list.map((e) => e.kind);
+          expect(sim.deadline).toBeCloseTo(fitDeadline(seed, kinds).seconds);
         }
       }
-      expect(animals.short).toBeLessThan(animals.normal);
-      expect(animals.normal).toBeLessThan(animals.long);
-      expect(perItem.short).toBeGreaterThan(perItem.normal);
-      expect(perItem.normal).toBeGreaterThan(perItem.long);
     });
 
     it('defaults to normal', () => {
-      expect(new WalkSim({ seed: 3 }).level).toBe('normal');
+      expect(new WalkSim({ seed: 3 }).duration).toBe('normal');
     });
   });
 
@@ -1369,7 +1369,8 @@ describe('WalkSim', () => {
           expect(sim.visit?.again).toBe(true);
           const evs: string[] = [];
           run(sim, 3.5, () => {
-            for (const e of sim.drainEvents()) if (e.type === 'shopBalk' && e.again) evs.push(e.type);
+            for (const e of sim.drainEvents())
+              if (e.type === 'shopBalk' && e.again) evs.push(e.type);
             return input();
           });
           expect(sim.visit?.phase).toBe('balk');
@@ -1508,7 +1509,7 @@ describe('WalkSim', () => {
     it('rolls distinct kinds of shop, each found on the street within reach', () => {
       for (const seed of [1, 2, 3, 42, 99]) {
         const list = rollList(seed);
-        expect(list).toHaveLength(TUNING.levels.normal.count);
+        expect(list).toHaveLength(TUNING.durations.normal.count);
         expect(new Set(list).size).toBe(list.length);
         for (const kind of list) {
           let i = 1;

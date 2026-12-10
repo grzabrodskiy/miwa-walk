@@ -2,7 +2,7 @@ import type { GameAudio } from '@/audio/GameAudio';
 import { Container, Graphics, Point, Sprite } from 'pixi.js';
 import { clamp, clamp01, damp, lerp, smoothstep } from '@/core/math';
 import type { InputManager } from '@/input/InputManager';
-import { TUNING, type Level } from '@/sim/tuning';
+import { TUNING, type Duration } from '@/sim/tuning';
 import { createSnapshot, type BehaviorId, type InputFrame, type SimEvent } from '@/sim/types';
 import { WalkSim } from '@/sim/WalkSim';
 import { itemName, itemPhrase, SHOP_ITEMS } from '@/view/shopItems';
@@ -47,7 +47,7 @@ export interface WalkSceneOptions {
   /** The player handed the leash to the other owner. */
   onOwnerChange?: (id: OwnerId) => void;
   /** Short, normal or long (default normal). */
-  level?: Level;
+  duration?: Duration;
   /** The options button was pressed: open the options screen (else: hand over). */
   onOptions?: () => void;
   /** The game's sound (the scene feeds it events, footfalls and where things are). */
@@ -150,7 +150,7 @@ export class WalkScene implements Scene {
   private readonly cover = { x0: 0, x1: 0, y: 0 };
 
   constructor(opts: WalkSceneOptions) {
-    this.sim = new WalkSim({ seed: opts.seed, level: opts.level });
+    this.sim = new WalkSim({ seed: opts.seed, duration: opts.duration });
     this.diary = new WalkDiary(this.sim);
     this.ownerId = opts.owner ?? 'woman';
     this.voice = VOICES[this.ownerId];

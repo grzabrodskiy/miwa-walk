@@ -4,28 +4,23 @@ import { Rng } from '@/core/Rng';
 import { OWNER_IDS, type OwnerId } from '@/scenes/voices';
 import { Owner } from '@/sim/Owner';
 import { Shiba } from '@/sim/Shiba';
-import { LEVELS, TUNING, type Level } from '@/sim/tuning';
+import { DURATIONS, type Duration } from '@/sim/tuning';
 import { AboutPanel } from './AboutPanel';
 import { OwnerView } from './OwnerView';
 import { PALETTE, UI_FONT, UI_FONT_SCALE, shade } from './palette';
 import { ShibaView, type ShibaScript } from './ShibaView';
 
 const U = PALETTE.ui;
-const PICK = 0x8fc6a8; // (the HUD's "done" green: the chosen card and level)
+const PICK = 0x8fc6a8; // (the HUD's "done" green: the chosen card and duration)
 
 export interface MenuChoice {
   owner: OwnerId;
-  level: Level;
+  duration: Duration;
 }
-/** What the player asked for: start / resume the walk, or a new walk with this level. */
+/** What the player asked for: start / resume the walk, or a new walk with this duration. */
 export type MenuAction = 'start' | 'resume' | 'newWalk';
 
-const LEVEL_NAMES: Record<Level, string> = { short: 'Short', normal: 'Normal', long: 'Long' };
-const LEVEL_LINES: Record<Level, string> = {
-  short: `${TUNING.levels.short.count} errands · plenty of time · fewer animals`,
-  normal: `${TUNING.levels.normal.count} errands · a fair deadline`,
-  long: `${TUNING.levels.long.count} errands · a tight deadline · more animals`,
-};
+const DURATION_NAMES: Record<Duration, string> = { short: 'Short', normal: 'Normal', long: 'Long' };
 
 /** Card size (its own units: a card is scaled as a whole by the layout). */
 const CARD_W = 400;
@@ -57,12 +52,11 @@ interface Layout {
   ask: Spot & { size: number };
   cardScale: number;
   cards: [Spot, Spot];
-  levelTitle: Spot & { size: number };
+  durationTitle: Spot & { size: number };
   pill: { w: number; h: number; size: number; y: number; xs: [number, number, number] };
-  levelLine: Spot & { size: number; wrap: number };
   note: Spot & { size: number; wrap: number };
   btn: { w: number; h: number; size: number };
-  /** Button spots: one alone, or the pair when the level changed mid-walk. */
+  /** Button spots: one alone, or the pair when the duration changed mid-walk. */
   one: Spot;
   pair: [Spot, Spot];
   hint: Spot | null;
@@ -74,7 +68,7 @@ interface Layout {
   vib: Spot & { w: number; h: number; size: number };
 }
 
-/** Desktop (and tablets): one column, cards above the level and the button. */
+/** Desktop (and tablets): one column, cards above the duration and the button. */
 const COLUMN: Layout = {
   panelW: 1060,
   panelH: 890,
@@ -85,10 +79,9 @@ const COLUMN: Layout = {
     { x: -CARD_W - 14, y: 164 },
     { x: 14, y: 164 },
   ],
-  levelTitle: { x: 0, y: 566, size: 24 },
+  durationTitle: { x: 0, y: 566, size: 24 },
   pill: { w: 210, h: 64, size: 26, y: 602, xs: [-333, -105, 123] },
-  levelLine: { x: 0, y: 678, size: 24, wrap: 1000 },
-  note: { x: 0, y: 710, size: 21, wrap: 1000 },
+  note: { x: 0, y: 690, size: 21, wrap: 1000 },
   btn: { w: 330, h: 78, size: 28 },
   one: { x: -165, y: 750 },
   pair: [
@@ -115,10 +108,9 @@ const WIDE: Layout = {
     { x: -960, y: 240 },
     { x: -960 + CARD_W * 1.55 + 24, y: 240 },
   ],
-  levelTitle: { x: 650, y: 240, size: 42 },
+  durationTitle: { x: 650, y: 240, size: 42 },
   pill: { w: 180, h: 120, size: 38, y: 304, xs: [360, 560, 760] },
-  levelLine: { x: 650, y: 450, size: 34, wrap: 580 },
-  note: { x: 650, y: 552, size: 30, wrap: 580 },
+  note: { x: 650, y: 470, size: 30, wrap: 580 },
   btn: { w: 580, h: 128, size: 48 },
   one: { x: 360, y: 700 },
   pair: [
@@ -161,7 +153,7 @@ interface Card {
   leash: Graphics;
 }
 interface Pill {
-  id: Level;
+  id: Duration;
   c: Container;
   bg: Graphics;
   text: Text;
@@ -169,8 +161,8 @@ interface Pill {
 
 /**
  * The options screen: who walks Miwa (each owner standing on a card, as they look in
- * the game) and the level. Shown before the first walk and over a paused walk (the
- * portrait on the strength card, O or Esc). Keyboard: ← → owner, ↑ ↓ level, Enter.
+ * the game) and how long a walk. Shown before the first walk and over a paused walk (the
+ * portrait on the strength card, O or Esc). Keyboard: ← → owner, ↑ ↓ duration, Enter.
  */
 export class OptionsMenu {
   readonly root = new Container();
@@ -180,15 +172,14 @@ export class OptionsMenu {
   private readonly panel = new Container();
   private readonly cards: Card[] = [];
   private readonly pills: Pill[] = [];
-  private readonly levelLine = label('', 24, U.textDim, '400');
   private readonly note = label('', 21, U.strength, '400');
-  private readonly hint = label('← → who  ·  ↑ ↓ level  ·  Enter', 19, U.textDim, '400');
+  private readonly hint = label('← → who  ·  ↑ ↓ duration  ·  Enter', 19, U.textDim, '400');
   private readonly primary: { c: Container; text: Text };
   private readonly secondary: { c: Container; text: Text };
   private readonly bg = new Graphics();
   private readonly title = label('Miwa Walk', 60);
   private readonly ask = label("Who's walking Miwa today?", 26, U.textDim, '400');
-  private readonly levelTitle = label('Level', 24, U.textDim, '600');
+  private readonly durationTitle = label('Duration', 24, U.textDim, '600');
   private readonly mainBg = new Graphics();
   private readonly altBg = new Graphics();
   /** The vibration switch, when the app offers one (phones that can vibrate). */
@@ -206,9 +197,9 @@ export class OptionsMenu {
   onTick: (() => void) | null = null;
   private L: Layout = COLUMN;
   private touch = false;
-  private choice: MenuChoice = { owner: 'woman', level: 'normal' };
-  /** The level the current walk is on (pause mode): changing it needs a new walk. */
-  private walkLevel: Level | null = null;
+  private choice: MenuChoice = { owner: 'woman', duration: 'normal' };
+  /** How long the current walk is (pause mode): changing it needs a new walk. */
+  private walkDuration: Duration | null = null;
   private shown = 0;
   private baseScale = 1;
   private wanted = 0;
@@ -266,27 +257,24 @@ export class OptionsMenu {
       });
     });
 
-    this.levelTitle.anchor.set(0.5, 0);
-    this.panel.addChild(this.levelTitle);
-    LEVELS.forEach((id) => {
+    this.durationTitle.anchor.set(0.5, 0);
+    this.panel.addChild(this.durationTitle);
+    DURATIONS.forEach((id) => {
       const c = new Container();
       const pillBg = new Graphics();
-      const text = label(LEVEL_NAMES[id], 26);
+      const text = label(DURATION_NAMES[id], 26);
       text.anchor.set(0.5);
       c.addChild(pillBg, text);
       c.eventMode = 'static';
       c.cursor = 'pointer';
-      c.on('pointertap', () => this.pickLevel(id));
+      c.on('pointertap', () => this.pickDuration(id));
       this.panel.addChild(c);
       this.pills.push({ id, c, bg: pillBg, text });
     });
-    this.levelLine.anchor.set(0.5, 0);
     this.note.anchor.set(0.5, 0);
-    for (const t of [this.levelLine, this.note]) {
-      t.style.align = 'center';
-      t.style.wordWrap = true;
-    }
-    this.panel.addChild(this.levelLine, this.note);
+    this.note.style.align = 'center';
+    this.note.style.wordWrap = true;
+    this.panel.addChild(this.note);
 
     this.primary = this.button(this.mainBg, true, () => this.confirm());
     this.secondary = this.button(this.altBg, false, () => this.done('newWalk'));
@@ -379,7 +367,7 @@ export class OptionsMenu {
       .stroke({ width: 2, color: U.textDim, alpha: 0.18 });
     at(this.title, L.title);
     at(this.ask, L.ask);
-    at(this.levelTitle, L.levelTitle);
+    at(this.durationTitle, L.durationTitle);
     this.cards.forEach((card, i) => {
       card.c.scale.set(L.cardScale);
       card.c.position.set(L.cards[i]!.x, L.cards[i]!.y);
@@ -390,8 +378,6 @@ export class OptionsMenu {
       pill.text.style.fontSize = L.pill.size * UI_FONT_SCALE;
       pill.text.position.set(L.pill.w / 2, L.pill.h / 2);
     });
-    at(this.levelLine, L.levelLine);
-    this.levelLine.style.wordWrapWidth = L.levelLine.wrap;
     at(this.note, L.note);
     this.note.style.wordWrapWidth = L.note.wrap;
     for (const [b, g, main] of [
@@ -438,12 +424,12 @@ export class OptionsMenu {
   }
 
   /**
-   * Opens it with the current choice. `walkLevel`: the level of the walk under it
+   * Opens it with the current choice. `walkDuration`: the duration of the walk under it
    * (null before the first walk, when the button starts the walk).
    */
-  open(choice: MenuChoice, walkLevel: Level | null): void {
+  open(choice: MenuChoice, walkDuration: Duration | null): void {
     this.choice = { ...choice };
-    this.walkLevel = walkLevel;
+    this.walkDuration = walkDuration;
     this.wanted = 1;
     this.root.visible = true;
     this.root.eventMode = 'static';
@@ -565,18 +551,18 @@ export class OptionsMenu {
     this.refresh();
   }
 
-  private pickLevel(id: Level): void {
+  private pickDuration(id: Duration): void {
     this.onTick?.();
-    this.choice.level = id;
+    this.choice.duration = id;
     this.refresh();
   }
 
-  private get levelChanged(): boolean {
-    return this.walkLevel !== null && this.walkLevel !== this.choice.level;
+  private get durationChanged(): boolean {
+    return this.walkDuration !== null && this.walkDuration !== this.choice.duration;
   }
 
   private confirm(): void {
-    this.done(this.walkLevel === null ? 'start' : 'resume');
+    this.done(this.walkDuration === null ? 'start' : 'resume');
   }
 
   private done(action: MenuAction): void {
@@ -597,7 +583,7 @@ export class OptionsMenu {
     }
     const owners = OWNER_IDS;
     const oi = owners.indexOf(this.choice.owner);
-    const li = LEVELS.indexOf(this.choice.level);
+    const li = DURATIONS.indexOf(this.choice.duration);
     switch (e.code) {
       case 'ArrowLeft':
       case 'KeyA':
@@ -609,27 +595,27 @@ export class OptionsMenu {
         break;
       case 'ArrowUp':
       case 'KeyW':
-        this.pickLevel(LEVELS[Math.min(LEVELS.length - 1, li + 1)]!);
+        this.pickDuration(DURATIONS[Math.min(DURATIONS.length - 1, li + 1)]!);
         break;
       case 'ArrowDown':
       case 'KeyS':
-        this.pickLevel(LEVELS[Math.max(0, li - 1)]!);
+        this.pickDuration(DURATIONS[Math.max(0, li - 1)]!);
         break;
       case 'Digit1':
       case 'Digit2':
       case 'Digit3':
-        this.pickLevel(LEVELS[Number(e.code.slice(5)) - 1]!);
+        this.pickDuration(DURATIONS[Number(e.code.slice(5)) - 1]!);
         break;
       case 'Enter':
       case 'Space':
         this.confirm();
         break;
       case 'KeyN':
-        if (this.levelChanged) this.done('newWalk');
+        if (this.durationChanged) this.done('newWalk');
         break;
       case 'Escape':
       case 'KeyO':
-        if (this.walkLevel !== null) this.done('resume');
+        if (this.walkDuration !== null) this.done('resume');
         break;
     }
   }
@@ -646,7 +632,7 @@ export class OptionsMenu {
       card.veil.alpha = on ? 0 : 0.42;
     }
     for (const pill of this.pills) {
-      const on = pill.id === this.choice.level;
+      const on = pill.id === this.choice.duration;
       const { w, h } = this.L.pill;
       pill.bg
         .clear()
@@ -656,11 +642,10 @@ export class OptionsMenu {
         .stroke({ width: 2, color: on ? PICK : U.textDim, alpha: on ? 1 : 0.25 });
       pill.text.style.fill = on ? U.panel : U.text;
     }
-    this.levelLine.text = LEVEL_LINES[this.choice.level];
-    const pausing = this.walkLevel !== null;
-    const changed = this.levelChanged;
+    const pausing = this.walkDuration !== null;
+    const changed = this.durationChanged;
     this.note.text = changed
-      ? `This walk stays ${LEVEL_NAMES[this.walkLevel!]}: ${LEVEL_NAMES[this.choice.level]} starts with the next one`
+      ? `This walk stays ${DURATION_NAMES[this.walkDuration!]}: ${DURATION_NAMES[this.choice.duration]} starts with the next one`
       : '';
     this.primary.text.text = pausing ? 'Resume' : 'Start walk';
     this.secondary.text.text = this.touch ? 'New walk now' : 'New walk now (N)';
@@ -673,7 +658,6 @@ export class OptionsMenu {
       this.primary.c.position.set(L.one.x, L.one.y);
     }
     this.note.visible = changed;
-    this.levelLine.visible = true;
     this.drawAudioIcons();
     const vibOn = this.vibration?.get() ?? false;
     this.vib.c.visible = this.vibration !== null && this.touch;
@@ -686,8 +670,8 @@ export class OptionsMenu {
       .roundRect(0, 0, L.vib.w, L.vib.h, L.vib.h / 2)
       .stroke({ width: 2, color: vibOn ? PICK : U.textDim, alpha: vibOn ? 0.9 : 0.25 });
     this.hint.text = pausing
-      ? '← → who  ·  ↑ ↓ level  ·  Enter / Esc to resume'
-      : '← → who  ·  ↑ ↓ level  ·  Enter to start';
+      ? '← → who  ·  ↑ ↓ duration  ·  Enter / Esc to resume'
+      : '← → who  ·  ↑ ↓ duration  ·  Enter to start';
   }
 
   private button(g: Graphics, main: boolean, run: () => void): { c: Container; text: Text } {
