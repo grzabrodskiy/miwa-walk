@@ -191,6 +191,11 @@ export function buildHomePicture(o: {
           fig.drawFist(held, fig.root.x + fig.otherHand.x, fig.root.y + fig.otherHand.y, true);
       }
     }
+    if (life.holdOther && pose.reachOther) {
+      const ox = fig.root.x + fig.otherHand.x;
+      const oy = fig.root.y + fig.otherHand.y;
+      life.holdOther(held, ox, oy, t);
+    }
   };
   tick(0);
   return { root, caption: CAPTIONS[o.activity][o.won ? 0 : 1], tick };
@@ -202,6 +207,8 @@ interface Life {
   hold?: (g: Graphics, x: number, y: number, t: number) => void;
   /** What's held is gripped (a sword's handle): the fists are drawn over it. */
   grip?: boolean;
+  /** Drawn at the other hand (FacingPose.reachOther), which then closes over it. */
+  holdOther?: (g: Graphics, x: number, y: number, t: number) => void;
   eyesShut: boolean;
   basketX: number;
   shibaInFront?: boolean;
@@ -354,15 +361,16 @@ function stage(
       };
     }
     case 'teatime': {
-      // A cup and saucer held low, the pot steaming on the table; Miwa after the
-      // shortbread.
+      // Settled in the armchair: the saucer in one hand on her lap, the cup lifted in the
+      // other by its handle, the pot steaming on the table; Miwa after the shortbread.
       armchair(props, -330, -110);
       sideTable(props, -20, 220, -95);
       teapot(props, 40, -95);
       cakeStand(props, 175, -95);
       placeFig(-235, 0.5, 0.12, 0.15, 26);
       pose.seat = { height: 132 };
-      hand(18, -190);
+      hand(34, -160);
+      pose.reachOther = { side: 1, x: 62, y: -236, amount: 1 };
       placeMiwa(
         285,
         40,
@@ -375,8 +383,22 @@ function stage(
         ...still,
         update: (t) => steam(t),
         hold: (g, x, y) => {
-          g.ellipse(x + 4, y - 4, 26, 6).fill(0xf8f4ea);
-          cup(g, x + 4, y - 6);
+          // The saucer on her palm, her thumb over its rim.
+          g.ellipse(x + 8, y + 6, 26, 6).fill(0xf8f4ea);
+          g.ellipse(x + 8, y + 5, 15, 3).fill({ color: 0xd8d0c0, alpha: 0.7 });
+          g.ellipse(x - 6, y + 4, 4.5, 3.4).fill(0xeee0c6);
+        },
+        holdOther: (g, x, y) => {
+          // The cup by its handle, pinched at her fingertips (the cup beyond them), her
+          // thumb over the handle.
+          const cx = x + 30;
+          const top = y + 18;
+          g.roundRect(cx - 13, top - 24, 26, 22, 7).fill(0xf8f4ea);
+          g.ellipse(cx, top - 23, 12, 3.5).fill(0xb07a4a);
+          g.moveTo(cx - 15 + 6 * Math.cos(Math.PI - 1.4), top - 14 + 6 * Math.sin(Math.PI - 1.4))
+            .arc(cx - 15, top - 14, 6, Math.PI - 1.4, Math.PI + 1.4, true)
+            .stroke({ width: 3, color: 0xf8f4ea });
+          g.ellipse(cx - 19, top - 17, 4, 3.2).fill(0xe2d3b6); // thumb
         },
       };
     }
@@ -505,7 +527,6 @@ function stage(
     }
   }
 }
-
 
 /** Little z's drifting up from a sleeper (returns its animation). */
 function zzz(fx: Container, x: number, y: number): (t: number) => void {

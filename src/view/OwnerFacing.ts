@@ -57,6 +57,23 @@ const KNEEL_THIGH = 82;
 /** Depth shown as a little drop on screen (the camera looks slightly down). */
 const SEAT_DEPTH_DROP = 0.3;
 export const HEAD_R = 25;
+/** Her face's midline in profile: (y below the eyes, depth) from brow to under the chin. */
+const FACE_PROFILE: readonly (readonly [number, number])[] = [
+  [-20, 18.5],
+  [-12, 21],
+  [-7, 21.5],
+  [-2, 20.5],
+  [1, 22],
+  [7.5, 28.5],
+  [10, 23],
+  [12.5, 22.5],
+  [15, 21.5],
+  [17.5, 22.5],
+  [21, 20],
+  [25, 20.5],
+  [28.5, 14],
+  [30.5, 4],
+];
 
 export type FacingView = 'front' | 'back';
 
@@ -650,20 +667,41 @@ export class OwnerFacing {
     const { c } = this;
     const sgn = Math.sign(this.s) || 1;
     const back = -this.s * 12; // the bob's mass sits behind the face
-    g.moveTo(back - 36, y - 6)
-      .bezierCurveTo(back - 40, y - 52, back + 40, y - 52, back + 36, y - 6)
-      .bezierCurveTo(back + 36, y + 10, back + 32, y + 20, back + 26, y + 24)
-      .lineTo(back - 30, y + 30)
-      .bezierCurveTo(back - 36, y + 22, back - 37, y + 10, back - 36, y - 6)
+    // On the side she turns toward, the bob goes round behind her cheek: it narrows there
+    // (and ends higher), so it doesn't crowd her nose and lips.
+    const sgnH = Math.sign(this.s) || 1;
+    const k = Math.abs(this.s);
+    const hw = (side: number) => (side === sgnH ? 36 * (1 - 0.45 * k) : 36);
+    const hl = (side: number) => (side === sgnH ? 1 - 0.5 * k : 1);
+    const [l, r] = [hw(-1), hw(1)];
+    g.moveTo(back - l, y - 6)
+      .bezierCurveTo(back - l - 4, y - 52, back + r + 4, y - 52, back + r, y - 6)
+      .bezierCurveTo(
+        back + r,
+        y + 10 * hl(1),
+        back + r - 4,
+        y + 20 * hl(1),
+        back + r - 10,
+        y + 24 * hl(1),
+      )
+      .lineTo(back - l + 6, y + 30 * hl(-1))
+      .bezierCurveTo(back - l, y + 22 * hl(-1), back - l - 1, y + 10 * hl(-1), back - l, y - 6)
       .fill(C.hair);
     // Face: the skull's front half; its outline shifts toward where she's facing.
     const fx = this.px(0, 6);
     const fw = 24 * (0.75 + 0.25 * c);
-    g.moveTo(fx - fw, y - 8)
-      .bezierCurveTo(fx - fw - 1, y - 40, fx + fw + 1, y - 40, fx + fw, y - 8)
-      .bezierCurveTo(fx + fw, y + 14, fx + fw * 0.5, y + 30, fx + this.s * 6, y + 31)
-      .bezierCurveTo(fx - fw * 0.5, y + 30, fx - fw, y + 14, fx - fw, y - 8)
+    // Turned, the cheek on the side she faces narrows (it's going round), so her
+    // profile (brow, nose, lips, chin) stands past it.
+    const narrow = 1 - 0.3 * Math.abs(this.s);
+    const L = sgn > 0 ? fw : fw * narrow;
+    const R = sgn > 0 ? fw * narrow : fw;
+    g.moveTo(fx - L, y - 8)
+      .bezierCurveTo(fx - L - 1, y - 40, fx + R + 1, y - 40, fx + R, y - 8)
+      .bezierCurveTo(fx + R, y + 14, fx + R * 0.5, y + 30, fx + this.s * 6, y + 31)
+      .bezierCurveTo(fx - L * 0.5, y + 30, fx - L, y + 14, fx - L, y - 8)
       .fill(C.skin);
+    // Turned, her profile: a soft brow, a small rounded nose, lips and a neat chin.
+    this.faceProfile(g, y, FACE_PROFILE, C.skin, -26, 32);
     for (const side of [-1, 1] as const) {
       if (this.pz(side * HEAD_R, 0) > -6) {
         g.ellipse(this.px(side * HEAD_R, 0), y + 2, 4 * (0.5 + 0.5 * Math.abs(this.s)), 7).fill(
@@ -695,7 +733,7 @@ export class OwnerFacing {
     // Eyes and brows on the front of the skull: foreshortened, the far one hides.
     for (const ex of [-10, 10]) {
       const z = this.pz(ex, 21);
-      if (z < 3) continue;
+      if (z < 8) continue;
       const k = clamp01(z / 21);
       const x = this.px(ex, 21);
       g.moveTo(x - 6 * k, y - 13)
@@ -714,22 +752,44 @@ export class OwnerFacing {
           .stroke({ width: 1.6, color: C.eye, cap: 'round' });
       }
     }
-    // Nose: a small curve square on; turned, it pokes past the cheek.
+    // Nose: a small curve square on; turned, its outline is in the profile, and a little
+    // curve marks the nostril's wing.
     const nx = this.px(0, 26);
     if (Math.abs(turn) < 0.35) {
       g.moveTo(nx - 1, y + 2)
         .quadraticCurveTo(nx + 2, y + 7, nx - 1, y + 9)
         .stroke({ width: 1.6, color: SKIN_SHADE, cap: 'round' });
     } else {
-      g.poly([nx - sgn * 3, y - 2, nx + sgn * 5, y + 7, nx - sgn * 2, y + 9]).fill(C.skin);
+      const k = clamp01((Math.abs(turn) - 0.35) / 0.2);
+      g.moveTo(this.px(-sgn * 3.5, 23), y + 7.5)
+        .quadraticCurveTo(this.px(-sgn * 1, 24), y + 10, this.px(sgn * 1.5, 25.5), y + 8.5)
+        .stroke({ width: 1.4, color: SKIN_SHADE, alpha: k, cap: 'round' });
     }
-    // Smile and lips (foreshortened), blush on the cheeks.
-    const mx = this.px(0, 24);
-    const mw = 7 * lerp(0.5, 1, c);
-    g.moveTo(mx - mw, y + 15)
-      .quadraticCurveTo(mx, y + 21, mx + mw, y + 15)
-      .stroke({ width: 2.4, color: SMILE, cap: 'round' });
-    g.ellipse(mx, y + 17.5, 4 * lerp(0.5, 1, c), 1.6).fill({ color: LIP, alpha: 0.8 });
+    // Smile: a curve between the mouth's corners, which ride round the face (the far one
+    // goes out of sight past the profile); a touch of lip colour under its middle.
+    const mc = this.px(0, 23.5);
+    const near = this.px(-sgn * 7, 20);
+    if (this.pz(sgn * 7, 20) < 4) {
+      // Only the near half shows: from its corner round to her lips at the profile.
+      g.moveTo(near, y + 15)
+        .quadraticCurveTo((near + mc) / 2, y + 20, mc, y + 17.5)
+        .stroke({ width: 2.2, color: SMILE, cap: 'round' });
+      g.ellipse(
+        (2 * near + mc) / 3 + (mc - near) * 0.1,
+        y + 18.6,
+        Math.abs(mc - near) * 0.18,
+        1.1,
+      ).fill({
+        color: LIP,
+        alpha: 0.7,
+      });
+    } else {
+      const far = this.px(sgn * 7, 20);
+      g.moveTo(near, y + 15)
+        .quadraticCurveTo(mc, y + 20.5, far, y + 15)
+        .stroke({ width: 2.2, color: SMILE, cap: 'round' });
+      g.ellipse(mc, y + 19.2, Math.abs(far - near) * 0.2, 1.3).fill({ color: LIP, alpha: 0.7 });
+    }
     for (const bx of [-15, 15]) {
       if (this.pz(bx, 18) > 2) {
         g.ellipse(this.px(bx, 18), y + 8, 6 * lerp(0.5, 1, c), 3.5).fill({
@@ -738,6 +798,36 @@ export class OwnerFacing {
         });
       }
     }
+  }
+
+  /**
+   * Turned, the face's own profile stands off the cheek. `prof` is the face's midline as
+   * (y below the eyes, depth z) points, projected with the turn like everything else, and
+   * drawn as a smooth curve through them (each the control point of a curve between the
+   * midpoints either side), closed back through the middle of the head. Square on it's
+   * all inside the face.
+   */
+  protected faceProfile(
+    g: Graphics,
+    y: number,
+    prof: readonly (readonly [number, number])[],
+    color: number,
+    top: number,
+    bottom: number,
+  ): void {
+    if (Math.abs(this.s) <= 0.2) return;
+    const P = prof.map(([dy, z]) => [this.px(0, z), y + dy] as const);
+    g.moveTo(this.px(0, 0), y + top).lineTo(P[0]![0], P[0]![1]);
+    for (let i = 1; i < P.length - 1; i++) {
+      const [ax, ay] = P[i]!;
+      const [bx, by] = P[i + 1]!;
+      g.quadraticCurveTo(ax, ay, (ax + bx) / 2, (ay + by) / 2);
+    }
+    const last = P[P.length - 1]!;
+    g.lineTo(last[0], last[1])
+      .lineTo(this.px(0, 0), y + bottom)
+      .closePath()
+      .fill(color);
   }
 
   /** The back of her head, turned: the near ear and a sliver of cheek come round the edge. */

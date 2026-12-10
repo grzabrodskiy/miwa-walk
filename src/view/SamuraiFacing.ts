@@ -422,11 +422,8 @@ export class SamuraiFacing extends OwnerFacing {
     const hx = this.px(0, -2);
     const fx = this.px(0, 6);
     const fw = 25 * (0.75 + 0.25 * c);
-    // Turned, the face side juts (brow, cheek, chin come toward where he looks); the back
-    // of the jaw runs into the skull.
-    const jutF = fw + 5 * Math.abs(this.s);
-    const L = sgn > 0 ? fw : jutF;
-    const R = sgn > 0 ? jutF : fw;
+    const L = fw;
+    const R = fw;
     this.ears(g, y, false);
     // Bald head, and a square, clean-shaven jaw.
     const rw = HEAD_W * (0.9 + 0.1 * c);
@@ -455,6 +452,28 @@ export class SamuraiFacing extends OwnerFacing {
         .closePath()
         .fill({ color: S.skinShade, alpha: jawShade });
     }
+    // Turned, the face's own profile stands off the cheek: forehead, brow, the bridge and
+    // a strong nose, lips, chin, then under the jaw. Each point is on the face's midline
+    // at depth z (y down from the eyes), so it projects with the turn like everything
+    // else; square on it's all inside the face.
+    const prof: readonly (readonly [number, number])[] = [
+      [-24, 19],
+      [-14, 24],
+      [-8, 26.5],
+      [-3, 23.5],
+      [1, 25],
+      [11, 35],
+      [14, 29.5],
+      [16, 26.5],
+      [19.5, 27.2],
+      [22, 25.6],
+      [24.5, 26.4],
+      [28, 23.8],
+      [31.5, 25.2],
+      [34.5, 20],
+      [36.5, 8],
+    ];
+    this.faceProfile(g, y, prof, S.skin, -24, 36);
     this.ears(g, y, true);
     // The scalp's shine, up and back from the light (well inside the skull's outline).
     g.ellipse(hx - 5 - 4 * this.s, y - 27, 8, 3.6).fill({ color: 0xffffff, alpha: 0.2 });
@@ -494,7 +513,7 @@ export class SamuraiFacing extends OwnerFacing {
     // Heavy, level brows; steady eyes with a smile in them.
     for (const ex of [-11, 11]) {
       const z = this.pz(ex, 22);
-      if (z < 3) continue;
+      if (z < 7) continue;
       const k = clamp01(z / 22);
       const x = this.px(ex, 22);
       const out = Math.sign(x - fx) || 1;
@@ -525,7 +544,9 @@ export class SamuraiFacing extends OwnerFacing {
         });
       }
     }
-    // A strong nose: a ridge and the wings of the nostrils; turned, it juts out.
+    // A strong nose: a ridge and the wings of the nostrils. Turned, its outline is in the
+    // profile above; here the shade along its near side and the nostril's wing, which
+    // turn with it.
     const nx = this.px(0, 28);
     if (Math.abs(turn) < 0.35) {
       g.moveTo(nx - 2, y - 2)
@@ -536,17 +557,25 @@ export class SamuraiFacing extends OwnerFacing {
         .quadraticCurveTo(nx + 3, y + 14.5, nx + 6, y + 11)
         .stroke({ width: 1.5, color: S.skinShade, cap: 'round' });
     } else {
-      g.poly([nx - sgn * 3, y - 3, nx + sgn * 7, y + 10, nx - sgn * 2, y + 13]).fill(S.skin);
+      const k = clamp01((Math.abs(turn) - 0.35) / 0.2);
+      // Down the near side of the bridge to the wing of the nostril.
+      g.moveTo(this.px(-sgn * 3, 24), y + 1)
+        .quadraticCurveTo(this.px(-sgn * 4.5, 27), y + 9, this.px(-sgn * 5.5, 25), y + 12.5)
+        .quadraticCurveTo(this.px(-sgn * 2, 26), y + 15.5, this.px(sgn * 1, 29), y + 13.5)
+        .stroke({ width: 1.6, color: S.skinShade, alpha: k, cap: 'round' });
+      g.ellipse(this.px(sgn * 1.5, 30), y + 13, 1.8, 1.1).fill({ color: 0x9a5f45, alpha: 0.8 * k });
     }
-    // A closed, confident smile.
-    const reach = sgn > 0 ? R : L;
-    const mx = fx + sgn * Math.min(Math.abs(this.px(0, 26) - fx), reach * 0.6);
-    const mw = 9 * lerp(0.5, 1, c);
-    g.moveTo(mx - mw, y + 19.5)
-      .quadraticCurveTo(mx, y + 23.5, mx + mw, y + 19.5)
+    // A closed, confident smile: a curve between the corners of the mouth, which ride
+    // round the face (the far one goes out of sight past the profile).
+    const m0 = this.pz(-9, 22) > 0 ? this.px(-9, 22) : this.px(-2, 26.5);
+    const m1 = this.pz(9, 22) > 0 ? this.px(9, 22) : this.px(2, 26.5);
+    const mc = this.px(0, 27);
+    g.moveTo(m0, y + 19.5)
+      .quadraticCurveTo(mc, y + 23.5, m1, y + 19.5)
       .stroke({ width: 2, color: 0x8a4f3d, cap: 'round' });
     const marks = 0.8 * clamp01(1 - Math.abs(turn) * 1.8);
     if (marks > 0.02) {
+      const mx = this.px(0, 26);
       g.ellipse(mx, y + 25, 5 * lerp(0.5, 1, c), 1.4).fill({ color: S.skinShade, alpha: marks });
       g.moveTo(mx - 3 * lerp(0.5, 1, c), y + 30)
         .quadraticCurveTo(mx, y + 31.5, mx + 3 * lerp(0.5, 1, c), y + 30)

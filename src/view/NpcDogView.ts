@@ -102,6 +102,38 @@ export class NpcDogView {
     this.root.addChild(shadow, post, this.leash, this.flip, this.bubble);
   }
 
+  /**
+   * A sitting dog's foreleg: straight down from the chest to the ground, broad at the
+   * elbow and narrowing to the wrist, then a paw set a little forward, toes marked.
+   */
+  private foreleg(
+    g: Graphics,
+    x: number,
+    top: number,
+    color: number,
+    paw: number,
+    near: boolean,
+    C: DogCoat,
+  ): void {
+    const w0 = near ? 7.5 : 6.5;
+    const w1 = near ? 5 : 4.5;
+    const wy = -9; // the wrist
+    g.poly([x - w0, top, x + w0, top, x + w1 + 1, wy, x - w1 + 1, wy]).fill(color);
+    g.circle(x, top, w0).fill(color); // the elbow, rounded into the chest
+    g.roundRect(x - w1 + 1, wy - 6, w1 * 2, 10, w1).fill(paw); // the pastern
+    g.ellipse(x + 5, -4.5, 9.5, 5).fill(paw); // the paw, toes forward
+    if (near) this.toes(g, x + 5, -4.5, C);
+  }
+
+  /** Two short creases between the toes at the front of a paw. */
+  private toes(g: Graphics, x: number, y: number, C: DogCoat): void {
+    g.moveTo(x + 3, y - 1)
+      .lineTo(x + 5, y + 4)
+      .moveTo(x + 6.5, y - 2)
+      .lineTo(x + 8, y + 3)
+      .stroke({ width: 1.2, color: C.shade, alpha: 0.7, cap: 'round' });
+  }
+
   /** Sitting dog facing right, hip on the ground at the origin. */
   private buildDog(L: BreedLook, C: DogCoat, collarColor: number): void {
     const F = L.fluff;
@@ -157,22 +189,21 @@ export class NpcDogView {
     if (C.saddle !== undefined) {
       torso.ellipse(hx + 4, -hr * 1.35, hr * 0.85, hr * 0.55).fill(C.saddle);
     }
+    // The near hind foot, folded under the haunch: hock at the back, the foot lying
+    // forward along the ground to a paw with its toes.
+    const hw = hr * (0.85 + 0.15 * L.body);
     torso
-      .ellipse(hx - 4, -6, 20 * F * 0.8, 7) // back paw
+      .roundRect(hx - hw * 0.55, -13, hw * 1.35, 13, 6.5)
       .fill(C.shade)
-      .roundRect(cx - 8, -legH - 4, 11, legH + 4, 5) // far front leg
-      .fill(C.shade)
-      .ellipse(cx, ccy, 19 * F, cry) // chest, upright
-      .fill(C.coat);
+      .ellipse(hx + hw * 0.78, -5, 9, 5.5)
+      .fill(C.light);
+    this.toes(torso, hx + hw * 0.78, -5, C);
+    this.foreleg(torso, cx - 3, ccy + cry * 0.35, C.shade, C.shade, false, C); // far
+    torso.ellipse(cx, ccy, 19 * F, cry).fill(C.coat); // chest, upright
     if (C.saddle !== undefined)
       torso.ellipse(cx - 10, ccy - cry * 0.3, 9 * F, cry * 0.55).fill(C.saddle);
-    torso
-      .ellipse(cx + 7, ccy + 2, 11 * F, cry * 0.75)
-      .fill(C.light)
-      .roundRect(cx + 5, -legH - 4, 11, legH + 4, 5) // near front leg
-      .fill(C.coat)
-      .roundRect(cx + 4, -8, 14, 8, 4)
-      .fill(C.light);
+    torso.ellipse(cx + 7, ccy + 2, 11 * F, cry * 0.75).fill(C.light);
+    this.foreleg(torso, cx + 10, ccy + cry * 0.4, C.coat, C.light, true, C); // near
     this.neckBase = { x: cx + 1, y: chestTop + 10 };
     this.neckW = 24 * F;
     this.coatColor = C.coat;
@@ -302,10 +333,11 @@ export class NpcDogView {
     this.head.position.set(this.headBase.x + reachX, this.headBase.y + reachY);
     const lean = reachX * 0.5 + reachY * 0.2;
 
-    // Rising onto front legs: the chest lifts and the body tips forward a little.
-    this.body.y = -rise * 14 + hop * 3;
+    // Perking up: the chest lifts, tipping back about the haunch, which stays sat on the
+    // ground (lifting the whole body left the dog hovering over its shadow).
+    this.body.y = hop * 3;
     this.body.x = lean * 0.4;
-    this.body.rotation = -rise * 0.06 + lean * 0.002;
+    this.body.rotation = -rise * 0.1 + lean * 0.002;
     const snuffle = sniffing ? Math.sin(this.time * 17) * 0.05 : 0; // quick sniffing nods
     this.head.rotation =
       pitch - bark * 0.05 + snuffle + (sniffing ? 0 : Math.sin(this.time * 1.3) * 0.03);
