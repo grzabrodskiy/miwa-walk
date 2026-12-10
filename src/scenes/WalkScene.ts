@@ -101,6 +101,7 @@ export class WalkScene implements Scene {
   /** Visual taut blend for the rope (0 = rest length, 1 = exactly the hand-collar gap). */
   private ropeTaut = 0;
   private shakeTime = 0;
+  private readonly isTouch: boolean;
   private readonly hud: Hud;
   private readonly onSimEvent: ((e: SimEvent) => void) | null;
   private readonly audio: GameAudio | null;
@@ -198,6 +199,7 @@ export class WalkScene implements Scene {
       this.rain.front,
     );
 
+    this.isTouch = opts.isTouch;
     this.hud = new Hud(opts.input, opts.isTouch);
     this.hud.onNewWalk = opts.onNewWalk ?? null;
     this.hud.setOwner(this.ownerId);
@@ -454,7 +456,7 @@ export class WalkScene implements Scene {
     const label = !near
       ? null
       : near.chunk === sim.refusedDoorChunk
-        ? '✕ Miwa says no – try a treat, or another shop first'
+        ? "✕ Miwa won't go in here"
         : `▲ Enter ${shopFor(this.sim.seed, near.chunk).name}`;
     if (frameDt > 0) this.door.update(beat?.door ?? 0, beat?.lit ?? 0, label, frameDt);
     // Inside, the beats assume the window is to the right; mirror them if it's left.
@@ -683,22 +685,32 @@ export class WalkScene implements Scene {
         2.6,
       );
     }
-    // One message at a time: the standoff's explained up top while it lasts; after it,
-    // the label over the door says it (so no toast repeats it there).
+    // Two jobs, two places: the label on the door says how things stand ("won't go in
+    // here"); the toast up top, when something happens, says what you can do about it.
+    const treatKey = this.isTouch ? '' : ' (T)';
     if (e.type === 'shopBalk') {
       // (Trying the door she refused again: "still no?")
       if (e.again) this.speak(this.line('refused', this.voice.refused));
       else this.speak(this.line('balk', this.voice.balk));
-      this.hud.toast(BALK_TOAST, 3);
+      this.hud.toast(
+        e.again
+          ? `Still no. A treat${treatKey} might do it, or try another shop first`
+          : `Miwa won't go in. A treat${treatKey} might change her mind, or walk on`,
+        3,
+      );
     }
     if (e.type === 'shopGiveUp') {
       this.speak(this.line('giveUp', this.voice.giveUp));
-      this.hud.dismissToast(BALK_TOAST);
+      this.hud.toast('Visit another shop first, and she may come round to this one', 3);
     }
     if (e.type === 'doorRefused') {
       this.speak(this.line('refused', this.voice.refused));
-      // (Only news gets a toast: a treat she ate and still said no to.)
-      if (e.treat) this.hud.toast('She ate the treat… and still says no', 2.2);
+      this.hud.toast(
+        e.treat
+          ? 'She ate the treat… and still says no. Try another shop first'
+          : `Not this door. A treat${treatKey} might change her mind`,
+        2.6,
+      );
     }
     if (e.type === 'reconsidered') {
       this.speak(this.line('reconsider', this.voice.reconsider));
@@ -1093,8 +1105,6 @@ const INSIDE_SCALE = 0.85;
 /** Lit by the shop's warm lamps, a little dimmer than daylight. */
 const INSIDE_TINT = 0xd6c2b0;
 /** How far she steps aside in the doorway to let Miwa out past her (px at the doorstep). */
-/** While she balks at a door (cleared the moment the standoff ends). */
-const BALK_TOAST = "Miwa won't go in. A treat (T) might change her mind, or walk on";
 const OWNER_ASIDE_PX = 0.2 * PX_PER_M * DOORSTEP_SCALE;
 /** Her hand on a shelf just above eye level, in front of her (facing-figure px). */
 const SHELF_REACH = { x: 56, y: -436 } as const;

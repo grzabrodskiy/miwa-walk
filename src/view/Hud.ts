@@ -778,11 +778,6 @@ export class Hud {
     this.fitToast();
   }
 
-  /** Fade out this toast now, if it's still the one showing (it's been overtaken). */
-  dismissToast(text: string): void {
-    if (this.toastText.text === text) this.toastTime = Math.min(this.toastTime, 0.25);
-  }
-
   /** One line if it fits (shrinking a little if need be), else wrapped. */
   private fitToast(): void {
     const t = this.toastText;
