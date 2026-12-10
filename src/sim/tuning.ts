@@ -354,6 +354,12 @@ export const TUNING = {
     doorGap: 0.45,
     /** Owner walks to the door at this speed (m/s); Miwa follows at up to followSpeed. */
     approachSpeed: 1.2,
+    /**
+     * Arriving, she slows over the last step at this rate (m/s²) but never below
+     * approachMinSpeed (m/s): an ever-slower creep read as slow-motion, dragging strides.
+     */
+    approachDecel: 2.5,
+    approachMinSpeed: 0.45,
     followSpeed: 1.8,
     /**
      * Going in (turn, step up, open the door, walk in, Miwa follows), time inside, coming

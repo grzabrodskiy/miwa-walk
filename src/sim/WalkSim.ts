@@ -503,8 +503,14 @@ export class WalkSim {
     v.t += dt;
     this.buffered.call = this.buffered.tug = this.buffered.enter = 0; // (not saved for after)
     shiba.phaseDuration = Math.max(shiba.phaseDuration, shiba.phaseTime + 1); // no new whims
-    // Owner: to the door. Miwa: just behind her, then through the door after her.
-    const ownerV = clamp((v.doorX - owner.x) * 4, -S.approachSpeed, S.approachSpeed);
+    // Owner: to the door, walking like a person: a normal pace, then a firm stop over the
+    // last step, landing on the door exactly. Miwa: just behind her, then in after her.
+    const toDoor = v.doorX - owner.x;
+    const pace = Math.min(
+      S.approachSpeed,
+      Math.max(S.approachMinSpeed, Math.sqrt(2 * S.approachDecel * Math.abs(toDoor))),
+    );
+    const ownerV = Math.abs(toDoor) <= pace * dt ? toDoor / dt : Math.sign(toDoor) * pace;
     owner.velocity = v.phase === 'approach' ? ownerV : 0;
     owner.walking = Math.abs(owner.velocity) > 0.05;
     if (owner.walking) owner.heading = owner.velocity > 0 ? 1 : -1;
@@ -533,10 +539,11 @@ export class WalkSim {
     switch (v.phase) {
       case 'approach': {
         const settled =
-          Math.abs(owner.x - v.doorX) < 0.03 &&
+          Math.abs(owner.x - v.doorX) < 0.005 && // (she lands on it exactly: see ownerV)
           Math.abs(shiba.x - shibaTarget) < 0.1 &&
           Math.abs(shiba.velocity) < 0.4;
         if (settled || v.t > 6) {
+          if (settled) owner.x = v.doorX; // (the last few mm: under a pixel)
           v.t = 0;
           if (v.balk) {
             // She won't: plants her feet and looks away from the door.

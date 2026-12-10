@@ -173,6 +173,36 @@ describe('WalkSim', () => {
       run(sim, 0.4, () => input());
       expect(sim.visit).toBeNull();
     });
+
+    it('walks to the door at a walking pace and stops on it (no slow-motion creep)', () => {
+      for (const from of [0.25, 0.6, 1.5]) {
+        for (const dir of [-1, 1]) {
+          const sim = walk({ seed: 5, shopWhims: false });
+          sim.cats.length = 0;
+          sim.dogs.length = 0;
+          sim.birds.length = 0;
+          const door = doorAt(5, 2).x;
+          sim.owner.x = sim.owner.prevX = door + dir * from;
+          sim.shiba.x = sim.shiba.prevX = sim.owner.x - dir * TUNING.shiba.trotOffset;
+          sim.step(DT, input({ enterPressed: true }));
+          expect(sim.visit?.phase).toBe('approach');
+          let t = 0;
+          while (Math.abs(sim.owner.x - door) > 1e-6 && t < 3) {
+            sim.step(DT, input());
+            t += DT;
+            // Each step short of the door is at a real walking speed (only the last, which
+            // lands her on it, is shorter).
+            if (Math.abs(sim.owner.x - door) > 1e-6)
+              expect(Math.abs(sim.owner.velocity)).toBeGreaterThanOrEqual(
+                TUNING.shops.approachMinSpeed - 1e-9,
+              );
+          }
+          expect(Math.abs(sim.owner.x - door)).toBeLessThan(1e-6);
+          // Brisk: no longer than walking it at the slowest pace allowed.
+          expect(t).toBeLessThan(from / TUNING.shops.approachMinSpeed + 0.1);
+        }
+      }
+    });
   });
 
   describe('perfect brace', () => {
