@@ -3,7 +3,7 @@ import { createTwoBoneSolution, solveTwoBone } from '@/core/ik';
 import { clamp01, lerp } from '@/core/math';
 import type { ShopKind } from '@/sim/street';
 import { PALETTE } from './palette';
-import { drawBasket } from './shopItems';
+import { drawBasket, drawItem } from './shopItems';
 
 /** Most she'll lean (rad, from the ankles) toward a door she's holding. */
 const MAX_LEAN = 0.09;
@@ -71,6 +71,14 @@ export interface FacingPose {
    * left. (From behind, facing right means her back swings round to the left.)
    */
   turn?: number;
+  /** Head turned further than the body (same units as `turn`; the neck allows ±0.5). */
+  look?: number;
+  /** Head tipped down (+, looking at something in her hands) or up (−, a high shelf). */
+  nod?: number;
+  /** Shoulders up, hands lifted a little, palms out: "oh well" (0..1). */
+  shrug?: number;
+  /** Something held in the reaching hand (taken off a shelf), drawn in her fingers. */
+  holding?: ShopKind | null;
 }
 
 export class OwnerFacing {
@@ -97,6 +105,14 @@ export class OwnerFacing {
 
   constructor() {
     this.root.addChild(this.g);
+  }
+
+  /**
+   * Just over the basket's rim, on the leash side (figure px, as for `reach`): where
+   * her other hand goes to put something in it.
+   */
+  basketPoint(leashSide: -1 | 1): { x: number; y: number } {
+    return { x: leashSide * (this.handRestX - 8), y: HIP_Y + 8 + 26 };
   }
 
   /** Screen x of a body point (lateral X, depth Z toward the viewer). */
@@ -138,10 +154,22 @@ export class OwnerFacing {
     this.drawProps(g, front, y0, true);
     this.drawArm(g, near, false, p, ph, w, y0);
     this.drawNeckAndScarf(g, front, y0);
-    const hy = HEAD_Y + y0;
-    if (front) this.drawFace(g, hy, p.blink, turn);
-    else this.drawBackOfHead(g, hy, turn);
+    // The head can lead the body (a glance along the shelf) and tip up or down. It's
+    // drawn with its own turn, then the body's is put back.
+    const headTurn = Math.max(-1, Math.min(1, turn + Math.max(-0.5, Math.min(0.5, p.look ?? 0))));
+    const bodyC = this.c;
+    const bodyS = this.s;
+    const hth = (headTurn * Math.PI) / 2;
+    this.c = Math.cos(hth);
+    this.s = (front ? 1 : -1) * Math.sin(hth);
+    // Looking down she drops her chin (the head comes forward and down a touch); a shrug
+    // sinks it between the shoulders.
+    const hy = HEAD_Y + y0 + 8 * (p.nod ?? 0) + 5 * (p.shrug ?? 0);
+    if (front) this.drawFace(g, hy, p.blink, headTurn);
+    else this.drawBackOfHead(g, hy, headTurn);
     this.mouth.set(this.px(0, 24), hy + 18);
+    this.c = bodyC;
+    this.s = bodyS;
   }
 
   /** Things worn on the body (a sword), behind the torso or over it. */
@@ -239,13 +267,14 @@ export class OwnerFacing {
     y0: number,
   ): void {
     const front = p.view === 'front';
+    const shrug = clamp01(p.shrug ?? 0);
     const sx = this.px(side * this.shoulderX, 0);
-    const sy = SHOULDER_Y + 8 + y0;
+    const sy = SHOULDER_Y + 8 + y0 - 7 * shrug;
     const reach = p.reach && p.reach.side === side ? p.reach : null;
     // Arms swing opposite the legs: fore/aft in Z, foreshortened square on.
     const swing = -side * ph * w;
-    let hx = this.px(side * this.handRestX, (front ? 1 : -1) * swing * 22);
-    let hy = HIP_Y + 8 + y0 - Math.abs(swing) * 8 * this.c;
+    let hx = this.px(side * (this.handRestX + 12 * shrug), (front ? 1 : -1) * swing * 22);
+    let hy = HIP_Y + 8 + y0 - Math.abs(swing) * 8 * this.c - 26 * shrug;
     if (reach) {
       const a = clamp01(reach.amount);
       hx += (reach.x - hx) * a;
@@ -276,6 +305,10 @@ export class OwnerFacing {
       g.restore();
     }
     this.paintArm(g, sx, sy, ex, ey, hx, hy, isFar);
+    // Whatever she's taken off the shelf, standing in her fingers.
+    if (reach && p.holding && reach.amount > 0.05) {
+      drawItem(g, p.holding, hx, hy + 12, 0.72, 0, this.basketSeed);
+    }
     if (side === p.leashSide) this.leashHand.set(hx, hy + 12);
   }
 

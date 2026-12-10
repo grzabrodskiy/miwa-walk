@@ -208,6 +208,29 @@ export function nearestDoor(
   return best;
 }
 
+/**
+ * x nudged so something `half` m either side of it stands clear of every shop door (and
+ * its clearance), or null if it can't be within `maxShift` m. Tied-up dogs use this:
+ * a dog never sits across a doorway.
+ */
+export function clearOfDoors(seed: number, x: number, half: number, maxShift = 2): number | null {
+  const x0 = x;
+  for (let pass = 0; pass < 3; pass++) {
+    let moved = false;
+    const f = Math.floor(x / FACADE_CHUNK_M);
+    for (const j of [f - 1, f, f + 1]) {
+      const lo = doorAt(seed, j).x0 - DOOR_CLEARANCE - half;
+      const hi = doorAt(seed, j).x0 + DOOR_W + DOOR_CLEARANCE + half;
+      if (x > lo && x < hi) {
+        x = x - lo < hi - x ? lo : hi; // aside to the nearer edge
+        moved = true;
+      }
+    }
+    if (!moved) return Math.abs(x - x0) <= maxShift ? x : null;
+  }
+  return null;
+}
+
 // ---- Street furniture (lamp posts, hydrants: Miwa's scent spots) ------------
 
 /** Ground chunks (sidewalk, curb, road and its furniture) are this long (m). */

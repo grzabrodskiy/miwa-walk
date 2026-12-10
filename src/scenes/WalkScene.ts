@@ -228,7 +228,7 @@ export class WalkScene implements Scene {
       `Shopping day! ${this.sim.list.length} things to buy · ${min} min till ${this.reason.shown}`,
       3.5,
     );
-    this.owner.say(this.fill(pick(this.voice.start)), 2.6);
+    this.speak(this.fill(pick(this.voice.start)), 2.6);
   }
 
   exit(): void {}
@@ -390,7 +390,9 @@ export class WalkScene implements Scene {
       this.updateDust(frameDt);
       this.updateShake(frameDt);
       this.hud.update(this.sim, frameDt);
-      // Anything she wanted to say in the shop waits until they're back out.
+      // Through the door nobody can see her talk: any bubble still up pops away, and
+      // anything she wanted to say in the shop waits until they're back out.
+      if (this.inShop) this.owner.hush();
       if (this.heldLine && !this.inShop && !this.nextLine) {
         this.nextLine = { text: this.heldLine, wait: 2.6 };
         this.heldLine = null;
@@ -399,8 +401,9 @@ export class WalkScene implements Scene {
         this.winDelay -= frameDt;
         if (this.winDelay <= 0) this.hud.showWin(this.sim, this.reason.shown);
       }
-      if (this.nextLine && (this.nextLine.wait -= frameDt) <= 0) {
-        this.owner.say(this.nextLine.text, 2.2);
+      // (A queued line waits while they're in a shop: nobody can see her say it.)
+      if (this.nextLine && !this.inShop && (this.nextLine.wait -= frameDt) <= 0) {
+        this.speak(this.nextLine.text, 2.2);
         this.nextLine = null;
       }
     }
@@ -489,6 +492,8 @@ export class WalkScene implements Scene {
         : 0;
     this.shiba.setYawOverride(beat?.shibaYaw != null ? mirrorYaw(beat.shibaYaw) - outAngle : null);
     this.shiba.setDepthWalk(beat?.shibaWalk ?? 0);
+    const sc = beat?.shibaScript;
+    this.shiba.setScript(sc ? { ...sc, look: (sc.look ?? 0) * wd } : null);
 
     const walkers = [
       { root: this.owner.root, d: beat?.ownerDepth ?? 0, mask: this.door.ownerMask, z: 10 },
@@ -548,13 +553,34 @@ export class WalkScene implements Scene {
         grip *= smoothstep(clamp01(across / PUSH_LET_GO));
         gripX = doorHand * Math.max(across, PUSH_HAND_MIN_X);
       }
-      // Browsing, her free hand goes up to the shelf in front of her instead.
-      const shelf = beat.shelf ?? 0;
-      const reach =
-        shelf > 0
-          ? { side: doorHand, x: doorHand * SHELF_REACH.x, y: SHELF_REACH.y, amount: shelf }
-          : // (The grip sits a little below the wrist: see OwnerFacing's hand.)
-            { side: doorHand, x: gripX, y: handle.y - 9, amount: grip };
+      // Browsing, her free hand (inside, the one without the leash) goes to the shelf,
+      // up in front of her face to look at the thing, or over to the basket.
+      const h = beat.hand;
+      const out = h ? h.shelf + h.inspect + h.basket : 0;
+      let reach: { side: -1 | 1; x: number; y: number; amount: number };
+      if (h && out > 1e-3) {
+        const shelfY = beat.shelfHigh ? SHELF_REACH.y : SHELF_REACH.y + SHELF_LOW;
+        const shelfX = beat.shelfHigh ? SHELF_REACH.x : SHELF_REACH.x + 8;
+        const bp = this.owner.basketPoint(-doorHand as -1 | 1);
+        reach = {
+          side: doorHand,
+          x:
+            (h.shelf * doorHand * shelfX + h.inspect * doorHand * INSPECT_AT.x + h.basket * bp.x) /
+            out,
+          y: (h.shelf * shelfY + h.inspect * INSPECT_AT.y + h.basket * bp.y) / out,
+          amount: Math.min(1, out),
+        };
+      } else {
+        // (The grip sits a little below the wrist: see OwnerFacing's hand.)
+        reach = { side: doorHand, x: gripX, y: handle.y - 9, amount: grip };
+      }
+      // Where she looks, on screen: along the shelf (by the window side), at her hand
+      // or the basket (by which hand's which), down at Miwa (on the door side of her).
+      const look =
+        (beat.ownerScan ?? 0) * wd +
+        (beat.lookHand ?? 0) * doorHand * 0.35 -
+        (beat.lookBasket ?? 0) * doorHand * 0.3 -
+        (beat.lookMiwa ?? 0) * wd * 0.4;
       this.owner.setFacingPose({
         view: beat.ownerView,
         phase: this.doorStepPhase,
@@ -562,6 +588,11 @@ export class WalkScene implements Scene {
         reach,
         leashSide: -doorHand as -1 | 1,
         blink: false,
+        turn: (beat.ownerTurn ?? 0) * doorHand,
+        look,
+        nod: beat.ownerNod ?? 0,
+        shrug: beat.ownerShrug ?? 0,
+        holding: beat.holding && visit ? visit.kind : null,
       });
     } else {
       this.owner.setFacingPose(null);
@@ -590,26 +621,26 @@ export class WalkScene implements Scene {
         ? this.line(`fed:${e.kind}`, this.voice.fed[e.kind] ?? this.voice.fedAny)
         : null;
       if (this.sim.won && !this.hud.winVisible) {
-        this.owner.say(this.fill(this.line('done', this.voice.done)), 2.4);
+        this.speak(this.fill(this.line('done', this.voice.done)), 2.4);
         this.winDelay = 1.8; // let her line land, then the card
       } else if (bought) {
         // Pleased with what she got (a fresh line each time).
         const line = this.line(`bought:${bought}`, this.voice.bought[bought]);
-        this.owner.say(line.replace('{item}', itemName(bought, this.sim.seed, this.ownerId)), 2.4);
+        this.speak(line.replace('{item}', itemName(bought, this.sim.seed, this.ownerId)), 2.4);
         if (fedLine) this.nextLine = { text: fedLine, wait: 2.6 };
       } else if (soldOut) {
         const line = this.line('soldOut', this.voice.soldOut)
           .replace('{item}', itemPhrase(soldOut, this.sim.seed, this.ownerId))
           .replace('{shop}', SHOP_ITEMS[soldOut].shop);
-        this.owner.say(line, 2.6);
+        this.speak(line, 2.6);
         if (fedLine) this.nextLine = { text: fedLine, wait: 2.8 };
       } else if (fedLine) {
-        this.owner.say(fedLine, 2.2);
+        this.speak(fedLine, 2.2);
       } else {
         // A dig at whatever Miwa got up to in there (a fresh line each time).
         const exitLine = this.line(`exit:${e.kind}`, this.voice.exit[e.kind]);
         const eager = this.lastVisitEager && Math.random() < 0.4;
-        this.owner.say(eager ? this.line('eager', this.voice.eager) : exitLine, 2);
+        this.speak(eager ? this.line('eager', this.voice.eager) : exitLine, 2);
       }
       const left = this.sim.list.filter((x) => !x.got).length;
       const gift = bought
@@ -629,19 +660,19 @@ export class WalkScene implements Scene {
       this.hud.toast(toast, 2.6);
     }
     if (e.type === 'shopPull') {
-      this.owner.say(this.line('pull', this.voice.pull));
+      this.speak(this.line('pull', this.voice.pull));
       this.hud.toast(
         `Miwa wants into ${shopFor(this.sim.seed, e.chunk).name}! ▲ go in, or tug her on`,
         2.6,
       );
     }
     if (e.type === 'shopBalk') {
-      this.owner.say(this.line('balk', this.voice.balk));
+      this.speak(this.line('balk', this.voice.balk));
       this.hud.toast("Miwa won't go in. A treat (T) might change her mind, or walk on", 3);
     }
-    if (e.type === 'shopGiveUp') this.owner.say(this.line('giveUp', this.voice.giveUp));
+    if (e.type === 'shopGiveUp') this.speak(this.line('giveUp', this.voice.giveUp));
     if (e.type === 'doorRefused') {
-      this.owner.say(this.line('refused', this.voice.refused));
+      this.speak(this.line('refused', this.voice.refused));
       this.hud.toast(
         e.treat
           ? 'She ate the treat… and still says no. Try another shop, then come back'
@@ -650,7 +681,7 @@ export class WalkScene implements Scene {
       );
     }
     if (e.type === 'reconsidered') {
-      this.owner.say(this.line('reconsider', this.voice.reconsider));
+      this.speak(this.line('reconsider', this.voice.reconsider));
       this.hud.toast('She changed her mind!', 1.8);
     }
   }
@@ -693,9 +724,9 @@ export class WalkScene implements Scene {
   }
 
   /** She says it now, or (in a shop: she keeps quiet in there) once they're out. */
-  private speak(text: string, seconds: number): void {
+  private speak(text: string, seconds = 1.4): void {
     if (this.inShop) this.heldLine = text;
-    else this.owner.say(text, seconds);
+    else this.owner.say(text, seconds); // (the one place she actually speaks)
   }
 
   /** A clock line with this walk's numbers and reason filled in. */
@@ -712,8 +743,8 @@ export class WalkScene implements Scene {
 
   /** The owner's spoken verbs get her speech bubble (Miwa answers in hers). */
   private ownerSpeech(e: SimEvent): void {
-    if (e.type === 'call') this.owner.say(this.line('call', this.voice.call));
-    else if (e.type === 'praise') this.owner.say(this.line('praise', this.voice.praise));
+    if (e.type === 'call') this.speak(this.line('call', this.voice.call));
+    else if (e.type === 'praise') this.speak(this.line('praise', this.voice.praise));
     // The samurai bows to her when she's been good: praised, came when called, or let
     // a cat, birds or a dog go by.
     if (this.ownerId !== 'samurai') return;
@@ -723,7 +754,7 @@ export class WalkScene implements Scene {
       ((e.type === 'catSpotted' || e.type === 'birdsSpotted') && e.ignored) ||
       (e.type === 'reaction' && this.dogPending && e.feeling === 'ignore');
     if (good) this.owner.bow();
-    else if (e.type === 'treat') this.owner.say(this.voice.treat[e.kind]);
+    else if (e.type === 'treat') this.speak(this.voice.treat[e.kind]);
   }
 
   /** Cat views exist only while their cat is on screen (and not gone). */
@@ -1039,7 +1070,11 @@ const INSIDE_TINT = 0xd6c2b0;
 /** How far she steps aside in the doorway to let Miwa out past her (px at the doorstep). */
 const OWNER_ASIDE_PX = 0.2 * PX_PER_M * DOORSTEP_SCALE;
 /** Her hand on a shelf just above eye level, in front of her (facing-figure px). */
-const SHELF_REACH = { x: 26, y: -392 } as const;
+const SHELF_REACH = { x: 56, y: -436 } as const;
+/** A lower shelf is this much further down (about her shoulder). */
+const SHELF_LOW = 66;
+/** Holding something up to look at it: beside her face, on that side (facing-figure px). */
+const INSPECT_AT = { x: 38, y: -372 } as const;
 /** Pushing the door in: the hand lets go over the last this-many px before her middle… */
 const PUSH_LET_GO = 45;
 /** …and stays at least this far out on its own side (px, facing-rig space). */

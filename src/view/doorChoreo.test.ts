@@ -83,3 +83,76 @@ describe('door choreography', () => {
     expect(at('inside', 5.4).ownerFacing).toBe(-1);
   });
 });
+
+describe('browsing inside', () => {
+  /** The inside phase, frame by frame, for a visit of this sort. */
+  const inside = (extra: Partial<ShopVisit>, chunk = 3) => {
+    const out = [];
+    for (let t = 0; t <= S.insideTime; t += DT) {
+      const v: ShopVisit = {
+        phase: 'inside',
+        t,
+        doorX: 0,
+        chunk,
+        kind: 'bakery',
+        side: -1,
+        ...extra,
+      };
+      out.push({ t, b: doorBeat(v)! });
+    }
+    return out;
+  };
+  const handOut = (b: ReturnType<typeof doorBeat>) =>
+    b!.hand ? b!.hand.shelf + b!.hand.inspect + b!.hand.basket : 0;
+
+  it('her head and hand move smoothly (no snaps), whatever the visit', () => {
+    for (const extra of [{ buying: true }, { soldOut: true }, {}, { fed: true }]) {
+      const f = inside(extra);
+      for (let i = 1; i < f.length; i++) {
+        const a = f[i - 1]!.b;
+        const b = f[i]!.b;
+        for (const k of ['ownerNod', 'ownerScan', 'ownerShrug', 'ownerTurn', 'lookMiwa'] as const) {
+          // (ownerTurn steps when she swaps profile ↔ facing; the view turns it gradually.)
+          const lim = k === 'ownerTurn' ? 0.4 : 0.06;
+          expect(Math.abs((b[k] ?? 0) - (a[k] ?? 0)), `${k} at ${f[i]!.t.toFixed(3)}`).toBeLessThan(
+            lim,
+          );
+        }
+        expect(Math.abs(handOut(b) - handOut(a))).toBeLessThan(0.06); // (a reach takes ~0.25 s)
+        expect(handOut(b)).toBeLessThanOrEqual(1 + 1e-9);
+      }
+    }
+  });
+
+  it('the thing is only ever in her hand while the hand is out, and only if she takes it', () => {
+    for (const extra of [{ buying: true }, {}]) {
+      const f = inside(extra);
+      expect(f.some(({ b }) => b.holding)).toBe(true);
+      for (const { b } of f) if (b.holding) expect(handOut(b)).toBeGreaterThan(0.5);
+    }
+    // Sold out there's nothing to take: a touch at the gap, a shrug.
+    const out = inside({ soldOut: true });
+    expect(out.some(({ b }) => b.holding)).toBe(false);
+    expect(Math.max(...out.map(({ b }) => b.ownerShrug ?? 0))).toBeGreaterThan(0.9);
+    expect(Math.max(...out.map(({ b }) => b.hand?.shelf ?? 0))).toBeGreaterThan(0.5);
+  });
+
+  it('buying, it goes into the basket as the basket gets it (not before)', () => {
+    const f = inside({ buying: true });
+    const lastHeld = Math.max(...f.filter(({ b }) => b.holding).map(({ t }) => t));
+    // (The scene drops it in at drop[0] + 0.25: the hand is over the basket then.)
+    expect(Math.abs(lastHeld - (INSIDE_BEATS.drop[0] + 0.25))).toBeLessThan(0.05);
+    const atDrop = f.find(({ t }) => t >= INSIDE_BEATS.drop[0] + 0.25)!.b;
+    expect(atDrop.hand!.basket).toBeGreaterThan(0.9);
+  });
+
+  it('Miwa sniffs her way in, sits and watches, and is up before they turn to go', () => {
+    const f = inside({ buying: true });
+    const at = (t: number) => f.find((x) => x.t >= t)!.b.shibaScript!;
+    expect(at(0.3).snuffle).toBe(true);
+    expect(at(3.2).snuffle).toBe(true);
+    expect(at(4.0).sit).toBe(1);
+    expect(at(4.0).look).toBeGreaterThan(0); // (toward her, at the window end)
+    expect(at(INSIDE_BEATS.miwaTurnBack).sit).toBe(0);
+  });
+});

@@ -5,7 +5,7 @@ import { TUNING } from './tuning';
 import { createSnapshot, EMPTY_INPUT, type InputFrame } from './types';
 import type { CatTraits } from './Cat';
 import type { Breed } from './NpcDog';
-import { doorAt, nearestShelter, shopAt, underAwning } from './street';
+import { doorAt, DOOR_W, FACADE_CHUNK_M, nearestShelter, shopAt, underAwning } from './street';
 import { fitDeadline, rollList, WalkSim, type WalkSimOptions } from './WalkSim';
 
 const DT = 1 / TUNING.sim.hz;
@@ -659,6 +659,26 @@ describe('WalkSim', () => {
   });
 
   describe('dogs', () => {
+    it('a tied-up dog never sits across a shop doorway', () => {
+      let dogs = 0;
+      for (let seed = 1; seed <= 40; seed++) {
+        const sim = walk({ seed });
+        for (const dog of sim.dogs) {
+          dogs++;
+          const half = TUNING.dogs.tiedHalfBase + TUNING.dogs.tiedHalfPerSize * dog.size;
+          const f = Math.floor(dog.x / FACADE_CHUNK_M);
+          for (const j of [f - 1, f, f + 1]) {
+            const d = doorAt(seed, j).x0;
+            const overlaps = dog.x + half > d && dog.x - half < d + DOOR_W;
+            expect(overlaps, `seed ${seed}: dog at ${dog.x.toFixed(2)}, door ${d.toFixed(2)}`).toBe(
+              false,
+            );
+          }
+        }
+      }
+      expect(dogs).toBeGreaterThan(40); // (still plenty of dogs about)
+    });
+
     function withDog(
       seed: number,
       temperament: 'friendly' | 'yappy',

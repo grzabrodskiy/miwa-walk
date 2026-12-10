@@ -305,7 +305,18 @@ The shop lights show through the door glass and the shop window, onto an interio
 that fits the shop (bread racks, a café counter and chalkboard, walls of books, buckets
 of flowers, a bento chiller, tea tins, kibble bags and collars, crates of produce, a
 gelato freezer, toy shelves and a rocking horse, LP crates and a turntable, cheese
-wheels…). Every shop has its own wall shade, wallpaper (plain, stripes, dots,
+wheels…). Inside they behave like a shopper and her dog: a glance round from the
+door (Miwa's nose up: so many smells), over to the shelves (Miwa nosing the floor),
+three-quarters on to the shelf with her eyes running along it. Buying, she reaches
+up (a high shelf or a shoulder-height one), brings it down to look at it, puts it in
+the basket on her other arm and glances down at Miwa; sold out, she looks along the
+shelf, touches the gap, shakes her head and shrugs; just looking, she picks something
+up and puts it back. Miwa sniffs the foot of the shelves, sits and watches her and
+what's in her hand (tail going in food and pet shops), looks round and sits up pretty
+when somebody slips her a titbit, and is up first when it's time to go. Nobody talks
+through the door: she says nothing going in, inside or coming out (any bubble pops
+away at the door; lines wait until they're back on the street). Tied-up dogs never sit
+across a doorway. Every shop has its own wall shade, wallpaper (plain, stripes, dots,
 panelling), floor (boards, checker, flagstones), lamps (cones, globes, lanterns, bare
 bulbs) and may be laid out mirrored. **The street is shuffled every game**: each run
 of 17 buildings holds one of each of the 16 kinds plus a second pet shop, in a

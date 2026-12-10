@@ -17,6 +17,7 @@ import {
   shopClass,
   underAwning,
   type ShopKind,
+  clearOfDoors,
 } from './street';
 import { TUNING, type Level } from './tuning';
 import { Weather } from './Weather';
@@ -218,7 +219,10 @@ export class WalkSim {
         D.breeds[breed] < D.yappyMaxSize && this.dogRng.chance(D.yappyChance)
           ? 'yappy'
           : 'friendly';
-      this.dogs.push(new NpcDog(this.dogs.length, x, temperament, breed));
+      // Tied up beside a shop, never across its doorway.
+      const at = clearOfDoors(opts.seed, x, D.tiedHalfBase + D.tiedHalfPerSize * D.breeds[breed]);
+      if (at === null) continue;
+      this.dogs.push(new NpcDog(this.dogs.length, at, temperament, breed));
     }
     // Pigeons: their own stream too, in the gaps between the cats and dogs.
     const birdRng = new Rng(opts.seed ^ 0xb12d5);

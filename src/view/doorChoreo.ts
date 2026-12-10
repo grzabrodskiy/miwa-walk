@@ -1,5 +1,8 @@
-import { clamp01, smoothstep } from '@/core/math';
+import { clamp01, lerp, smoothstep } from '@/core/math';
+import { hash2 } from '@/core/Rng';
+import { shopClass } from '@/sim/street';
 import type { ShopVisit } from '@/sim/WalkSim';
+import type { ShibaScript } from './ShibaView';
 
 /**
  * Choreography of a shop visit, as pure functions of the sim's (phase, t), so
@@ -10,10 +13,16 @@ import type { ShopVisit } from '@/sim/WalkSim';
  *
  * Going in:  turn to the door → step up → reach for the handle → push it open →
  *            walk in; Miwa turns and trots in after her; the door swings shut.
- * Inside:    they turn and walk over to the shelves by the window (seen through the
- *            glass) and face into the shop, browsing like a shopper: she takes the
- *            thing off the shelf and drops it in the basket (or, sold out, looks
- *            along the shelf for it), then they turn and walk back to the door.
+ * Inside:    a glance round the shop from the door (Miwa's nose up: so many smells),
+ *            then over to the shelves by the window (seen through the glass; Miwa
+ *            noses the floor on the way). Three-quarters on to the shelf, her eyes run
+ *            along it. Buying: she reaches up, brings it down to look at it, puts it in
+ *            the basket on her other arm, and glances down at Miwa. Sold out: she looks
+ *            along the shelf, touches the empty spot, shakes her head and shrugs. Just
+ *            looking: picks something up, looks, puts it back. Meanwhile Miwa sniffs the
+ *            foot of the shelves, sits, and watches her (and what's in her hand; in a
+ *            food or pet shop, tail going), unless somebody's slipping her a titbit.
+ *            Miwa's up first when it's time to go; they walk back to the door.
  * Coming out: she takes the handle and pulls the door open → walks out toward the
  *            camera holding it while Miwa trots out → lets go → steps down → turns
  *            back to profile → it swings shut.
@@ -42,8 +51,6 @@ export interface DoorBeat {
   shibaShift: number;
   /** In profile (ownerView null) inside: +1 toward the window, −1 toward the door. */
   ownerFacing: 1 | -1 | null;
-  /** Inside, buying: her free hand up to the shelf (0..1). */
-  shelf?: number;
   /** Shop lights: the window shows the lit interior (0..1). */
   lit: number;
   /**
@@ -51,12 +58,35 @@ export interface DoorBeat {
    * gets past her on the other side (the scene turns this into a sideways offset).
    */
   ownerAside: number;
+  /**
+   * Inside, browsing: body turn (+ toward her free hand, so what she holds comes into
+   * view), a head glance along the shelf (+ toward the window), a nod (+ down), a shrug.
+   */
+  ownerTurn?: number;
+  ownerScan?: number;
+  ownerNod?: number;
+  ownerShrug?: number;
+  /** Head turned toward her free hand, the basket, or Miwa (0..1 each). */
+  lookHand?: number;
+  lookBasket?: number;
+  lookMiwa?: number;
+  /** Where the free hand is (blend weights, summing to how far it's out). */
+  hand?: { shelf: number; inspect: number; basket: number };
+  /** The thing's in her hand. */
+  holding?: boolean;
+  /** Which shelf it's on: high (above her eyes) or about shoulder height. */
+  shelfHigh?: boolean;
+  /** Miwa's scripted pose (look in window convention). */
+  shibaScript?: ShibaScript | null;
 }
 
 const ramp = (t: number, a: number, b: number) => smoothstep(clamp01((t - a) / (b - a)));
 const lin = (t: number, a: number, b: number) => clamp01((t - a) / (b - a));
 /** 1 while t is in [a, b] (exclusive of the edges' ramps). */
 const during = (t: number, a: number, b: number) => (t > a && t < b ? 1 : 0);
+/** Up over [a, b], held, down over [c, d]. */
+const pulse = (t: number, a: number, b: number, c: number, d: number) =>
+  ramp(t, a, b) * (1 - ramp(t, c, d));
 
 export const IN_BEATS = {
   turn: 0,
@@ -153,20 +183,20 @@ export function doorBeat(v: ShopVisit | null): DoorBeat | null {
             : t < B.faceOut
               ? null
               : 'front';
-    // Miwa sits by her looking at the shelves too (a dog waits facing where you face).
+    // Miwa by her at the shelves, three-quarters away (toward the shelf and her): a dog
+    // waits facing where you face, and this way her head shows what she's doing.
     const shibaYaw =
       t < B.miwaTurnAway
         ? -Math.PI / 2
         : t < B.miwaBrowse
           ? 0
           : t < B.miwaTurnBack
-            ? -Math.PI / 2
+            ? -Math.PI / 2 + 0.75
             : t < B.miwaFaceOut
               ? Math.PI
               : Math.PI / 2;
-    // Buying: up to the shelf, hold, down to the basket.
-    const shelf = v.buying ? ramp(t, ...B.pick) * (1 - ramp(t, ...B.drop)) : 0;
     return {
+      ...browsing(v, t),
       ownerView,
       ownerDepth: 1 + (WINDOW_DEPTH - 1) * ownerShift,
       ownerWalk: 0,
@@ -180,7 +210,6 @@ export function doorBeat(v: ShopVisit | null): DoorBeat | null {
       ownerFacing: ownerView ? null : t < B.browse ? 1 : -1,
       lit: 1,
       ownerAside: 0,
-      shelf,
     };
   }
   const B = OUT_BEATS;
@@ -199,5 +228,116 @@ export function doorBeat(v: ShopVisit | null): DoorBeat | null {
     ownerFacing: null,
     lit: 1 - ramp(t, ...B.close),
     ownerAside: ramp(t, ...B.aside) * (1 - ramp(t, ...B.back)),
+  };
+}
+
+/** Per shop, a little variety (which shelf, which way her eyes go first). Pure: from the door. */
+function visitStyle(chunk: number): { shelfHigh: boolean; scanDir: 1 | -1 } {
+  const h = hash2(chunk, 0x5b0b);
+  return { shelfHigh: (h & 1) === 0, scanDir: h & 2 ? 1 : -1 };
+}
+
+/**
+ * The detail of a visit's inside phase (see the header): her head, hands, the thing she
+ * picks up, and Miwa's pose, as functions of t. Laid out on INSIDE_BEATS.
+ */
+function browsing(v: ShopVisit, t: number): Partial<DoorBeat> {
+  const style = visitStyle(v.chunk);
+  const atShelf = t >= INSIDE_BEATS.browse && t < INSIDE_BEATS.turnBack;
+  // ---- Owner.
+  // From the door, a glance over toward the shelves; at the shelf her eyes run along it.
+  const entrance = pulse(t, 0.15, 0.4, 0.5, 0.7);
+  const sweep = lerp(-0.28, 0.25, ramp(t, 2.85, 3.3)) * style.scanDir;
+  const scanning = pulse(t, 2.8, 2.95, 3.3, 3.45);
+  let scan = 0.35 * entrance + sweep * scanning;
+  let nod = -0.25 * entrance - 0.3 * scanning;
+  let hand: { shelf: number; inspect: number; basket: number };
+  let holding = false;
+  let lookHand: number;
+  let lookBasket = 0;
+  let shrug = 0;
+  let turnExtra = 0;
+  if (v.soldOut) {
+    // Along the shelf looking for it, a touch at the gap where it should be, then a
+    // shake of the head and a little shrug.
+    const along = pulse(t, 3.25, 3.4, 3.85, 4.0);
+    scan += lerp(-0.2, 0.35, ramp(t, 3.3, 3.9)) * along;
+    nod -= 0.35 * along;
+    hand = { shelf: 0.85 * pulse(t, 3.45, 3.72, 3.78, 4.0), inspect: 0, basket: 0 };
+    lookHand = pulse(t, 3.5, 3.65, 3.8, 3.95);
+    scan += 0.13 * Math.sin((t - 3.95) * Math.PI * 6) * pulse(t, 3.95, 4.05, 4.3, 4.45);
+    shrug = pulse(t, 3.95, 4.2, 4.28, 4.53);
+  } else {
+    // Up to the shelf, down to look at it, then into the basket (buying) or back on
+    // the shelf (just looking).
+    const keep = v.buying === true;
+    const c = keep ? 4.0 : 4.15;
+    const d = keep ? 4.2 : 4.35;
+    hand = {
+      shelf: pulse(t, 3.35, 3.6, 3.75, 3.95) + (keep ? 0 : pulse(t, 4.15, 4.35, 4.42, 4.72)),
+      inspect: pulse(t, 3.75, 3.95, c, d),
+      basket: keep ? pulse(t, 4.0, 4.2, 4.28, 4.58) : 0,
+    };
+    holding = t > 3.68 && t < (keep ? 4.27 : 4.42);
+    lookHand = pulse(t, 3.3, 3.45, keep ? 4.0 : 4.45, keep ? 4.15 : 4.6);
+    lookBasket = keep ? pulse(t, 4.0, 4.15, 4.35, 4.5) : 0;
+    nod +=
+      -0.6 * pulse(t, 3.3, 3.45, 3.58, 3.82) + // up at the shelf
+      0.7 * pulse(t, 3.7, 3.95, c, d) + // down at it in her hand
+      (keep ? 0.6 * pulse(t, 4.05, 4.2, 4.35, 4.5) : 0); // into the basket
+    // Turning it to the light, she comes round a little more.
+    turnExtra = 0.15 * pulse(t, 3.75, 3.95, c, d);
+  }
+  // Then a look down at Miwa before they go.
+  const lookMiwa = pulse(t, 4.38, 4.63, 4.7, 4.95);
+  nod += 0.9 * lookMiwa;
+  const ownerTurn = atShelf ? 0.2 + turnExtra : 0;
+
+  // ---- Miwa.
+  const food = shopClass(v.kind) !== 'other'; // (it smells of food in here)
+  let script: ShibaScript;
+  if (t < INSIDE_BEATS.miwaTurnAway) {
+    script = { head: -0.35, ears: 0.45, snuffle: true }; // nose up: so many smells
+  } else if (t < INSIDE_BEATS.miwaBrowse) {
+    script = { head: 0.3, ears: 0.2, snuffle: true }; // nose to the floor on the way over
+  } else if (t < 3.5) {
+    script = { head: 0.62, ears: 0.25, tail: -0.1, snuffle: true }; // the foot of the shelves
+  } else if (t < 4.6) {
+    const watching = holding || hand.shelf > 0.3 || shrug > 0.2;
+    script = {
+      sit: 1,
+      head: watching ? -0.45 : -0.25,
+      ears: watching ? 0.55 : 0.35,
+      look: 0.55,
+      wag: food ? (watching ? 1 : 0.6) : watching ? 0.5 : 0,
+    };
+    if (v.fed && t > 3.6) {
+      // Somebody behind the counter (toward the door) slips her a titbit: she looks
+      // round and sits up pretty, then it's gone in a gulp and a lick.
+      script = {
+        sit: 1,
+        head: t < 3.95 ? -0.35 : 0.25,
+        ears: 0.6,
+        look: -0.6,
+        wag: 1,
+        snuffle: t >= 3.95 && t < 4.3,
+      };
+    }
+    if (lookMiwa > 0.3) script = { ...script, look: 0.6, head: -0.5, ears: 0.6, wag: 1 };
+  } else {
+    script = { sit: 0, ears: 0.3 }; // up first: she knows what comes next
+  }
+  return {
+    ownerTurn,
+    ownerScan: scan,
+    ownerNod: nod,
+    ownerShrug: shrug,
+    lookHand,
+    lookBasket,
+    lookMiwa,
+    hand,
+    holding,
+    shelfHigh: style.shelfHigh,
+    shibaScript: script,
   };
 }

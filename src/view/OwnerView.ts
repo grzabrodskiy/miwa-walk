@@ -934,6 +934,11 @@ export class OwnerView {
     this.facingFig.basketSeed = seed;
   }
 
+  /** Over her basket's rim (facing-figure px): where things go in. */
+  basketPoint(leashSide: -1 | 1): { x: number; y: number } {
+    return this.facingFig.basketPoint(leashSide);
+  }
+
   /** Is she currently shown from the front or back (not in profile)? */
   get facingShown(): boolean {
     return this.shownView !== 'side';
@@ -951,7 +956,8 @@ export class OwnerView {
       this.shownView = pose.view; // (front ↔ back flips happen out of sight, inside a shop)
       this.streetTurn = false;
     }
-    const target = pose ? 0 : this.facing;
+    // Square on, unless the pose asks to be angled (browsing a shelf three-quarters on).
+    const target = pose ? (pose.turn ?? 0) : this.facing;
     const step = dt / (this.streetTurn ? STREET_TURN_S : TURN_S);
     this.turnAngle += Math.max(-step, Math.min(step, target - this.turnAngle));
     if (!pose && this.shownView !== 'side' && this.turnAngle * this.facing >= TURN_SWAP) {
@@ -1149,6 +1155,11 @@ export class OwnerView {
     this.speechText.text = text;
     if (this.speechTimer <= 0) this.speechPop.impulse(8);
     this.speechTimer = seconds;
+  }
+
+  /** Stop talking (the bubble pops away): she's gone through a door, out of sight. */
+  hush(): void {
+    this.speechTimer = 0;
   }
 
   private updateSpeech(dt: number): void {

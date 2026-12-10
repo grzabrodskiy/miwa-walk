@@ -65,6 +65,21 @@ const CROUCH_PX = 60;
 /** Pose leg angles (rad, + = paws back) become paw offsets along the ground at this reach. */
 const LEG_REACH = 60;
 
+/** A scripted pose over her own (see setScript). */
+export interface ShibaScript {
+  sit?: number;
+  /** Head pitch (+ nose down, − chin up), ears (+ pricked, − back), tail. */
+  head?: number;
+  ears?: number;
+  tail?: number;
+  /** Head turned this far (rad) from where her body faces: a glance. */
+  look?: number;
+  /** Nose working (sniffing). */
+  snuffle?: boolean;
+  /** Tail wag: 0 none, 0.5 an easy wag, 1 a happy blur. */
+  wag?: number;
+}
+
 interface Pose {
   /** 0 = standing, 1 = sitting on her haunches. */
   sit: number;
@@ -244,6 +259,7 @@ export class ShibaView {
   private noseG!: Container;
   private ignoreCount = 0;
   private wetness = 0;
+  private script: ShibaScript | null = null;
   private yawOverride: number | null = null;
   private depthWalk = 0;
   private shakeT = 0;
@@ -370,6 +386,14 @@ export class ShibaView {
     this.yawOverride = yaw;
   }
 
+  /**
+   * A scripted pose over her own (in a shop: sniffing the shelves, sitting, watching
+   * the owner), or null. Unset fields keep what her behavior wants.
+   */
+  setScript(script: ShibaScript | null): void {
+    this.script = script;
+  }
+
   /** Walking toward/away from the camera at this speed (m/s): legs go, no x travel. */
   setDepthWalk(speed: number): void {
     this.depthWalk = speed;
@@ -426,6 +450,13 @@ export class ShibaView {
       target.body = -0.06;
       target.sit = 0;
     }
+    const sc = this.script;
+    if (sc) {
+      for (const k of ['sit', 'head', 'ears', 'tail'] as const) {
+        const v = sc[k];
+        if (v !== undefined) target[k] = v;
+      }
+    }
     const happy = !shiba.misbehaving && shiba.moodState !== 'grumpy' && shiba.mood > 0.5;
     const eager =
       shiba.behavior === 'lured' ||
@@ -435,7 +466,13 @@ export class ShibaView {
       rk === 'content' ||
       (shiba.focused && shiba.behavior === 'trot'); // (eyes on your pocket)
     const sulking = rk === 'huff' || rk === 'deflated'; // (no wag: she's not having it)
-    const wag = (happy || eager) && !sulking ? Math.sin(this.time * (eager ? 22 : 12)) * 0.18 : 0;
+    const wagRate = sc?.wag ?? ((happy || eager) && !sulking ? (eager ? 1 : 0.5) : 0);
+    const wag =
+      wagRate > 0
+        ? Math.sin(this.time * lerp(12, 22, clamp01(wagRate * 2 - 1))) *
+          0.18 *
+          Math.min(1, wagRate * 2)
+        : 0;
 
     const s = this.springs;
     // Turning: yaw toward the target side, always swinging the face past the camera.
@@ -469,7 +506,8 @@ export class ShibaView {
     const yaw = s.yaw.value;
     // The head leads a turn, but only as far as a neck goes: it never faces one way
     // while her body faces another.
-    s.headYaw.update(yawTarget, dt);
+    // (A scripted glance turns the head alone, as far as the neck goes.)
+    s.headYaw.update(yawTarget + (sc?.look ?? 0), dt);
     if (Math.abs(s.headYaw.value - yaw) > NECK_TURN) {
       s.headYaw.value = yaw + Math.sign(s.headYaw.value - yaw) * NECK_TURN;
       s.headYaw.velocity = s.yaw.velocity;
@@ -516,7 +554,7 @@ export class ShibaView {
     const open = clamp01(s.mouth.update(shiba.screaming ? 1 : 0, dt));
     const nod =
       s.head.update(this.sniffPitch(cy) ?? target.head, dt) +
-      (this.sniffTarget ? Math.sin(this.time * 19) * 0.045 : 0) + // snuffling
+      (this.sniffTarget || sc?.snuffle ? Math.sin(this.time * 19) * 0.045 : 0) + // snuffling
       Math.sin(this.gait * 2) * 0.03 * speed +
       Math.sin(this.time * 52) * 0.035 * open; // a full-body yell trembles
     const ear = s.ears.update(target.ears, dt) + shake * 2.5;
@@ -965,7 +1003,19 @@ export class ShibaView {
         p.g.zIndex = depth > 4 ? 0.5 : -1;
         p.lit.visible = depth > 0;
         p.shade!.visible = !p.lit.visible;
-        p.g.rotation = (ear + (p.v > 0 ? -0.15 : 0.15) * sn) * flip;
+        // Fore/aft (pricked/laid back) is a tilt in the head's own side plane: full in
+        // profile, edge-on (nothing) square to the camera, so it's scaled by c (which
+        // also mirrors it facing left, with no pop as she passes face-on). Seen from in
+        // front, both ears splay outward from the midline (each to its own side: the
+        // v > 0 ear is the one on screen-left when facing the camera), more when laid back.
+        const splay = (0.15 + 0.35 * Math.max(0, -ear)) * sn;
+        p.g.rotation = ear * c + (p.v > 0 ? -splay : splay);
+        // Each ear's cup faces forward and a little out to its own side: turned away
+        // from the camera (the far ear in a three-quarter view) it's seen more edge-on,
+        // so it narrows, instead of standing full-width like a cut-out.
+        const cup = 0.7 * sn + (p.v > 0 ? 0.7 : -0.7) * c;
+        // (Full width in profile and face-on, as drawn; only the turned-away ear narrows.)
+        p.g.scale.x = flip * clamp(0.6 + (0.4 * cup) / 0.7, 0.45, 1);
       } else {
         p.g.zIndex = 0; // skull
       }

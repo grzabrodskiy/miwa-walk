@@ -251,6 +251,9 @@ export const TUNING = {
     chance: 0.85,
     /** Keep dog spots clear of cat spots (m) so encounters don't overlap. */
     minGapToCat: 7,
+    /** A tied dog takes up this much pavement either side of its spot (m), per its size. */
+    tiedHalfBase: 0.35,
+    tiedHalfPerSize: 0.4,
     /** Relative size per breed (1 = medium). Drives looks, nose reach and her opinion. */
     breeds: {
       chihuahua: 0.5,
