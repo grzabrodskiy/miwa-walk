@@ -898,9 +898,6 @@ function drawOwnerFace(g: Graphics, x: number, y: number): void {
     .bezierCurveTo(x + 7, y - 4, x + 3, y - 6, x - 2, y - 5)
     .bezierCurveTo(x - 5, y - 3, x - 7, y - 1, x - 10, y + 3)
     .fill(O.hair);
-  g.moveTo(x - 6, y - 8)
-    .quadraticCurveTo(x - 1, y - 11, x + 4, y - 10)
-    .stroke({ width: 1.3, color: O.hairHi, cap: 'round' });
   // Brows, eyes (a lash flick each), blush and a small smile.
   g.moveTo(x - 6, y - 1.6)
     .quadraticCurveTo(x - 4, y - 2.6, x - 2, y - 1.8)

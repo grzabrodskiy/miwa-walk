@@ -922,16 +922,23 @@ export class ShibaView {
     };
     for (const v of [EAR_V, -EAR_V]) {
       const g = new Container();
-      const lit = new Graphics()
-        .poly([-11, 0, 11, 0, 1, -28])
-        .fill(C.fur)
-        .poly([-5, -2, 6, -2, 1, -18])
-        .fill(C.cream);
-      const shade = new Graphics()
-        .poly([-11, 0, 11, 0, 1, -28])
-        .fill(C.furShade)
-        .poly([-5, -2, 6, -2, 1, -18])
-        .fill(0xe6d3b6);
+      // A shiba's ear: a thick, wide base, gently curved sides and a softly rounded
+      // tip; the cream cup sits low inside, with a broad rim of fur round it.
+      const ear = (g: Graphics, fur: number, cream: number) =>
+        g
+          .moveTo(-13, 0)
+          .quadraticCurveTo(-10, -16, -1.5, -25.5)
+          .quadraticCurveTo(1.5, -28.5, 4, -25)
+          .quadraticCurveTo(10.5, -13, 13, 0)
+          .closePath()
+          .fill(fur)
+          .moveTo(-6.5, -1.5)
+          .quadraticCurveTo(-4.5, -11, 0.5, -17)
+          .quadraticCurveTo(5, -10, 6.5, -1.5)
+          .closePath()
+          .fill(cream);
+      const lit = ear(new Graphics(), C.fur, C.cream);
+      const shade = ear(new Graphics(), C.furShade, 0xe6d3b6);
       g.addChild(shade, lit);
       const p = part(g, 19, v, -42, 0, 0, 0);
       p.lit = lit;
@@ -1037,7 +1044,7 @@ export class ShibaView {
         // so it narrows, instead of standing full-width like a cut-out.
         const cup = 0.7 * sn + (p.v > 0 ? 0.7 : -0.7) * c;
         // (Full width in profile and face-on, as drawn; only the turned-away ear narrows.)
-        p.g.scale.x = flip * clamp(0.6 + (0.4 * cup) / 0.7, 0.45, 1);
+        p.g.scale.x = flip * clamp(0.6 + (0.4 * cup) / 0.7, 0.62, 1);
       } else {
         p.g.zIndex = 0; // skull
       }

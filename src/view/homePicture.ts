@@ -275,7 +275,7 @@ function stage(
       diningTable(props, front, 200, 390, -165);
       placeFig(-150, 0.45, 0.15, 0.3);
       hand(14, -248);
-      placeMiwa(85, 40, -1, { sit: 1, head: -0.5, ears: 0.9, tail: 0.6, wag: 1 }, Math.PI - 0.45);
+      placeMiwa(85, 40, -1, { sit: 1, head: -0.5, ears: 0.45, tail: 0.6, wag: 1 }, Math.PI - 0.45);
       bowl(props, 150, 52);
       return {
         ...still,
@@ -295,7 +295,7 @@ function stage(
       hand(74, -398, 1);
       pose.openHand = true;
       pose.elbowFlat = true;
-      placeMiwa(40, 40, 1, { sit: 0, head: 0.05, ears: 1, tail: 0.8, wag: 1 });
+      placeMiwa(40, 40, 1, { sit: 0, head: 0.05, ears: 0.45, tail: 0.8, wag: 1 });
       const dog = new NpcDog(1, 0, 'friendly', 'spaniel');
       const view = new NpcDogView(dog, { free: true });
       view.root.position.set(300, 40);
@@ -330,7 +330,7 @@ function stage(
         140,
         40,
         -1,
-        { sit: 1, head: -0.15, ears: 0.9, tail: 0.5, wag: 0.6 },
+        { sit: 1, head: -0.15, ears: 0.45, tail: 0.5, wag: 0.6 },
         Math.PI - 0.55,
       );
       // Grandma's scarf, worn: wrapped round her neck (in the collar's frame, so it
@@ -376,7 +376,7 @@ function stage(
         285,
         40,
         -1,
-        { sit: 1, head: -0.45, ears: 1, tail: 0.5, wag: 0.5, snuffle: true },
+        { sit: 1, head: -0.45, ears: 0.45, tail: 0.5, wag: 0.5, snuffle: true },
         Math.PI - 0.35,
       );
       const steam = wisps(fx, 52, -165, 2);
@@ -433,7 +433,7 @@ function stage(
         300,
         40,
         -1,
-        { sit: 1, head: 0.1, ears: 0.6, tail: 0.5, wag: 0.8, look: 0.4 },
+        { sit: 1, head: 0.1, ears: 0.45, tail: 0.5, wag: 0.8, look: 0.4 },
         Math.PI - 0.6,
       );
       return {
@@ -460,7 +460,7 @@ function stage(
       placeFig(-170, 0.55, 0.15, 0.1);
       hand(12, -300);
       pose.reachOther = { side: 1, x: 62, y: -318, amount: 1 };
-      placeMiwa(170, 40, -1, { sit: 0, head: 0.1, ears: 1, tail: 0.8, wag: 0.6 });
+      placeMiwa(170, 40, -1, { sit: 0, head: 0.1, ears: 0.45, tail: 0.8, wag: 0.6 });
       return still;
     }
     case 'kata': {
@@ -469,7 +469,7 @@ function stage(
       placeFig(-170, 0.55, 0.25, 0.05);
       hand(6, -236);
       pose.reachOther = { side: 1, x: 30, y: -256, amount: 1 };
-      placeMiwa(170, 40, -1, { sit: 0, head: -0.3, ears: 1, tail: 0.9, wag: 0 });
+      placeMiwa(170, 40, -1, { sit: 0, head: -0.3, ears: 0.45, tail: 0.9, wag: 0 });
       return {
         ...still,
         grip: true,
@@ -512,7 +512,7 @@ function stage(
       for (let i = 0; i < 6; i++) props.rect(262 + i * 13, -28, 2.5, 42).fill(0xc9c1b6);
       placeFig(-170, 0.45, 0.3, 0.15);
       hand(-46, -212);
-      placeMiwa(150, 40, 1, { sit: 1, head: -0.15, ears: 0.9, tail: 0.4, wag: 0.4 }, 0.6);
+      placeMiwa(150, 40, 1, { sit: 1, head: -0.15, ears: 0.45, tail: 0.4, wag: 0.4 }, 0.6);
       return {
         ...still,
         grip: true,

@@ -650,10 +650,7 @@ export class OwnerView {
       .fill(C.hair)
       .moveTo(-30, -12)
       .bezierCurveTo(-30, 8, -26, 18, -20, 22)
-      .stroke({ width: 5, color: C.hairShade, cap: 'round' })
-      .moveTo(-14, -40)
-      .bezierCurveTo(0, -46, 16, -42, 24, -32)
-      .stroke({ width: 4, color: C.hairHi, cap: 'round' });
+      .stroke({ width: 5, color: C.hairShade, cap: 'round' });
     this.hair.addChild(hair);
     this.head.addChild(face, this.eyes, this.hair);
     this.drawWomanUmbrellaFist();

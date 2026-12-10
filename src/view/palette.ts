@@ -36,7 +36,6 @@ export const PALETTE = {
     blush: 0xec9c8a,
     hair: 0xc23b22,
     hairShade: 0x9c2c18,
-    hairHi: 0xe8603f,
     coat: 0x2f5d62,
     coatShade: 0x244a4e,
     scarf: 0xf1e4cc,

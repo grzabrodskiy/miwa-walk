@@ -363,12 +363,24 @@ export class OwnerFacing {
     const col = isFar ? PANTS_SHADE : C.pants;
     this.limb(g, hx, hy, kx, ky, 12, 10, col);
     this.limb(g, kx, ky, fx, fy, 10, 8, col);
-    // Pant hem and ankle boot; the toe points toward her front.
+    // Pant hem, then an ankle boot: the shaft at the ankle, and the foot running from the
+    // heel to a rounded toe in the direction she faces (square on, the toe comes toward
+    // us and shows as a short, wide oval), on a sole, with a little shine on the toe.
     g.roundRect(fx - 9, fy - 6, 18, 8, 3).fill(isFar ? PANTS_SHADE : C.pantsShade);
-    g.roundRect(fx - 10 + Math.min(0, toe) * 14, fy - 2, 20 + Math.abs(toe) * 14, 16, 6).fill(
-      isFar ? 0x141418 : C.shoe,
-    );
-    if (front && this.c > 0.3) g.ellipse(fx, fy + 12, 10 * this.c, 4).fill(0x2b2b33);
+    const shoe = isFar ? 0x141418 : C.shoe;
+    const dir = Math.sign(toe) || 1;
+    const len = 4 + 15 * Math.abs(toe);
+    const heel = fx - dir * 7;
+    const tip = fx + dir * len;
+    g.roundRect(fx - 8, fy - 2, 16, 10, 4).fill(shoe); // shaft
+    g.roundRect(Math.min(heel, tip), fy + 3, Math.abs(tip - heel), 11, 5.5).fill(shoe);
+    const capW = 7 + 3.5 * this.c;
+    g.ellipse(tip - dir * capW * 0.55, fy + 8.5, capW, 5.8).fill(shoe); // the toe
+    g.moveTo(heel + dir * 1, fy + 14)
+      .lineTo(tip + dir * capW * 0.3, fy + 14)
+      .stroke({ width: 2.4, color: 0x0b0b0e, cap: 'round' }); // sole
+    if (!isFar)
+      g.ellipse(tip - dir * capW * 0.7, fy + 5.5, 3.4, 1.5).fill({ color: 0xffffff, alpha: 0.14 });
   }
 
   private drawArm(
@@ -738,9 +750,6 @@ export class OwnerFacing {
       .bezierCurveTo(fr + 22 * c, y - 24, fr + 6 * c, y - 30, fr - 8 * c, y - 18)
       .bezierCurveTo(fr - 14 * c, y - 24, fr - 22 * c - bl, y - 24, fr - 30 * c - 2 - bl, y - 20)
       .fill(C.hair);
-    g.moveTo(fr - 14 * c, y - 38)
-      .bezierCurveTo(fr, y - 44, fr + 14 * c, y - 42, fr + 22 * c, y - 34)
-      .stroke({ width: 3, color: C.hairHi, cap: 'round' });
     // Eyes and brows on the front of the skull: foreshortened, the far one hides.
     for (const ex of [-10, 10]) {
       const z = this.pz(ex, 21);
@@ -865,9 +874,6 @@ export class OwnerFacing {
     g.moveTo(bx - 4, y - 40)
       .bezierCurveTo(bx + 4, y - 20, bx + 4, y, bx, y + 22)
       .stroke({ width: 3, color: C.hairShade, cap: 'round' });
-    g.moveTo(bx + 10, y - 42)
-      .bezierCurveTo(bx + 20, y - 38, bx + 26, y - 30, bx + 28, y - 20)
-      .stroke({ width: 3, color: C.hairHi, cap: 'round' });
   }
 }
 
