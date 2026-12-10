@@ -1,11 +1,14 @@
-import { Container, Graphics, Rectangle, Text, type FederatedPointerEvent } from 'pixi.js';
+import { Container, Graphics, Point, Rectangle, Text, type FederatedPointerEvent } from 'pixi.js';
 import { damp } from '@/core/math';
+import { Rng } from '@/core/Rng';
 import { OWNER_IDS, type OwnerId } from '@/scenes/voices';
 import { Owner } from '@/sim/Owner';
+import { Shiba } from '@/sim/Shiba';
 import { LEVELS, TUNING, type Level } from '@/sim/tuning';
 import { AboutPanel } from './AboutPanel';
 import { OwnerView } from './OwnerView';
-import { PALETTE, UI_FONT, UI_FONT_SCALE } from './palette';
+import { PALETTE, UI_FONT, UI_FONT_SCALE, shade } from './palette';
+import { ShibaView, type ShibaScript } from './ShibaView';
 
 const U = PALETTE.ui;
 const PICK = 0x8fc6a8; // (the HUD's "done" green: the chosen card and level)
@@ -27,6 +30,20 @@ const LEVEL_LINES: Record<Level, string> = {
 /** Card size (its own units: a card is scaled as a whole by the layout). */
 const CARD_W = 400;
 const CARD_H = 370;
+/** On a card: where the owner and Miwa stand (card units), the ground, and their scale. */
+const CARD_OWNER_X = 128;
+const CARD_MIWA_X = 296;
+const CARD_GROUND = CARD_H - 34;
+const CARD_FIG_SCALE = 0.74;
+/**
+ * Miwa beside each of them: sitting, turned three-quarters toward them and looking up.
+ * With her: tail going, ears up. With him: sitting tall and attentive, a calmer wag.
+ */
+const CARD_MIWA: Record<OwnerId, ShibaScript> = {
+  woman: { sit: 1, head: -0.4, ears: 0.4, tail: 0.6, wag: 0.9 },
+  samurai: { sit: 1, head: -0.3, ears: 0.3, tail: 0.5, wag: 0.35 },
+};
+const CARD_MIWA_YAW = Math.PI - 0.5;
 
 interface Spot {
   x: number;
@@ -139,6 +156,9 @@ interface Card {
   veil: Graphics;
   view: OwnerView;
   standIn: Owner;
+  miwa: ShibaView;
+  miwaStandIn: Shiba;
+  leash: Graphics;
 }
 interface Pill {
   id: Level;
@@ -193,6 +213,8 @@ export class OptionsMenu {
   private baseScale = 1;
   private wanted = 0;
   private readonly keys = (e: KeyboardEvent) => this.onKey(e);
+  private readonly collarPt = new Point();
+  private readonly handPt = new Point();
 
   constructor() {
     this.root.visible = false;
@@ -208,19 +230,40 @@ export class OptionsMenu {
       const c = new Container();
       const cardBg = new Graphics();
       const view = new OwnerView(id);
-      view.root.position.set(CARD_W / 2 - 20, CARD_H - 34);
-      view.root.scale.set(0.74);
+      view.root.position.set(CARD_OWNER_X, CARD_GROUND);
+      view.root.scale.set(CARD_FIG_SCALE);
+      // Miwa sits beside them on the leash, looking up at them.
+      const miwaStandIn = new Shiba(new Rng(7), () => undefined, { x: 0, bond: 70 });
+      miwaStandIn.mood = 0.85;
+      miwaStandIn.facing = miwaStandIn.heading = -1;
+      const miwa = new ShibaView();
+      miwa.root.position.set(CARD_MIWA_X, CARD_GROUND);
+      miwa.root.scale.set(CARD_FIG_SCALE);
+      miwa.setScript(CARD_MIWA[id]);
+      miwa.setYawOverride(CARD_MIWA_YAW);
+      for (let i = 0; i < 90; i++) miwa.update(miwaStandIn, 0, 1 / 60); // (settle her pose)
+      const leash = new Graphics();
       // (Just the figure: no name or description, the picture says who.)
       // (Dimmed with a veil, not alpha: alpha on the rig shows its layers through
       // each other, an x-ray look.)
       const veil = new Graphics().roundRect(0, 0, CARD_W, CARD_H, 24).fill(U.panel);
-      c.addChild(cardBg, view.root, veil);
+      c.addChild(cardBg, leash, view.root, miwa.root, veil);
       c.eventMode = 'static';
       c.cursor = 'pointer';
       c.hitArea = new Rectangle(0, 0, CARD_W, CARD_H);
       c.on('pointertap', () => this.pickOwner(id));
       this.panel.addChild(c);
-      this.cards.push({ id, c, bg: cardBg, veil, view, standIn: new Owner() });
+      this.cards.push({
+        id,
+        c,
+        bg: cardBg,
+        veil,
+        view,
+        standIn: new Owner(),
+        miwa,
+        miwaStandIn,
+        leash,
+      });
     });
 
     this.levelTitle.anchor.set(0.5, 0);
@@ -415,15 +458,20 @@ export class OptionsMenu {
     this.root.alpha = this.shown;
     this.panel.scale.set(this.baseScale * (0.96 + 0.04 * this.shown));
     if (!this.root.visible) return;
-    // The owners stand at ease on their cards (breathing, blinking), facing Miwa's way.
+    // The owners stand at ease on their cards (breathing, blinking), Miwa sitting by
+    // them on a slack leash.
     for (const card of this.cards) {
+      card.miwa.update(card.miwaStandIn, 0, dt);
+      card.miwa.collarPosition(card.c, this.collarPt);
       card.view.update({
         owner: card.standIn,
         movedPx: 0,
-        collar: { x: 260, y: -10 },
+        collar: this.collarPt,
         tension: 0,
         frameDt: dt,
       });
+      card.view.handPosition(card.c, this.handPt);
+      drawSlackLeash(card.leash, this.handPt, this.collarPt, CARD_GROUND - 6);
     }
   }
 
@@ -651,5 +699,24 @@ export class OptionsMenu {
     c.cursor = 'pointer';
     c.on('pointertap', run);
     return { c, text };
+  }
+}
+
+/**
+ * A slack leash from her hand to Miwa's collar: it falls from the hand, sags in a loose
+ * curve no lower than `floor`, and rises to the collar (as LeashView draws it: an edge
+ * stroke under the body colour).
+ */
+function drawSlackLeash(g: Graphics, hand: Point, collar: Point, floor: number): void {
+  const sag = Math.min(floor, Math.max(hand.y, collar.y) + 70);
+  const dx = collar.x - hand.x;
+  g.clear();
+  for (const [width, color] of [
+    [5.5, shade(PALETTE.leash, 0.45)],
+    [3, PALETTE.leash],
+  ] as const) {
+    g.moveTo(hand.x, hand.y)
+      .bezierCurveTo(hand.x + dx * 0.12, sag, collar.x - dx * 0.3, sag, collar.x, collar.y)
+      .stroke({ width, color, cap: 'round', join: 'round' });
   }
 }
