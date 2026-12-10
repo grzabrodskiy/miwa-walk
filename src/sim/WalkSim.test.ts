@@ -1522,6 +1522,23 @@ describe('WalkSim', () => {
       expect(sim.won).toBe(false);
     });
 
+    it('debug: finishing the walk ends it the real way (won, or out of time), once', () => {
+      const win = walk({ seed: 5 });
+      win.drainEvents();
+      win.debugFinish(true);
+      const types = win.drainEvents().map((e) => e.type);
+      expect(types.filter((t) => t === 'bought')).toHaveLength(win.list.length);
+      expect(types.at(-1)).toBe('listDone');
+      expect(win.won).toBe(true);
+      win.debugFinish(false); // (already over: nothing)
+      expect(win.timeUp).toBe(false);
+      const lose = walk({ seed: 5 });
+      lose.drainEvents();
+      lose.debugFinish(false);
+      expect(lose.drainEvents().map((e) => e.type)).toEqual(['timeUp']);
+      expect(lose.timeUp && !lose.won).toBe(true);
+    });
+
     it("each walk's limit fits its list: further shops and sold-outs get more time", () => {
       const near = fitDeadline(1, ['bakery']);
       const far = fitDeadline(1, ['bakery', 'pet', 'books', 'tea']);

@@ -187,6 +187,8 @@ export class Game {
         { label: () => 'Cat (5)', run: () => this.walk.sim.spawnCat(4.5) },
         { label: () => 'Friendly dog (6)', run: () => this.walk.sim.spawnDog(4.5, 'friendly') },
         { label: () => 'Yappy dog (7)', run: () => this.walk.sim.spawnDog(4.5, 'yappy') },
+        { label: () => 'Win walk (=)', run: () => this.walk.debugFinish(true) },
+        { label: () => 'Time up (-)', run: () => this.walk.debugFinish(false) },
       ]);
       window.addEventListener('keydown', (e) => this.onDebugKey(e));
       console.info(
@@ -337,6 +339,12 @@ export class Game {
         return;
       case 'Digit8':
         this.toggleRain();
+        return;
+      case 'Equal':
+        this.walk.debugFinish(true);
+        return;
+      case 'Minus':
+        this.walk.debugFinish(false);
         return;
     }
     const behavior = DEBUG_BEHAVIOR_KEYS[e.code];

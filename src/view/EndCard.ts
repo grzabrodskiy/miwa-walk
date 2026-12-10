@@ -97,12 +97,19 @@ export function buildEndCard(o: EndCardOptions): Container {
     66,
   );
   title.position.set(L, top + 44);
+  const verdict = stamp(story.verdict, accent, R - 10, top + 92);
+  // The subtitle keeps clear of the stamp: shrinks a little, or wraps, if it's long.
   const subtitle = text(story.subtitle, 30, accent, '500');
+  const room = verdict.x - verdict.width / 2 - 28 - L;
+  if (subtitle.width > room) subtitle.scale.set(Math.max(0.86, room / subtitle.width));
+  if (subtitle.width > room) {
+    subtitle.style.wordWrap = true;
+    subtitle.style.wordWrapWidth = room / subtitle.scale.x;
+  }
   subtitle.position.set(L, top + 132);
   const tale = text(story.story, 29, U.text, '400', W - 128);
-  tale.position.set(L, top + 186);
-  card.addChild(title, subtitle, tale);
-  card.addChild(stamp(story.verdict, accent, R - 10, top + 92));
+  tale.position.set(L, subtitle.y + subtitle.height + 16);
+  card.addChild(title, subtitle, tale, verdict);
 
   const ruleY = top + 318;
   card.addChild(new Graphics().rect(L, ruleY, R - L, 2).fill({ color: U.textDim, alpha: 0.25 }));
@@ -161,7 +168,7 @@ export function buildEndCard(o: EndCardOptions): Container {
   bond.anchor.set(1, 0);
   bond.position.set(R, colTop + 2);
   card.addChild(bond);
-  card.addChild(moodRibbon(diary, RX, colTop + 44, RW, 136));
+  card.addChild(moodRibbon(diary, sim.shiba.mood, RX, colTop + 44, RW, 136));
   const finished = text(
     `Finished the walk ${moodWord(sim.shiba.moodState).toLowerCase()}${diary.smiles ? `, and smiled ${diary.smiles === 1 ? 'once' : `${diary.smiles} times`} along the way` : ''}.`,
     21,
@@ -247,7 +254,14 @@ function stamp(verdict: string, color: number, x: number, y: number): Container 
  * Miwa's mood across the walk: three bands (Stubborn, Aloof, Smiley) with her line
  * through them, the showers shaded in blue.
  */
-function moodRibbon(d: WalkDiary, x: number, y: number, w: number, h: number): Container {
+function moodRibbon(
+  d: WalkDiary,
+  endMood: number,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+): Container {
   const c = new Container();
   const g = new Graphics();
   const M = TUNING.mood;
@@ -258,7 +272,12 @@ function moodRibbon(d: WalkDiary, x: number, y: number, w: number, h: number): C
     [0, M.grumpyAt, 0x3a3030, 'Stubborn'],
   ];
   for (const [lo, hi, col] of bands) g.rect(x, yOf(hi), w, yOf(lo) - yOf(hi)).fill(col);
-  const n = d.mood.length;
+  // Her mood through the walk, ending where she finished (so even a very short walk
+  // has a line).
+  const mood = [...d.mood, endMood];
+  if (mood.length === 1) mood.unshift(endMood);
+  const rain = [...d.rain, d.rain.at(-1) ?? false];
+  const n = mood.length;
   // The band names sit in a gutter on the left; her line runs to the right of it.
   const gutter = 104;
   g.rect(x + gutter, y, 1.5, h).fill({ color: U.textDim, alpha: 0.25 });
@@ -267,21 +286,17 @@ function moodRibbon(d: WalkDiary, x: number, y: number, w: number, h: number): C
   const xOf = (i: number) => px + (n <= 1 ? 0 : (i / (n - 1)) * pw);
   // Showers.
   for (let i = 0; i < n; i++) {
-    if (!d.rain[i]) continue;
+    if (!rain[i]) continue;
     const x0 = xOf(Math.max(0, i - 0.5));
     const x1 = xOf(Math.min(n - 1, i + 0.5));
     g.rect(x0, y, Math.max(1, x1 - x0), h).fill({ color: RAIN, alpha: 0.22 });
   }
   // Her line, smoothed a touch (the samples are 2 s apart).
-  if (n >= 2) {
-    const sm = d.mood.map(
-      (m, i) => (d.mood[i - 1] ?? m) * 0.25 + m * 0.5 + (d.mood[i + 1] ?? m) * 0.25,
-    );
-    g.moveTo(xOf(0), yOf(sm[0]!));
-    for (let i = 1; i < n; i++) g.lineTo(xOf(i), yOf(sm[i]!));
-    g.stroke({ width: 4, color: MOOD_LINE, join: 'round', cap: 'round' });
-    g.circle(xOf(n - 1), yOf(sm[n - 1]!), 7).fill(MOOD_LINE);
-  }
+  const sm = mood.map((m, i) => (mood[i - 1] ?? m) * 0.25 + m * 0.5 + (mood[i + 1] ?? m) * 0.25);
+  g.moveTo(xOf(0), yOf(sm[0]!));
+  for (let i = 1; i < n; i++) g.lineTo(xOf(i), yOf(sm[i]!));
+  g.stroke({ width: 4, color: MOOD_LINE, join: 'round', cap: 'round' });
+  g.circle(xOf(n - 1), yOf(sm[n - 1]!), 7).fill(MOOD_LINE);
   g.roundRect(x, y, w, h, 4).stroke({ width: 1.5, color: shade(U.textDim, 0.4), alpha: 0.6 });
   c.addChild(g);
   for (const [lo, hi, , name] of bands) {

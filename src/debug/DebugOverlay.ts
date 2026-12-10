@@ -88,7 +88,7 @@ export class DebugOverlay {
       Object.entries(rows)
         .map(([k, v]) => `${k.padEnd(width)}  ${v}`)
         .join('\n') +
-      '\n\n` overlay  [ ] speed  \\ pause  . step\n1 pullAhead 2 sniff 3 plant 4 pullBack 0 trot\n5 cat  6 friendly dog  7 yappy dog  8 rain on/off';
+      '\n\n` overlay  [ ] speed  \\ pause  . step\n1 pullAhead 2 sniff 3 plant 4 pullBack 0 trot\n5 cat  6 friendly dog  7 yappy dog  8 rain on/off\n= win the walk  - time up (end card)';
     for (const { el, action } of this.buttons) {
       const label = action.label();
       if (el.textContent !== label) el.textContent = label;

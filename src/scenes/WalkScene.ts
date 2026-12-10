@@ -616,6 +616,12 @@ export class WalkScene implements Scene {
       this.hud.toast(`Popping into ${shopFor(this.sim.seed, v.chunk).name}`, 2);
     if (e.type === 'enterBlocked')
       this.hud.toast("Miwa won't come in right now. Settle her first", 2);
+    // The list finished out on the street (only the debug win does this; a real one
+    // ends coming out of a shop, below): her line, then the card.
+    if (e.type === 'listDone' && !this.sim.visit) {
+      this.speak(this.fill(this.line('done', this.voice.done)), 2.4);
+      this.winDelay = 1.8;
+    }
     if (e.type === 'bought') this.boughtThisVisit = e.kind; // (ticked off as they come out)
     if (e.type === 'soldOut') this.soldOutThisVisit = e.kind;
     if (e.type === 'shopExit') {
@@ -1009,6 +1015,11 @@ export class WalkScene implements Scene {
     }
     this.speak(this.line('takeOver', this.voice.takeOver), 2);
     this.onOwnerChange?.(id);
+  }
+
+  /** Debug: end the walk now, won or out of time (the end card follows as usual). */
+  debugFinish(won: boolean): void {
+    this.sim.debugFinish(won);
   }
 
   /** Debug: force a behavior (digit hotkeys). */

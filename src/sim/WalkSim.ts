@@ -639,6 +639,19 @@ export class WalkSim {
     }
   }
 
+  /**
+   * Debug: end the walk now, the way it really ends. Won: everything left on the list
+   * is bought (each ticked off, then listDone). Not: the clock runs out (timeUp).
+   */
+  debugFinish(won: boolean): void {
+    if (this.won || this.timeUp) return;
+    if (won) for (const e of this.list.filter((x) => !x.got)) this.buy(e.kind);
+    else {
+      this.timeUp = true;
+      this.events.push({ type: 'timeUp' });
+    }
+  }
+
   /** What the shop does for them (applied once they're inside). */
   private shopGift(kind: ShopKind): ShopGift {
     const S = TUNING.shops;
