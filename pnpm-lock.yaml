@@ -20,12 +20,12 @@ dependencies:
   '@fontsource/comfortaa':
     specifier: ^5.3.1
     version: 5.3.1
-  '@fontsource/fraunces':
-    specifier: ^5.3.1
-    version: 5.3.1
   '@fontsource/josefin-sans':
     specifier: ^5.3.1
     version: 5.3.1
+  '@fontsource/kiwi-maru':
+    specifier: ^5.3.2
+    version: 5.3.2
   '@fontsource/lobster':
     specifier: ^5.3.1
     version: 5.3.1
@@ -38,7 +38,7 @@ dependencies:
   '@fontsource/righteous':
     specifier: ^5.3.1
     version: 5.3.1
-  '@fontsource/shantell-sans':
+  '@fontsource/yusei-magic':
     specifier: ^5.3.1
     version: 5.3.1
   pixi.js:
@@ -180,12 +180,12 @@ packages:
     resolution: {integrity: sha512-3uVQwVrnKzJWL5Y8NAKOMQXb91glk/f9fUJLjN+3x2a/Z3nA/weCYrtmFaXUNMbd2BB2odsY178Z1me67wz33A==}
     dev: false
 
-  /@fontsource/fraunces@5.3.1:
-    resolution: {integrity: sha512-xQ5RjYmlAIBKInSZ2uRbpwxXOm6kXRSe9BsMqu7z5Tx8nIzJjPH7MmRsVUTuWODhGpDnTKjcI0TP1Y/hRCJkUg==}
-    dev: false
-
   /@fontsource/josefin-sans@5.3.1:
     resolution: {integrity: sha512-wjzZhlR2KVpMXxNiWjF89TpAKiPbz6IRcpJE/7cb9qTb+t8l0dQdLodaLiuTcH5+z/TvqOIHbFIqu5CbuCNXRA==}
+    dev: false
+
+  /@fontsource/kiwi-maru@5.3.2:
+    resolution: {integrity: sha512-keOak1bZMge3/x+j2Z0cb2jZ+NLIJdmKUjMt00qTwEV1nN0xteWdshZkYSGC+b27R4RADgYIE2Y4xMi2MUlX2w==}
     dev: false
 
   /@fontsource/lobster@5.3.1:
@@ -204,8 +204,8 @@ packages:
     resolution: {integrity: sha512-fVbPFYEW2YjmaV2x87wdT42JaC1247ok3FAEi6SiXpJJh32N5gAMIbLQp1ML5wk/4ocmMCychUr9Ht4bFTKSOA==}
     dev: false
 
-  /@fontsource/shantell-sans@5.3.1:
-    resolution: {integrity: sha512-uO9hOmgEh1f92v01p4zu3ffszZKheVLVLOAoNxfNw5vW69PUxhzSukxbHYn4qTc2Lj9yrTvc65ofiS7D/QPhdQ==}
+  /@fontsource/yusei-magic@5.3.1:
+    resolution: {integrity: sha512-F3YDZS51R+WEpMqWcMTObJzthuG2RahN6FDpBQPcn+djVI6SpMGdSTf+lRlNeWhTH19GCeDkQ320YFA4nI3AgQ==}
     dev: false
 
   /@humanfs/core@0.19.2:

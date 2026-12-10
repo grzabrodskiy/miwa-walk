@@ -109,12 +109,12 @@ export function shade(color: number, amount: number): number {
 }
 
 /**
- * Fraunces: a soft, slightly wonky storybook serif, for everything the game itself
- * says (HUD, toasts, menus, buttons). Self-hosted (@fontsource, loaded before the
- * game starts in main.ts).
+ * Kiwi Maru: a warm, rounded face with a hand-cut feel (from a Japanese foundry), for
+ * everything the game itself says (HUD, toasts, menus, buttons). Self-hosted and
+ * loaded before the game starts (uiFonts.ts).
  */
-export const UI_FONT = '"Fraunces", "Iowan Old Style", Georgia, serif';
-/** Shantell Sans: hand lettering, for what people say (speech bubbles). */
-export const SPEECH_FONT = '"Shantell Sans", "Comic Neue", "Segoe Print", sans-serif';
+export const UI_FONT = '"Kiwi Maru", "Hiragino Maru Gothic ProN", "Trebuchet MS", sans-serif';
+/** Yusei Magic: felt-tip marker lettering, for what people say (speech bubbles). */
+export const SPEECH_FONT = '"Yusei Magic", "Kiwi Maru", "Segoe Print", sans-serif';
 /** All UI font sizes are scaled by this (room to tune the face without touching every label). */
 export const UI_FONT_SCALE = 1;

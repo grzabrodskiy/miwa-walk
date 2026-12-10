@@ -37,7 +37,7 @@ const howTo = (touch: boolean): string[] =>
       ];
 
 const CREDITS =
-  'Made with TypeScript and PixiJS. Fraunces, Shantell Sans and the shop-sign fonts: SIL Open Font License.';
+  'Made with TypeScript and PixiJS. Kiwi Maru, Yusei Magic and the shop-sign fonts: SIL Open Font License.';
 
 interface Layout {
   panelW: number;
