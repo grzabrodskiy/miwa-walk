@@ -14,7 +14,7 @@ export interface LaunchFlags {
   seed: number;
   /** `?owner=samurai` (or `woman`) picks who walks Miwa; otherwise the last choice. */
   owner: OwnerId | null;
-  /** `?level=easy|normal|hard`; otherwise the last choice. */
+  /** `?level=short|normal|long`; otherwise the last choice. */
   level: Level | null;
   /** `?nomenu`: straight into the walk, no options screen first (capture scripts). */
   skipMenu: boolean;

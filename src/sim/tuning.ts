@@ -477,13 +477,13 @@ export const TUNING = {
    * Levels (picked on the options screen): how long the list is, how much time over an
    * easy pace it allows (deadline slack), how often animals turn up (spacing ÷ this), and
    * where Miwa's mood settles before bond (moodBase) and how often her own whims take
-   * her (whims, × her odds): a sunnier, easier Miwa on easy.
+   * her (whims, × her odds): a sunnier, easier Miwa on a short walk.
    * Normal is tuned so most walks finish close to the limit, about 3 in 4 in time.
    */
   levels: {
-    easy: { count: 4, slack: 1.8, distractions: 0.6, moodBase: 0.5, whims: 0.6 },
+    short: { count: 4, slack: 1.8, distractions: 0.6, moodBase: 0.5, whims: 0.6 },
     normal: { count: 6, slack: 1.4, distractions: 1, moodBase: 0.35, whims: 1 },
-    hard: { count: 7, slack: 1.15, distractions: 1.35, moodBase: 0.32, whims: 1 },
+    long: { count: 7, slack: 1.15, distractions: 1.35, moodBase: 0.32, whims: 1 },
   },
 } as const;
 

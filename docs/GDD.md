@@ -37,7 +37,7 @@ patience, while your own strength drains as the walk goes on.
   over a paused walk from the gear button (bottom left, beside the clock) or
   O / Esc. Picking the other owner mid-walk hands over the leash: a puff
   of dust covers the swap and the newcomer says hello. Both choices are
-  remembered for the next walks; `?owner=samurai` and `?level=hard` force them,
+  remembered for the next walks; `?owner=samurai` and `?level=long` force them,
   `?nomenu` skips the screen. On phones (landscape)
   it switches to a two-column layout with large type and thumb-sized buttons.
 - **Miwa**: a red shiba inu with cream _urajiro_
@@ -80,7 +80,7 @@ minutes left. Each walk's limit is fitted to its own list (the walk to the furth
 shop it needs, the next one along where one is sold out, plus a visit per shop,
 times the level's slack, rounded to 5 story minutes), so a decent walk finishes close
 to the limit. Target on Normal: 60–70% of walks make it. Bots (100 walks each,
-passive / basic / skilled): Easy 71 / 93 / 100%, Normal 49 / 67 / 98%, Hard 27 / 41 / 95%. In time: "Great
+passive / basic / skilled): Short 71 / 93 / 100%, Normal 49 / 67 / 98%, Long 27 / 41 / 95%. In time: "Great
 job, Miwa! Right on time for your nap." Out of time: "It's time to go home. We'll
 finish the shopping another day." Either way the **end card** fills most of the
 screen (the play HUD steps aside):
@@ -183,9 +183,9 @@ mid-walk starts with the next walk, or straight away with "New walk now".
 
 | Level  | Errands | Deadline                   | Animals      | Miwa                                              |
 | ------ | ------- | -------------------------- | ------------ | ------------------------------------------------- |
-| Easy   | 4       | roomy (×1.8 an easy pace)  | fewer (×0.6) | sunnier (mood settles higher), fewer whims (×0.6) |
+| Short  | 4       | roomy (×1.8 an easy pace)  | fewer (×0.6) | sunnier (mood settles higher), fewer whims (×0.6) |
 | Normal | 6       | fair (×1.4)                | as tuned     | as tuned                                          |
-| Hard   | 7       | tight (×1.15: no dawdling) | more (×1.35) | a touch grumpier                                  |
+| Long   | 7       | tight (×1.15: no dawdling) | more (×1.35) | a touch grumpier                                  |
 
 ### State
 

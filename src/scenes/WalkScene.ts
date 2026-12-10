@@ -46,7 +46,7 @@ export interface WalkSceneOptions {
   owner?: OwnerId;
   /** The player handed the leash to the other owner. */
   onOwnerChange?: (id: OwnerId) => void;
-  /** Easy, normal or hard (default normal). */
+  /** Short, normal or long (default normal). */
   level?: Level;
   /** The options button was pressed: open the options screen (else: hand over). */
   onOptions?: () => void;

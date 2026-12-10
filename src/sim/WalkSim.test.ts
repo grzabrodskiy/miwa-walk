@@ -72,23 +72,23 @@ describe('WalkSim', () => {
   });
 
   describe('levels', () => {
-    it('easy: a shorter list, more time for it and fewer animals; hard: the reverse', () => {
-      const levelWalk = (level: 'easy' | 'normal' | 'hard', seed: number) =>
+    it('short: a shorter list, more time for it and fewer animals; long: the reverse', () => {
+      const levelWalk = (level: 'short' | 'normal' | 'long', seed: number) =>
         new WalkSim({ seed, level, routeLength: 400 });
-      const animals = { easy: 0, normal: 0, hard: 0 };
-      const perItem = { easy: 0, normal: 0, hard: 0 };
+      const animals = { short: 0, normal: 0, long: 0 };
+      const perItem = { short: 0, normal: 0, long: 0 };
       for (let seed = 1; seed <= 20; seed++) {
-        for (const level of ['easy', 'normal', 'hard'] as const) {
+        for (const level of ['short', 'normal', 'long'] as const) {
           const sim = levelWalk(level, seed);
           expect(sim.list).toHaveLength(TUNING.levels[level].count);
           animals[level] += sim.cats.length + sim.dogs.length + sim.birds.length;
           perItem[level] += sim.deadline / sim.list.length;
         }
       }
-      expect(animals.easy).toBeLessThan(animals.normal);
-      expect(animals.normal).toBeLessThan(animals.hard);
-      expect(perItem.easy).toBeGreaterThan(perItem.normal);
-      expect(perItem.normal).toBeGreaterThan(perItem.hard);
+      expect(animals.short).toBeLessThan(animals.normal);
+      expect(animals.normal).toBeLessThan(animals.long);
+      expect(perItem.short).toBeGreaterThan(perItem.normal);
+      expect(perItem.normal).toBeGreaterThan(perItem.long);
     });
 
     it('defaults to normal', () => {

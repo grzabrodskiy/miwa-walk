@@ -20,11 +20,11 @@ export interface MenuChoice {
 /** What the player asked for: start / resume the walk, or a new walk with this level. */
 export type MenuAction = 'start' | 'resume' | 'newWalk';
 
-const LEVEL_NAMES: Record<Level, string> = { easy: 'Easy', normal: 'Normal', hard: 'Hard' };
+const LEVEL_NAMES: Record<Level, string> = { short: 'Short', normal: 'Normal', long: 'Long' };
 const LEVEL_LINES: Record<Level, string> = {
-  easy: `${TUNING.levels.easy.count} errands · plenty of time · fewer animals`,
+  short: `${TUNING.levels.short.count} errands · plenty of time · fewer animals`,
   normal: `${TUNING.levels.normal.count} errands · a fair deadline`,
-  hard: `${TUNING.levels.hard.count} errands · a tight deadline · more animals`,
+  long: `${TUNING.levels.long.count} errands · a tight deadline · more animals`,
 };
 
 /** Card size (its own units: a card is scaled as a whole by the layout). */

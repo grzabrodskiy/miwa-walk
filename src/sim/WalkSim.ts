@@ -39,7 +39,7 @@ export interface WalkSimOptions {
   soldOuts?: boolean;
   /** The time limit (sim seconds). Default: fitted to the list (see TUNING.deadline). */
   deadline?: number;
-  /** Easy, normal or hard (TUNING.levels). Default normal. */
+  /** Short, normal or long (TUNING.levels). Default normal. */
   level?: Level;
 }
 
@@ -76,7 +76,7 @@ export class WalkSim {
   visit: ShopVisit | null = null;
   /** Street layout seed (awnings = rain shelters; see street.ts). */
   readonly seed: number;
-  /** Easy, normal or hard (TUNING.levels). */
+  /** Short, normal or long (TUNING.levels). */
   readonly level: Level;
 
   treats: number;

@@ -51,9 +51,9 @@ export class Shiba {
   /** Her mood as a state (with hysteresis): see TUNING.mood. */
   moodState: MoodState = 'okay';
   energy = 1;
-  /** Where her mood settles before bond (the level sets it: a sunnier Miwa on easy). */
+  /** Where her mood settles before bond (the level sets it: a sunnier Miwa on a short walk). */
   private readonly moodBase: number;
-  /** How often her own whims take her (the level's: rarer on easy). */
+  /** How often her own whims take her (the level's: rarer on a short walk). */
   private readonly whims: number;
   /** Called back: at heel, no new whims, for this long (s). */
   heelLeft = 0;
