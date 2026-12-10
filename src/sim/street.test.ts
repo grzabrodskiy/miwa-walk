@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { awningAt, facadeLayout, FACADE_CHUNK_M, nearestShelter, underAwning } from './street';
+import {
+  awningAt,
+  doorAt,
+  facadeLayout,
+  FACADE_CHUNK_M,
+  nearestDoor,
+  nearestShelter,
+  underAwning,
+} from './street';
+import { TUNING } from './tuning';
 
 describe('street layout', () => {
   it('is deterministic per seed and chunk', () => {
@@ -27,6 +36,28 @@ describe('street layout', () => {
     for (let x = 0; x < 200; x += 7.3) {
       const s = nearestShelter(3, x, 8);
       if (s !== null) expect(underAwning(3, s, 0.3)).toBe(true);
+    }
+  });
+});
+
+describe('shop doors', () => {
+  it('the enter range is generous; between two close doors you get the nearer one', () => {
+    const range = TUNING.shops.enterRange;
+    expect(range).toBeGreaterThanOrEqual(1.5);
+    for (let seed = 1; seed <= 30; seed++) {
+      for (let i = 0; i < 40; i++) {
+        const a = doorAt(seed, i).x;
+        const b = doorAt(seed, i + 1).x;
+        // Either side of the midpoint, the door on that side (when it's in range).
+        const mid = (a + b) / 2;
+        for (const [x, want] of [
+          [mid - 0.05, i],
+          [mid + 0.05, i + 1],
+        ] as const) {
+          const near = nearestDoor(seed, x, range);
+          if (Math.abs((want === i ? a : b) - x) <= range) expect(near?.chunk).toBe(want);
+        }
+      }
     }
   });
 });

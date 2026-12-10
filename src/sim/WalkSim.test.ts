@@ -5,7 +5,15 @@ import { TUNING } from './tuning';
 import { createSnapshot, EMPTY_INPUT, type InputFrame } from './types';
 import type { CatTraits } from './Cat';
 import type { Breed } from './NpcDog';
-import { doorAt, DOOR_W, FACADE_CHUNK_M, nearestShelter, shopAt, underAwning } from './street';
+import {
+  doorAt,
+  DOOR_W,
+  FACADE_CHUNK_M,
+  nearestDoor,
+  nearestShelter,
+  shopAt,
+  underAwning,
+} from './street';
 import { fitDeadline, rollList, WalkSim, type WalkSimOptions } from './WalkSim';
 
 const DT = 1 / TUNING.sim.hz;
@@ -156,7 +164,11 @@ describe('WalkSim', () => {
       };
       expect(early(0.15).visit).not.toBeNull();
       const { sim, door } = atShop(5);
-      sim.owner.x = sim.owner.prevX = door - TUNING.shops.enterRange - 1;
+      // Somewhere well clear of every door's range (pressed there, nothing happens).
+      let x = door - TUNING.shops.enterRange - 0.5;
+      while (nearestDoor(5, x, TUNING.shops.enterRange + 0.5)) x -= 0.1;
+      sim.owner.x = sim.owner.prevX = x;
+      sim.shiba.x = sim.shiba.prevX = x + TUNING.shiba.trotOffset; // (Miwa with her)
       sim.step(DT, input({ enterPressed: true }));
       run(sim, 0.4, () => input());
       expect(sim.visit).toBeNull();

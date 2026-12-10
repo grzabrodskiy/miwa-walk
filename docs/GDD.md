@@ -79,7 +79,7 @@ minutes left. Each walk's limit is fitted to its own list (the walk to the furth
 shop it needs, the next one along where one is sold out, plus a visit per shop,
 times the level's slack, rounded to 5 story minutes), so a decent walk finishes close
 to the limit. Target on Normal: 60–70% of walks make it. Bots (100 walks each,
-passive / basic / skilled): Easy 56 / 87 / 100%, Normal 39 / 63 / 98%, Hard 15 / 27 / 94%. In time: "Great
+passive / basic / skilled): Easy 71 / 93 / 100%, Normal 49 / 67 / 98%, Hard 27 / 41 / 95%. In time: "Great
 job, Miwa! Right on time for your nap." and a summary card (minutes to spare, Miwa's
 mood, bond). Out of time: "It's time to go home. We'll finish the shopping another
 day.", and a "Time to go home" card with what got bought (the rest greyed).
@@ -154,7 +154,7 @@ mid-walk starts with the next walk, or straight away with "New walk now".
 | Level  | Errands | Deadline                   | Animals      | Miwa                                              |
 | ------ | ------- | -------------------------- | ------------ | ------------------------------------------------- |
 | Easy   | 4       | roomy (×1.8 an easy pace)  | fewer (×0.6) | sunnier (mood settles higher), fewer whims (×0.6) |
-| Normal | 6       | fair (×1.5)                | as tuned     | as tuned                                          |
+| Normal | 6       | fair (×1.4)                | as tuned     | as tuned                                          |
 | Hard   | 7       | tight (×1.15: no dawdling) | more (×1.35) | a touch grumpier                                  |
 
 ### State

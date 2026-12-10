@@ -339,8 +339,12 @@ export const TUNING = {
 
   /** Shop visits: step in through a door with Miwa, come back out a few seconds later. */
   shops: {
-    /** How close to a door (m) she must be to go in. */
-    enterRange: 0.9,
+    /**
+     * How close to a door (m) she must be to go in: generous, as a thumb on a phone
+     * isn't precise (she walks the rest herself). Where two doors are close, the
+     * nearer one is the one you go into.
+     */
+    enterRange: 1.6,
     /** Miwa waits this far behind her at the door (m). */
     doorGap: 0.45,
     /** Owner walks to the door at this speed (m/s); Miwa follows at up to followSpeed. */
@@ -467,7 +471,7 @@ export const TUNING = {
    */
   levels: {
     easy: { count: 4, slack: 1.8, distractions: 0.6, moodBase: 0.5, whims: 0.6 },
-    normal: { count: 6, slack: 1.5, distractions: 1, moodBase: 0.35, whims: 1 },
+    normal: { count: 6, slack: 1.4, distractions: 1, moodBase: 0.35, whims: 1 },
     hard: { count: 7, slack: 1.15, distractions: 1.35, moodBase: 0.32, whims: 1 },
   },
 } as const;

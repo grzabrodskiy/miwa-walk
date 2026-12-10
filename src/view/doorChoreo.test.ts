@@ -137,6 +137,16 @@ describe('browsing inside', () => {
     expect(Math.max(...out.map(({ b }) => b.hand?.shelf ?? 0))).toBeGreaterThan(0.5);
   });
 
+  it('only a sale goes in the basket: sold out or just looking, her hand never goes there', () => {
+    for (const extra of [{ soldOut: true }, {}, { fed: true }]) {
+      for (const { b } of inside(extra)) expect(b.hand?.basket ?? 0).toBe(0);
+    }
+    // Just looking, what she picked up goes back on the shelf before she lets go of it.
+    const look = inside({});
+    const lastHeld = Math.max(...look.filter(({ b }) => b.holding).map(({ t }) => t));
+    expect(look.find(({ t }) => t >= lastHeld)!.b.hand!.shelf).toBeGreaterThan(0.6);
+  });
+
   it('buying, it goes into the basket as the basket gets it (not before)', () => {
     const f = inside({ buying: true });
     const lastHeld = Math.max(...f.filter(({ b }) => b.holding).map(({ t }) => t));
