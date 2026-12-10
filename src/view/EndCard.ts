@@ -124,8 +124,12 @@ export function buildEndCard(o: EndCardOptions): EndCard {
   const got = sim.list.filter((e) => e.got).length;
   const end = won ? sim.wonAt : sim.deadline;
   const minutes = Math.round((end / sim.deadline) * sim.deadlineMinutes);
+  // The street is walked in game metres, but the clock runs in story time (a story
+  // minute every few seconds): the distance goes through the same scale, so the two
+  // numbers tell of the same walk (25 minutes and about a kilometre, not 96 m).
+  const storyScale = (sim.deadlineMinutes * 60) / sim.deadline;
   const stats: [string, string][] = [
-    ['Walked', `${Math.round(diary.distance)} m`],
+    ['Walked', storyDistance(diary.distance * storyScale)],
     ['Took', `${minutes} min`],
     ['Shops', `${diary.shopVisits}`],
     ['Came back', diary.calls ? `${diary.callsAnswered} of ${diary.calls}` : '–'],
@@ -331,4 +335,10 @@ function moodRibbon(
     c.addChild(key, t);
   }
   return c;
+}
+
+/** A story distance: to the nearest 10 m, or in km (one decimal) from 1 km. */
+export function storyDistance(m: number): string {
+  if (m >= 995) return `${(m / 1000).toFixed(1)} km`;
+  return `${Math.round(m / 10) * 10} m`;
 }
