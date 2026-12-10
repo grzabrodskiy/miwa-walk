@@ -692,7 +692,7 @@ export class ShibaView {
     }
     const tell = shiba.phase === 'tell' ? TELL_GLYPHS[shiba.behavior] : undefined;
     if (tell) this.showEmote(tell.glyph, tell.color, 0.1);
-    this.emote.scale.set(Math.max(0, s.emote.update(this.emoteTimer > 0 ? 1 : 0, dt)));
+    this.emote.scale.set(s.emote.pop(this.emoteTimer > 0 ? 1 : 0, dt));
     this.emote.y = EMOTE_Y + Math.sin(this.time * 6) * 3;
   }
 

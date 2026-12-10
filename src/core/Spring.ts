@@ -22,6 +22,18 @@ export class Spring {
     return this.value;
   }
 
+  /**
+   * For things that pop in and out (speech bubbles, labels): like update, but once it
+   * closes (falls to 0 heading for 0) it stays shut. A bouncy spring would swing past 0
+   * and come back up a little, flashing a sliver of the bubble after it had gone.
+   */
+  pop(target: number, dt: number): number {
+    const v = this.update(target, dt);
+    if (target > 0 || v > 0) return v;
+    this.snap(0);
+    return 0;
+  }
+
   /** Adds an instantaneous kick (e.g. a tug jolt). */
   impulse(v: number): void {
     this.velocity += v;

@@ -279,7 +279,7 @@ export class CatView {
 
   private updateBubble(fleeing: boolean, dt: number): void {
     this.bubbleTimer = Math.max(0, this.bubbleTimer - dt);
-    this.bubble.scale.set(Math.max(0, this.bubblePop.update(this.bubbleTimer > 0 ? 1 : 0, dt)));
+    this.bubble.scale.set(this.bubblePop.pop(this.bubbleTimer > 0 ? 1 : 0, dt));
     // Over her head: higher while sitting up, lower and trailing while she runs.
     this.bubble.position.set(fleeing ? -10 * this.flip.scale.x : 6, fleeing ? -88 : -108);
   }

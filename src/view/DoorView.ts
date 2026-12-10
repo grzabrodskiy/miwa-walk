@@ -153,7 +153,7 @@ export class DoorView {
         .poly([-8, 20, 8, 20, 0, 32])
         .fill({ color: PALETTE.ui.panel, alpha: 0.9 });
     }
-    const p = this.promptPop.update(promptLabel ? 1 : 0, dt);
+    const p = this.promptPop.pop(promptLabel ? 1 : 0, dt);
     this.prompt.scale.set(Math.max(0, p) * this.promptScale);
     this.prompt.visible = p > 0.01;
   }

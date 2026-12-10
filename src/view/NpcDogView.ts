@@ -361,7 +361,7 @@ export class NpcDogView {
       .stroke({ width: 3, color: LEASH_COLOR, cap: 'round' });
 
     this.bubbleTimer = Math.max(0, this.bubbleTimer - dt);
-    const bs = this.bubbleScale.update(this.bubbleTimer > 0 ? 1 : 0, dt);
+    const bs = this.bubbleScale.pop(this.bubbleTimer > 0 ? 1 : 0, dt);
     this.bubble.scale.set(Math.max(0, bs));
     this.bubble.x = 20 * face * this.bodyLen;
   }
