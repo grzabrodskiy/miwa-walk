@@ -453,11 +453,14 @@ export class WalkScene implements Scene {
     const beat = doorBeat(visit);
     this.owner.setTurnTime(visit?.phase === 'balk' ? BALK_TURN_S : null);
     // Just the shop: which ones are worth going into is the shopping list's job.
+    // How things stand at this door (what to do about it is the toast's job).
     const label = !near
       ? null
       : near.chunk === sim.refusedDoorChunk
         ? "✕ Miwa won't go in here"
-        : `▲ Enter ${shopFor(this.sim.seed, near.chunk).name}`;
+        : !sim.willComeIn
+          ? "✕ Miwa won't come in right now"
+          : `▲ Enter ${shopFor(this.sim.seed, near.chunk).name}`;
     if (frameDt > 0) this.door.update(beat?.door ?? 0, beat?.lit ?? 0, label, frameDt);
     // Inside, the beats assume the window is to the right; mirror them if it's left.
     const wd = this.door.windowDir;
@@ -622,7 +625,7 @@ export class WalkScene implements Scene {
     if (e.type === 'shopEnter' && v)
       this.hud.toast(`Popping into ${shopFor(this.sim.seed, v.chunk).name}`, 2);
     if (e.type === 'enterBlocked')
-      this.hud.toast("Miwa won't come in right now. Settle her first", 2);
+      this.hud.toast('Settle her down first, then try the door', 2.2);
     // The list finished out on the street (only the debug win does this; a real one
     // ends coming out of a shop, below): her line, then the card.
     if (e.type === 'listDone' && !this.sim.visit) {

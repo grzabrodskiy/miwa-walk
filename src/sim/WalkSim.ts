@@ -431,6 +431,19 @@ export class WalkSim {
   }
 
   /** The door she's refused (no going in till you've been to another shop), if any. */
+  /** She'd come into a shop now: she isn't busy fighting you over something. */
+  get willComeIn(): boolean {
+    const { shiba } = this;
+    return (
+      !shiba.screaming &&
+      (shiba.behavior === 'trot' ||
+        shiba.behavior === 'lured' ||
+        shiba.behavior === 'snub' ||
+        shiba.behavior === 'takeCover' ||
+        shiba.behavior === 'shopPull')
+    );
+  }
+
   get refusedDoorChunk(): number | null {
     return this.refusedDoor;
   }
@@ -447,15 +460,7 @@ export class WalkSim {
     // The door she's refused: you can try again (walk up, try the door), but it's no,
     // until you've been to another shop or a treat changes her mind.
     const again = door.chunk === this.refusedDoor;
-    // She comes along only when she isn't busy fighting you over something.
-    const willing =
-      !shiba.screaming &&
-      (shiba.behavior === 'trot' ||
-        shiba.behavior === 'lured' ||
-        shiba.behavior === 'snub' ||
-        shiba.behavior === 'takeCover' ||
-        shiba.behavior === 'shopPull');
-    if (!willing) {
+    if (!this.willComeIn) {
       // (At the door she's refused, that's the reason that matters: still no.)
       this.events.push(
         again ? { type: 'doorRefused', kind: door.kind } : { type: 'enterBlocked', behavior: shiba.behavior },

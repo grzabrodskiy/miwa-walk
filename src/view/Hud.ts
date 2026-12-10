@@ -480,7 +480,11 @@ export class Hud {
       this.doorHintShown = true; // (once: the first door you reach on a phone)
       this.toast('At a door: tap it, or swipe up, to go in', 2.6);
     }
-    this.enterButton.c.alpha = damp(this.enterButton.c.alpha, atDoor ? 1 : 0.35, 10, frameDt);
+    // Dimmed while she won't come in, or won't go in this one (still pressable: you can
+    // try), as the door's label says.
+    const doorOpen = atDoor && sim.willComeIn && sim.doorNearby?.chunk !== sim.refusedDoorChunk;
+    const enterAlpha = !atDoor ? 0.35 : doorOpen ? 1 : 0.6;
+    this.enterButton.c.alpha = damp(this.enterButton.c.alpha, enterAlpha, 10, frameDt);
     this.enterButton.c.eventMode = atDoor ? 'static' : 'none';
     this.enterButton.ring.scale.set(this.input.isDown('enter') ? 0.92 : 1);
     for (const b of this.buttons) {
