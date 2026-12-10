@@ -1,5 +1,6 @@
 import { Container, Graphics, Text } from 'pixi.js';
 import { Rng } from '@/core/Rng';
+import { cloudRandom, drawCumulus } from './clouds';
 import type { OwnerId } from '@/scenes/voices';
 import { NpcDog } from '@/sim/NpcDog';
 import { Shiba } from '@/sim/Shiba';
@@ -584,13 +585,9 @@ function livingRoom(g: Graphics): void {
   for (let x = VIEW.x0; x < VIEW.x1; x += 44)
     g.rect(x, VIEW.y0, 16, WALL_FOOT - VIEW.y0).fill({ color: 0xdccba9, alpha: 0.6 });
   // A window with the afternoon in it, and curtains.
-  g.roundRect(-110, -470, 210, 230, 6)
-    .fill(0xf6efe2)
-    .rect(-98, -458, 186, 206)
-    .fill(0xbfdbe8)
-    .ellipse(-40, -300, 60, 20)
-    .fill({ color: 0xffffff, alpha: 0.7 })
-    .rect(-6, -458, 10, 206)
+  g.roundRect(-110, -470, 210, 230, 6).fill(0xf6efe2).rect(-98, -458, 186, 206).fill(0xbfdbe8);
+  drawCumulus(g, -30, -282, 120, 52, cloudRandom(7)); // (a cloud going by)
+  g.rect(-6, -458, 10, 206)
     .fill(0xf6efe2)
     .rect(-98, -360, 186, 10)
     .fill(0xf6efe2)
@@ -640,10 +637,8 @@ function livingRoom(g: Graphics): void {
 
 function garden(g: Graphics): void {
   g.rect(VIEW.x0, VIEW.y0, VIEW.x1 - VIEW.x0, WALL_FOOT - VIEW.y0).fill(0xbfe0ee);
-  g.ellipse(-250, -470, 90, 26)
-    .fill({ color: 0xffffff, alpha: 0.85 })
-    .ellipse(260, -420, 70, 20)
-    .fill({ color: 0xffffff, alpha: 0.8 });
+  drawCumulus(g, -200, -392, 220, 78, cloudRandom(3));
+  drawCumulus(g, 250, -372, 160, 58, cloudRandom(11));
   // A tree, the fence, the hedge.
   g.rect(-405, -330, 26, 300)
     .fill(0x7a5a3c)

@@ -193,6 +193,10 @@ export function buildEndCard(o: EndCardOptions): EndCard {
       tile
         .roundRect(x + 9, y + 9, tileH - 18, tileH - 18, 12)
         .fill({ color: U.panel, alpha: 0.55 });
+    // Got it: a green outline; didn't: a red one (read at a glance down the list).
+    tile
+      .roundRect(x + 1.5, y + 1.5, tileW - 3, tileH - 3, 15)
+      .stroke({ width: 3, color: e.got ? U.got : U.missed });
     const name = text(itemName(e.kind, sim.seed, o.owner), 23, e.got ? U.text : U.textDim);
     name.position.set(x + tileH + 6, y + 11);
     if (name.width > tileW - tileH - 18) name.scale.set((tileW - tileH - 18) / name.width);

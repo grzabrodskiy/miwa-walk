@@ -1,3 +1,4 @@
+import { drawCumulus } from './clouds';
 import { Container, Graphics, Text } from 'pixi.js';
 import { hash2, Rng } from '@/core/Rng';
 export { GROUND_CHUNK_M, streetProp } from '@/sim/street';
@@ -31,17 +32,9 @@ export function buildClouds(_i: number, rng: Rng, w: number): Container {
     const cx = rng.range(0.1, 0.9) * w;
     const cy = rng.range(50, 170);
     const s = rng.range(0.7, 1.3);
-    const puffs = rng.int(4, 6);
-    for (let p = 0; p < puffs; p++) {
-      const px = cx + (p - puffs / 2) * 46 * s;
-      const r = (36 + rng.range(0, 26) * Math.sin((p / (puffs - 1)) * Math.PI)) * s;
-      g.circle(px, cy - r * 0.4, r).fill({ color: PALETTE.cloud, alpha: 0.9 });
-    }
-    g.rect(cx - (puffs / 2) * 46 * s - 30 * s, cy - 6, puffs * 46 * s + 20 * s, 24 * s).fill({
-      color: PALETTE.cloud,
-      alpha: 0.9,
-    });
+    drawCumulus(g, cx, cy + 18 * s, 260 * s, 96 * s, () => rng.range(0, 1));
   }
+  g.alpha = 0.95; // (one alpha for the whole layer: the lobes overlap)
   return new Container({ children: [g] });
 }
 

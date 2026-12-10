@@ -721,11 +721,22 @@ export class OwnerFacing {
         .fill(C.hair);
     }
     // Swept fringe across the forehead.
+    // Turned, its far end reaches on back over the crown (left where it was, the bare top
+    // of the forehead showed as a little skin triangle in her hair).
     const fr = this.px(0, 12);
-    g.moveTo(fr - 30 * c - 2, y - 20)
-      .bezierCurveTo(fr - 28 * c, y - 46, fr + 26 * c, y - 48, fr + 31 * c + 2, y - 20)
+    const bl = 22 * Math.max(0, this.s); // reach back on the left (she faces right)
+    const br = 22 * Math.max(0, -this.s);
+    g.moveTo(fr - 30 * c - 2 - bl, y - 20)
+      .bezierCurveTo(
+        fr - 28 * c - bl,
+        y - 48,
+        fr + 26 * c + br,
+        y - 50,
+        fr + 31 * c + 2 + br,
+        y - 20,
+      )
       .bezierCurveTo(fr + 22 * c, y - 24, fr + 6 * c, y - 30, fr - 8 * c, y - 18)
-      .bezierCurveTo(fr - 14 * c, y - 24, fr - 22 * c, y - 24, fr - 30 * c - 2, y - 20)
+      .bezierCurveTo(fr - 14 * c, y - 24, fr - 22 * c - bl, y - 24, fr - 30 * c - 2 - bl, y - 20)
       .fill(C.hair);
     g.moveTo(fr - 14 * c, y - 38)
       .bezierCurveTo(fr, y - 44, fr + 14 * c, y - 42, fr + 22 * c, y - 34)
@@ -774,21 +785,15 @@ export class OwnerFacing {
       g.moveTo(near, y + 15)
         .quadraticCurveTo((near + mc) / 2, y + 20, mc, y + 17.5)
         .stroke({ width: 2.2, color: SMILE, cap: 'round' });
-      g.ellipse(
-        (2 * near + mc) / 3 + (mc - near) * 0.1,
-        y + 18.6,
-        Math.abs(mc - near) * 0.18,
-        1.1,
-      ).fill({
-        color: LIP,
-        alpha: 0.7,
-      });
     } else {
       const far = this.px(sgn * 7, 20);
       g.moveTo(near, y + 15)
         .quadraticCurveTo(mc, y + 20.5, far, y + 15)
         .stroke({ width: 2.2, color: SMILE, cap: 'round' });
-      g.ellipse(mc, y + 19.2, Math.abs(far - near) * 0.2, 1.3).fill({ color: LIP, alpha: 0.7 });
+      // (Under the smile's lowest point: a quadratic's middle is a quarter of each end
+      // plus half its control.)
+      const lx = 0.25 * near + 0.5 * mc + 0.25 * far;
+      g.ellipse(lx, y + 18.6, Math.abs(far - near) * 0.16, 1.2).fill({ color: LIP, alpha: 0.7 });
     }
     for (const bx of [-15, 15]) {
       if (this.pz(bx, 18) > 2) {

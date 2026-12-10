@@ -95,6 +95,10 @@ export const PALETTE = {
     treat: 0xe8c48a,
     button: 0x24302f,
     buttonHi: 0x37504c,
+    /** End card basket: an item got (green) or not (a muted rose: the one red outside
+     *  the hair and the shiba, kept well off their orange-reds, by the user's request). */
+    got: 0x6fc48f,
+    missed: 0xd0646e,
   },
 } as const;
 
