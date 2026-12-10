@@ -13,6 +13,11 @@ const LAT_W = 49;
 const WAIST_W = 33;
 const HAKAMA_W = 48;
 const HEAD_W = 27;
+/**
+ * Turning, the far eye (and its lens) goes behind the bridge of his nose once it's
+ * this shallow (depth): about 40° round, before the lens would stand off his face.
+ */
+const FAR_EYE_HIDES = 10;
 const TORSO_DEPTH = 0.78;
 
 /**
@@ -428,11 +433,15 @@ export class SamuraiFacing extends OwnerFacing {
     // Bald head, and a square, clean-shaven jaw.
     const rw = HEAD_W * (0.9 + 0.1 * c);
     g.ellipse(hx, y - 6, rw, 32).fill(S.skin);
-    g.moveTo(fx - L, y - 4)
-      .bezierCurveTo(fx - L, y + 10, fx - L + 1, y + 18, fx - L * 0.7, y + 26)
-      .bezierCurveTo(fx - L * 0.5, y + 31, fx - 11, y + 33, fx + this.s * 6, y + 33.5)
-      .bezierCurveTo(fx + 11, y + 33, fx + R * 0.5, y + 31, fx + R * 0.7, y + 26)
-      .bezierCurveTo(fx + R - 1, y + 18, fx + R, y + 10, fx + R, y - 4)
+    // The jaw is a solid in the head, not a flat shape: its sides (under the ears), the
+    // angles of the jaw and the chin are points at depth, so turned it narrows to the
+    // near side's jawline running down from the ear to the chin, as in profile.
+    const j = (X: number, Z: number) => this.px(X, Z);
+    g.moveTo(j(-L, 0), y - 4)
+      .bezierCurveTo(j(-L, 1), y + 10, j(-L + 1, 3), y + 18, j(-L * 0.7, 9), y + 26)
+      .bezierCurveTo(j(-L * 0.5, 13), y + 31, j(-11, 18), y + 33, j(0, 20), y + 33.5)
+      .bezierCurveTo(j(11, 18), y + 33, j(R * 0.5, 13), y + 31, j(R * 0.7, 9), y + 26)
+      .bezierCurveTo(j(R - 1, 3), y + 18, j(R, 1), y + 10, j(R, 0), y - 4)
       .fill(S.skin);
     // Shade down the jaw on the side away from the light (square on: turned, that edge
     // is inside the head's outline, and the ear marks the side instead).
@@ -513,7 +522,7 @@ export class SamuraiFacing extends OwnerFacing {
     // Heavy, level brows; steady eyes with a smile in them.
     for (const ex of [-11, 11]) {
       const z = this.pz(ex, 22);
-      if (z < 7) continue;
+      if (z < FAR_EYE_HIDES) continue;
       const k = clamp01(z / 22);
       const x = this.px(ex, 22);
       const out = Math.sign(x - fx) || 1;
@@ -588,8 +597,9 @@ export class SamuraiFacing extends OwnerFacing {
     const LW = 9; // half the lens width (square on)
     const lens: { x: number; hw: number }[] = [];
     for (const ex of [-11.5, 11.5]) {
+      // (Gone behind the bridge of his nose together with the eye behind it.)
+      if (this.pz(ex, 22) < FAR_EYE_HIDES) continue;
       const z = this.pz(ex, 24);
-      if (z < 3) continue;
       const k = clamp01(z / 24);
       const x = this.px(ex, 24);
       const hw = LW * lerp(0.35, 1, k);
@@ -642,10 +652,11 @@ export class SamuraiFacing extends OwnerFacing {
     const lead = Math.sign(turn) || 1; // the side his face is turning toward
     this.ears(g, y, false);
     const bx = -lead * 6 * a;
-    // The jaw comes round low as he turns (slim: a jawline, mostly behind the skull).
-    if (a > 0.35) {
-      const k = clamp01((a - 0.35) / 0.65);
-      g.ellipse(lead * (13 + 6 * k), y + 20, 4 + 4 * k, 13).fill(S.skin);
+    // Late in the turn the angle of his jaw just shows under the ear (from behind it's
+    // mostly hidden by the skull: only a sliver).
+    if (a > 0.5) {
+      const k = clamp01((a - 0.5) / 0.5);
+      g.ellipse(bx + lead * (HEAD_W - 9 + 3 * k), y + 15, 3 + 3 * k, 10).fill(S.skin);
     }
     // (No glasses arms from behind: what shows of them over the ears reads as specks.)
     g.ellipse(bx, y - 6, HEAD_W, 32).fill(S.skin);
