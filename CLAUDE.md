@@ -31,3 +31,20 @@ visually in the browser). Fix flaws there before adding new scope.
 
 Run the dev server and check in the browser at /?debug&seed=42. Debug keys:
 1–4 force behaviors (9 the flop), 5 drops a cat ahead, 6/7 tie a friendly/yappy dog ahead, 8 toggles rain, `=` wins the walk and `-` runs out the clock (both show the end card; also buttons in the overlay), `[` `]` time scale, `\` pause, `.` step.
+
+## How we work (local and cloud sessions alike)
+
+- Ship after each task: `pnpm check`, verify visually, commit, push to main and
+  watch the Pages deploy finish (pushes to main deploy the live site). In a cloud
+  session working on a branch, open a pull request instead: merging it deploys.
+- Commit as the GitHub no-reply address, never a personal email:
+  `git -c user.email=48392498+grzabrodskiy@users.noreply.github.com commit …`
+- Motion or animation bugs: reproduce the exact moment and measure it (rig state
+  frame by frame) before changing code. Judge art in motion at game scale, for
+  both owners, not stills at hand-picked angles.
+- Art fixes: check every body part close up (face, hands, legs, feet, the dogs'
+  legs), then show the pictures for review.
+- Difficulty: Normal should be won 60–70% by a basic player. Short and Long walks
+  are the same difficulty, only fewer or more errands. Re-check after tuning.
+- The player's verbs (call, treat, tug) and Miwa's mood must visibly change outcomes.
+- Keep the HUD minimal. The owners' lines are upbeat and specific.
