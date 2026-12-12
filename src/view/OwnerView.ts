@@ -973,6 +973,11 @@ export class OwnerView {
     return this.facingFig.basketPoint(leashSide);
   }
 
+  /** Where the leash hand lifts the basket to (facing-figure px). */
+  basketHold(leashSide: -1 | 1): { x: number; y: number } {
+    return this.facingFig.basketHold(leashSide);
+  }
+
   /** Is she currently shown from the front or back (not in profile)? */
   get facingShown(): boolean {
     return this.shownView !== 'side';

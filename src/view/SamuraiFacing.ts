@@ -89,6 +89,20 @@ export class SamuraiFacing extends OwnerFacing {
     }
   }
 
+  protected override paintShoulder(
+    g: Graphics,
+    sx: number,
+    sy: number,
+    ex: number,
+    ey: number,
+  ): void {
+    // The puffed sleeve's top, over the deltoid.
+    const ox = sx + (ex - sx) * 0.4;
+    const oy = sy + (ey - sy) * 0.4;
+    this.limb(g, sx, sy - 2, ox, oy, 23.5, 21.5, S.kimonoRim);
+    this.limb(g, sx, sy - 2, ox, oy, 22, 20, S.kimono);
+  }
+
   protected override paintArm(
     g: Graphics,
     sx: number,

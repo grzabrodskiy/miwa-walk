@@ -47,6 +47,8 @@ export const COLLAR_Y = -341;
 export const HEAD_Y = -385; // face centre
 export const LEG_X = 12;
 export const SHOULDER_X = 33;
+/** How far the leash hand lifts the basket for something to go in (px). */
+const BASKET_LIFT = 44;
 const UPPER_ARM = 70;
 const FOREARM = 62;
 /**
@@ -120,6 +122,11 @@ export interface FacingPose {
   /** The other hand's target, when both are busy (a two-handed grip, a guard). */
   reachOther?: { side: -1 | 1; x: number; y: number; amount: number } | null;
   /**
+   * The reaching hand works in front of her body (looking at something held up, putting
+   * it in the basket): seen from behind, her body hides that arm, all but the shoulder.
+   */
+  reachInFront?: boolean;
+  /**
    * Seated: her hips this high off the floor (px). `kneel`: in seiza, shins folded
    * under her (else on a chair or sofa, shins down to the floor).
    */
@@ -161,11 +168,21 @@ export class OwnerFacing {
   }
 
   /**
-   * Just over the basket's rim, on the leash side (figure px, as for `reach`): where
-   * her other hand goes to put something in it.
+   * Where the leash hand lifts the basket to, so the other hand can reach it: the
+   * forearm comes up, bringing the basket from her knee to her hip (figure px).
+   */
+  basketHold(leashSide: -1 | 1): { x: number; y: number } {
+    return { x: leashSide * (this.handRestX - 2), y: HIP_Y + 8 - BASKET_LIFT };
+  }
+
+  /**
+   * Just over the lifted basket's rim, a little to its outer side (figure px, as for
+   * `reach`): where her other hand goes to put something in it. Seen from behind, the
+   * arm comes round in front of her (hidden) and the hand shows there, past her hip.
    */
   basketPoint(leashSide: -1 | 1): { x: number; y: number } {
-    return { x: leashSide * (this.handRestX - 8), y: HIP_Y + 8 + 26 };
+    const h = this.basketHold(leashSide);
+    return { x: h.x + leashSide * 6, y: h.y + 26 };
   }
 
   /** Screen x of a body point (lateral X, depth Z toward the viewer). */
@@ -195,9 +212,7 @@ export class OwnerFacing {
     const pc = Math.cos(p.phase * Math.PI * 2);
     // Walking bob; seated, the whole upper body comes down to the seat.
     this.seat = p.seat ?? null;
-    const y0 = this.seat
-      ? -this.seat.height - HIP_Y
-      : -Math.abs(pc) * STEP_BOB * w;
+    const y0 = this.seat ? -this.seat.height - HIP_Y : -Math.abs(pc) * STEP_BOB * w;
     const sway = ph * this.swayPx * w * this.c;
 
     // Draw order by depth: far limbs, torso, near limbs, head.
@@ -208,10 +223,17 @@ export class OwnerFacing {
     this.drawArm(g, far, true, p, ph, w, y0);
     this.drawLeg(g, near, false, front, ph, pc, w, y0, sway);
     this.drawProps(g, front, y0, false);
+    // Seen from behind, a near hand busy in front of her goes behind the torso; its
+    // shoulder is put back over it.
+    const tucked = !front && p.reachInFront === true && p.reach?.side === near;
+    if (tucked) this.drawArm(g, near, false, p, ph, w, y0);
     this.drawTorso(g, front, y0, turn);
     this.drawProps(g, front, y0, true);
     if (this.seat) this.drawLap(g, near, front, y0);
-    this.drawArm(g, near, false, p, ph, w, y0);
+    if (tucked) {
+      const a = this.armJoints;
+      this.paintShoulder(g, a.sx, a.sy, a.ex, a.ey);
+    } else this.drawArm(g, near, false, p, ph, w, y0);
     this.drawNeckAndScarf(g, front, y0);
     // The head can lead the body (a glance along the shelf) and tip up or down. It's
     // drawn with its own turn, then the body's is put back.
@@ -483,6 +505,7 @@ export class OwnerFacing {
       g.restore();
     }
     this.handOpen = !!(reach && reach === p.reach && p.openHand);
+    this.armJoints = { sx, sy, ex, ey };
     this.paintArm(g, sx, sy, ex, ey, hx, hy, isFar);
     this.handOpen = false;
     this.restDir = null;
@@ -491,6 +514,18 @@ export class OwnerFacing {
       drawItem(g, p.holding, hx, hy + 12, 0.72, 0, this.basketSeed);
     }
     if (side === p.leashSide) this.leashHand.set(hx, hy + 12);
+  }
+
+  /** Shoulder and elbow of the arm drawArm last posed. */
+  private armJoints = { sx: 0, sy: 0, ex: 0, ey: 0 };
+
+  /**
+   * The top of an arm that reaches forward, seen from behind (the rest of it is hidden
+   * by her body): the shoulder's round, over the torso.
+   */
+  protected paintShoulder(g: Graphics, sx: number, sy: number, ex: number, ey: number): void {
+    const t = 0.4;
+    this.limb(g, sx, sy, sx + (ex - sx) * t, sy + (ey - sy) * t, 11, 10.5, C.coat);
   }
 
   /** Upper arm, forearm and hand along the posed joints. */

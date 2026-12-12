@@ -606,8 +606,7 @@ export class WalkScene implements Scene {
       // Where she looks, on screen: along the shelf (by the window side), at her hand
       // or the basket (by which hand's which), down at Miwa (on the door side of her).
       // (At a door she balks at, Miwa's out on the street on her own side of the door.)
-      const miwaSide =
-        visit?.phase === 'balk' ? Math.sign(sim.shiba.x - sim.owner.x) || 1 : -wd;
+      const miwaSide = visit?.phase === 'balk' ? Math.sign(sim.shiba.x - sim.owner.x) || 1 : -wd;
       const look =
         (beat.ownerScan ?? 0) * wd +
         (beat.lookHand ?? 0) * doorHand * 0.35 -
@@ -625,6 +624,16 @@ export class WalkScene implements Scene {
         nod: beat.ownerNod ?? 0,
         shrug: beat.ownerShrug ?? 0,
         holding: beat.holding && visit ? visit.kind : null,
+        // Looking at it or putting it in the basket, the hand's in front of her.
+        reachInFront: !!beat.hand && beat.hand.inspect + beat.hand.basket > beat.hand.shelf,
+        // ... and the other hand lifts the basket to meet it.
+        reachOther: beat.hand?.basket
+          ? {
+              side: -doorHand as -1 | 1,
+              ...this.owner.basketHold(-doorHand as -1 | 1),
+              amount: beat.hand.basket,
+            }
+          : null,
       });
     } else {
       this.owner.setFacingPose(null);
@@ -640,8 +649,7 @@ export class WalkScene implements Scene {
     if (v) this.lastVisitEager = v.eager === true;
     if (e.type === 'shopEnter' && v)
       this.hud.toast(`Popping into ${shopFor(this.sim.seed, v.chunk).name}`, 2);
-    if (e.type === 'enterBlocked')
-      this.hud.toast('Settle her down first, then try the door', 2.2);
+    if (e.type === 'enterBlocked') this.hud.toast('Settle her down first, then try the door', 2.2);
     // The list finished out on the street (only the debug win does this; a real one
     // ends coming out of a shop, below): her line, then the card.
     if (e.type === 'listDone' && !this.sim.visit) {
