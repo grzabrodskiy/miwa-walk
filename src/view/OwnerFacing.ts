@@ -55,6 +55,14 @@ const FOREARM = 62;
  * staying square on until it snaps to the side rig.
  */
 const TORSO_DEPTH = 0.6;
+/**
+ * Walking toward or away from us, a step has to read at game scale (the figure is a
+ * few hundred px tall there): the swinging foot lifts `stepLift`, the forward foot lands
+ * this much lower on screen (nearer us) and the trailing one this much higher, and the
+ * hips bob this much (px). Smaller, the legs barely moved and she seemed to glide.
+ */
+const STEP_REACH = 12;
+const STEP_BOB = 5;
 /** Seated: how far forward the knees are (px, toward us), on a chair and in seiza. */
 const SEAT_THIGH = 92;
 const KNEEL_THIGH = 82;
@@ -144,7 +152,7 @@ export class OwnerFacing {
   protected shoulderX = SHOULDER_X;
   protected handRestX = 37;
   /** How high a stepping foot lifts (px) and how far the hips shift side to side. */
-  protected stepLift = 11;
+  protected stepLift = 30;
   protected swayPx = 1.5;
   // Per-draw projection.
   protected c = 1;
@@ -186,20 +194,21 @@ export class OwnerFacing {
     this.s = (front ? 1 : -1) * Math.sin(th);
     const w = p.walk;
     const ph = Math.sin(p.phase * Math.PI * 2);
+    const pc = Math.cos(p.phase * Math.PI * 2);
     // Walking bob; seated, the whole upper body comes down to the seat.
     this.seat = p.seat ?? null;
     const y0 = this.seat
       ? -this.seat.height - HIP_Y
-      : -Math.abs(Math.cos(p.phase * Math.PI * 2)) * 3 * w;
+      : -Math.abs(Math.cos(p.phase * Math.PI * 2)) * STEP_BOB * w;
     const sway = ph * this.swayPx * w * this.c;
 
     // Draw order by depth: far limbs, torso, near limbs, head.
     const near: -1 | 1 = this.pz(1, 0) >= this.pz(-1, 0) ? 1 : -1;
     const far = -near as -1 | 1;
 
-    this.drawLeg(g, far, true, front, ph, w, y0, sway);
+    this.drawLeg(g, far, true, front, ph, pc, w, y0, sway);
     this.drawArm(g, far, true, p, ph, w, y0);
-    this.drawLeg(g, near, false, front, ph, w, y0, sway);
+    this.drawLeg(g, near, false, front, ph, pc, w, y0, sway);
     this.drawProps(g, front, y0, false);
     this.drawTorso(g, front, y0, turn);
     this.drawProps(g, front, y0, true);
@@ -269,6 +278,7 @@ export class OwnerFacing {
     isFar: boolean,
     front: boolean,
     ph: number,
+    pc: number,
     w: number,
     y0: number,
     sway: number,
@@ -281,10 +291,14 @@ export class OwnerFacing {
     // rising, and as she turns toward profile the stride opens up sideways.
     const k = side * ph; // >0: this leg is swinging
     const lift = Math.max(0, k) * this.stepLift * w;
-    const stride = k * 16 * w; // fore/aft (Z) travel of the foot
+    // Where the foot is fore/aft (-1 behind .. 1 ahead): a quarter cycle after the lift,
+    // so it's highest mid-swing, lands ahead of her, then slides back under her (stance).
+    const reach = -side * pc * w;
+    const stride = reach * 16; // fore/aft (Z) travel of the foot
     const hx = this.px(side * LEG_X, 0) + sway;
     const fx = this.px(side * (LEG_X + 1), (front ? 1 : -1) * stride) + sway * 0.4;
-    const fy = ANKLE_Y - lift + (front ? 1 : -1) * k * 4 * w * this.c;
+    // Seen end-on, ahead is lower on screen (nearer us, from the front).
+    const fy = ANKLE_Y - lift + (front ? 1 : -1) * reach * STEP_REACH * this.c;
     const kx = (hx + fx) / 2 + side * lift * 0.25 * this.c;
     const ky = KNEE_Y + y0 - lift * 0.45;
     const toe = (front ? 1 : -1) * this.s; // the toe's screen direction as she turns
