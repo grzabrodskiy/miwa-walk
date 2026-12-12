@@ -31,7 +31,7 @@ export class SamuraiFacing extends OwnerFacing {
 
   // Hakama hide the legs: the step has to read through the cloth, so he steps higher
   // and shifts his weight more than she does.
-  protected override stepLift = 38;
+  protected override stepLift = 17;
   protected override swayPx = 3.5;
 
   protected override paintLeg(
