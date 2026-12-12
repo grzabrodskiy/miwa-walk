@@ -47,6 +47,13 @@ export const PALETTE = {
   samurai: {
     skin: 0xd9a27c,
     skinShade: 0xbb8461,
+    /**
+     * His far arm and hand (the side away from us): halfway to skinShade, so it reads as
+     * the same skin a little in shadow, not a darker skin tone.
+     */
+    skinFar: 0xca936e,
+    skinFarRim: 0xb17b5b,
+    skinFarCrease: 0xad7958,
     brow: 0x2a221e,
     kimono: 0x2e3c66,
     kimonoShade: 0x232e50,

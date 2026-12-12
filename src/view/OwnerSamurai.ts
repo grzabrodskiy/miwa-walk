@@ -10,16 +10,13 @@ const S = PALETTE.samurai;
  * His limbs: big bare arms with the kimono sleeves tied back over the shoulders (a
  * tasuki cord), wide hakama legs. Same bones as hers.
  */
-/** Creases on the far (shaded) hand: as the near hand's, a step darker. */
-const FAR_CREASE = 0xa06f50;
-
 export const SAMURAI_LIMBS: Record<'nearLeg' | 'farLeg' | 'nearArm' | 'farArm', LimbShape> = {
   // (Narrow at the ankle: the flared hem is drawn on the shin, so nothing pokes below.)
   nearLeg: { widths: [50, 44, 22], bulge: [2, 1], color: S.hakama },
   farLeg: { widths: [50, 44, 22], bulge: [2, 1], color: S.hakamaShade },
   // Bare, heavy arms (biceps, forearm belly); the sleeve is drawn over the upper arm.
   nearArm: { widths: [32, 25, 20], bulge: [5, 6], color: S.skin, rim: S.skinShade },
-  farArm: { widths: [31, 24, 19], bulge: [5, 6], color: S.skinShade, rim: 0xa77355 },
+  farArm: { widths: [31, 24, 19], bulge: [5, 6], color: S.skinFar, rim: S.skinFarRim },
 };
 
 export interface SideParts {
@@ -117,20 +114,20 @@ export function buildSamuraiSide(p: SideParts): SideLayers {
       .lineTo(17, 5)
       .stroke({ width: 1.3, color: shade, cap: 'round' }); // fingers
   p.nearArm.end.addChild(fist(new Graphics(), S.skin, S.skinShade));
-  p.farArm.end.addChild(fist(new Graphics(), S.skinShade, FAR_CREASE));
+  p.farArm.end.addChild(fist(new Graphics(), S.skinFar, S.skinFarCrease));
   p.umbrellaFist.addChild(
     new Graphics()
       .roundRect(-6, -10.5, 24, 21, 8)
-      .fill(S.skinShade) // closed hand
+      .fill(S.skinFar) // closed hand
       .circle(18.5, -5, 3.9)
       .circle(19, 0, 3.9)
       .circle(18.5, 5, 3.7)
-      .fill(S.skinShade) // knuckles
+      .fill(S.skinFar) // knuckles
       .ellipse(10, -9, 7, 3.8)
       .fill(S.skin) // thumb over the handle
       .moveTo(14, -6.5)
       .lineTo(14, 7)
-      .stroke({ width: 1.2, color: 0xa06f50, cap: 'round' }),
+      .stroke({ width: 1.2, color: S.skinFarCrease, cap: 'round' }),
   );
   // Sleeves tied back: a full, puffed sleeve over the shoulder and upper arm (it makes
   // the deltoid's bulk), open just above the elbow, held up by the tasuki cord.

@@ -115,7 +115,7 @@ export class SamuraiFacing extends OwnerFacing {
   ): void {
     // Big bare arms (forearm, then biceps), under a puffed sleeve tied back over the
     // shoulder: it carries the deltoid's bulk and opens above the elbow.
-    const skin = isFar ? S.skinShade : S.skin;
+    const skin = isFar ? S.skinFar : S.skin;
     const cloth = isFar ? S.kimonoShade : S.kimono;
     this.limb(g, ex, ey, hx, hy, 12, 9, skin);
     this.limb(g, sx, sy, ex, ey, 14.5, 12.5, skin);
@@ -146,7 +146,7 @@ export class SamuraiFacing extends OwnerFacing {
         cy + ny * 15,
       )
       .stroke({ width: 1.5, color: S.kimonoRim, alpha: 0.5, cap: 'round' }); // a fold
-    const crease = isFar ? 0xa06f50 : S.skinShade;
+    const crease = isFar ? S.skinFarCrease : S.skinShade;
     if (this.restDir) {
       this.flatHand(g, hx, hy, this.restDir.x, this.restDir.y, sx, skin, crease);
       return;
@@ -240,12 +240,12 @@ export class SamuraiFacing extends OwnerFacing {
   }
 
   override drawFist(g: Graphics, x: number, y: number, isFar = false): void {
-    const skin = isFar ? S.skinShade : S.skin;
+    const skin = isFar ? S.skinFar : S.skin;
     g.ellipse(x, y + 9, 9.5, 12).fill(skin);
     // Knuckle creases, as on the arm's own fist.
     g.moveTo(x - 6.5, y + 13)
       .lineTo(x + 6.5, y + 13)
-      .stroke({ width: 1.2, color: isFar ? 0xa06f50 : S.skinShade, cap: 'round' });
+      .stroke({ width: 1.2, color: isFar ? S.skinFarCrease : S.skinShade, cap: 'round' });
   }
 
   protected override drawProps(g: Graphics, front: boolean, y0: number, over: boolean): void {
