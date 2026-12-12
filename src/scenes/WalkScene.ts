@@ -91,6 +91,12 @@ export class WalkScene implements Scene {
   private doorWalk = 0;
   /** Where she was on the doorway walk last frame (m along it; NaN: not on it). */
   private lastDoorM = NaN;
+  /**
+   * Saying hello to a tied-up dog, Miwa veers over to its line by the buildings: the
+   * nose spot she's heading for (m), and once it's over, where she was and how far over
+   * (0..1) when she started back out.
+   */
+  private greetVeer: { spot: number; leftX: number | null; k: number } | null = null;
   private lastDoorSide = 0;
   private lastVisitEager = false;
   /** Inside a shop: sideways offset toward the window (px) and a facing override. */
@@ -307,9 +313,10 @@ export class WalkScene implements Scene {
 
     const ownerX = lerp(this.prev.ownerX, this.curr.ownerX, alpha);
     const shibaX = lerp(this.prev.shibaX, this.curr.shibaX, alpha);
-    // Owner and Miwa share one walking line on the sidewalk (no lane changes).
+    // Owner and Miwa share one walking line on the sidewalk, but Miwa veers over to a
+    // tied-up dog's line to say hello (or they'd sniff past each other on parallel lines).
     const ownerLane = WALK_LANE;
-    const shibaLane = WALK_LANE;
+    const shibaLane = lerp(WALK_LANE, GREET_LANE, this.greetVeerAt(shibaX));
 
     // Camera: owner stays near her anchor; a small look-toward-shiba keeps both framed.
     const lookAhead = clamp((shibaX - ownerX) * 0.2, -0.35, 0.35);
@@ -642,6 +649,35 @@ export class WalkScene implements Scene {
     this.leash.graphics.mask = anyClipped ? this.door.leashMask : null;
     this.door.leashMask.visible = anyClipped;
     this.leash.graphics.zIndex = this.shiba.root.zIndex - 0.5;
+  }
+
+  /**
+   * How far over toward a greeted dog's line Miwa is (0 = on the walking line, 1 = on
+   * the dog's). Driven by the ground she covers, not time, so she never slides sideways
+   * standing still: over as she trots the last stretch up to it, back out as she leaves.
+   */
+  private greetVeerAt(shibaX: number): number {
+    const sh = this.sim.shiba;
+    const greeting =
+      sh.behavior === 'greet' &&
+      sh.phase === 'active' &&
+      sh.targetX !== null &&
+      this.sim.dogs.some((d) => d.x === sh.lookX);
+    let v = this.greetVeer;
+    if (greeting) {
+      if (!v || v.leftX !== null || v.spot !== sh.targetX)
+        v = { spot: sh.targetX!, leftX: null, k: 0 };
+      // (Never further back out than she was: a greet picked up mid-way carries on.)
+      const k = smoothstep(clamp01(1 - Math.abs(shibaX - v.spot) / GREET_VEER_IN_M));
+      v.k = Math.max(v.k, k);
+      this.greetVeer = v;
+      return v.k;
+    }
+    if (!v) return 0;
+    if (v.leftX === null) v.leftX = shibaX;
+    const k = v.k * smoothstep(clamp01(1 - Math.abs(shibaX - v.leftX) / GREET_VEER_OUT_M));
+    if (k <= 0) this.greetVeer = null;
+    return k;
   }
 
   private shopEvent(e: SimEvent): void {
@@ -1242,6 +1278,11 @@ class LineBag {
 
 /** Cats and tied-up dogs sit by the building line, just behind the walkers. */
 const CAT_LANE = 0.15;
+/** Greeting a tied-up dog, Miwa comes over to its line (just in front of it). */
+const GREET_LANE = CAT_LANE + 0.1;
+/** Over the last this-much of the way up to it (m), and back out over this much after. */
+const GREET_VEER_IN_M = 1.6;
+const GREET_VEER_OUT_M = 0.7;
 /** Pigeons peck out on the open pavement, toward the curb (in front of the walkers). */
 const BIRD_LANE = 1.75;
 /** A fresh scent's wisps: pale sage, a smell you can see. */
