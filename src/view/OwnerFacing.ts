@@ -1,6 +1,6 @@
 import { Container, Graphics, Point } from 'pixi.js';
 import { createTwoBoneSolution, solveTwoBone } from '@/core/ik';
-import { clamp01, lerp } from '@/core/math';
+import { clamp01, lerp, smoothstep } from '@/core/math';
 import type { ShopKind } from '@/sim/street';
 import { PALETTE } from './palette';
 import { drawBasket, drawItem } from './shopItems';
@@ -908,9 +908,25 @@ export class OwnerFacing {
   protected drawBackOfHead(g: Graphics, y: number, turn: number): void {
     const a = Math.abs(turn);
     const lead = Math.sign(turn) || 1; // the side her face is turning toward
-    if (a > 0.35) {
-      const k = clamp01((a - 0.35) / 0.65);
-      g.ellipse(lead * (22 + 6 * k), y + 8, 6 + 10 * k, 18).fill(C.skin);
+    if (a > 0.3) {
+      // The cheek and jaw come round the side of the bob: one contour, tucked under the
+      // hair (drawn over it next), from the temple out over the cheekbone (and, turned
+      // further, the tip of her nose) and back in along the jaw to the neck.
+      const k = smoothstep(clamp01((a - 0.3) / 0.7));
+      const e = 36 - 8 * a; // the bob's edge on that side (it shifts back as she turns)
+      const X = (u: number) => lead * u;
+      g.moveTo(X(e - 14), y - 16)
+        .bezierCurveTo(X(e - 2), y - 14, X(e + 2 + 6 * k), y - 6, X(e + 3 + 7 * k), y + 3)
+        .bezierCurveTo(X(e + 3 + 9 * k), y + 7, X(e + 3 + 9 * k), y + 11, X(e + 2 + 6 * k), y + 13)
+        .bezierCurveTo(X(e + 1 + 4 * k), y + 20, X(e - 4 + 3 * k), y + 27, X(e - 12), y + 31)
+        .lineTo(X(e - 20), y + 30)
+        .lineTo(X(e - 20), y - 16)
+        .closePath()
+        .fill(C.skin);
+      // The jaw's edge in a little shade, so the cheek reads as round.
+      g.moveTo(X(e + 1 + 4 * k), y + 17)
+        .bezierCurveTo(X(e - 1 + 3 * k), y + 23, X(e - 5 + 2 * k), y + 27, X(e - 12), y + 30)
+        .stroke({ width: 2, color: SKIN_SHADE, cap: 'round' });
     }
     for (const side of [-1, 1] as const) {
       if (this.pz(side * HEAD_R, 0) > -6) {
