@@ -237,37 +237,65 @@ export function clearOfDoors(seed: number, x: number, half: number, maxShift = 2
 export const GROUND_CHUNK_M = 3;
 /** Street furniture keeps this far clear of a shop door's frame (m). */
 const DOOR_CLEARANCE = 0.55;
+/**
+ * …and this far clear of a shop window's glass (m): a lamp head's half-width and the
+ * frame. In front of a window it'd be hidden by the lit shop inside during a visit.
+ */
+const WINDOW_CLEARANCE = 0.2;
 /** The ground layer's seed salt (its chunk streams: see ParallaxLayer). */
 export const GROUND_SALT = 0x5;
 
 export type PropKind = 'lamp' | 'hydrant';
 
 /**
+ * The stretch in front of chunk i's storefront (door and window, with their clearances)
+ * that street furniture keeps clear of (world m).
+ */
+function storefrontSpan(seed: number, i: number): { lo: number; hi: number } {
+  const l = facadeLayout(seed, i);
+  const door = doorAt(seed, i).x0;
+  const win = i * FACADE_CHUNK_M + l.windowX;
+  return {
+    lo: Math.min(door - DOOR_CLEARANCE, win - WINDOW_CLEARANCE),
+    hi: Math.max(door + DOOR_W + DOOR_CLEARANCE, win + l.windowW + WINDOW_CLEARANCE),
+  };
+}
+
+/** Two pieces of street furniture never stand closer than this (m): one per gap. */
+const PROP_MIN_GAP = 2;
+
+/**
  * Where ground chunk i's street furniture stands (street metres), or null: lamp posts
- * and hydrants never stand in front of a shop door. Rolled from the chunk's own stream
- * (the same one the view draws the chunk from) first, then nudged clear of any door (or
- * dropped if it can't be).
+ * and hydrants never stand in front of a shop door or window, only between buildings,
+ * and never two in one gap between buildings. Rolled from the chunk's own stream (the
+ * same one the view draws the chunk from) first, then nudged clear of any storefront
+ * (or dropped if it can't be, or if the chunk before has one too close).
  */
 export function streetProp(
   seed: number,
   i: number,
   rng: Rng = new Rng(hash2(seed ^ GROUND_SALT, i)),
 ): { kind: PropKind; x: number } | null {
-  const kind = rng.chance(0.3) ? 'lamp' : rng.chance(0.25) ? 'hydrant' : null;
+  const p = placeProp(seed, i, rng);
+  if (!p) return null;
+  const before = placeProp(seed, i - 1, new Rng(hash2(seed ^ GROUND_SALT, i - 1)));
+  return before && p.x - before.x < PROP_MIN_GAP ? null : p;
+}
+
+/** streetProp before the neighbour check. */
+function placeProp(seed: number, i: number, rng: Rng): { kind: PropKind; x: number } | null {
+  // (Only between buildings, one per gap, so rolled often: about one gap in two.)
+  const kind = rng.chance(0.5) ? 'lamp' : rng.chance(0.6) ? 'hydrant' : null;
   if (!kind) return null;
   const c0 = i * GROUND_CHUNK_M;
   let x = c0 + rng.range(0.2, 0.8) * GROUND_CHUNK_M;
   const f = Math.floor(x / FACADE_CHUNK_M);
-  for (const j of [f - 1, f, f + 1]) {
-    const lo = doorAt(seed, j).x0 - DOOR_CLEARANCE;
-    const hi = doorAt(seed, j).x0 + DOOR_W + DOOR_CLEARANCE;
+  const spans = [f - 1, f, f + 1].map((j) => storefrontSpan(seed, j));
+  for (const { lo, hi } of spans) {
     if (x > lo && x < hi) x = x - lo < hi - x ? lo : hi; // step aside to the nearer edge
   }
-  // Still inside this chunk (so it's drawn whole) and clear of every door?
+  // Still inside this chunk (so it's drawn whole) and clear of every storefront?
   if (x < c0 + 0.15 || x > c0 + GROUND_CHUNK_M - 0.15) return null;
-  for (const j of [f - 1, f, f + 1]) {
-    const d = doorAt(seed, j).x0;
-    if (x > d - DOOR_CLEARANCE + 1e-6 && x < d + DOOR_W + DOOR_CLEARANCE - 1e-6) return null;
-  }
+  if (spans.some(({ lo, hi }) => x > lo + 1e-6 && x < hi - 1e-6)) return null;
   return { kind, x };
 }

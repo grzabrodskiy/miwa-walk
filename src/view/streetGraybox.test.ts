@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Rng } from '@/core/Rng';
-import { doorAt, DOOR_W } from '@/sim/street';
+import { doorAt, DOOR_W, facadeLayout } from '@/sim/street';
 import { shopFor, streetProp } from './streetGraybox';
 
 describe('shop signs', () => {
@@ -39,7 +39,7 @@ describe('shop signs', () => {
 });
 
 describe('street furniture', () => {
-  it('never stands in front of a shop door', () => {
+  it('never stands in front of a shop door or window', () => {
     for (const seed of [1, 42, 777]) {
       let props = 0;
       for (let i = -200; i < 200; i++) {
@@ -49,9 +49,25 @@ describe('street furniture', () => {
         for (let j = Math.floor(p.x / 6) - 1; j <= Math.floor(p.x / 6) + 1; j++) {
           const d = doorAt(seed, j).x0;
           expect(p.x <= d - 0.5 || p.x >= d + DOOR_W + 0.5).toBe(true);
+          // (Lamp head 0.13 m either side, the frame 0.045 m: clear of the glass.)
+          const l = facadeLayout(seed, j);
+          const w0 = j * 6 + l.windowX;
+          expect(p.x <= w0 - 0.18 || p.x >= w0 + l.windowW + 0.18).toBe(true);
         }
       }
       expect(props).toBeGreaterThan(60); // still a well-furnished street
+    }
+  });
+
+  it('never two in one gap between buildings', () => {
+    for (const seed of [1, 42, 777]) {
+      let last = -Infinity;
+      for (let i = -200; i < 200; i++) {
+        const p = streetProp(seed, i);
+        if (!p) continue;
+        expect(p.x - last).toBeGreaterThanOrEqual(2);
+        last = p.x;
+      }
     }
   });
 });
