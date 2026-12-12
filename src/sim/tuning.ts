@@ -300,6 +300,13 @@ export const TUNING = {
     noseTolerance: 0.08,
     greetMood: 0.12,
     greetBond: 0.6,
+    /**
+     * While she says hello to a dog ahead, walking on brings the owner up to this far
+     * behind Miwa (m), then she waits (rather than walking in between the two dogs);
+     * how quickly she eases to that stop (1/s).
+     */
+    greetWaitGap: 0.9,
+    greetWaitEase: 3,
     barkRadius: 2.4,
     barkCooldown: 1.4,
     /** Every yap at her costs this much mood: nobody likes being yapped at. */

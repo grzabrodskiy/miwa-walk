@@ -402,6 +402,7 @@ export class WalkSim {
     const accel = shiba.screaming ? TUNING.scream.brake : TUNING.shiba.accel;
     shiba.velocity = approach(shiba.velocity, clamp(desired, -maxV, maxV), accel * dt);
     shiba.kick *= Math.exp(-TUNING.shiba.kickDecay * dt);
+    this.waitForGreeting();
     owner.x += owner.velocity * dt;
     shiba.x += (shiba.velocity + shiba.kick) * dt;
 
@@ -946,6 +947,26 @@ export class WalkSim {
     if (!shiba.sniffedTarget && Math.abs(shiba.x - shiba.targetX) < D.noseTolerance) {
       shiba.sniffedTarget = true;
       this.events.push({ type: 'greetSniff', id: dog.id });
+    }
+  }
+
+  /**
+   * Miwa's saying hello to a dog ahead: walking on, the owner comes up behind her and
+   * waits there, as people do, instead of walking in between the two dogs. (A tug
+   * still breaks it up.)
+   */
+  private waitForGreeting(): void {
+    const { owner, shiba } = this;
+    const dog = this.greeting;
+    if (!dog || shiba.behavior !== 'greet' || owner.exhausted) return;
+    const h = owner.heading;
+    if (h * (shiba.x - owner.x) <= 0 || h * (dog.x - shiba.x) <= 0) return;
+    const D = TUNING.dogs;
+    const room = Math.max(0, h * (shiba.x - h * D.greetWaitGap - owner.x));
+    const allowed = room * D.greetWaitEase;
+    if (h * owner.velocity > allowed) {
+      owner.velocity = h * allowed;
+      if (allowed < 0.05) owner.walking = false;
     }
   }
 

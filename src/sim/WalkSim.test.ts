@@ -867,6 +867,33 @@ describe('WalkSim', () => {
       }
     });
 
+    it('walking on through a greet, the owner waits behind Miwa, not between the dogs', () => {
+      let checked = 0;
+      for (const breed of ['chihuahua', 'lab'] as const) {
+        for (let seed = 1; seed <= 20; seed++) {
+          const { sim, dog } = withDog(seed, 'friendly', 1, breed);
+          run(sim, 0.2, () => input({ move: 1 }));
+          if (sim.shiba.behavior !== 'greet') continue;
+          let sniffed = false;
+          run(sim, 6, () => {
+            if (sim.shiba.behavior === 'greet') {
+              // Never past Miwa toward the dog (a little slack for the leash's give).
+              expect(sim.owner.x).toBeLessThan(sim.shiba.x - TUNING.dogs.greetWaitGap + 0.1);
+              expect(sim.owner.x).toBeLessThan(dog.x);
+            }
+            for (const e of sim.drainEvents()) if (e.type === 'greetSniff') sniffed = true;
+            return input({ move: 1 }); // holding walk the whole time
+          });
+          expect(sniffed).toBe(true);
+          expect(sim.shiba.behavior).not.toBe('greet'); // and then on they go
+          expect(sim.owner.x).toBeGreaterThan(dog.x);
+          checked++;
+          break;
+        }
+      }
+      expect(checked).toBe(2);
+    });
+
     it('counterplay: calling her off a greet works and gives no greet bonus', () => {
       for (let seed = 1; seed <= 20; seed++) {
         const { sim } = withDog(seed, 'friendly', 1);
