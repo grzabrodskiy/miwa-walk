@@ -191,7 +191,8 @@ export function doorBeat(v: ShopVisit | null): DoorBeat | null {
   }
   if (v.phase === 'in') {
     const B = IN_BEATS;
-    const ownerDepth = DOORSTEP * ramp(t, ...B.stepUp) + (1 - DOORSTEP) * lin(t, ...B.walkIn);
+    // (At a steady walk: eased, the middle of the step up was a rush of steps.)
+    const ownerDepth = DOORSTEP * lin(t, ...B.stepUp) + (1 - DOORSTEP) * lin(t, ...B.walkIn);
     return {
       ownerView: 'back',
       ownerDepth,
@@ -255,7 +256,7 @@ export function doorBeat(v: ShopVisit | null): DoorBeat | null {
     };
   }
   const B = OUT_BEATS;
-  const ownerDepth = 1 - (1 - DOORSTEP) * lin(t, ...B.walkOut) - DOORSTEP * ramp(t, ...B.stepDown);
+  const ownerDepth = 1 - (1 - DOORSTEP) * lin(t, ...B.walkOut) - DOORSTEP * lin(t, ...B.stepDown);
   return {
     ownerView: t < B.turnSide ? 'front' : null,
     ownerDepth,

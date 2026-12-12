@@ -89,6 +89,9 @@ export class WalkScene implements Scene {
   private readonly door = new DoorView();
   private doorStepPhase = 0;
   private doorWalk = 0;
+  /** Where she was on the doorway walk last frame (m along it; NaN: not on it). */
+  private lastDoorM = NaN;
+  private lastDoorSide = 0;
   private lastVisitEager = false;
   /** Inside a shop: sideways offset toward the window (px) and a facing override. */
   private ownerShiftPx = 0;
@@ -480,22 +483,32 @@ export class WalkScene implements Scene {
     this.owner.root.x += this.ownerShiftPx;
     this.shiba.root.x += this.shibaShiftPx;
 
-    // Front/back walking: a step always finishes (feet back together, at a half cycle)
+    // Front/back walking: her steps follow the ground she covers (in or out of the
+    // doorway, and the side step to let Miwa past), as on the street, so she never
+    // walks on the spot. A step always finishes (feet back together, at a half cycle)
     // before she stands, and the next one starts from there, so a foot never pops up
     // or drops mid-stride; how much she's walking eases in and out.
     if (beat?.ownerView) {
-      const walking = beat.ownerWalk > 0;
+      const m = doorwayMetres(beat.ownerDepth);
+      const side = (this.ownerShiftPx / OWNER_ASIDE_PX_PER_M) * SIDESTEP_WEIGHT;
+      const moved = Number.isNaN(this.lastDoorM)
+        ? 0
+        : Math.hypot(m - this.lastDoorM, side - this.lastDoorSide);
+      this.lastDoorM = m;
+      this.lastDoorSide = side;
+      const walking = moved > 1e-4;
       const half = this.doorStepPhase * 2;
       const midStep = half - Math.floor(half) > 1e-4;
-      if (walking || midStep) {
-        const next = this.doorStepPhase + frameDt * DOOR_STEPS_PER_S;
-        this.doorStepPhase =
-          !walking && Math.floor(next * 2) > Math.floor(half) ? Math.ceil(half) / 2 : next;
+      if (walking) this.doorStepPhase += moved / DOOR_STRIDE_M;
+      else if (midStep) {
+        const next = this.doorStepPhase + frameDt * DOOR_FINISH_CYCLES_PER_S;
+        this.doorStepPhase = Math.floor(next * 2) > Math.floor(half) ? Math.ceil(half) / 2 : next;
       }
       this.doorWalk = damp(this.doorWalk, walking || midStep ? 1 : 0, 10, frameDt);
     } else {
       this.doorStepPhase = 0;
       this.doorWalk = 0;
+      this.lastDoorM = NaN;
     }
     // Coming out she angles off toward the open side of the doorway as she slips past.
     const outAngle =
@@ -520,7 +533,9 @@ export class WalkScene implements Scene {
         continue;
       }
       // Up the sidewalk to the doorstep…
-      const a = smoothstep(clamp01(d / DOORSTEP));
+      // (Linear: the beats already ease, and easing twice bunched the step up onto the
+      // doorstep into a lurch.)
+      const a = clamp01(d / DOORSTEP);
       // …then into the shop: further back reads higher on screen, smaller and dimmer.
       const u = Math.max(0, (d - DOORSTEP) / (1 - DOORSTEP));
       // Perspective past the doorstep: size falls off with distance and feet climb
@@ -1109,7 +1124,9 @@ const INSIDE_SCALE = 0.85;
 /** Lit by the shop's warm lamps, a little dimmer than daylight. */
 const INSIDE_TINT = 0xd6c2b0;
 /** How far she steps aside in the doorway to let Miwa out past her (px at the doorstep). */
-const OWNER_ASIDE_PX = 0.2 * PX_PER_M * DOORSTEP_SCALE;
+/** Her sideways moves in the doorway, px per metre (at the doorstep's scale). */
+const OWNER_ASIDE_PX_PER_M = PX_PER_M * DOORSTEP_SCALE;
+const OWNER_ASIDE_PX = 0.2 * OWNER_ASIDE_PX_PER_M;
 /** Her hand on a shelf just above eye level, in front of her (facing-figure px). */
 const SHELF_REACH = { x: 56, y: -436 } as const;
 /** A lower shelf is this much further down (about her shoulder). */
@@ -1120,8 +1137,26 @@ const INSPECT_AT = { x: 38, y: -372 } as const;
 const PUSH_LET_GO = 45;
 /** …and stays at least this far out on its own side (px, facing-rig space). */
 const PUSH_HAND_MIN_X = 22;
-/** Her steps per second walking into / out of a doorway (gait cycles of two steps). */
-const DOOR_STEPS_PER_S = 0.95;
+/**
+ * The doorway walk in metres: the sidewalk up to the doorstep, then through the door
+ * to just inside (seen end-on, so a short way on screen). Her steps follow it.
+ */
+const DOORWAY_OUTSIDE_M = 0.8;
+const DOORWAY_INSIDE_M = 0.4;
+function doorwayMetres(depth: number): number {
+  return depth <= DOORSTEP
+    ? (depth / DOORSTEP) * DOORWAY_OUTSIDE_M
+    : DOORWAY_OUTSIDE_M + ((depth - DOORSTEP) / (1 - DOORSTEP)) * DOORWAY_INSIDE_M;
+}
+/**
+ * Ground covered per gait cycle (two steps) on the doorway walk (m), so each leg of it
+ * is whole steps: two up to the doorstep, one through the door, and a step aside to let
+ * Miwa past counts as one (a sidestep is short: its 0.2 m counts double).
+ */
+const DOOR_STRIDE_M = 0.8;
+const SIDESTEP_WEIGHT = 2;
+/** Any step left unfinished when she stops closes quickly (cycles/s). */
+const DOOR_FINISH_CYCLES_PER_S = 2.5;
 
 /** Linear blend of two 0xRRGGBB colours. */
 function lerpColor(a: number, b: number, t: number): number {
