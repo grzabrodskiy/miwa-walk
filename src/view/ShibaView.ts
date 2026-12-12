@@ -206,6 +206,10 @@ const JUMP_PX = 46;
 
 /** Pause between the owner speaking and Miwa's answer (s). */
 const ANSWER_DELAY_S = 0.35;
+/** Catching a treat: the whole snap-and-chew (s), the snap (s), chews per second. */
+const CHEW_S = 0.75;
+const CHEW_SNAP_S = 0.1;
+const CHEW_HZ = 6;
 
 /** What she says when she ignores a distraction (rotates so it rarely repeats). */
 const IGNORE_LINES = ['ignore', 'whatever', 'no care', 'meh', 'nope'] as const;
@@ -276,6 +280,12 @@ export class ShibaView {
   private pendingAnswer: { glyph: string; color: number; seconds: number; delay: number } | null =
     null;
   private sniffTarget: PointData | null = null;
+  /** A treat in the air: her eyes and nose follow it in (global point). */
+  private treatTarget: PointData | null = null;
+  /** ...and her jaw opens for it as it comes in (0..1). */
+  private treatOpen = 0;
+  /** Counting down from the catch: the snap, then a few chews. */
+  private chewT = 0;
   private readonly tmp = new Point();
   private readonly ears: HeadPart[] = [];
   private readonly tail = new Container();
@@ -558,7 +568,17 @@ export class ShibaView {
     this.pose.rotation = (bodyPitch + tilt + shake + shiver) * cy;
     this.pose.pivot.x = HIP.x * cy;
     this.pose.x = HIP.x * cy;
-    const open = clamp01(s.mouth.update(shiba.screaming ? 1 : 0, dt));
+    // Caught a treat: a snap (jaw open as it arrives), then a few quick chews.
+    this.chewT = Math.max(0, this.chewT - dt);
+    const chewing = this.chewT > 0 ? CHEW_S - this.chewT : -1;
+    // (Open as it comes in; the catch snaps the jaw shut, then the chews.)
+    const chewOpen =
+      chewing < 0
+        ? this.treatOpen
+        : chewing < CHEW_SNAP_S
+          ? 0
+          : 0.3 * Math.max(0, Math.sin((chewing - CHEW_SNAP_S) * Math.PI * 2 * CHEW_HZ));
+    const open = clamp01(s.mouth.update(shiba.screaming ? 1 : chewOpen, dt));
     const nod =
       s.head.update(this.sniffPitch(cy) ?? target.head, dt) +
       (this.sniffTarget || sc?.snuffle ? Math.sin(this.time * 19) * 0.045 : 0) + // snuffling
@@ -739,8 +759,8 @@ export class ShibaView {
         if (e.fed) this.answer('♥', PALETTE.ui.treat, 1.4);
         break;
       case 'treat':
-        this.answer('♥', PALETTE.ui.treat, 1.2);
-        this.springs.ears.impulse(4);
+        // Ears up at the rustle of the pocket; the "♥" comes with the catch (catchTreat).
+        this.springs.ears.impulse(3);
         break;
       case 'tug':
         if (e.effective) this.springs.body.impulse(-1.5);
@@ -802,10 +822,30 @@ export class ShibaView {
     this.sniffTarget = p;
   }
 
-  /** Head pitch that points her nose at the sniff target (profile only), or null. */
+  /**
+   * A treat's on its way (global point; null once it's caught or gone): she follows
+   * it in with her nose.
+   */
+  watchTreat(p: PointData | null, open = 0): void {
+    this.treatTarget = p;
+    this.treatOpen = p ? open : 0;
+  }
+
+  /** Snapped it out of the air: the jaw shuts on it, a few chews, ears up, and a "♥". */
+  catchTreat(): void {
+    this.treatTarget = null;
+    this.treatOpen = 0;
+    this.chewT = CHEW_S;
+    this.springs.head.impulse(2.5); // the snap: head dips with the catch
+    this.springs.ears.impulse(4);
+    this.answer('♥', PALETTE.ui.treat, 1.2);
+  }
+
+  /** Head pitch that points her nose at the treat or sniff target (profile only), or null. */
   private sniffPitch(cy: number): number | null {
-    if (!this.sniffTarget || Math.abs(cy) < 0.5) return null;
-    const p = this.head.parent!.toLocal(this.sniffTarget, undefined, this.tmp);
+    const target = this.treatTarget ?? this.sniffTarget;
+    if (!target || Math.abs(cy) < 0.5) return null;
+    const p = this.head.parent!.toLocal(target, undefined, this.tmp);
     const sign = Math.sign(cy);
     const dx = (p.x - this.head.x) * sign;
     const dy = p.y - this.head.y;

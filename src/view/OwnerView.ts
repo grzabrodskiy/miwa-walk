@@ -17,6 +17,7 @@ import { OwnerFacing, type FacingPose, type FacingView } from './OwnerFacing';
 import { SamuraiFacing } from './SamuraiFacing';
 import { PALETTE, SPEECH_FONT, UI_FONT_SCALE } from './palette';
 import { drawBasket } from './shopItems';
+import { drawTreat } from './treatArt';
 import { Limb, type LimbShape } from './rig/limb';
 import { buildSamuraiSide, SAMURAI_LIMBS } from './OwnerSamurai';
 import type { OwnerId } from '@/scenes/voices';
@@ -120,6 +121,13 @@ const BRACE_SQUAT_PX = 10;
 const UPPER_ARM = 70;
 const FOREARM = 62;
 const ARM = UPPER_ARM + FOREARM;
+/**
+ * Tossing a treat (s into the gesture): hand at the pocket, wound back, let go, and
+ * back to the walking swing.
+ */
+const TOSS = { pocket: 0.2, wind: 0.4, release: 0.5, end: 0.85 } as const;
+/** The biscuit's size (× its art): big enough to read in the air at game scale. */
+export const TREAT_SCALE = 1.3;
 // Shoulder joints (humeral heads) sit just under the shoulder line, about mid-depth of
 // the chest in profile: a strip of the straight back always shows behind the arm, so
 // the sleeve never reads as the back line (which made her look hunched mid-stride).
@@ -393,6 +401,16 @@ export class OwnerView {
   private readonly hairSway = new Spring(0, 60, 6);
   private lastVelocity = 0;
   private readonly scratch = new Point();
+  /**
+   * Tossing Miwa a treat (seconds into the gesture, −1 = not): into the pocket, a small
+   * underhand swing toward her, let go. `tossDir`: +1 = she's in front.
+   */
+  private tossT = -1;
+  private tossDir: 1 | -1 = 1;
+  /** Let go this frame: where from (her root space), until the scene takes it. */
+  private tossFrom: Point | null = null;
+  /** The treat in her fingers, out of the pocket until she lets go. */
+  private readonly heldTreat = new Graphics();
   /** Seconds left in a bow (see bow()), and the cooldown before the next one. */
   private bowLeft = 0;
   private bowRest = 0;
@@ -429,6 +447,12 @@ export class OwnerView {
 
     this.body.position.set(0, -STAND_HIP);
     this.buildUmbrella();
+    // A treat in the free hand's fingers, while she's tossing Miwa one (over the hand).
+    this.heldTreat.visible = false;
+    this.heldTreat.position.set(16, 0);
+    this.heldTreat.scale.set(TREAT_SCALE);
+    drawTreat(this.heldTreat);
+    this.farArm.end.addChild(this.heldTreat);
     // Umbrella in the far hand: the shaft passes behind her head, the canopy sits over it.
     this.body.addChild(
       this.farArm.root,
@@ -896,6 +920,7 @@ export class OwnerView {
     );
     this.farArm.lower.rotation = farUpper - farElbow;
     this.updateUmbrella(meansToWalk ? w : 0, rot, farUpper, farElbow, swingPhase, dt);
+    this.updateToss(farUpper, farElbow, pullDir, dt);
 
     // ---- leash arm (IK): a gentle swing when slack, reaching along the leash as it tightens.
     // Collar into body space (undo hip offset and torso rotation).
@@ -1290,6 +1315,72 @@ export class OwnerView {
       c.rotation = angle;
     }
     this.drawCanopy(open);
+  }
+
+  /**
+   * Toss Miwa a treat: her free hand goes to her pocket and lobs it underhand toward
+   * Miwa; the scene flies it (see takeTreatToss). Turned to a door, or with the umbrella
+   * up in that hand, it just leaves the hand she has free of other things.
+   */
+  tossTreat(): void {
+    if (this.shownView !== 'side' || this.umbrella.value > 0.04) {
+      this.tossT = -1;
+      this.tossFrom = this.handLast.clone();
+      return;
+    }
+    this.tossT = 0;
+    this.tossFrom = null;
+  }
+
+  /** The treat leaves her hand: where (in `space`), once; false until then. */
+  takeTreatToss(space: Container, out: Point): boolean {
+    if (!this.tossFrom) return false;
+    space.toLocal(this.tossFrom, this.root, out);
+    this.tossFrom = null;
+    return true;
+  }
+
+  private updateToss(farUpper: number, farElbow: number, pullDir: number, dt: number): void {
+    const t = this.tossT;
+    this.heldTreat.visible = t >= TOSS.pocket && t < TOSS.release;
+    if (t < 0) return;
+    if (t === 0) this.tossDir = pullDir > 0 ? 1 : -1;
+    this.tossT += dt;
+    if (this.shownView !== 'side' || this.umbrella.value > 0.04) {
+      this.tossT = -1; // (interrupted: turned to a door, or the umbrella's going up)
+      this.heldTreat.visible = false;
+      return;
+    }
+    // Where the swinging hand would be, then a keyed path through the gesture (body
+    // space, +x the way she faces): the pocket at her front hip, a short wind back,
+    // the swing through toward Miwa and the follow-through, then back to the swing.
+    const d = this.tossDir;
+    const swingX =
+      FAR_SHOULDER.x + Math.cos(farUpper) * UPPER_ARM + Math.cos(farUpper - farElbow) * FOREARM;
+    const swingY =
+      FAR_SHOULDER.y + Math.sin(farUpper) * UPPER_ARM + Math.sin(farUpper - farElbow) * FOREARM;
+    const keys: readonly (readonly [number, number, number])[] = [
+      [0, swingX, swingY],
+      [TOSS.pocket, 14, -12],
+      [TOSS.wind - 0.08, 12, -8],
+      [TOSS.wind, -24 * d, -2],
+      [TOSS.release, 62 * d, -32],
+      [TOSS.release + 0.1, 70 * d, -46],
+      [TOSS.end, swingX, swingY],
+    ];
+    let i = 0;
+    while (i < keys.length - 2 && t >= keys[i + 1]![0]) i++;
+    const [t0, x0, y0] = keys[i]!;
+    const [t1, x1, y1] = keys[i + 1]!;
+    const k = smoothstep(clamp01((t - t0) / (t1 - t0)));
+    const hx = lerp(x0, x1, k);
+    const hy = lerp(y0, y1, k);
+    solveTwoBone(FAR_SHOULDER.x, FAR_SHOULDER.y, hx, hy, UPPER_ARM, FOREARM, -1, this.farIk);
+    this.farArm.set(FAR_SHOULDER.x, FAR_SHOULDER.y, this.farIk);
+    if (t < TOSS.release && this.tossT >= TOSS.release) {
+      this.tossFrom = this.root.toLocal(this.scratch.set(14, 0), this.farArm.end, new Point());
+    }
+    if (this.tossT >= TOSS.end) this.tossT = -1;
   }
 
   /** She says something: a speech bubble in front of her face, its tail at her mouth. */

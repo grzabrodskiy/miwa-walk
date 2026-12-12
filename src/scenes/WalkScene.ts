@@ -6,6 +6,7 @@ import { TUNING, type Duration } from '@/sim/tuning';
 import { createSnapshot, type BehaviorId, type InputFrame, type SimEvent } from '@/sim/types';
 import { WalkSim } from '@/sim/WalkSim';
 import { itemName, itemPhrase, SHOP_ITEMS } from '@/view/shopItems';
+import { drawTreat } from '@/view/treatArt';
 import { type ShopKind, doorAt, FACADE_CHUNK_M, GROUND_SALT } from '@/sim/street';
 import { BirdView } from '@/view/BirdView';
 import { CatView } from '@/view/CatView';
@@ -18,7 +19,7 @@ import { Dust } from '@/view/Dust';
 import { NpcDogView } from '@/view/NpcDogView';
 import { Hud } from '@/view/Hud';
 import { LeashView } from '@/view/LeashView';
-import { OwnerView } from '@/view/OwnerView';
+import { OwnerView, TREAT_SCALE } from '@/view/OwnerView';
 import { PALETTE } from '@/view/palette';
 import { ParallaxLayer } from '@/view/ParallaxLayer';
 import { GROUND_Y, laneScale, laneY, OWNER_ANCHOR, PX_PER_M } from '@/view/projection';
@@ -136,6 +137,17 @@ export class WalkScene implements Scene {
   private readonly noseB = new Point();
   private readonly sniffPoint = new Point();
   private readonly hand = new Point();
+  /** A treat in the air, from her hand to Miwa's mouth (see updateTreatToss). */
+  private readonly treat = drawTreat(new Graphics());
+  private treatFlight: {
+    x0: number;
+    y0: number;
+    t: number;
+    T: number;
+    h: number;
+    spin: number;
+  } | null = null;
+  private readonly treatPt = new Point();
   private readonly collar = new Point();
   private readonly handleTmp = new Point();
   /** What's in her basket, in the order she bought it. */
@@ -193,7 +205,11 @@ export class WalkScene implements Scene {
     // Shop door and window glass: behind everyone on the street, in front of anyone inside.
     this.door.panel.zIndex = 7.5;
     this.scentWisps.zIndex = 1;
+    // A tossed treat flies over everyone.
+    this.treat.zIndex = 60;
+    this.treat.visible = false;
     this.actors.addChild(
+      this.treat,
       this.scentWisps,
       this.door.panel,
       this.dust.container,
@@ -361,6 +377,7 @@ export class WalkScene implements Scene {
         frameDt,
       });
       this.owner.handPosition(this.actors, this.hand);
+      this.updateTreatToss(frameDt);
       // Visual rope length follows the gameplay leash: when the sim says taut, the
       // rope is exactly as long as the hand-collar gap, so it's perfectly straight.
       const restPx = TUNING.leash.length * PX_PER_M * laneScale(ownerLane) + 4;
@@ -680,6 +697,54 @@ export class WalkScene implements Scene {
     return k;
   }
 
+  /**
+   * The treat she's let go of: a lob from her hand to Miwa's mouth, following Miwa if
+   * she moves (she's coming to heel for it), turning over as it flies; Miwa watches it
+   * in and snaps it out of the air.
+   */
+  private updateTreatToss(dt: number): void {
+    const mouth = () => {
+      const p = this.actors.toLocal(this.shiba.noseGlobal(this.treatPt), undefined, this.treatPt);
+      // (Just in front of her muzzle: lobbed from behind her, it drops past her nose into
+      // her mouth instead of landing on her head.)
+      p.x += this.sim.shiba.facing * TREAT_AHEAD_OF_NOSE * Math.abs(this.shiba.root.scale.x);
+      p.y += TREAT_MOUTH_BELOW_NOSE;
+      return p;
+    };
+    if (this.owner.takeTreatToss(this.actors, this.treatPt)) {
+      const { x: x0, y: y0 } = this.treatPt;
+      const to = mouth();
+      const d = Math.hypot(to.x - x0, to.y - y0);
+      this.treatFlight = {
+        x0,
+        y0,
+        t: 0,
+        T: clamp(TREAT_FLIGHT_S + d / TREAT_PX_PER_S, TREAT_FLIGHT_S, TREAT_FLIGHT_MAX_S),
+        h: TREAT_ARC_PX + d * TREAT_ARC_PER_PX,
+        spin: Math.sign(to.x - x0) || 1,
+      };
+    }
+    const f = this.treatFlight;
+    this.treat.visible = f !== null;
+    if (!f) return;
+    f.t += dt;
+    const u = clamp01(f.t / f.T);
+    const to = mouth();
+    this.treat.position.set(lerp(f.x0, to.x, u), lerp(f.y0, to.y, u) - 4 * f.h * u * (1 - u));
+    this.treat.rotation = f.spin * u * TREAT_TURNS * Math.PI * 2;
+    this.treat.scale.set(Math.abs(this.owner.root.scale.y) * TREAT_SCALE);
+    if (u < 1) {
+      this.shiba.watchTreat(
+        this.treat.getGlobalPosition(this.treatPt),
+        TREAT_JAW_OPEN * smoothstep(clamp01((u - TREAT_JAW_FROM) / (1 - TREAT_JAW_FROM))),
+      );
+      return;
+    }
+    this.treatFlight = null;
+    this.treat.visible = false;
+    this.shiba.catchTreat();
+  }
+
   private shopEvent(e: SimEvent): void {
     const v = this.sim.visit;
     if (v) this.lastVisitEager = v.eager === true;
@@ -840,6 +905,10 @@ export class WalkScene implements Scene {
   private ownerSpeech(e: SimEvent): void {
     if (e.type === 'call') this.speak(this.line('call', this.voice.call));
     else if (e.type === 'praise') this.speak(this.line('praise', this.voice.praise));
+    else if (e.type === 'treat') {
+      this.speak(this.voice.treat[e.kind]);
+      this.owner.tossTreat();
+    }
     // The samurai bows to her when she's been good: praised, came when called, or let
     // a cat, birds or a dog go by.
     if (this.ownerId !== 'samurai') return;
@@ -849,7 +918,6 @@ export class WalkScene implements Scene {
       ((e.type === 'catSpotted' || e.type === 'birdsSpotted') && e.ignored) ||
       (e.type === 'reaction' && this.dogPending && e.feeling === 'ignore');
     if (good) this.owner.bow();
-    else if (e.type === 'treat') this.speak(this.voice.treat[e.kind]);
   }
 
   /** Cat views exist only while their cat is on screen (and not gone). */
@@ -1278,6 +1346,22 @@ class LineBag {
 
 /** Cats and tied-up dogs sit by the building line, just behind the walkers. */
 const CAT_LANE = 0.15;
+/**
+ * A tossed treat: flight time (s, plus a little per px, capped), the lob's height (px,
+ * plus a little per px), how far over it turns, and where it's caught: just ahead of
+ * and below her nose tip (px).
+ */
+const TREAT_FLIGHT_S = 0.3;
+const TREAT_PX_PER_S = 1100;
+const TREAT_FLIGHT_MAX_S = 0.6;
+const TREAT_ARC_PX = 26;
+const TREAT_ARC_PER_PX = 0.3;
+const TREAT_TURNS = 1.5;
+const TREAT_MOUTH_BELOW_NOSE = 2;
+const TREAT_AHEAD_OF_NOSE = 20;
+/** Her jaw opens for it over the last part of its flight (from this far through), to this. */
+const TREAT_JAW_FROM = 0.65;
+const TREAT_JAW_OPEN = 0.8;
 /** Greeting a tied-up dog, Miwa comes over to its line (just in front of it). */
 const GREET_LANE = CAT_LANE + 0.1;
 /** Over the last this-much of the way up to it (m), and back out over this much after. */
