@@ -407,10 +407,11 @@ export class OwnerView {
   private readonly scratch = new Point();
   /**
    * Tossing Miwa a treat (seconds into the gesture, −1 = not): into the pocket, a small
-   * underhand swing toward her, let go. `tossDir`: +1 = she's in front.
+   * underhand swing forward, let go. (Always forward, the way she faces: a treat
+   * brings Miwa to heel in front of her, so that's where it's caught, even if Miwa
+   * started out behind; the treat's flight homes in on her wherever she is.)
    */
   private tossT = -1;
-  private tossDir: 1 | -1 = 1;
   /** Let go this frame: where from (her root space), until the scene takes it. */
   private tossFrom: Point | null = null;
   /** The treat in her fingers, out of the pocket until she lets go. */
@@ -892,7 +893,7 @@ export class OwnerView {
     );
     this.farArm.lower.rotation = farUpper - farElbow;
     this.updateUmbrella(meansToWalk ? w : 0, rot, farUpper, farElbow, swingPhase, dt);
-    this.updateToss(farUpper, farElbow, pullDir, dt);
+    this.updateToss(farUpper, farElbow, dt);
 
     // ---- leash arm (IK): a gentle swing when slack, reaching along the leash as it tightens.
     // Collar into body space (undo hip offset and torso rotation).
@@ -1312,11 +1313,10 @@ export class OwnerView {
     return true;
   }
 
-  private updateToss(farUpper: number, farElbow: number, pullDir: number, dt: number): void {
+  private updateToss(farUpper: number, farElbow: number, dt: number): void {
     const t = this.tossT;
     this.heldTreat.visible = t >= TOSS.pocket && t < TOSS.release;
     if (t < 0) return;
-    if (t === 0) this.tossDir = pullDir > 0 ? 1 : -1;
     this.tossT += dt;
     if (this.shownView !== 'side' || this.umbrella.value > 0.04) {
       this.tossT = -1; // (interrupted: turned to a door, or the umbrella's going up)
@@ -1326,7 +1326,6 @@ export class OwnerView {
     // Where the swinging hand would be, then a keyed path through the gesture (body
     // space, +x the way she faces): the pocket at her front hip, a short wind back,
     // the swing through toward Miwa and the follow-through, then back to the swing.
-    const d = this.tossDir;
     const swingX =
       FAR_SHOULDER.x + Math.cos(farUpper) * UPPER_ARM + Math.cos(farUpper - farElbow) * FOREARM;
     const swingY =
@@ -1335,9 +1334,9 @@ export class OwnerView {
       [0, swingX, swingY],
       [TOSS.pocket, 14, -12],
       [TOSS.wind - 0.08, 12, -8],
-      [TOSS.wind, -24 * d, -2],
-      [TOSS.release, 62 * d, -32],
-      [TOSS.release + 0.1, 70 * d, -46],
+      [TOSS.wind, -24, -2],
+      [TOSS.release, 62, -32],
+      [TOSS.release + 0.1, 70, -46],
       [TOSS.end, swingX, swingY],
     ];
     let i = 0;
