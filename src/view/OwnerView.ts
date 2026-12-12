@@ -35,6 +35,10 @@ const GLOVE_SHADE = 0xd8c8a9;
 const GLOVE_RIB = 0xc9b893;
 /** Darker teal rim around the near sleeve so the arm reads against the coat. */
 const COAT_RIM = 0x1b373a;
+/** The far glove's ribbing and seams (the near glove's, a step darker). */
+const GLOVE_RIB_SHADE = 0xb3a27e;
+/** The far sleeve's cuff (the far arm's coat is in shade). */
+const FAR_SLEEVE_CUFF = 0x1e3e42;
 const SPEECH_BG = 0xfbf4e6;
 /** A quarter turn between profile and front/back (s). */
 const TURN_S = 0.34;
@@ -447,12 +451,14 @@ export class OwnerView {
 
     this.body.position.set(0, -STAND_HIP);
     this.buildUmbrella();
-    // A treat in the free hand's fingers, while she's tossing Miwa one (over the hand).
+    // A treat in the free hand's fingers, while she's tossing Miwa one: gripped in the
+    // fist (drawn under the hand), poking out past the knuckles.
     this.heldTreat.visible = false;
-    this.heldTreat.position.set(16, 0);
+    this.heldTreat.position.set(23, 1);
+    this.heldTreat.rotation = 0.35;
     this.heldTreat.scale.set(TREAT_SCALE);
     drawTreat(this.heldTreat);
-    this.farArm.end.addChild(this.heldTreat);
+    this.farArm.end.addChildAt(this.heldTreat, 0);
     // Umbrella in the far hand: the shaft passes behind her head, the canopy sits over it.
     this.body.addChild(
       this.farArm.root,
@@ -512,45 +518,11 @@ export class OwnerView {
     }
 
     // Gloved hands, drawn along the forearm (+x): sleeve cuff, ribbed knit glove cuff,
-    // then the hand. Cream knit, a set with the scarf.
-    // Near hand: a fist around the leash loop, thumb on top.
-    this.nearArm.end.addChild(
-      new Graphics()
-        .roundRect(-2, -8.5, 8, 17, 3)
-        .fill(GLOVE_SHADE) // glove cuff peeking out of the sleeve
-        .moveTo(0.5, -7)
-        .lineTo(0.5, 7)
-        .moveTo(3.5, -7)
-        .lineTo(3.5, 7)
-        .stroke({ width: 1, color: GLOVE_RIB }) // ribbing
-        .roundRect(-9, -9.5, 9, 19, 5)
-        .fill(COAT_RIM)
-        .roundRect(-8, -8.5, 7, 17, 4)
-        .fill(C.coatShade) // sleeve cuff
-        .roundRect(4, -8.5, 16, 17, 7.5)
-        .fill(GLOVE)
-        .ellipse(12, -8, 7, 4)
-        .fill(GLOVE) // thumb over the fist
-        .moveTo(8, 1)
-        .lineTo(17, 1)
-        .moveTo(8, 4.5)
-        .lineTo(16, 4.5)
-        .stroke({ width: 1.2, color: GLOVE_RIB, cap: 'round' }), // finger seams
-    );
-    // Far hand: relaxed and half open.
-    this.farArm.end.addChild(
-      new Graphics()
-        .roundRect(-2, -7.5, 7, 15, 3)
-        .fill(GLOVE_RIB)
-        .roundRect(-8, -8, 7, 16, 4)
-        .fill(0x1e3e42)
-        .roundRect(3, -7, 15, 14, 6)
-        .fill(GLOVE_SHADE)
-        .roundRect(12, -5.5, 9, 11, 4.5)
-        .fill(GLOVE_SHADE)
-        .ellipse(9, -6.5, 6, 3.4)
-        .fill(GLOVE_SHADE),
-    );
+    // then the hand. Cream knit, a set with the scarf. Both drawn alike, a loose fist
+    // with the thumb on top (the near one round the leash loop; the far one tosses Miwa
+    // her treats), the far one in shade.
+    this.nearArm.end.addChild(glovedHand(false));
+    this.farArm.end.addChild(glovedHand(true));
 
     // Coat: a side-view silhouette (back, shoulder blade, waist, seat; collar, bust,
     // waist, hip) flaring to a mid-thigh hem. Hip joint at the origin, facing right.
@@ -1564,3 +1536,35 @@ export class OwnerView {
 }
 
 const fract = (v: number): number => v - Math.floor(v);
+
+/**
+ * The woman's gloved hand along the forearm (+x): sleeve cuff, ribbed knit glove cuff,
+ * then a loose fist with the thumb over the top and finger seams. `far`: the hand on
+ * her far side, in shade.
+ */
+function glovedHand(far: boolean): Graphics {
+  const glove = far ? GLOVE_SHADE : GLOVE;
+  const knit = far ? GLOVE_RIB : GLOVE_SHADE;
+  const rib = far ? GLOVE_RIB_SHADE : GLOVE_RIB;
+  return new Graphics()
+    .roundRect(-2, -8.5, 8, 17, 3)
+    .fill(knit) // glove cuff peeking out of the sleeve
+    .moveTo(0.5, -7)
+    .lineTo(0.5, 7)
+    .moveTo(3.5, -7)
+    .lineTo(3.5, 7)
+    .stroke({ width: 1, color: rib }) // ribbing
+    .roundRect(-9, -9.5, 9, 19, 5)
+    .fill(COAT_RIM)
+    .roundRect(-8, -8.5, 7, 17, 4)
+    .fill(far ? FAR_SLEEVE_CUFF : C.coatShade) // sleeve cuff
+    .roundRect(4, -8.5, 16, 17, 7.5)
+    .fill(glove)
+    .ellipse(12, -8, 7, 4)
+    .fill(glove) // thumb over the fist
+    .moveTo(8, 1)
+    .lineTo(17, 1)
+    .moveTo(8, 4.5)
+    .lineTo(16, 4.5)
+    .stroke({ width: 1.2, color: rib, cap: 'round' }); // finger seams
+}

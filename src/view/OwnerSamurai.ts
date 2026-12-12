@@ -10,6 +10,9 @@ const S = PALETTE.samurai;
  * His limbs: big bare arms with the kimono sleeves tied back over the shoulders (a
  * tasuki cord), wide hakama legs. Same bones as hers.
  */
+/** Creases on the far (shaded) hand: as the near hand's, a step darker. */
+const FAR_CREASE = 0xa06f50;
+
 export const SAMURAI_LIMBS: Record<'nearLeg' | 'farLeg' | 'nearArm' | 'farArm', LimbShape> = {
   // (Narrow at the ankle: the flared hem is drawn on the shin, so nothing pokes below.)
   nearLeg: { widths: [50, 44, 22], bulge: [2, 1], color: S.hakama },
@@ -100,7 +103,8 @@ export function buildSamuraiSide(p: SideParts): SideLayers {
     );
   }
 
-  // Bare fists: the near one round the leash loop, thumb on top; the far one loose.
+  // Bare fists, drawn alike: the near one round the leash loop, thumb on top; the far
+  // one (it tosses Miwa her treats) the same hand, in the far arm's shade.
   const fist = (gfx: Graphics, skin: number, shade: number) =>
     gfx
       .roundRect(2, -10, 18, 20, 8)
@@ -113,15 +117,7 @@ export function buildSamuraiSide(p: SideParts): SideLayers {
       .lineTo(17, 5)
       .stroke({ width: 1.3, color: shade, cap: 'round' }); // fingers
   p.nearArm.end.addChild(fist(new Graphics(), S.skin, S.skinShade));
-  p.farArm.end.addChild(
-    new Graphics()
-      .roundRect(1, -8.5, 17, 17, 7)
-      .fill(S.skinShade)
-      .roundRect(12, -6.5, 10, 13, 5)
-      .fill(S.skinShade)
-      .ellipse(9, -7.5, 6.5, 3.6)
-      .fill(S.skinShade),
-  );
+  p.farArm.end.addChild(fist(new Graphics(), S.skinShade, FAR_CREASE));
   p.umbrellaFist.addChild(
     new Graphics()
       .roundRect(-6, -10.5, 24, 21, 8)
