@@ -18,9 +18,9 @@ import type { ShibaScript } from './ShibaView';
  *            noses the floor on the way). Three-quarters on to the shelf, her eyes run
  *            along it. Buying: she reaches up, brings it down to look at it, puts it in
  *            the basket on her other arm, and glances down at Miwa. Sold out: she looks
- *            along the shelf, touches the empty spot, shakes her head and shrugs. Just
- *            looking: picks something up, looks, puts it back. Meanwhile Miwa sniffs the
- *            foot of the shelves, sits, and watches her (and what's in her hand; in a
+ *            along the shelf, shakes her head and shrugs. Just looking: her eyes along
+ *            the shelves and back. (Her hand only goes out to buy: a reach looks like
+ *            taking something.) Meanwhile Miwa sniffs the foot of the shelves, sits, and watches her (and what's in her hand; in a
  *            food or pet shop, tail going), unless somebody's slipping her a titbit.
  *            Miwa's up first when it's time to go; they walk back to the door.
  * Refused:   she still tries. A turn to the door, half a step toward it, and the leash
@@ -294,42 +294,42 @@ function browsing(v: ShopVisit, t: number): Partial<DoorBeat> {
   const scanning = pulse(t, 2.8, 2.95, 3.3, 3.45);
   let scan = 0.35 * entrance + sweep * scanning;
   let nod = -0.25 * entrance - 0.3 * scanning;
-  let hand: { shelf: number; inspect: number; basket: number };
+  // (Her hand stays down unless she's buying: reaching for the shelf looks like taking.)
+  let hand = { shelf: 0, inspect: 0, basket: 0 };
   let holding = false;
-  let lookHand: number;
+  let lookHand = 0;
   let lookBasket = 0;
   let shrug = 0;
   let turnExtra = 0;
   if (v.soldOut) {
-    // Along the shelf looking for it, a touch at the gap where it should be, then a
-    // shake of the head and a little shrug.
+    // Along the shelf looking for it, then a shake of the head and a little shrug.
     const along = pulse(t, 3.25, 3.4, 3.85, 4.0);
     scan += lerp(-0.2, 0.35, ramp(t, 3.3, 3.9)) * along;
     nod -= 0.35 * along;
-    hand = { shelf: 0.85 * pulse(t, 3.45, 3.72, 3.78, 4.0), inspect: 0, basket: 0 };
-    lookHand = pulse(t, 3.5, 3.65, 3.8, 3.95);
     scan += 0.13 * Math.sin((t - 3.95) * Math.PI * 6) * pulse(t, 3.95, 4.05, 4.3, 4.45);
     shrug = pulse(t, 3.95, 4.2, 4.28, 4.53);
-  } else {
-    // Up to the shelf, down to look at it, then into the basket (buying) or back on
-    // the shelf (just looking).
-    const keep = v.buying === true;
-    const c = keep ? 4.0 : 4.15;
-    const d = keep ? 4.2 : 4.35;
+  } else if (v.buying) {
+    // Up to the shelf, down to look at it, then into the basket.
     hand = {
-      shelf: pulse(t, 3.35, 3.6, 3.75, 3.95) + (keep ? 0 : pulse(t, 4.15, 4.35, 4.42, 4.72)),
-      inspect: pulse(t, 3.75, 3.95, c, d),
-      basket: keep ? pulse(t, 4.0, 4.2, 4.28, 4.58) : 0,
+      shelf: pulse(t, 3.35, 3.6, 3.75, 3.95),
+      inspect: pulse(t, 3.75, 3.95, 4.0, 4.2),
+      basket: pulse(t, 4.0, 4.2, 4.28, 4.58),
     };
-    holding = t > 3.68 && t < (keep ? 4.27 : 4.42);
-    lookHand = pulse(t, 3.3, 3.45, keep ? 4.0 : 4.45, keep ? 4.15 : 4.6);
-    lookBasket = keep ? pulse(t, 4.0, 4.15, 4.35, 4.5) : 0;
+    holding = t > 3.68 && t < 4.27;
+    lookHand = pulse(t, 3.3, 3.45, 4.0, 4.15);
+    lookBasket = pulse(t, 4.0, 4.15, 4.35, 4.5);
     nod +=
       -0.6 * pulse(t, 3.3, 3.45, 3.58, 3.82) + // up at the shelf
-      0.7 * pulse(t, 3.7, 3.95, c, d) + // down at it in her hand
-      (keep ? 0.6 * pulse(t, 4.05, 4.2, 4.35, 4.5) : 0); // into the basket
+      0.7 * pulse(t, 3.7, 3.95, 4.0, 4.2) + // down at it in her hand
+      0.6 * pulse(t, 4.05, 4.2, 4.35, 4.5); // into the basket
     // Turning it to the light, she comes round a little more.
-    turnExtra = 0.15 * pulse(t, 3.75, 3.95, c, d);
+    turnExtra = 0.15 * pulse(t, 3.75, 3.95, 4.0, 4.2);
+  } else {
+    // Just looking: her eyes wander back along a lower shelf, and she's seen enough.
+    const back = pulse(t, 3.4, 3.6, 4.2, 4.4);
+    scan += lerp(0.25, -0.28, ramp(t, 3.5, 4.2)) * style.scanDir * back;
+    nod += 0.3 * back;
+    turnExtra = 0.1 * back;
   }
   // Then a look down at Miwa before they go.
   const lookMiwa = pulse(t, 4.38, 4.63, 4.7, 4.95);

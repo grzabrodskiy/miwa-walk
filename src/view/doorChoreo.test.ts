@@ -125,27 +125,27 @@ describe('browsing inside', () => {
     }
   });
 
-  it('the thing is only ever in her hand while the hand is out, and only if she takes it', () => {
-    for (const extra of [{ buying: true }, {}]) {
-      const f = inside(extra);
-      expect(f.some(({ b }) => b.holding)).toBe(true);
-      for (const { b } of f) if (b.holding) expect(handOut(b)).toBeGreaterThan(0.5);
-    }
-    // Sold out there's nothing to take: a touch at the gap, a shrug.
+  it('the thing is only ever in her hand while the hand is out', () => {
+    const f = inside({ buying: true });
+    expect(f.some(({ b }) => b.holding)).toBe(true);
+    for (const { b } of f) if (b.holding) expect(handOut(b)).toBeGreaterThan(0.5);
+    // Sold out: a shrug.
     const out = inside({ soldOut: true });
-    expect(out.some(({ b }) => b.holding)).toBe(false);
     expect(Math.max(...out.map(({ b }) => b.ownerShrug ?? 0))).toBeGreaterThan(0.9);
-    expect(Math.max(...out.map(({ b }) => b.hand?.shelf ?? 0))).toBeGreaterThan(0.5);
   });
 
-  it('only a sale goes in the basket: sold out or just looking, her hand never goes there', () => {
+  it('not buying, her hand stays down: no reaching as if she took something', () => {
     for (const extra of [{ soldOut: true }, {}, { fed: true }]) {
-      for (const { b } of inside(extra)) expect(b.hand?.basket ?? 0).toBe(0);
+      for (const { b } of inside(extra)) {
+        expect(handOut(b)).toBe(0);
+        expect(b.reach).toBe(0);
+        expect(b.holding ?? false).toBe(false);
+      }
     }
-    // Just looking, what she picked up goes back on the shelf before she lets go of it.
-    const look = inside({});
-    const lastHeld = Math.max(...look.filter(({ b }) => b.holding).map(({ t }) => t));
-    expect(look.find(({ t }) => t >= lastHeld)!.b.hand!.shelf).toBeGreaterThan(0.6);
+    // …but she does look: along the shelves one way and the other.
+    const scans = inside({}).map(({ b }) => b.ownerScan ?? 0);
+    expect(Math.max(...scans)).toBeGreaterThan(0.15);
+    expect(Math.min(...scans)).toBeLessThan(-0.15);
   });
 
   it('buying, it goes into the basket as the basket gets it (not before)', () => {
