@@ -83,9 +83,14 @@ interface HeadPart {
   z: number;
   /** Width/length ratio for forward-pointing ellipsoids (muzzle); 0 = flat surface feature. */
   stretch: number;
+  /** An eye or a brow: the far one peeps round the bridge of her nose in a three-quarter view. */
+  peeps?: boolean;
   lit?: Graphics;
   shade?: Graphics;
 }
+
+/** How much of its sideways tilt keeps the far eye hidden (1: till she's nearly face-on). */
+const FAR_EYE = 0.45;
 
 /** Hip joint (pose pivot): sitting tilts the body up around this point. */
 const HIP = { x: -42, y: -56 } as const;
@@ -1182,7 +1187,7 @@ export class ShibaView {
         0.55,
         0.83 * side,
         3,
-      ); // brow
+      ).peeps = true; // brow
       // The eye, open (a bright dot) or shut (a soft curve: asleep).
       const open = new Graphics();
       drawEye(open, this.coat);
@@ -1193,7 +1198,15 @@ export class ShibaView {
       shut.visible = false;
       this.eyesOpen.push(open);
       this.eyesShut.push(shut);
-      part(new Container({ children: [open, shut] }), 33, 12 * side, -27, 0.55, 0.83 * side, 3); // eye
+      part(
+        new Container({ children: [open, shut] }),
+        33,
+        12 * side,
+        -27,
+        0.55,
+        0.83 * side,
+        3,
+      ).peeps = true; // eye
     }
     // Open mouth (scream): sits on the jaw under the muzzle; hidden while closed.
     this.mouth = part(
@@ -1244,13 +1257,18 @@ export class ShibaView {
       const depth = p.u * sn + p.v * c;
       if (p.nu !== 0 || p.nv !== 0) {
         // Surface feature: visible while its normal faces the camera, foreshortened by that.
-        const facing = p.nu * sn + p.nv * c;
+        // (The far eye and brow come round sooner than that; both widen from nothing as they
+        // come into view, and narrow away as she turns her back.)
+        const far = p.peeps === true && p.nv * c < 0;
+        const facing = p.nu * sn + p.nv * c * (far ? FAR_EYE : 1);
+        const peep =
+          far || (p.peeps && sn < 0) ? smoothstep(clamp01(facing / (far ? 0.18 : 0.4))) : 1;
         // (What sticks out in front — muzzle, nose, whatever's on or in them — is still
         // there when she looks away: behind the skull, with its tip past her cheek.)
         const solid = p.stretch > 0;
-        p.g.visible = solid || facing > 0.12;
+        p.g.visible = solid || (p.peeps ? peep > 0.02 : facing > 0.12);
         const across =
-          p.stretch > 0 ? Math.hypot(c, p.stretch * sn) : clamp01(Math.max(0.35, facing));
+          p.stretch > 0 ? Math.hypot(c, p.stretch * sn) : clamp01(Math.max(0.35, facing)) * peep;
         p.g.scale.x = flip * across;
         p.g.zIndex = solid && facing < 0 ? p.z - BEHIND_SKULL : p.z;
       } else if (p.lit) {
