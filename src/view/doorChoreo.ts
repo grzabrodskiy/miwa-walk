@@ -139,6 +139,7 @@ export const INSIDE_BEATS = {
   drop: [4.0, 4.45],
   turnBack: 4.75,
   miwaTurnBack: 4.85,
+  miwaRound: 5.05,
   walkBack: [4.85, 6.55],
   miwaBack: [4.95, 6.6],
   faceOut: 6.6,
@@ -210,9 +211,22 @@ export const OUT_BEATS = {
   close: [2.05, 2.7],
 } as const;
 
-export function doorBeat(v: ShopVisit | null): DoorBeat | null {
+/** Longest she'll wait on the pavement for somebody to pass before stepping up (s). */
+export const MAX_HOLD_S = 0.55;
+
+/** Going in after a wait of `hold` s: she stands a moment, then makes it up along the way. */
+export function inClock(t: number, hold: number): number {
+  const at = IN_BEATS.stepUp[0];
+  if (t <= at || hold <= 0) return t;
+  if (t <= at + hold) return at;
+  const end = TUNING.shops.inTime;
+  return lerp(at, end, clamp01((t - at - hold) / (end - at - hold)));
+}
+
+/** `hold`: she lets a passer-by past before she steps up to the door (s). */
+export function doorBeat(v: ShopVisit | null, hold = 0): DoorBeat | null {
   if (!v || v.phase === 'approach') return null;
-  const t = v.t;
+  const t = v.phase === 'in' ? inClock(v.t, hold) : v.t;
   if (v.phase === 'balk') {
     const B = BALK_BEATS;
     if (t >= B.turnSide) return null;
@@ -276,7 +290,8 @@ export function doorBeat(v: ShopVisit | null): DoorBeat | null {
             : t < B.faceOut
               ? null
               : 'front';
-    // Miwa by her at the shelves, three-quarters away (toward the shelf and her): a dog
+    // Miwa by her at the shelves, turned a little away (toward the shelf and her), never so
+    // far that her nose is lost behind her head: a dog
     // waits facing where you face, and this way her head shows what she's doing.
     const shibaYaw =
       t < B.miwaTurnAway
@@ -284,10 +299,12 @@ export function doorBeat(v: ShopVisit | null): DoorBeat | null {
         : t < B.miwaBrowse
           ? 0
           : t < B.miwaTurnBack
-            ? -Math.PI / 2 + 0.75
-            : t < B.miwaFaceOut
-              ? Math.PI
-              : Math.PI / 2;
+            ? -Math.PI / 2 + 1
+            : t < B.miwaRound
+              ? Math.PI / 2 // (round by way of the window: we see her face as she turns)
+              : t < B.miwaFaceOut
+                ? Math.PI
+                : Math.PI / 2;
     return {
       ...browsing(v, t),
       ...(gag ? { shibaScript: gag.script } : null),
@@ -408,13 +425,12 @@ function browsing(v: ShopVisit, t: number): Partial<DoorBeat> {
       wag: food ? (watching ? 1 : 0.6) : watching ? 0.5 : 0,
     };
     if (v.fed && t > 3.6) {
-      // Somebody behind the counter (toward the door) slips her a titbit: she looks
-      // round and sits up pretty, then it's gone in a gulp and a lick.
+      // Somebody behind the counter slips her a titbit: she looks up and sits up pretty, then it's gone in a gulp and a lick.
       script = {
         sit: 1,
         head: t < 3.95 ? -0.35 : 0.25,
         ears: 0.6,
-        look: -0.6,
+        look: 0.75,
         wag: 1,
         snuffle: t >= 3.95 && t < 4.3,
       };

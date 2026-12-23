@@ -13,6 +13,7 @@ import {
 import { type GaitAngles, legFK, type LegFK, sampleGait } from '../rig/humanGait';
 import { drawHand, type HandPose } from '../rig/hands';
 import { Limb } from '../rig/limb';
+import { createSettleFoot, settleFeet, trackGait, worldLock } from '../rig/settle';
 import type { Look } from './cast';
 import { headRoom } from './face';
 import { parcels, profileBag, profileHead, profilePack, profileTorso } from './profile';
@@ -63,8 +64,20 @@ export class WalkerView {
   private readonly canopy = new Graphics();
   private readonly ik = createTwoBoneSolution();
   private readonly foot = createFootPose();
+  private readonly farFoot = createFootPose();
+  /** Where the feet are drawn: they stop, and set off again, from there. */
+  private readonly nearSettle = createSettleFoot();
+  private readonly farSettle = createSettleFoot();
+  private nearGaitW = 1;
+  private farGaitW = 1;
+  private walking = true;
+  /** How much they're walking (0 standing .. 1), for the swing of the arms. */
+  private walkW = 1;
+  /** The stick's foot (null: in step). */
+  private caneX: number | null = null;
   private readonly angles: GaitAngles = { thigh: 0, knee: 0, ankle: 0 };
   private readonly fk: LegFK = { x: 0, y: 0, pitch: 0 };
+  private readonly lastCane = { x: 34, y: 0 };
   private cycle = 0;
   private time = 0;
   private umbrella = 0;
@@ -239,27 +252,81 @@ export class WalkerView {
     if (this.waveT < 0 && this.umbrella < 0.3) this.waveT = 0;
   }
 
-  /** `movedPx`: ground covered this frame (screen px at this scale). `near`: 0..1, by Miwa. */
-  update(movedPx: number, near: number, raining: boolean, bubbleScale: number, dt: number): void {
+  /**
+   * `movedPx`: ground covered this frame (screen px at this scale). `near`: 0..1, by Miwa.
+   * `going`: they mean to walk on (pulling up, the feet step together instead).
+   */
+  update(
+    movedPx: number,
+    near: number,
+    going: boolean,
+    raining: boolean,
+    bubbleScale: number,
+    dt: number,
+  ): void {
     const { look } = this;
     this.time += dt;
-    this.cycle += Math.abs(movedPx) / look.size / this.stride;
+    const local = Math.abs(movedPx) / look.size;
+    const speed = local / Math.max(dt, 1e-4);
+    const moving = speed > 4 && (going || speed > 190);
+    if (moving && !this.walking) this.cycle = this.bestStartPhase();
+    this.walking = moving;
+    this.cycle += local / this.stride;
+    this.walkW = damp(this.walkW, moving ? 1 : 0, 9, dt);
+    const w = this.walkW;
     const p = this.cycle;
-    const hip = STAND_HIP - 0.3 - BOB_PX * (0.5 + 0.5 * Math.cos(4 * Math.PI * p));
+    footAt(p, this.stride, SWING_LIFT_PX, this.foot, REACH_AHEAD, FOOT);
+    footAt(p + 0.5, this.stride, SWING_LIFT_PX, this.farFoot, REACH_AHEAD, FOOT);
+    const nS = this.nearSettle;
+    const fS = this.farSettle;
+    if (moving) {
+      this.nearGaitW = this.foot.planted ? 1 : damp(this.nearGaitW, 1, 10, dt);
+      this.farGaitW = this.farFoot.planted ? 1 : damp(this.farGaitW, 1, 10, dt);
+      for (const [s, f, hx, k] of [
+        [nS, this.foot, HIP_SPREAD, this.nearGaitW],
+        [fS, this.farFoot, -HIP_SPREAD, this.farGaitW],
+      ] as const)
+        trackGait(
+          s,
+          lerp(s.x, hx + f.x, k),
+          lerp(s.lift, f.lift, k),
+          lerp(s.pitch, f.pitch, k),
+          f.planted,
+        );
+    } else {
+      this.nearGaitW = this.farGaitW = 0;
+      worldLock(nS, local);
+      worldLock(fS, local);
+      settleFeet(nS, fS, 11, -9, dt);
+    }
+    const walkHip = STAND_HIP - 0.3 - BOB_PX * (0.5 + 0.5 * Math.cos(4 * Math.PI * p));
+    const hip = lerp(STAND_HIP - 0.3, walkHip, w);
     // Never higher than a planted foot can reach.
-    const reach = (phase: number, hx: number) => {
-      footAt(phase, this.stride, SWING_LIFT_PX, this.foot, REACH_AHEAD, FOOT);
-      if (!this.foot.planted) return Infinity;
-      const dx = hx + this.foot.x - hx;
+    const reach = (s: { x: number; lift: number }, f: FootPose, hx: number) => {
+      if (moving && !f.planted) return Infinity;
+      const dx = s.x - hx;
       const span = (LEG - 0.5) * STRETCH;
-      return FOOT.ankleHeight + this.foot.lift + Math.sqrt(span * span - dx * dx);
+      return FOOT.ankleHeight + s.lift + Math.sqrt(Math.max(0, span * span - dx * dx));
     };
-    const hipH = Math.min(hip, reach(p, HIP_SPREAD), reach(p + 0.5, -HIP_SPREAD));
-    this.leg(this.nearLeg, this.nearShoe, HIP_SPREAD, -hipH, p, this.foot);
-    this.leg(this.farLeg, this.farShoe, -HIP_SPREAD, -hipH, p + 0.5, this.foot);
+    const hipH = Math.min(
+      hip,
+      reach(nS, this.foot, HIP_SPREAD),
+      reach(fS, this.farFoot, -HIP_SPREAD),
+    );
+    this.leg(this.nearLeg, this.nearShoe, HIP_SPREAD, -hipH, p, this.foot, nS, this.nearGaitW);
+    this.leg(
+      this.farLeg,
+      this.farShoe,
+      -HIP_SPREAD,
+      -hipH,
+      p + 0.5,
+      this.farFoot,
+      fS,
+      this.farGaitW,
+    );
     this.body.y = -hipH;
 
-    const swing = Math.cos(p * Math.PI * 2);
+    const swing = w * Math.cos(p * Math.PI * 2);
     this.body.rotation = (look.pace ?? 1) < 0.9 ? 0.09 : 0.014 + 0.006 * Math.cos(p * Math.PI * 4);
     // They look down at Miwa as she comes by.
     this.nod = damp(this.nod, near, 5, dt);
@@ -271,7 +338,7 @@ export class WalkerView {
     const loaded = look.held !== undefined;
     const na = Math.PI / 2 + (loaded ? 0.12 : ARM_SWING) * swing * (swing < 0 ? 1 : 0.5);
     this.armFK(this.nearArm, NEAR_SHOULDER, na, loaded ? 0.1 : 0.22);
-    if (look.held === 'cane') this.poseCane(hipH);
+    if (look.held === 'cane') this.poseCane(hipH, local, dt);
     else if (look.held === 'parcels') this.poseParcels(p);
     else {
       const wx = NEAR_SHOULDER.x + Math.cos(na) * UPPER_ARM + Math.cos(na - 0.1) * (FOREARM + 11);
@@ -377,12 +444,24 @@ export class WalkerView {
   }
 
   /** The stick's foot moves like a foot: planted while the far leg is, then swung on. */
-  private poseCane(hipH: number): void {
-    footAt(this.cycle + 0.5, this.stride, 8, this.foot, 0.55, FOOT);
-    const fx = 34 + this.foot.x;
-    const fy = this.foot.planted ? 0 : -Math.min(12, this.foot.lift);
+  private poseCane(hipH: number, local: number, dt: number): void {
+    const f = footAt(this.cycle + 0.5, this.stride, 8, this.foot, 0.55, FOOT);
+    let fx = 34 + f.x;
+    let fy = f.planted ? 0 : -Math.min(12, f.lift);
+    // Standing, it stays where it's planted (set down first, if it was swinging); setting
+    // off, it catches up with the feet the next time it's lifted.
+    if (!this.walking || this.caneX !== null) {
+      const from = (this.caneX ?? this.lastCane.x) - local;
+      const swung = this.walking && !f.planted;
+      const x = swung ? damp(from, fx, 14, dt) : from;
+      fy = swung ? fy : this.lastCane.y * 0.75;
+      this.caneX = swung && Math.abs(x - fx) < 1 ? null : x;
+      fx = x;
+    }
+    this.lastCane.x = fx;
+    this.lastCane.y = fy;
     // The hand rides above it, in reach.
-    const hx = 30 + this.foot.x * 0.28;
+    const hx = 30 + (fx - 34) * 0.28;
     const hy = -22;
     solveTwoBone(NEAR_SHOULDER.x, NEAR_SHOULDER.y, hx, hy, UPPER_ARM, FOREARM, -1, this.ik);
     this.nearArm.set(NEAR_SHOULDER.x, NEAR_SHOULDER.y, this.ik);
@@ -401,14 +480,39 @@ export class WalkerView {
       .stroke({ width: 7, color: 0x57402f, cap: 'round' });
   }
 
-  private leg(leg: Limb, shoe: Container, hx: number, hy: number, phase: number, f: FootPose) {
-    footAt(phase, this.stride, SWING_LIFT_PX, f, REACH_AHEAD, FOOT);
-    let x = hx + f.x;
-    let y = -(FOOT.ankleHeight + f.lift);
-    let pitch = f.pitch;
-    if (!f.planted) {
+  /** Setting off again: the point in the stride that fits where the feet are. */
+  private bestStartPhase(): number {
+    let best = this.cycle;
+    let bestCost = Infinity;
+    const cost = (dx: number, f: FootPose) =>
+      f.planted ? Math.abs(dx) + 40 * Math.abs(f.pitch) : 2 + 0.3 * Math.abs(dx);
+    for (let i = 0; i < 128; i++) {
+      const c = i / 128;
+      const f = footAt(c, this.stride, SWING_LIFT_PX, this.foot, REACH_AHEAD, FOOT);
+      let sum = cost(HIP_SPREAD + f.x - this.nearSettle.x, f);
+      footAt(c + 0.5, this.stride, SWING_LIFT_PX, f, REACH_AHEAD, FOOT);
+      sum += cost(-HIP_SPREAD + f.x - this.farSettle.x, f);
+      if (sum < bestCost) [best, bestCost] = [c, sum];
+    }
+    return Math.floor(this.cycle) + best;
+  }
+
+  private leg(
+    leg: Limb,
+    shoe: Container,
+    hx: number,
+    hy: number,
+    phase: number,
+    f: FootPose,
+    at: { x: number; lift: number; pitch: number },
+    w: number,
+  ) {
+    let { x, pitch } = at;
+    let y = -(FOOT.ankleHeight + at.lift);
+    if (this.walking && !f.planted) {
       const q = (phase - Math.floor(phase) - STANCE) / (1 - STANCE);
-      const k = smoothstep(q / 0.2) * (1 - smoothstep((q - 0.8) / 0.2)) * (this.stride / STRIDE_PX);
+      const k =
+        smoothstep(q / 0.2) * (1 - smoothstep((q - 0.8) / 0.2)) * (this.stride / STRIDE_PX) * w;
       legFK(sampleGait(phase, this.angles), THIGH, SHIN, this.fk);
       x = lerp(x, hx + this.fk.x, k);
       y = lerp(y, hy + this.fk.y, k);

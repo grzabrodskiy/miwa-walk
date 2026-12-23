@@ -312,7 +312,9 @@ that the director fills based on day, weather and time of day.
   a photographer, an agent in a black suit, a graduate in hakama, a cellist and a
   courier behind too many parcels. Some greet her their own way: the dandy lifts his
   bowler, the kimono lady and the wrestler bow, the photographer takes her picture,
-  the agent whispers into a sleeve; the others wave. They brighten as she comes near
+  the agent whispers into a sleeve; the others wave. A passer-by minds the shop doors: past
+  before the owner steps up if there's time (hurrying a little, and the owner may wait a moment
+  for them), else they stop short, smile, and walk on once the two are through. They brighten as she comes near
   and say one short line, always a compliment to Miwa in their own voice (never one you've heard lately, on this walk or the last ones), to suit the moment: her mood, a scream, a flop, a well-held leash, rain
   (when their umbrellas go up). Pure scenery: they stand clear of doors, posts,
   cats and dogs, keep behind the walkers, never talk over the owner, and don't

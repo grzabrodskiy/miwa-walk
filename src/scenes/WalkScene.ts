@@ -784,7 +784,7 @@ export class WalkScene implements Scene {
       this.basket.push(visit.kind);
       this.owner.setBasket(this.basket, this.sim.seed);
     }
-    const beat = doorBeat(visit);
+    const beat = doorBeat(visit, this.people.hold);
     this.owner.setTurnTime(visit?.phase === 'balk' ? BALK_TURN_S : null);
     // Just the shop: which ones are worth going into is the shopping list's job.
     // How things stand at this door (what to do about it is the toast's job).
@@ -801,14 +801,14 @@ export class WalkScene implements Scene {
     const mirrorYaw = (y: number) =>
       wd > 0 ? y : Math.atan2(Math.sin(Math.PI - y), Math.cos(Math.PI - y));
     // Where they stand at the window: her in the far pane, Miwa in the near one (clear of
-    // the centre bar).
+    // the centre bar, nose and all).
     const spot = Math.abs(this.door.windowOffsetPx);
     // Coming out she stands aside (behind where they're heading) to let Miwa past.
     const heading = sim.owner.heading;
     this.ownerShiftPx =
       wd * (beat?.ownerShift ?? 0) * (spot + 0.45 * PX_PER_M) -
       heading * (beat?.ownerAside ?? 0) * OWNER_ASIDE_PX;
-    this.shibaShiftPx = wd * (beat?.shibaShift ?? 0) * (spot - 0.3 * PX_PER_M);
+    this.shibaShiftPx = wd * (beat?.shibaShift ?? 0) * (spot - 0.47 * PX_PER_M);
     this.ownerFacing = beat?.ownerFacing ? ((beat.ownerFacing * wd) as -1 | 1) : null;
     this.owner.root.x += this.ownerShiftPx;
     this.shiba.root.x += this.shibaShiftPx;

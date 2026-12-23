@@ -5,7 +5,9 @@ import type { SimEvent } from '@/sim/types';
 import type { WalkSim } from '@/sim/WalkSim';
 import type { LineMemory } from '../LineMemory';
 import { laneScale, laneY, PX_PER_M } from '../projection';
+import { approach } from '@/core/math';
 import { gloveOwnerAt, standingAt, type StandingPerson, walkerAt, type WalkerRole } from './cast';
+import { doorTraffic, holdFor, PACE_ACCEL, paceBy } from './giveWay';
 import { linesFor, type PeopleMoment } from './lines';
 import type { SpeechBubble } from './SpeechBubble';
 import { StandingView } from './StandingView';
@@ -61,7 +63,10 @@ interface Someone {
  */
 export class StreetPeople {
   private readonly standing = new Map<number, Someone & { view: StandingView }>();
-  private walker: (Someone & { view: WalkerView }) | null = null;
+  private walker: (Someone & { view: WalkerView; v: number }) | null = null;
+  /** She waits this long for a passer-by before stepping up to the door she's at (s). */
+  hold = 0;
+  private atDoor = false;
   private walkers = 0;
   private nextWalker: number;
   private readonly rng: Rng;
@@ -111,8 +116,20 @@ export class StreetPeople {
     const left = (f.cameraPx - f.anchorX) / PX_PER_M;
     const right = left + f.viewW / PX_PER_M;
     this.placeStanding(f, left, right);
+    this.minding();
     this.placeWalker(f, left, right);
     this.speak(f);
+  }
+
+  /** She's at a door, about to step up: does she wait for whoever's passing? */
+  private minding(): void {
+    const v = this.sim.visit;
+    const going = v?.phase === 'in';
+    if (going && !this.atDoor) {
+      const w = this.walker;
+      this.hold = w ? holdFor(v, w.x, w.view.dir, w.view.look.pace ?? 1.1) : 0;
+    }
+    this.atDoor = going;
   }
 
   private everyone(): Someone[] {
@@ -174,12 +191,18 @@ export class StreetPeople {
       this.parent.addChild(view.root);
       const x = dir < 0 ? right + OFF_M : left - OFF_M;
       const kind: WalkerRole = role;
-      this.walker = { x, greeted: false, role: kind, view, bubble: view.bubble };
+      const v = look.pace ?? 1.1;
+      this.walker = { x, v, greeted: false, role: kind, view, bubble: view.bubble };
       put(view.root, f, x, WALK_BY_LANE);
-      view.update(0, 0, this.sim.weather.intensity > 0.2, f.textScale, f.dt);
+      view.update(0, 0, true, this.sim.weather.intensity > 0.2, f.textScale, f.dt);
       return;
     }
-    const moved = w.view.dir * (w.view.look.pace ?? 1.1) * f.dt;
+    // (They mind the door: nobody walks through anybody going in or out.)
+    const pace = w.view.look.pace ?? 1.1;
+    const { visit, owner } = this.sim;
+    const want = paceBy(w.x, w.view.dir, pace, doorTraffic(visit, owner.x, this.hold));
+    w.v = approach(w.v, want, PACE_ACCEL * f.dt);
+    const moved = w.view.dir * w.v * f.dt;
     w.x += moved;
     put(w.view.root, f, w.x, WALK_BY_LANE);
     const d = f.miwaX === null ? null : f.miwaX - w.x;
@@ -187,7 +210,8 @@ export class StreetPeople {
     if (f.dt > 0)
       w.view.update(
         (moved * PX_PER_M) / laneScale(WALK_BY_LANE),
-        ahead ? 1 : 0,
+        ahead || want === 0 ? 1 : 0, // (a smile for whoever they've stopped for)
+        want > 0.15,
         this.sim.weather.intensity > 0.2,
         f.textScale,
         f.dt,

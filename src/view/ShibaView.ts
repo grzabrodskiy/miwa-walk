@@ -138,6 +138,9 @@ const WEAR_AT = {
 } as const;
 export type WearSpot = keyof typeof WEAR_AT;
 
+/** Drops the muzzle and all that's on it below the skull (and the ear beyond), in order. */
+const BEHIND_SKULL = 10;
+
 interface Pose {
   /** 0 = standing, 1 = sitting on her haunches. */
   sit: number;
@@ -1249,11 +1252,14 @@ export class ShibaView {
       if (p.nu !== 0 || p.nv !== 0) {
         // Surface feature: visible while its normal faces the camera, foreshortened by that.
         const facing = p.nu * sn + p.nv * c;
-        p.g.visible = facing > 0.12;
+        // (What sticks out in front — muzzle, nose, whatever's on or in them — is still
+        // there when she looks away: behind the skull, with its tip past her cheek.)
+        const solid = p.stretch > 0;
+        p.g.visible = solid || facing > 0.12;
         const across =
           p.stretch > 0 ? Math.hypot(c, p.stretch * sn) : clamp01(Math.max(0.35, facing));
         p.g.scale.x = flip * across;
-        p.g.zIndex = p.z;
+        p.g.zIndex = solid && facing < 0 ? p.z - BEHIND_SKULL : p.z;
       } else if (p.lit) {
         // Ears: in front of the skull on the camera side, behind it otherwise.
         p.g.zIndex = depth > 4 ? 0.5 : -1;

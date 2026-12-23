@@ -111,6 +111,29 @@ describe('door choreography', () => {
 });
 
 describe('browsing inside', () => {
+  it('never turns Miwa so far away at the shelves that her nose is out of sight', () => {
+    for (const pace of ['buying', 'looking', 'gag'] as const)
+      for (const fed of [false, true])
+        for (let t = 0; t < TUNING.shops.insideTime[pace]; t += 1 / 60) {
+          const v: ShopVisit = {
+            phase: 'inside',
+            t,
+            doorX: 0,
+            chunk: 3,
+            kind: 'cafe',
+            side: -1,
+            onward: 1,
+            pace,
+            fed,
+            buying: pace === 'buying',
+          };
+          const b = doorBeat(v)!;
+          if (b.shibaShift < 0.99) continue; // (on her way over, or back to the door)
+          const yaw = (b.shibaYaw ?? 0) + (b.shibaScript?.look ?? 0);
+          expect(Math.sin(yaw)).toBeGreaterThan(-0.66); // (−1 = facing straight away from us)
+        }
+  });
+
   /** The inside phase, frame by frame, for a visit of this sort. */
   const inside = (extra: Partial<ShopVisit>, chunk = 3) => {
     const out = [];

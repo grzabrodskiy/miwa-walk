@@ -64,7 +64,8 @@ the sim is unaware of them.
 - **People** (`view/people`) are presentation only. `cast.ts` decides who stands
   where from the seed, `StreetPeople` places them and has them react to
   snapshots and sim events. Standing figures extend `OwnerFacing`; passers-by
-  use the owner's measured gait (`view/rig`). A character is a `Look` (data) in
+  use the owner's measured gait (`view/rig`), and `giveWay.ts` (pure, from the door's
+  beats) paces them so they never cross anybody at a shop door. A character is a `Look` (data) in
   `cast.ts`. Whatever they hold has an arm shape (elbow, wrist, hand angle) in `wares.ts`;
   arms move between shapes by turning at the joints, and the holding arm is painted
   again over the thing, in the same place, so a hand is never loose or doubled. All
