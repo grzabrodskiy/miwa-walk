@@ -1,7 +1,8 @@
 import type { Graphics } from 'pixi.js';
 import { lerp } from '@/core/math';
+import { PALETTE } from './palette';
 
-/** What a shiba's wearing. Everything past `tag` is optional: Miwa's own coat has none of it. */
+/** What a shiba's wearing. Everything past `tag` is optional (without `fluff`: smooth outlines). */
 export interface ShibaCoat {
   fur: number;
   furShade: number;
@@ -21,9 +22,19 @@ export interface ShibaCoat {
   tint?: number;
   /** How fluffy: ruff, cheeks, belly, tail (1 = an ordinary shiba's). */
   fluff?: number;
-  /** Head this much bigger for the body, bigger eyes, one ear still flopped over. */
-  puppy?: { head: number; eye: number };
+  /** A sleek coat with just a soft chest instead: how long its locks are (px). */
+  chest?: number;
+  /** Eyes this much bigger than Miwa's. */
+  eye?: number;
+  /** Head this much bigger for the body, one ear still flopped over. */
+  puppy?: { head: number };
 }
+
+/** Miwa: red, and nobody else is. Sleek, with just a soft chest and toes. */
+export const MIWA: ShibaCoat = {
+  ...PALETTE.shiba,
+  chest: 5,
+};
 
 /** Kuro, black and tan: "four eyes", the old name for those tan brows. */
 export const KURO: ShibaCoat = {
@@ -37,6 +48,7 @@ export const KURO: ShibaCoat = {
   rim: 0xa5794c,
   points: 0xb98650,
   fluff: 1,
+  eye: 1.1,
 };
 /** Goma, sesame: tawny with black tips. */
 export const GOMA: ShibaCoat = {
@@ -49,6 +61,7 @@ export const GOMA: ShibaCoat = {
   tag: 0xe9edf0,
   tips: 0x4b413c,
   fluff: 1,
+  eye: 1.1,
 };
 /** Mochi, cream with toasted edges, and mostly fluff. */
 export const MOCHI: ShibaCoat = {
@@ -61,6 +74,7 @@ export const MOCHI: ShibaCoat = {
   tag: 0xe8b64a,
   tint: 0xdfc096,
   fluff: 1.8,
+  eye: 1.1,
 };
 /** Kinako, toasted gold (well short of Miwa's orange), and still a puppy. */
 export const KINAKO: ShibaCoat = {
@@ -73,7 +87,8 @@ export const KINAKO: ShibaCoat = {
   tag: 0xe9edf0,
   tint: 0xc99a58,
   fluff: 0.8,
-  puppy: { head: 1.24, eye: 1.25 },
+  eye: 1.25,
+  puppy: { head: 1.24 },
 };
 
 /** A colour `t` of the way from `a` to `b` (0xRRGGBB). */
@@ -146,8 +161,8 @@ export function drawTorso(g: Graphics, coat: ShibaCoat): void {
   }
   g.ellipse(0, BODY.y, BODY.rx, BODY.ry).fill(fur);
   // Light from above: the flank darkens toward the belly before the cream begins.
-  const low = points ?? mixColor(fur, coat.furShade, 0.45);
-  g.ellipse(4, -56.5, 58, 16.5).fill(points ? mixColor(fur, points, 0.6) : low);
+  const low = points ?? mixColor(fur, coat.furShade, 0.28);
+  g.ellipse(4, -58, 58, 15.5).fill(points ? mixColor(fur, points, 0.6) : low);
   g.ellipse(6, -53.5, 53, 12.5).fill(cream);
   // (Its top edge feathers back into the flank: long locks lying toward the tail.)
   for (const [x, y, len] of [
@@ -227,10 +242,10 @@ export function drawTail(g: Graphics, coat: ShibaCoat): void {
       color,
     );
   }
-  g.arc(6, -20, 20, Math.PI * 0.35, Math.PI * 2.05).stroke({ width: w, color: fur, cap: 'round' });
-  // (Rounded ends of our own: the stroke's leave a flat cut in the middle of the curl.)
-  for (const t of [0.35, 2.05])
-    g.circle(6 + 20 * Math.cos(Math.PI * t), -20 + 20 * Math.sin(Math.PI * t), w / 2).fill(fur);
+  // (Start the curl afresh: carried on from the last lock, it's stroked straight across the middle.)
+  g.beginPath()
+    .arc(6, -20, 20, Math.PI * 0.35, Math.PI * 2.05)
+    .stroke({ width: w, color: fur, cap: 'round' });
   if (over !== undefined)
     crescent(g, 0.95, 2.05, 20 + w / 2 - 5, 11, mixColor(fur, over, tips ? 0.62 : 0.4));
   crescent(g, 1.05, 1.8, 19, 7, mixColor(points ?? fur, cream, points ? 0.25 : 0.45));
@@ -278,22 +293,24 @@ export function drawEar(
 
 /** Locks along the front of the chest, in profile (the chest's frame: see ShibaView.bibSide). */
 export function drawRuff(g: Graphics, coat: ShibaCoat): void {
-  const { cream, fluff } = coat;
-  if (fluff === undefined) return;
+  const { cream, fluff, chest = 0 } = coat;
+  const len = fluff === undefined ? chest : 7 + 5 * fluff;
+  if (len <= 0) return;
   for (const d of [-34, -16, 2, 20, 38]) {
     const a = (d * Math.PI) / 180;
     const [x, y] = [-48 + 68 * Math.cos(a), -4 + 29 * Math.sin(a)];
-    lock(g, x, y, d + 62, 7 + 5 * fluff, 7, cream);
+    lock(g, x, y, d + 62, len, 7, cream);
   }
 }
 
 /** …and round the bottom of it, seen from in front. */
 export function drawBib(g: Graphics, coat: ShibaCoat): void {
-  const { cream, fluff } = coat;
-  if (fluff !== undefined)
+  const { cream, fluff, chest = 0 } = coat;
+  const len = fluff === undefined ? chest : 5 + 5 * fluff;
+  if (len > 0)
     for (const d of [25, 47, 69, 90, 111, 133, 155]) {
       const a = (d * Math.PI) / 180;
-      lock(g, 19 * Math.cos(a), 22 * Math.sin(a), lerp(90, d, 0.6), 5 + 5 * fluff, 6, cream);
+      lock(g, 19 * Math.cos(a), 22 * Math.sin(a), lerp(90, d, 0.6), len, 6, cream);
     }
   g.ellipse(0, 0, 22, 26).fill(cream);
 }
@@ -340,13 +357,13 @@ export function drawCheek(g: Graphics, coat: ShibaCoat): void {
 
 /** An open eye. */
 export function drawEye(g: Graphics, coat: ShibaCoat): void {
-  const { nose, rim, fluff, puppy } = coat;
-  const r = 4.2 * (puppy?.eye ?? (fluff ? 1.1 : 1));
+  const { nose, rim, eye } = coat;
+  const r = 4.2 * (eye ?? 1);
   if (rim !== undefined) g.ellipse(0, 0.5, r + 1.3, r + 1).fill(rim);
   g.circle(0, 0, r)
     .fill(nose)
     .circle(r * 0.36, -r * 0.36, r * 0.34)
     .fill(0xffffff);
-  if (fluff !== undefined)
+  if (eye !== undefined)
     g.circle(-r * 0.34, r * 0.4, r * 0.18).fill({ color: 0xffffff, alpha: 0.7 });
 }

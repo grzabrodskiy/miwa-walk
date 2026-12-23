@@ -25,6 +25,7 @@ import {
   drawRuff,
   drawTail,
   drawTorso,
+  MIWA,
   mixColor,
   type ShibaCoat,
 } from './shibaCoats';
@@ -390,7 +391,7 @@ export class ShibaView {
   private throat: Container | null = null;
   private readonly scratch = new Point();
 
-  constructor(private readonly coat: ShibaCoat = PALETTE.shiba) {
+  constructor(private readonly coat: ShibaCoat = MIWA) {
     this.creamShade = coat.creamShade ?? 0xe6d3b6;
     this.shadow.ellipse(0, 0, 72, 11).fill({ color: 0x000000, alpha: 0.18 });
 
@@ -1086,7 +1087,7 @@ export class ShibaView {
     // Paw: an oval on the ground, toes toward where she faces.
     const px = x(j.paw) + 2.5 * cy;
     g.ellipse(px, j.paw.y + 0.5, pawW, 5.2).fill(cream);
-    if (this.coat.fluff === undefined) return;
+    if (this.coat.fluff === undefined && !this.coat.chest) return;
     const toe = mixColor(cream, this.coat.nose, lit ? 0.22 : 0.3);
     for (const k of [0.15, 0.62])
       g.moveTo(px + pawW * k * Math.sign(cy || 1), j.paw.y + 0.6)

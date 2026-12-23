@@ -56,15 +56,17 @@ function meet(x0: number, pace: number, ownerFrom: number, dir: -1 | 1, wait = 0
 }
 
 describe('passers-by at a door', () => {
-  it('never walk through anybody going in or coming out', () => {
+  // (Thousands of meetings in all: a test for each direction and pace.)
+  const ways = ([-1, 1] as const).flatMap((dir) =>
+    [0.75, 1.1, 1.45].map((pace) => ({ dir, pace })),
+  );
+  it.each(ways)('never walk through anybody at the door: $dir at $pace m/s', ({ dir, pace }) => {
     const tight: string[] = [];
-    for (const dir of [-1, 1] as const)
-      for (const pace of [0.75, 1.1, 1.45])
-        for (const from of [0, 0.5, 1.6])
-          for (let d = -0.6; d < 9; d += 0.1) {
-            const { closest } = meet(-dir * d, pace, from * dir, dir);
-            if (closest < 0.42) tight.push(`${dir} ${pace} ${from} ${d.toFixed(1)}: ${closest}`);
-          }
+    for (const from of [0, 0.5, 1.6])
+      for (let d = -0.6; d < 9; d += 0.1) {
+        const { closest } = meet(-dir * d, pace, from * dir, dir);
+        if (closest < 0.42) tight.push(`${from} ${d.toFixed(1)}: ${closest}`);
+      }
     expect(tight).toEqual([]);
   });
 
