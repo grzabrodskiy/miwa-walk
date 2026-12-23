@@ -317,11 +317,19 @@ export const TUNING = {
   finds: {
     /** Chance a fresh scent has something lying at the foot of its post. */
     atPostChance: 0.4,
-    /** Chance one of the walk's first `among` cats, friendly dogs or flocks is special. */
+    /** Chance one of the walk's first `among` cats or flocks is special. */
     kittensChance: 0.5,
-    friendChance: 0.75,
-    /** …and a second friend further on. */
-    secondFriendChance: 0.4,
+    /**
+     * How often at least one shiba friend is about, at least two, three, all four. The first
+     * sits within the first range (m), the rest within the second: walks get that far.
+     */
+    friendsAbout: [1, 0.5, 0.2, 0.05] as const,
+    firstFriendWithin: [10, 42] as const,
+    friendsWithin: [10, 85] as const,
+    /** Room between two friends, and to a cat, dog, flock or scent spot (m), if there is any. */
+    friendGap: 12,
+    friendRoom: 6,
+    friendRoomAtPost: 2,
     pigeonChance: 0.6,
     among: 4,
     /** Nose to the ground this long (s) before she turns it up; kittens take their time. */

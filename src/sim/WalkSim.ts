@@ -938,6 +938,8 @@ export class WalkSim {
           shiba.lookX = dog.x;
           this.greeting = dog;
           this.react(dog.friend || dog.size < D.loveMaxSize ? 'love' : 'curious');
+        } else if (dog.friend) {
+          this.react('love'); // (busy, or in company already: a friend's never snubbed)
         } else {
           shiba.force('snub', 'active');
           if (dog.big && !shiba.focused) {

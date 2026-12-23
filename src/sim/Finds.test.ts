@@ -94,6 +94,20 @@ describe('surprises', () => {
     }
   });
 
+  it('with one friend along, she is glad to see the next one, and walks on', () => {
+    const sim = street('friend', 'kuro');
+    sim.weather.step = () => {};
+    walk(sim, has('find'));
+    sim.spawnFind('friend', 'mochi');
+    const mochi = sim.friends[1]!;
+    const seen = walk(sim, () => sim.shiba.x > mochi.x + 1, undefined, 10);
+    expect(sim.shiba.x).toBeGreaterThan(mochi.x);
+    expect(seen).toContainEqual({ type: 'dogSpotted', id: mochi.dog.id, temperament: 'friendly' });
+    expect(seen.filter((e) => e.type === 'reaction').map((e) => e.feeling)).toEqual(['love']);
+    expect(seen.some((e) => e.type === 'behaviorStart')).toBe(false);
+    expect(sim.company?.friend?.id).toBe('kuro');
+  });
+
   it('biscuits: one more treat, never past what a pocket holds', () => {
     const sim = street('biscuits');
     const had = sim.treats;
@@ -151,18 +165,24 @@ describe('surprises', () => {
     expect(friend.x).toBe(home);
   });
 
-  it('every friend is about as often as the others; two at once are never the same one', () => {
+  it('a friend on every walk, now and then all four; each as often as the others, never twice', () => {
+    const N = 600;
     const met = new Map<FriendId, number>();
-    let pairs = 0;
-    for (let seed = 1; seed <= 400; seed++) {
-      const ids = new WalkSim({ seed }).friends.map((f) => f.id);
-      expect(ids.length).toBeLessThanOrEqual(2);
+    const atLeast = [0, 0, 0, 0];
+    for (let seed = 1; seed <= N; seed++) {
+      const { friends } = new WalkSim({ seed });
+      const ids = friends.map((f) => f.id);
       expect(new Set(ids).size).toBe(ids.length);
-      if (ids.length === 2) pairs++;
+      ids.forEach((_, i) => atLeast[i]!++);
       for (const id of ids) met.set(id, (met.get(id) ?? 0) + 1);
+      // Early enough to be met, with room for each to say hello.
+      expect(Math.min(...friends.map((f) => f.x))).toBeLessThan(F.firstFriendWithin[1] + 3);
+      const xs = friends.map((f) => f.x).sort((a, b) => a - b);
+      xs.slice(1).forEach((x, i) => expect(x - xs[i]!).toBeGreaterThan(6));
     }
-    for (const id of FRIEND_IDS) expect(met.get(id)).toBeGreaterThan(60);
-    expect(pairs).toBeGreaterThan(40);
+    F.friendsAbout.forEach((p, i) => expect(Math.abs(atLeast[i]! / N - p)).toBeLessThan(0.06));
+    const each = [...met.values()].reduce((a, b) => a + b, 0) / FRIEND_IDS.length;
+    for (const id of FRIEND_IDS) expect(met.get(id)! / each).toBeCloseTo(1, 0);
   });
 
   it('the glove goes back to whoever lost it, for a thank-you', () => {
@@ -207,7 +227,8 @@ describe('surprises', () => {
       ];
       expect(new Set(kinds).size).toBe(kinds.length);
       total += kinds.length;
-      const layout = (s: WalkSim) => [s.cats, s.dogs, s.birds].map((l) => l.map((o) => o.x));
+      const layout = (s: WalkSim) =>
+        [s.cats, s.dogs.filter((d) => !d.friend), s.birds].map((l) => l.map((o) => o.x));
       expect(layout(sim)).toEqual(layout(plain));
       expect(sim.list).toEqual(plain.list);
     }

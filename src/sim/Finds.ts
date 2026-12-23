@@ -2,7 +2,7 @@ import { Rng } from '@/core/Rng';
 import type { Birds } from './Birds';
 import type { Cat } from './Cat';
 import { FRIEND_IDS, type Friend } from './Friend';
-import type { NpcDog } from './NpcDog';
+import { NpcDog } from './NpcDog';
 import { clearOfDoors } from './street';
 import { TUNING } from './tuning';
 
@@ -10,7 +10,7 @@ const F = TUNING.finds;
 
 /**
  * The surprises: what saying yes to Miwa can turn up. Four are at the foot of a lamp post
- * or hydrant she wants to read, one's with a cat, one's among the pigeons, one's a dog.
+ * or hydrant she wants to read, one's with a cat, one's among the pigeons, one's a friend.
  */
 export const FIND_KINDS = [
   'glove',
@@ -49,7 +49,7 @@ export interface Company {
 }
 
 /**
- * Hides the walk's surprises, at most one of each (but two friends), from their own random stream (so
+ * Hides the walk's surprises, at most one of each (but several friends), from their own random stream (so
  * nothing else the seed decides moves). Returns where whoever lost the glove is waiting,
  * further along (null: no glove today).
  */
@@ -66,18 +66,10 @@ export function hideFinds(
   const rng = new Rng(seed ^ 0xf17d5);
   const { scentSpots, cats, dogs, birds } = street;
 
-  // A cat with a box of kittens, a dog who knows her, a pigeon with ideas.
+  // A cat with a box of kittens, dogs who know her, a pigeon with ideas.
   if (rng.chance(F.kittensChance) && cats.length)
     cats[rng.int(0, Math.min(F.among, cats.length) - 1)]!.kittens = true;
-  const friendly = dogs.filter((d) => d.temperament === 'friendly');
-  // (Who's about today, and whether there's a second one: a stream of their own.)
-  const who = new Rng(seed ^ 0x5b1ba);
-  const ids = shuffled(who, FRIEND_IDS);
-  if (rng.chance(F.friendChance) && friendly.length) {
-    const near = friendly.slice(0, F.among);
-    near.splice(rng.int(0, near.length - 1), 1)[0]!.friend = ids[0]!;
-    if (near.length && who.chance(F.secondFriendChance)) who.pick(near).friend = ids[1]!;
-  }
+  seatFriends(seed, street);
   const tempting = birds.filter((b) => b.traits.tempting);
   if (rng.chance(F.pigeonChance) && tempting.length)
     tempting[rng.int(0, Math.min(F.among, tempting.length) - 1)]!.rider = true;
@@ -100,6 +92,43 @@ export function hideFinds(
     spot.find = bag.shift()!;
   }
   return gloveOwner;
+}
+
+/** Who's about today, each sitting at a spot of their own (from a stream of their own). */
+function seatFriends(seed: number, street: Parameters<typeof hideFinds>[2]): void {
+  const { scentSpots, cats, dogs, birds } = street;
+  const rng = new Rng(seed ^ 0x5b1ba);
+  const ids = shuffled(rng, FRIEND_IDS);
+  const roll = rng.next();
+  const others = [...cats, ...dogs, ...birds].map((o) => o.x);
+  const posts = scentSpots.map((p) => p.x);
+  const friends: number[] = [];
+  const D = TUNING.dogs;
+  for (const id of ids.slice(0, F.friendsAbout.filter((p) => roll < p).length)) {
+    const [from, to] = friends.length ? F.friendsWithin : F.firstFriendWithin;
+    // How well each free spot does for room (1: all it needs); anywhere that does, or the best.
+    const spots: { x: number; room: number }[] = [];
+    for (let at = from; at <= to; at += 0.5) {
+      const x = clearOfDoors(seed, at, D.tiedHalfBase + D.tiedHalfPerSize);
+      if (x === null) continue;
+      const room = (all: readonly number[], need: number) =>
+        Math.min(1, ...all.map((o) => Math.abs(o - x) / need));
+      spots.push({
+        x,
+        room: Math.min(
+          room(others, F.friendRoom),
+          room(friends, F.friendGap),
+          room(posts, F.friendRoomAtPost),
+        ),
+      });
+    }
+    const best = Math.max(...spots.map((s) => s.room));
+    const { x } = rng.pick(spots.filter((s) => s.room >= best));
+    const dog = new NpcDog(dogs.length, x, 'friendly', 'collie');
+    dog.friend = id;
+    dogs.push(dog);
+    friends.push(x);
+  }
 }
 
 /** Room to stand, off screen from the glove but not far, or null. */
