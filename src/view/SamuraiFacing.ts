@@ -1,5 +1,5 @@
 import type { Graphics } from 'pixi.js';
-import { clamp01, lerp } from '@/core/math';
+import { clamp, clamp01, lerp, smoothstep } from '@/core/math';
 import { COLLAR_Y, HEAD_Y, HEM_Y, OwnerFacing, SHOULDER_Y, orientedEllipse } from './OwnerFacing';
 import { PALETTE } from './palette';
 import { drawHand } from './rig/hands';
@@ -675,26 +675,38 @@ export class SamuraiFacing extends OwnerFacing {
   protected override drawBackOfHead(g: Graphics, y: number, turn: number): void {
     const a = Math.abs(turn);
     const lead = Math.sign(turn) || 1; // the side his face is turning toward
-    this.ears(g, y, false);
-    const bx = -lead * 6 * a;
+    const bx = -6 * turn;
+    // The near ear, coming round from the skull's edge onto the side of the head (`over`);
+    // the far one slides behind the skull. Always drawn, so neither blinks out as his head
+    // goes to and fro along a shelf.
+    const come = smoothstep(clamp01((a - 0.12) / 0.4));
+    const ear = (x: number, w: number, side: number, alpha: number) => {
+      g.ellipse(x, y + 4, w, 9.5).fill({ color: S.skinShade, alpha });
+      g.ellipse(x - side * 1.2, y + 4, w * 0.66, 7.5).fill({ color: S.skin, alpha });
+    };
+    const nearX = bx + lead * (HEAD_W - 3 * smoothstep(clamp01(a / 0.4)));
+    const nearW = 4.6 + 1.4 * come;
+    ear(nearX, nearW, lead, 1);
+    ear(-lead * HEAD_W * this.c, 4.6, -lead, 1);
     // Late in the turn the angle of his jaw just shows under the ear (from behind it's
     // mostly hidden by the skull: only a sliver).
     if (a > 0.5) {
       const k = clamp01((a - 0.5) / 0.5);
-      g.ellipse(bx + lead * (HEAD_W - 9 + 3 * k), y + 15, 3 + 3 * k, 10).fill(S.skin);
+      // (Out from under the skull.)
+      g.ellipse(bx + lead * (HEAD_W - 9 + 3 * k), y + 15 - 9 * (1 - k) ** 2, 3 + 3 * k, 10).fill(
+        S.skin,
+      );
     }
     // (No glasses arms from behind: what shows of them over the ears reads as specks.)
     g.ellipse(bx, y - 6, HEAD_W, 32).fill(S.skin);
-    g.ellipse(bx - lead * 8, y + 4, HEAD_W * 0.55, 25).fill({ color: S.skinShade, alpha: 0.35 });
+    g.ellipse(bx - 8 * clamp(turn / 0.2, -1, 1), y + 4, HEAD_W * 0.55, 25).fill({
+      color: S.skinShade,
+      alpha: 0.35,
+    });
     g.ellipse(bx + 8, y - 28, 10, 5).fill({ color: 0xffffff, alpha: 0.2 }); // shine
     // Three-quarters from behind, the near ear's on the side of his head (its back to
     // us: the rim, and the hollow behind it in shadow).
-    if (a > 0.3) {
-      const k = clamp01((a - 0.3) / 0.35);
-      const ex = bx + lead * (HEAD_W - 4 + 2 * k);
-      g.ellipse(ex, y + 4, 4 + 2 * k, 9.5).fill({ color: S.skinShade, alpha: k });
-      g.ellipse(ex - lead * 1.2, y + 4, 2.6 + 1.6 * k, 7.5).fill({ color: S.skin, alpha: k });
-    }
+    if (come > 0) ear(nearX, nearW, lead, come);
     // Headband round the back, knotted a little off-centre (always the same side), its
     // tails hanging down the back of his head toward the nape.
     g.moveTo(bx - HEAD_W - 1, y - 14)
@@ -710,22 +722,25 @@ export class SamuraiFacing extends OwnerFacing {
   }
 
   /**
-   * The ears: at the skull's edge (drawn under it, sticking out) square on; turned, the
-   * one on the side we see sits on the head, a little behind the jaw's hinge.
+   * The ears, face on: at the skull's edge (drawn under it, sticking out) square on;
+   * turned, the one on the side we see comes onto the head (`over`), a little behind the
+   * jaw's hinge, and the other slides behind it.
    */
   private ears(g: Graphics, y: number, over: boolean): void {
-    const turned = Math.abs(this.s) > 0.45;
+    const near = -(Math.sign(this.s) || 1);
+    const come = smoothstep(clamp01((Math.abs(this.s) - 0.15) / 0.35));
     for (const side of [-1, 1] as const) {
-      const z = this.pz(side * HEAD_W, 0);
-      if (over !== (turned && z > 0)) continue;
-      if (!over && z <= -6) continue;
-      const x = over ? this.px(side * HEAD_W * 0.92, -6) : this.px(side * HEAD_W, 0);
-      const w = over ? 5 + 2 * Math.abs(this.s) : 4.5 * (0.5 + 0.5 * Math.abs(this.s)) + 2;
-      g.ellipse(x, y + 4, w, 9.5).fill(over ? S.skinShade : S.skin);
-      g.ellipse(x + (over ? (Math.sign(this.s) || 1) * 1 : 0), y + 4, w * 0.55, 6).fill(
-        over ? S.skin : S.skinShade,
-      );
-      if (over) g.ellipse(x, y + 4.5, w * 0.25, 3).fill({ color: S.skinShade, alpha: 0.9 });
+      if (over && (side !== near || come <= 0)) continue;
+      const x = this.px(side * HEAD_W * (side === near ? 1 - 0.08 * come : 1), -6);
+      const w = 4.4 + (side === near ? 2.4 * Math.abs(this.s) : 0);
+      const alpha = over ? come : 1;
+      const rim = over ? S.skinShade : S.skin;
+      g.ellipse(x, y + 4, w, 9.5).fill({ color: rim, alpha });
+      g.ellipse(x - side * come, y + 4, w * 0.55, 6).fill({
+        color: over ? S.skin : S.skinShade,
+        alpha,
+      });
+      if (over) g.ellipse(x, y + 4.5, w * 0.25, 3).fill({ color: S.skinShade, alpha: 0.9 * come });
     }
   }
 }

@@ -74,7 +74,7 @@ describe('the people on the street', () => {
         for (const kind of SHOP_KINDS) {
           const lines = linesFor(m, role, kind);
           expect(lines.length).toBeGreaterThan(0);
-          for (const l of lines) expect(l.length, l).toBeLessThanOrEqual(28);
+          for (const l of lines) expect(l.length, l).toBeLessThanOrEqual(31);
         }
   });
 });

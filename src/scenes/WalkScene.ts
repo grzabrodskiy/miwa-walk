@@ -1075,7 +1075,7 @@ export class WalkScene implements Scene {
     }
     // Two jobs, two places: the label on the door says how things stand ("won't go in
     // here"); the toast up top, when something happens, says what you can do about it.
-    const treatKey = this.isTouch ? '' : ' (T)';
+    const treatKey = this.isTouch ? '' : ' (Space)';
     if (e.type === 'shopBalk') {
       // (Trying the door she refused again: "still no?")
       if (e.again) this.speak(this.line('refused', this.voice.refused));

@@ -1,5 +1,5 @@
 import type { Graphics } from 'pixi.js';
-import { clamp, clamp01, lerp } from '@/core/math';
+import { clamp, clamp01, lerp, smoothstep } from '@/core/math';
 import { HEAD_R } from '../OwnerFacing';
 import { shade } from '../palette';
 import type { Look } from './cast';
@@ -23,6 +23,14 @@ export class Turned {
   z(X: number, Z: number): number {
     return Z * this.c - X * this.s;
   }
+  /** Which way they face, −1..1: swings over quickly just off centre, never in one step. */
+  get way(): number {
+    return clamp((this.s + 0.12) / 0.1, -1, 1);
+  }
+  /** How much of something on side `k` of the head still shows (1) before it's gone round (0). */
+  shows(k: number): number {
+    return smoothstep(clamp01((0.62 - k * this.s) / 0.32));
+  }
 }
 
 export interface Expression {
@@ -39,13 +47,13 @@ export interface Expression {
 export function drawHead(g: Graphics, look: Look, v: Turned, y: number, e: Expression): void {
   hairBehind(g, look, v, y);
   const f = faceShape(look, v);
-  // Ears, then the face (its far cheek narrows as they look round).
-  for (const k of [-1, 1] as const)
-    if (v.z(k * HEAD_R, 0) > -8) {
-      const x = v.x(k * (HEAD_R - 0.5) * (look.face?.width ?? 1), 0);
-      g.ellipse(x, y + 1, 4.8, 7.2).fill(shade(look.skin, 0.1));
-      if (look.face?.earrings !== undefined) g.circle(x, y + 10, 2.6).fill(look.face.earrings);
-    }
+  // Ears, then the face (its far cheek narrows as they look round, and the far ear slides
+  // out of sight behind it).
+  for (const k of [-1, 1] as const) {
+    const x = v.x(k * (HEAD_R - 0.5) * (look.face?.width ?? 1), -7);
+    g.ellipse(x, y + 1, 4.8, 7.2).fill(shade(look.skin, 0.1));
+    if (look.face?.earrings !== undefined) g.circle(x, y + 10, 2.6).fill(look.face.earrings);
+  }
   const j = look.face?.jaw ?? 0.5;
   const chinHalf = lerp(0.42, 0.78, j);
   g.moveTo(f.x - f.l, y - 8)
@@ -66,7 +74,7 @@ export function drawHead(g: Graphics, look: Look, v: Turned, y: number, e: Expre
   tucked(g, look, v, y);
   hat(g, look, v, y - e.hatLift);
   if (look.headphones !== undefined) headphones(g, look.headphones, v, y);
-  if (look.pet === 'sparrow') sparrow(g, v.x(4, 0), y - 47 - e.petHop - e.hatLift, v.s);
+  if (look.pet === 'sparrow') sparrow(g, v.x(4, 0), y - 47 - e.petHop - e.hatLift, v.way);
 }
 
 interface Shape {
@@ -205,7 +213,8 @@ function hairOver(g: Graphics, look: Look, v: Turned, y: number): void {
     case 'balding':
     case 'tufts':
       for (const k of [-1, 1])
-        if (v.z(k * HEAD_R, 0) > -12) g.ellipse(v.x(k * 25, -2), y - 6, 6, 12).fill(hair);
+        if (v.shows(k) > 0)
+          g.ellipse(v.x(k * (19 + 6 * v.shows(k)), -2), y - 6, 6 * v.shows(k), 12).fill(hair);
       return;
     case 'quiff':
       crown([
@@ -258,13 +267,21 @@ function hairOver(g: Graphics, look: Look, v: Turned, y: number): void {
         [12, -15],
         [23, -13],
       ]);
-      for (const k of [-1, 1])
-        if (v.z(k * HEAD_R, 0) > -14)
-          g.moveTo(v.x(k * 27, 4), y - 20)
-            .quadraticCurveTo(v.x(k * 30, 6), y + 6, v.x(k * 23, 8), y + 22)
+      for (const k of [-1, 1]) {
+        // (The far side draws in to nothing at the cheek's edge.)
+        const u = v.shows(k);
+        if (u > 0)
+          g.moveTo(v.x(k * lerp(20, 27, u), lerp(12, 4, u)), y - 20)
+            .quadraticCurveTo(
+              v.x(k * lerp(20, 30, u), lerp(11, 6, u)),
+              y + 6,
+              v.x(k * lerp(20, 23, u), lerp(10, 8, u)),
+              y + 10 + 12 * u,
+            )
             .lineTo(v.x(k * 20, 10), y + 10)
             .lineTo(v.x(k * 20, 12), y - 18)
             .fill(hair);
+      }
       shine();
       return;
     case 'afro':
@@ -325,7 +342,7 @@ function beard(g: Graphics, look: Look, v: Turned, y: number, f: Shape): void {
 
 function features(g: Graphics, look: Look, v: Turned, y: number, e: Expression, f: Shape): void {
   const face = look.face ?? {};
-  const nd = v.s >= 0 ? 1 : -1;
+  const nd = v.way;
   const lift = e.joy * 2.2 + (face.eyes === 'bright' || face.eyes === 'lashes' ? 2.5 : 0);
   const browCol = shade(look.hair, 0.12);
   for (const ex of [-9.8, 9.8]) {
@@ -368,27 +385,36 @@ function features(g: Graphics, look: Look, v: Turned, y: number, e: Expression, 
     }
     if (face.wrinkles)
       for (const w of [0, 3])
-        if (Math.sign(ex) !== nd || Math.abs(v.s) < 0.25)
+        if (v.shows(Math.sign(ex)) > 0)
           g.moveTo(x - inner * 8.5, ey + 1 + w)
             .lineTo(x - inner * 12, ey + w * 1.7)
-            .stroke({ width: 1.1, color: shade(look.skin, 0.2), cap: 'round' });
+            .stroke({
+              width: 1.1,
+              color: shade(look.skin, 0.2),
+              alpha: v.shows(Math.sign(ex)),
+              cap: 'round',
+            });
   }
   // Cheeks.
   for (const bx of [-14.5, 14.5])
-    if (v.z(bx, 18) > 3) {
+    if (v.z(bx, 18) > 1) {
+      const round = clamp01((v.z(bx, 18) - 1) / 8);
       const x = clamp(v.x(bx, 18), f.x - f.l + 7.5, f.x + f.r - 7.5);
-      g.ellipse(x, y + 8, 5.8, 3.6).fill({ color: BLUSH, alpha: 0.36 + 0.14 * e.joy });
+      g.ellipse(x, y + 8, 5.8 * (0.5 + 0.5 * round), 3.6).fill({
+        color: BLUSH,
+        alpha: (0.36 + 0.14 * e.joy) * round,
+      });
       if (face.freckles)
         for (const [dx, dy] of [
           [-3, -1],
           [0.5, 1],
           [3.2, -1.4],
         ] as const)
-          g.circle(x + dx, y + 5.5 + dy, 0.9).fill(shade(look.skin, 0.3));
-      if (face.smudge !== undefined && Math.sign(bx) !== nd)
+          g.circle(x + dx, y + 5.5 + dy, 0.9).fill({ color: shade(look.skin, 0.3), alpha: round });
+      if (face.smudge !== undefined && bx < 0)
         g.moveTo(x - 5, y + 6)
           .quadraticCurveTo(x, y + 9, x + 4, y + 5)
-          .stroke({ width: 3.6, color: face.smudge, alpha: 0.85, cap: 'round' });
+          .stroke({ width: 3.6, color: face.smudge, alpha: 0.85 * round, cap: 'round' });
     }
   mouth(g, look, v, y, e);
   // Nose.
@@ -475,15 +501,16 @@ function moustache(g: Graphics, look: Look, v: Turned, y: number): void {
 
 /**
  * Two lenses of one size, however the head's turned (one drawn smaller for the far eye
- * reads as a mistake), a bridge between them and an arm back to the near ear.
+ * reads as a mistake), a bridge between them and arms back to the ears.
  */
 function glasses(g: Graphics, look: Look, v: Turned, y: number): void {
   const a = v.x(-9.8, 21);
   const b = v.x(9.8, 21);
   const ey = y - 3.5;
-  const near = v.s > 0 ? -1 : 1;
   if (look.glasses === 'monocle') {
-    const x = near < 0 ? a : b;
+    // (Always the same eye, whichever way he looks.)
+    const near = -1;
+    const x = Math.max(a, v.x(0, 6) - 16);
     g.circle(x, ey, 8.2)
       .stroke({ width: 1.9, color: 0xc9a657 })
       .moveTo(x + near * 7, ey + 5)
@@ -499,8 +526,6 @@ function glasses(g: Graphics, look: Look, v: Turned, y: number): void {
         .moveTo(x - r * 0.5, ey - r * 0.25)
         .lineTo(x + r * 0.05, ey - r * 0.4)
         .stroke({ width: 1.6, color: 0x8d95a5, cap: 'round' });
-  const from = (near < 0 ? a : b) + near * r;
-  const ear = v.x(near * (HEAD_R - 1), 2);
   if (look.glasses !== 'sun')
     g.circle(a, ey, r)
       .circle(b, ey, r)
@@ -508,12 +533,17 @@ function glasses(g: Graphics, look: Look, v: Turned, y: number): void {
       .circle(a, ey, r)
       .circle(b, ey, r);
   g.moveTo(a + r, ey - 1).quadraticCurveTo((a + b) / 2, ey - 3.4, b - r, ey - 1);
-  if ((ear - from) * near > 1) g.moveTo(from, ey - 1).lineTo(ear, ey);
+  // (An arm shortens to nothing as its side goes round.)
+  for (const k of [-1, 1]) {
+    const from = (k < 0 ? a : b) + k * r;
+    const ear = v.x(k * (HEAD_R - 1), 2);
+    if ((ear - from) * k > 0.3) g.moveTo(from, ey - 1).lineTo(ear, ey);
+  }
   g.stroke({ width: look.glasses === 'big' ? 2.3 : 1.9, color: FRAME });
 }
 
 function tucked(g: Graphics, look: Look, v: Turned, y: number): void {
-  const k = v.s > 0 ? -1 : 1; // (over the ear that's toward us)
+  const k = -1; // (always the same ear: it doesn't hop across as they look round)
   const x = v.x(k * 24, 6);
   if (look.tucked === 'pencil') {
     g.moveTo(x - k * 1, y - 9)
@@ -553,16 +583,18 @@ function headphones(g: Graphics, color: number, v: Turned, y: number): void {
   g.moveTo(x - 32 * v.c, y - 6)
     .bezierCurveTo(x - 38 * v.c, y - 66, x + 38 * v.c, y - 66, x + 32 * v.c, y - 6)
     .stroke({ width: 5, color: shade(color, 0.1), cap: 'round' });
-  for (const k of [-1, 1])
-    if (v.z(k * HEAD_R, 0) > -13)
-      g.roundRect(v.x(k * 31, 0) - 6.5, y - 11, 13, 23, 6)
+  for (const k of [-1, 1]) {
+    // (The far cup narrows away round the edge.)
+    const u = v.shows(k);
+    if (u > 0.02)
+      g.roundRect(v.x(k * 31, 0) - 6.5 * u, y - 11, 13 * u, 23, 6 * u)
         .fill(color)
-        .roundRect(v.x(k * 27, 0) - 3.5, y - 9, 7, 19, 3.5)
+        .roundRect(v.x(k * 27, 0) - 3.5 * u, y - 9, 7 * u, 19, 3.5 * u)
         .fill(0x3a3f4a);
+  }
 }
 
-function sparrow(g: Graphics, x: number, y: number, s: number): void {
-  const d = s >= 0 ? 1 : -1;
+function sparrow(g: Graphics, x: number, y: number, d: number): void {
   g.poly([x - d * 9, y - 6, x - d * 21, y - 11, x - d * 19, y - 5]).fill(0x7a6450);
   g.ellipse(x, y - 8, 11.5, 8.5).fill(0xc6ae8e);
   g.ellipse(x - d * 3.5, y - 9, 7.5, 5.4).fill(0x8a7057);
@@ -635,7 +667,7 @@ function hat(g: Graphics, look: Look, v: Turned, y: number): void {
         .quadraticCurveTo(peak, y - 28, v.x(26 * w, 4), y - 20)
         .stroke({ width: 8.5, color: col, cap: 'round' });
       {
-        const k = v.s > 0 ? -1 : 1;
+        const k = -1; // (always the same side)
         const kx = v.x(k * 27 * w, 2);
         g.poly([kx, y - 22, kx + k * 17, y - 35, kx + k * 13, y - 21])
           .poly([kx, y - 20, kx + k * 18, y - 13, kx + k * 9, y - 8])

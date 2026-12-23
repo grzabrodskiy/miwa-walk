@@ -783,6 +783,7 @@ export class OwnerFacing {
       .lineTo(back - l + 6, y + 30 * hl(-1))
       .bezierCurveTo(back - l, y + 22 * hl(-1), back - l - 1, y + 10 * hl(-1), back - l, y - 6)
       .fill(C.hair);
+    this.strand(g, y, sgn as -1 | 1); // (behind the cheek)
     // Face: the skull's front half; its outline shifts toward where she's facing.
     const fx = this.px(0, 6);
     const fw = 24 * (0.75 + 0.25 * c);
@@ -805,17 +806,7 @@ export class OwnerFacing {
         );
       }
     }
-    // Side strands frame the face (the far one hides behind as she turns).
-    for (const side of [-1, 1] as const) {
-      if (this.pz(side * 27, 4) < -14) continue;
-      const sx = this.px(side * 27, 4);
-      const len = side < 0 ? 30 : 22;
-      g.moveTo(sx - side * 3, y - 22)
-        .bezierCurveTo(sx - side * 2, y, sx - side * 1, y + len - 8, sx, y + len)
-        .lineTo(sx + side * 8, y + len)
-        .bezierCurveTo(sx + side * 10, y + 6, sx + side * 8, y - 12, sx + side * 4, y - 26)
-        .fill(C.hair);
-    }
+    this.strand(g, y, -sgn as -1 | 1);
     // Swept fringe across the forehead.
     // Turned, its far end reaches on back over the crown (left where it was, the bare top
     // of the forehead showed as a little skin triangle in her hair).
@@ -838,22 +829,23 @@ export class OwnerFacing {
     for (const ex of [-10, 10]) {
       const z = this.pz(ex, 21);
       if (z < 8) continue;
+      const alpha = clamp01((z - 8) / 5); // (fading as it reaches the cheek's edge)
       const k = clamp01(z / 21);
       const x = this.px(ex, 21);
       g.moveTo(x - 6 * k, y - 13)
         .quadraticCurveTo(x, y - 16, x + 6 * k, y - 13)
-        .stroke({ width: 2, color: C.hairShade, cap: 'round' });
+        .stroke({ width: 2, color: C.hairShade, alpha, cap: 'round' });
       if (blink) {
         g.moveTo(x - 5 * k, y - 4)
           .quadraticCurveTo(x, y - 1, x + 5 * k, y - 4)
-          .stroke({ width: 2, color: C.eye, cap: 'round' });
+          .stroke({ width: 2, color: C.eye, alpha, cap: 'round' });
       } else {
-        g.ellipse(x, y - 4, 3.8 * lerp(0.45, 1, k), 4.6).fill(C.eye);
-        g.circle(x + 1.3 * k, y - 5.8, 1.4).fill(0xffffff);
+        g.ellipse(x, y - 4, 3.8 * lerp(0.45, 1, k), 4.6).fill({ color: C.eye, alpha });
+        g.circle(x + 1.3 * k, y - 5.8, 1.4).fill({ color: 0xffffff, alpha });
         const out = Math.sign(x - fx) || 1;
         g.moveTo(x + out * 3.5 * k, y - 7)
           .lineTo(x + out * 6.5 * k, y - 9)
-          .stroke({ width: 1.6, color: C.eye, cap: 'round' });
+          .stroke({ width: 1.6, color: C.eye, alpha, cap: 'round' });
       }
     }
     // Nose: a small curve square on; turned, its outline is in the profile, and a little
@@ -889,12 +881,12 @@ export class OwnerFacing {
       g.ellipse(lx, y + 18.6, Math.abs(far - near) * 0.16, 1.2).fill({ color: LIP, alpha: 0.7 });
     }
     for (const bx of [-15, 15]) {
-      if (this.pz(bx, 18) > 2) {
-        g.ellipse(this.px(bx, 18), y + 8, 6 * lerp(0.5, 1, c), 3.5).fill({
-          color: C.blush,
-          alpha: 0.45,
-        });
-      }
+      // (The far one thins and fades as it goes round, always inside the cheek.)
+      const z = this.pz(bx, 18);
+      if (z <= 1) continue;
+      const w = 6 * clamp01(z / 16);
+      const x = Math.max(fx - L + w + 1, Math.min(fx + R - w - 1, this.px(bx, 18)));
+      g.ellipse(x, y + 8, w, 3.5).fill({ color: C.blush, alpha: 0.45 * clamp01((z - 1) / 7) });
     }
   }
 
@@ -928,36 +920,61 @@ export class OwnerFacing {
       .fill(color);
   }
 
+  /**
+   * A strand framing the face. The near one lies over the cheek's edge; the far one's
+   * drawn before the face and draws in behind it as she turns.
+   */
+  private strand(g: Graphics, y: number, side: -1 | 1): void {
+    const away = clamp01((side * this.s - 0.05) / 0.55);
+    const q = smoothstep(away);
+    const sx = this.px(side * 27, 4) - side * 15 * q;
+    const len = (side < 0 ? 30 : 22) * (1 - 0.4 * q);
+    const tx = this.px(side * 27, 4) - side * 4 * q; // (its top stays up under the fringe)
+    g.moveTo(tx - side * 3, y - 22)
+      .bezierCurveTo(sx - side * 2, y, sx - side * 1, y + len - 8, sx, y + len)
+      .lineTo(sx + side * 8, y + len)
+      .bezierCurveTo(sx + side * 10, y + 6, tx + side * 8, y - 12, tx + side * 4, y - 26)
+      .fill(C.hair);
+  }
+
   /** The back of her head, turned: the near ear and a sliver of cheek come round the edge. */
   protected drawBackOfHead(g: Graphics, y: number, turn: number): void {
     const a = Math.abs(turn);
     const lead = Math.sign(turn) || 1; // the side her face is turning toward
-    if (a > 0.3) {
+    if (a > 0.12) {
       // The cheek and jaw come round the side of the bob: one contour, tucked under the
       // hair (drawn over it next), from the temple out over the cheekbone (and, turned
       // further, the tip of her nose) and back in along the jaw to the neck.
       const k = smoothstep(clamp01((a - 0.3) / 0.7));
       const e = 36 - 8 * a; // the bob's edge on that side (it shifts back as she turns)
-      const X = (u: number) => lead * u;
+      const hid = 1 - smoothstep(clamp01((a - 0.12) / 0.38)); // still under the hair
+      const X = (u: number) => lead * (u - 9 * hid);
       g.moveTo(X(e - 14), y - 16)
         .bezierCurveTo(X(e - 2), y - 14, X(e + 2 + 6 * k), y - 6, X(e + 3 + 7 * k), y + 3)
         .bezierCurveTo(X(e + 3 + 9 * k), y + 7, X(e + 3 + 9 * k), y + 11, X(e + 2 + 6 * k), y + 13)
-        .bezierCurveTo(X(e + 1 + 4 * k), y + 20, X(e - 4 + 3 * k), y + 27, X(e - 12), y + 31)
-        .lineTo(X(e - 20), y + 30)
+        .bezierCurveTo(
+          X(e + 1 + 4 * k),
+          y + 20 - 6 * hid,
+          X(e - 4 + 3 * k),
+          y + 27 - 9 * hid,
+          X(e - 12),
+          y + 31 - 9 * hid,
+        )
+        .lineTo(X(e - 20), y + 30 - 9 * hid)
         .lineTo(X(e - 20), y - 16)
         .closePath()
         .fill(C.skin);
       // The jaw's edge in a little shade, so the cheek reads as round.
       g.moveTo(X(e + 1 + 4 * k), y + 17)
-        .bezierCurveTo(X(e - 1 + 3 * k), y + 23, X(e - 5 + 2 * k), y + 27, X(e - 12), y + 30)
+        .bezierCurveTo(
+          X(e - 1 + 3 * k),
+          y + 23 - 6 * hid,
+          X(e - 5 + 2 * k),
+          y + 27 - 9 * hid,
+          X(e - 12),
+          y + 30 - 9 * hid,
+        )
         .stroke({ width: 2, color: SKIN_SHADE, cap: 'round' });
-    }
-    for (const side of [-1, 1] as const) {
-      if (this.pz(side * HEAD_R, 0) > -6) {
-        g.ellipse(this.px(side * HEAD_R, 0), y + 2, 4 * (0.5 + 0.5 * Math.abs(this.s)), 7).fill(
-          SKIN_SHADE,
-        );
-      }
     }
     // The bob from behind: round crown, short at the nape; it shifts back as she turns.
     const bx = -lead * 8 * a;

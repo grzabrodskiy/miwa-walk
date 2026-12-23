@@ -1,25 +1,35 @@
 import type { ShopKind } from '@/sim/street';
 import type { StandingRole, WalkerRole } from './cast';
 
-/** What people say as Miwa goes by: short, warm, and about what she's actually doing. */
+/** What people say as Miwa goes by: short, and always a compliment, each in their own way. */
 export type PeopleMoment = 'hello' | 'happy' | 'grumpy' | 'scream' | 'flop' | 'held' | 'rain';
 
 const EVERYONE: Record<PeopleMoment, readonly string[]> = {
-  hello: ['What a lovely shiba!', 'Hello, gorgeous!', 'Look at that tail!', 'Well, hello there!'],
-  happy: ['What a smile!', 'Somebody’s happy!', 'Best dog on the street!'],
-  grumpy: ['Uh-oh, that face…', 'Somebody’s in a mood.', 'She has opinions!'],
-  scream: ['Goodness!', 'Was that the dog?!', 'What a voice!', 'My ears!'],
-  flop: ['Is she all right?', 'Same, honestly.', 'She’s made her choice.'],
-  held: ['Nicely held!', 'Good catch!', 'Phew, close one!'],
-  rain: ['Lovely weather for ducks!', 'Keep her dry!', 'Almost over, I think!'],
+  hello: [
+    'That tail deserves a medal!',
+    'Is she famous? She should be!',
+    'The prettiest girl in town!',
+    'Even the pigeons are staring!',
+  ],
+  happy: ['That smile made my day!', 'Bottle that joy, please!', 'Sunshine on four paws!'],
+  grumpy: ['Even her sulk is gorgeous.', 'A queen may frown.', 'Such character! I adore her.'],
+  scream: ['Encore! Encore!', 'What a voice! Opera?', 'Lungs of a champion!'],
+  flop: ['The most elegant puddle!', 'She flops like a star.', 'Perfect form. Ten out of ten.'],
+  held: ['Nicely held!', 'So quick, that girl!', 'What reflexes, both of you!'],
+  rain: ['Pretty even in the rain!', 'Raindrops suit her!', 'Keep that lovely coat dry!'],
 };
 
 const CHILD: Partial<Record<PeopleMoment, readonly string[]>> = {
-  hello: ['Doggy! Hi, doggy!', 'So fluffy!', 'She looked at me!', 'Hi hi hi!'],
-  happy: ['She’s smiling at me!', 'Can we get one? Please?'],
-  grumpy: ['Why is she cross?', 'She needs a cuddle.'],
-  scream: ['Do it again!', 'I can do that too!', 'Best dog EVER!'],
-  flop: ['She’s a pancake!', 'I do that too!'],
+  hello: [
+    'She looks like toasted bread!',
+    'Her tail is a cinnamon roll!',
+    'Is she a real fox?!',
+    'I love her more than cake!',
+  ],
+  happy: ['She smiled at ME!', 'Best dog in the whole world!'],
+  grumpy: ['She’s cute when she’s cross!', 'I’d share my snack with her.'],
+  scream: ['Do it again!', 'She’s louder than me! Wow!', 'Best dog EVER!'],
+  flop: ['She’s a pancake! A cute one!', 'I do that too!'],
 };
 
 /** People with a manner of their own: these come before what anyone might say. */
@@ -27,83 +37,97 @@ const OWN: Partial<
   Record<StandingRole | WalkerRole, Partial<Record<PeopleMoment, readonly string[]>>>
 > = {
   granny: {
-    hello: ['I could knit you a jumper!', 'Too thin! Feed that dog!'],
-    flop: ['My knees say the same.'],
+    hello: ['I’d knit a scarf for that face!', 'What a coat! Is it hand-made?'],
+    flop: ['My knees say the same, love.'],
   },
   grandpa: {
-    hello: ['Don’t mind the sparrow.', 'I had a shiba once…'],
-    scream: ['Eh? Did someone speak?', 'You’ve scared my sparrow!'],
+    hello: ['Finest shiba in fifty years!', 'Even my sparrow likes her!'],
+    scream: ['Now THAT I heard!', 'You’ve impressed my sparrow!'],
   },
   busker: {
-    hello: ['This one’s for Miwa ♪', 'Requests? Bones only.'],
-    scream: ['Hold that note!', 'What a high C!'],
+    hello: ['I’m writing her a love song ♪', 'Miwa, you’re my best chorus ♪'],
+    scream: ['Hold that note! Beautiful!', 'What a high C!'],
   },
   photographer: {
-    hello: ['Say cheese!', 'One more! Chin up!'],
-    grumpy: ['Oh, that’s the cover.'],
+    hello: ['She has no bad angle!', 'Cover girl! Chin up, Miwa!'],
+    grumpy: ['That pout! That’s the cover.'],
     flop: ['Yes! Work the pavement!'],
   },
   dandy: {
-    hello: ['Good day, madam.', 'A dog of quality!', 'Exquisite tail, madam.'],
-    grumpy: ['One simply must sulk.'],
-    scream: ['I say! What lungs!'],
+    hello: ['A dog of rare distinction!', 'Exquisite tail, madam.', 'She wears it better than I.'],
+    grumpy: ['She sulks with such style.'],
+    scream: ['I say! Magnificent lungs!'],
   },
   kimono: {
-    hello: ['How elegant you are!', 'Such a graceful curl.'],
-    rain: ['There’s room for one more.'],
+    hello: ['Graceful as a crane.', 'Her tail curls like a wave.', 'Autumn itself, on four paws.'],
+    rain: ['Come under, lovely one.'],
   },
   sumo: {
-    hello: ['Strong stance. Respect.', 'Small dog. Big spirit.'],
+    hello: ['Small dog. Grand champion.', 'Perfect stance. I bow to her.'],
     held: ['Superb footwork!'],
-    flop: ['Even I can’t lift that.'],
+    flop: ['Even I couldn’t move her!'],
   },
   office: {
-    hello: ['Mmf! Laff for work!', 'No time— oh, hello you!'],
-    flop: ['I wish I could do that.'],
+    hello: ['Mmf! Fo cute! Mmf!', 'Late, but worth it for her!'],
+    flop: ['She’s living my dream.'],
   },
-  student: { hello: ['Whoa. Main character.', 'That walk has a beat!'] },
-  shopper: { hello: ['No autographs. Oh, a dog!', 'Darling! Who styled you?'] },
-  elder: { hello: ['Good morning, young lady!', 'We’re both slow today.'] },
+  student: {
+    hello: ['Main character energy!', 'She just passed every exam.', 'Ten out of ten, no notes.'],
+  },
+  shopper: {
+    hello: ['Darling, that coat! Divine!', 'Who does her fur? Tell me!'],
+  },
+  elder: {
+    hello: ['What a dear, clever face!', 'She’s made my whole week.'],
+  },
   cellist: {
-    hello: ['Please, not the cello.', 'It’s not a wardrobe.'],
-    scream: ['That was an A flat!'],
+    hello: ['She trots in perfect rhythm!', 'I’d play a sonata for her.'],
+    scream: ['A flawless A flat!'],
   },
-  courier: { hello: ['Is somebody down there?', 'Coming through! Hi, dog!'] },
+  courier: {
+    hello: ['Special delivery: one cutie!', 'Can’t see much. Still cute!'],
+  },
   agent: {
-    hello: ['The shiba is on the move.', 'Target is… very fluffy.'],
+    hello: [
+      'Target is… extremely fluffy.',
+      'Code gold. She’s adorable.',
+      'Guard that tail. Priceless!',
+    ],
     happy: ['She smiled. I’m compromised.'],
-    grumpy: ['She knows. Abort. Abort.'],
-    scream: ['We have been spotted!'],
-    flop: ['Subject has gone flat.'],
-    held: ['Leash is secure.'],
+    grumpy: ['She sees through me. Respect.'],
+    scream: ['Best alarm we’ve ever had.'],
+    flop: ['Subject is flat. And lovely.'],
+    held: ['Leash secure. Superb work.'],
   },
-  hakama: { hello: ['I graduated, Miwa!', 'Wish me luck, little one!'] },
+  hakama: {
+    hello: ['I graduated! She’s the prize!', 'Top of the class, that tail!'],
+  },
 };
 
 /** Shopkeepers know her: she's a regular. */
 const KEEPER: Partial<Record<PeopleMoment, readonly string[]>> = {
-  hello: ['Miwa! Over here!', 'There’s our Miwa!', 'Off shopping, Miwa?'],
-  happy: ['Miwa’s in a good mood!', 'That’s the smile we like!'],
-  grumpy: ['Long day, Miwa?', 'Not today, eh, Miwa?'],
+  hello: ['Miwa! My favourite face!', 'Here comes our star, Miwa!'],
+  happy: ['That’s the smile we love!', 'Miwa, you light up the street!'],
+  grumpy: ['Still my favourite, Miwa.', 'Long day, beautiful?'],
 };
 
 const BY_SHOP: Partial<Record<ShopKind, readonly string[]>> = {
-  bakery: ['Fresh bread, Miwa!', 'I saw you sniff that!'],
-  patisserie: ['No licking the glass!', 'The éclairs say hello!'],
-  flowers: ['Smell the roses, Miwa!'],
-  cafe: ['The usual, Miwa?'],
-  tea: ['Kettle’s on, Miwa!'],
-  pet: ['My best customer!', 'New biscuits, Miwa!'],
-  cheese: ['She smelled the cheddar!'],
-  greengrocer: ['Crisp apples today!'],
-  books: ['A well-read dog!'],
-  records: ['She’s got rhythm!'],
-  ramen: ['Broth’s ready, Miwa!'],
-  bento: ['Lunch is packed, Miwa!'],
-  gelato: ['One scoop, Miwa?'],
-  toys: ['The squeaky ones are in!'],
-  garden: ['Mind the basil, Miwa!'],
-  stationery: ['Paw prints welcome!'],
+  bakery: ['Golden as my best loaf!', 'That tail? Pure croissant!'],
+  patisserie: ['Sweeter than my éclairs!', 'Glazed to perfection, Miwa!'],
+  flowers: ['Prettier than my peonies!'],
+  cafe: ['Our best regular!', 'Caramel coat, extra foam!'],
+  tea: ['A calm heart and a fine tail.'],
+  pet: ['My best customer!', 'Model of the month, Miwa!'],
+  cheese: ['What a nose! A true expert.'],
+  greengrocer: ['Pick of the crop, that one!'],
+  books: ['She’s a classic, our Miwa.'],
+  records: ['She’s a number one hit!'],
+  ramen: ['Tail like my best noodles!'],
+  bento: ['Neat as a bento, our Miwa!'],
+  gelato: ['Toffee swirl! My favourite!'],
+  toys: ['Cuter than all my teddies!'],
+  garden: ['Loveliest thing on the street!'],
+  stationery: ['I’d put her on a stamp!'],
 };
 
 const isChild = (role: StandingRole | WalkerRole) => role === 'girl' || role === 'boy';
@@ -115,9 +139,12 @@ export function linesFor(
 ): readonly string[] {
   if (isChild(role)) return CHILD[moment] ?? EVERYONE[moment];
   if (role === 'keeper') {
-    if (kind === 'pet' && moment === 'scream') return ['Now the parrot’s learned it.'];
+    if (kind === 'pet' && moment === 'scream') return ['The parrot’s a fan! Uh-oh.'];
     const own = moment === 'hello' && kind ? (BY_SHOP[kind] ?? []) : [];
     return [...own, ...(KEEPER[moment] ?? EVERYONE[moment])];
   }
-  return OWN[role]?.[moment] ?? EVERYONE[moment];
+  const own = OWN[role];
+  // (In good spirits, their own compliments do as well.)
+  if (moment === 'happy' && !own?.happy) return [...(own?.hello ?? []), ...EVERYONE.happy];
+  return own?.[moment] ?? EVERYONE[moment];
 }
