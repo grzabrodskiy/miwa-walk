@@ -396,9 +396,11 @@ export const TUNING = {
     /**
      * Going in (turn, step up, open the door, walk in, Miwa follows), time inside, coming
      * out (s). The view's beats (view/doorChoreo.ts) are laid out inside these windows.
+     * Inside is brisk, unless there's something to see: buying (or being told it's sold
+     * out, or Miwa being fed), just looking, or Miwa getting up to something.
      */
     inTime: 2.6,
-    insideTime: 7.2,
+    insideTime: { buying: 5.7, looking: 5.1, gag: 7.2 },
     outTime: 2.8,
     /** Miwa leaves her spot behind the owner and lines up on the door this far into going in (s). */
     followAt: 1.3,
@@ -418,6 +420,8 @@ export const TUNING = {
     feedChance: { pet: 0.5, food: 0.5, other: 0 },
     fedMood: 0.2,
     fedBond: 0.5,
+    /** Miwa gets up to something in there (sim/gags.ts): chance per visit, if nobody fed her. */
+    gagChance: 0.6,
     /** Pet shop: refill treats to this many. */
     treatsMax: 5,
     /**
@@ -491,8 +495,8 @@ export const TUNING = {
    */
   deadline: {
     pace: 1.5,
-    perShop: 18,
-    spare: 130,
+    perShop: 16,
+    spare: 125,
     roundTo: 5,
     secondsPerMinute: 7,
     warnAt: [10, 5],

@@ -1,4 +1,5 @@
 import type { FindKind } from '@/sim/Finds';
+import type { GagId } from '@/sim/gags';
 import type { ShopKind } from '@/sim/street';
 
 /**
@@ -40,9 +41,10 @@ export interface Voice {
   /** She's off to read a lamp post or hydrant. */
   scent: readonly string[];
   soldOut: readonly string[];
-  /** Coming out with something off the list; teasing Miwa about what she got up to. */
+  /** Coming out with something off the list; an ordinary visit; one she made a scene of. */
   bought: Readonly<Record<ShopKind, readonly string[]>>;
   exit: Readonly<Record<ShopKind, readonly string[]>>;
+  gags: Readonly<Record<GagId, readonly string[]>>;
   /** Somebody in there gave Miwa a little something. */
   fed: Readonly<Partial<Record<ShopKind, readonly string[]>>>;
   fedAny: readonly string[];
@@ -189,77 +191,174 @@ const WOMAN: Voice = {
   },
   exit: {
     cafe: [
-      'You charmed the barista again.',
       "No, you can't have my croissant.",
       'Everyone wanted to pet you!',
+      'You like it in there, don’t you?',
     ],
     tea: [
-      'You napped through the whole tea!',
-      'Did you enjoy your water bowl?',
+      'Did you like all those smells?',
+      'You sat so nicely in there.',
       "You can't drink matcha, silly.",
     ],
     bakery: [
       "You didn't have to stare at the baguettes.",
-      'You sniffed every single loaf!',
       'I know, it smelled amazing in there.',
+      'You sniffed the whole bottom shelf!',
     ],
     patisserie: [
-      'That éclair was NOT for you.',
-      'You left nose prints on the glass!',
       'No cake for dogs, sorry Miwa.',
+      'I saw you looking at that éclair.',
+      'Such good manners near all that cake!',
     ],
     bento: [
-      'You watched the chef the whole time.',
+      'You sniffed out the salmon, didn’t you?',
       'Sushi is not for dogs, Miwa.',
       'Stop licking your lips, Miwa.',
     ],
     ramen: [
       "You can't slurp noodles, Miwa.",
-      'Were you begging under the counter?',
+      'Smells good in there, doesn’t it?',
       'Everyone loved you in there!',
     ],
     books: [
-      'You did not have to eat that book.',
       'We are not buying the cat book.',
-      'Nobody reads that fast, Miwa.',
+      'Did you find anything good to sniff?',
+      'So quiet in there! Good girl.',
     ],
     flowers: [
-      "Don't eat the tulips!",
-      'You sneezed on the roses.',
       'Smell the flowers, not the florist.',
+      'Lovely in there, wasn’t it?',
+      'You sniffed every single bucket!',
     ],
     stationery: [
-      'That was a pencil, not a stick.',
-      'You got ink on your paw!',
       "No, the stickers aren't treats.",
+      'All that paper, and nothing to eat.',
+      'You sat like a good office dog.',
     ],
     garden: [
-      "You can't dig in the plant pots!",
-      'That was fertilizer, Miwa. Ew.',
-      'You found the only mud in there.',
+      'No digging in there. Well done!',
+      'So many green smells!',
+      'Thank you for leaving the pots alone.',
     ],
     pet: [
-      'Okay, ONE squeaky toy.',
-      'You picked the biggest treat bag again.',
       'You sniffed every single shelf.',
+      'Yes, that was the good shop.',
+      'We can’t take all of it home, Miwa.',
     ],
-    greengrocer: ['You sniffed every crate, Miwa.', 'No, the carrots are not for you.'],
-    gelato: ['You licked the glass, Miwa!', 'Everyone wanted to share with you.'],
-    toys: ['That squeaky duck was not yours!', 'You tried to adopt a stuffed dog.'],
-    records: ['You liked the jazz, admit it.', 'You howled along to the music!'],
+    greengrocer: ['You sniffed every crate, Miwa.', 'Fresh and crunchy in there!'],
+    gelato: ['It’s cold in there, isn’t it?', 'No gelato for dogs. I know. I know.'],
+    toys: ['So many toys, and you were so good!', 'No, we can’t take them all home.'],
+    records: ['You liked the jazz, admit it.', 'Your ears never stopped moving!'],
     cheese: ['Your nose never stopped, did it?', 'That was the best-smelling shop ever.'],
+  },
+  gags: {
+    baguette: [
+      'Miwa! That baguette was for dinner!',
+      'Paid for that one too. Enjoy it!',
+      'That is bigger than you are!',
+    ],
+    foam: [
+      'You’ve got a foam moustache, Miwa!',
+      'Whose cappuccino was that?',
+      'Very distinguished. Lick it off!',
+    ],
+    prints: [
+      'You left nose prints on the glass!',
+      'They’ll be cleaning that all day!',
+      'You had the best view in there.',
+    ],
+    frosting: [
+      'There’s blueberry cream on your nose!',
+      'And who tested the blueberry cake?',
+      'No cake, I said. And yet…',
+    ],
+    nap: [
+      'You napped through the whole thing!',
+      'Good morning, sleepyhead!',
+      'Was the tea house too cosy?',
+    ],
+    daisy: [
+      'A daisy! It suits you, Miwa.',
+      'The florist did your hair! Lovely.',
+      'Look at you, all dressed up!',
+    ],
+    pollen: [
+      'How many flowers did you sniff?',
+      'Your nose is yellow! Bless you!',
+      'Uh-oh. I know that face…',
+    ],
+    glasses: [
+      'Reading glasses! So clever, Miwa.',
+      'And what are we reading, professor?',
+      'You do look smarter in those.',
+    ],
+    pencil: [
+      'That is a pencil, not a stick!',
+      'Going to write a letter, Miwa?',
+      'I’ll take that, thank you!',
+    ],
+    note: [
+      'There’s a sticky note on you!',
+      'Somebody left you a message, Miwa.',
+      'Reminder: one very good dog.',
+    ],
+    mud: [
+      'You found the only mud in there!',
+      'Paw prints everywhere, Miwa!',
+      'Who’s been digging in the pots?',
+    ],
+    prawn: [
+      'Is that a fried prawn?! Miwa!',
+      'That bento’s one prawn short now.',
+      'Fast paws! The chef never saw you.',
+    ],
+    noodle: [
+      'You’ve got noodles, Miwa. Slurp!',
+      'So you can slurp noodles!',
+      'Table manners, missy!',
+    ],
+    duck: [
+      'Okay, ONE squeaky duck.',
+      'Squeak, squeak! You chose that one?',
+      'I heard that squeak all over the shop!',
+    ],
+    carrot: [
+      'A carrot? Healthy choice, Miwa!',
+      'Crunchy! I’ve paid for it, don’t worry.',
+      'That’s one of your five a day!',
+    ],
+    pistachio: [
+      'You licked the pistachio, Miwa!',
+      'There’s gelato on your nose!',
+      'Green looks good on you!',
+    ],
+    plush: [
+      'You adopted a stuffed dog!',
+      'Is that your new friend, Miwa?',
+      'Gently! He’s very soft.',
+    ],
+    howl: [
+      'You howled along to the music!',
+      'What a voice! Encore, Miwa!',
+      'They asked if you do weddings!',
+    ],
+    cheese: [
+      'That’s a whole wedge, Miwa!',
+      'You found the cheese. Of course.',
+      'Cheese thief! Good taste, though.',
+    ],
   },
   fed: {
     cafe: [
       'A puppuccino! Lucky girl.',
-      'Whipped cream on your nose, Miwa!',
+      'Cream just for you! Aren’t you lucky?',
       'The barista spoiled you again!',
     ],
     tea: ['A rice cracker, just for you!', 'They saved you a biscuit. So kind!'],
     bakery: [
       'A dog biscuit, fresh from the oven!',
       'One biscuit means one, Miwa.',
-      'Crumbs on your nose!',
+      'The baker has a soft spot for you!',
     ],
     patisserie: ['A pup cake, just for you!', 'They made you a doggy macaron!'],
     bento: [
@@ -502,62 +601,143 @@ const SAMURAI: Voice = {
   },
   exit: {
     cafe: [
-      'You charmed the barista. Again.',
       'My croissant is not for you.',
       'Everyone bowed to you, Miwa.',
+      'A fine resting place for warriors.',
     ],
-    tea: [
-      'You slept through the whole tea.',
-      'Matcha is not for dogs.',
-      'Calm and quiet. Good girl.',
-    ],
+    tea: ['Matcha is not for dogs.', 'Calm and quiet. Good girl.', 'You sat with great dignity.'],
     bakery: [
       'You stared down every baguette.',
-      'You sniffed every loaf. Thorough.',
       'It smelled good. I know.',
+      'You resisted. A strong mind.',
     ],
     patisserie: [
-      'The éclair was not yours.',
-      'Nose prints on the glass, Miwa.',
       'No cake for dogs. Sorry.',
+      'The éclair did not tempt you. Much.',
+      'Discipline, among the cakes.',
     ],
     bento: [
-      'You watched the chef like a hawk.',
+      'You found the salmon by nose alone.',
       'Sushi is not for dogs, Miwa.',
       'Stop licking your lips.',
     ],
     ramen: [
       'You cannot slurp noodles, Miwa.',
-      'Were you begging? Shameful. Cute.',
       'They all loved you in there.',
+      'A hot broth warms the heart.',
     ],
     books: [
-      'You do not eat books, Miwa.',
       'We are not buying the cat book.',
-      'Know your enemy. Not by chewing.',
+      'Silence. You do it well.',
+      'You sniffed the wisdom of ages.',
     ],
-    flowers: [
-      'Do not eat the tulips.',
-      'You sneezed on the roses.',
-      'Smell the flowers, not the florist.',
-    ],
-    stationery: ['A pencil is not a stick.', 'Ink on your paw. Hm.', 'Your pawprint: fine shodo.'],
+    flowers: ['Smell the flowers, not the florist.', 'Even you walked softly in there.'],
+    stationery: ['Paper. No threat to us.', 'You sat like a scribe. Good.'],
     garden: [
-      'No digging in the pots.',
-      'That was fertilizer, Miwa.',
-      'You found the only mud. Of course.',
+      'No digging. True restraint.',
+      'You left the pots in peace.',
+      'A garden calms the mind.',
     ],
-    pet: ['One squeaky toy. One.', 'The biggest treat bag again.', 'You inspected every shelf.'],
-    greengrocer: ['You inspected every crate. Thorough.', 'The carrots are not plunder, Miwa.'],
+    pet: ['You inspected every shelf.', 'A well stocked armoury.'],
+    greengrocer: ['You inspected every crate. Thorough.', 'The carrots are safe. For now.'],
     gelato: ['You stared at the gelato. I saw.', 'A sweet shop. A test of will.'],
-    toys: ['A stuffed dog is not an enemy.', 'You chose the squeaky one. Of course.'],
-    records: ['You howled with the trumpet.', 'Music and dog. A fine duet.'],
+    toys: ['A stuffed dog is not an enemy.', 'So many toys. You were strong.'],
+    records: ['Music and dog. A fine pair.', 'You listened well, Miwa.'],
     cheese: ['Your nose led the whole way.', 'You stood guard by the gouda.'],
+  },
+  gags: {
+    baguette: [
+      'You carry a fine sword, Miwa.',
+      'The baguette has fallen in battle.',
+      'Your blade is… edible.',
+    ],
+    foam: [
+      'The moustache of an old master.',
+      'You wear foam with honour.',
+      'Whose cappuccino has fallen?',
+    ],
+    prints: [
+      'You have signed the glass, Miwa.',
+      'A scout presses close. Too close.',
+      'Nose prints. Our mark on history.',
+    ],
+    frosting: [
+      'Blueberry on the nose. A confession.',
+      'The cake has been tested, I see.',
+      'Evidence, little one. On your nose.',
+    ],
+    nap: [
+      'You slept as the mountain sleeps.',
+      'Rest is also training.',
+      'Awake, warrior. We march.',
+    ],
+    daisy: [
+      'A flower. The warrior’s other face.',
+      'Beauty and strength. Well worn.',
+      'The florist honours you.',
+    ],
+    pollen: [
+      'The flowers have marked you.',
+      'Hold… a storm gathers in your nose.',
+      'Yellow nose. Brave nose.',
+    ],
+    glasses: [
+      'The scholar and the warrior: one path.',
+      'You see clearly now, Miwa.',
+      'A wise face. Wiser than mine.',
+    ],
+    pencil: [
+      'The pen is mightier. Give it here.',
+      'A pencil is not a stick.',
+      'A small spear. I will carry it.',
+    ],
+    note: [
+      'A message, delivered by dog.',
+      'You carry secret orders, Miwa.',
+      'A paw print. The seal of the general.',
+    ],
+    mud: [
+      'You found the only mud. Of course.',
+      'An army leaves tracks, Miwa.',
+      'You dug well. Too well.',
+    ],
+    prawn: [
+      'Swift hands? No. Swift jaws.',
+      'The prawn did not see you coming.',
+      'A raid on the bento. Bold.',
+    ],
+    noodle: ['So. You can slurp noodles.', 'One long noodle. One long life.', 'Slurp with honour.'],
+    duck: [
+      'A yellow captive. It squeaks.',
+      'One squeaky duck. One.',
+      'It talks too much, that duck.',
+    ],
+    carrot: ['The carrot is plunder now.', 'Fuel of horses. And of Miwa.', 'A crisp victory.'],
+    pistachio: [
+      'Green war paint. Fearsome.',
+      'The gelato fought back, I see.',
+      'You failed the test of will.',
+    ],
+    plush: [
+      'You have taken a prisoner. Gently.',
+      'A new recruit. A quiet one.',
+      'Even warriors need a soft friend.',
+    ],
+    howl: [
+      'You howled with the trumpet.',
+      'Your war song, Miwa. Magnificent.',
+      'A duet to stir the troops.',
+    ],
+    cheese: [
+      'The gouda has been liberated.',
+      'A wedge. Well aimed.',
+      'Patience made it. You ate it.',
+    ],
   },
   fed: {
     cafe: [
       'A puppuccino. You are spoiled.',
-      'Cream on your nose, warrior.',
+      'Cream, for a warrior. Hm.',
       'The barista spoils you.',
     ],
     tea: ['A rice cracker for you. Kind.', 'They saved you a biscuit. Bow, Miwa.'],

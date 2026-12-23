@@ -24,8 +24,6 @@ export interface FindsFrame {
   /** Between the last two sim steps (0..1). */
   alpha: number;
   tint: number;
-  /** The owner's hand (in the actors' space): things are pocketed there. */
-  hand: { x: number; y: number };
   /** They're in a shop: whatever's out on the street waits. */
   indoors: boolean;
   dt: number;
@@ -45,8 +43,8 @@ interface Flight {
   h: number;
   spin: number;
   size: number;
-  /** Goes into a pocket (shrinks away as it lands). */
-  pocket: boolean;
+  /** Lands in the owner's basket. */
+  keep: boolean;
   then?: () => void;
   /** Which way it points (a glove in her mouth points where she does). */
   dir: 1 | -1;
@@ -99,6 +97,8 @@ export class FindsView {
     private readonly thanksHand: (out: Point) => Point | null,
     /** …and it's in it (how big it's drawn, which way it points). */
     private readonly taken: (size: number, dir: 1 | -1) => void,
+    /** The owner's basket: where it is (global), and something for it. */
+    private readonly keep: { mouth(out: Point): Point; drop(g: Graphics, size: number): void },
   ) {}
 
   onEvent(e: SimEvent): void {
@@ -150,7 +150,7 @@ export class FindsView {
     return this.miwa.root.zIndex + 0.6;
   }
   private mouth = (): XY => this.street(this.miwa.mouthGlobal(this.tmp));
-  private hand = (): XY => ({ x: this.f.hand.x - this.offset, y: this.f.hand.y });
+  private basket = (): XY => this.street(this.keep.mouth(this.tmp));
 
   // ---------------------------------------------------------------- found, and gone
 
@@ -181,9 +181,9 @@ export class FindsView {
         break;
       }
       case 'biscuits':
-        // One for her, there and then; the rest into your pocket.
+        // One for her, there and then; the rest into your basket.
         this.miwa.catchTreat();
-        this.fly(art(kind), from, this.hand, { T: 0.7, h: 110, spin: 0.6, pocket: true });
+        this.fly(art(kind), from, this.basket, { T: 0.75, h: 120, spin: -0.25, keep: true });
         break;
       case 'butterfly':
         this.butterfly = { g: this.add(), p: from, v: { x: 0, y: -160 }, t: 0, leaving: -1 };
@@ -234,19 +234,19 @@ export class FindsView {
         dir,
         then: () => {
           this.taken(this.scale, dir);
-          // A biscuit for her trouble, into your pocket.
-          this.fly(drawTreat(new Graphics()), hand(), this.hand, {
+          // A biscuit for her trouble, into your basket.
+          this.fly(drawTreat(new Graphics()), hand(), this.basket, {
             T: 0.75,
             h: 90,
             spin: 1.5,
-            pocket: true,
+            keep: true,
             size: 1.4,
             wait: 0.9,
           });
         },
       });
     } else if (how === 'done')
-      this.fly(g, from, this.hand, { T: 0.6, h: 70, spin: 0.5, pocket: true });
+      this.fly(g, from, this.basket, { T: 0.65, h: 125, spin: -0.25, keep: true });
     else {
       const { shiba } = this.sim;
       this.parent.addChild(g);
@@ -261,6 +261,10 @@ export class FindsView {
     }
   }
 
+  /** From her mouth into the owner's basket. */
+  readonly handOver = (g: Graphics): void =>
+    this.fly(g, this.mouth(), this.basket, { T: 0.65, h: 125, spin: -0.25, keep: true });
+
   private add(): Graphics {
     return this.parent.addChild(new Graphics());
   }
@@ -273,7 +277,7 @@ export class FindsView {
       T: number;
       h: number;
       spin?: number;
-      pocket?: boolean;
+      keep?: boolean;
       size?: number;
       dir?: 1 | -1;
       wait?: number;
@@ -282,7 +286,7 @@ export class FindsView {
   ): void {
     this.parent.addChild(g);
     const { wait = 0, ...rest } = o;
-    const f: Flight = { g, from, to, t: -wait, spin: 0, size: 1, pocket: false, dir: 1, ...rest };
+    const f: Flight = { g, from, to, t: -wait, spin: 0, size: 1, keep: false, dir: 1, ...rest };
     g.visible = wait <= 0;
     this.flights.push(f);
     this.put(g, from.x, from.y, 60, f.size * this.scale);
@@ -296,20 +300,20 @@ export class FindsView {
       f.g.visible = true;
       const u = clamp01(f.t / f.T);
       const to = f.to();
-      const size = f.size * (f.pocket ? 1 - smoothstep(clamp01((u - 0.78) / 0.22)) : 1);
       this.put(
         f.g,
         lerp(f.from.x, to.x, u),
         lerp(f.from.y, to.y, u) - 4 * f.h * u * (1 - u),
         60,
-        size * this.scale,
+        f.size * this.scale,
       );
       f.g.scale.x *= f.dir;
       f.g.rotation = f.spin * u * Math.PI * 2;
       if (u < 1) continue;
       this.flights.splice(this.flights.indexOf(f), 1);
       f.then?.();
-      f.g.destroy();
+      if (f.keep) this.keep.drop(f.g, f.size * this.scale);
+      else f.g.destroy();
     }
   }
 

@@ -80,6 +80,13 @@ second `ShibaView` in another coat); the kittens' box belongs to their cat's vie
 whoever lost the glove stands with the street people. What anybody says goes through
 `view/LineMemory`, which remembers lines from walk to walk.
 
+Shop moments: `sim/gags.ts` lists them and `WalkSim.rollGag` picks (own random stream);
+`ShopVisit.pace` says how long they're inside (`TUNING.shops.insideTime`), and
+`doorChoreo.insideClock` plays the same beats at that pace. `view/gags/gagActs` is Miwa's
+part (pure functions of time), `view/gags/GagView` puts things on her (`ShibaView.carry`,
+`wear`, `stickOnSide`) and ends them on the street. Anything handed over lands in the
+basket (`OwnerView.dropInBasket`).
+
 ## The leash and tug-of-war physics
 
 Gameplay leash (`WalkSim.solveLeash`): an inextensible rope of length L

@@ -1,3 +1,4 @@
+import type { GagId } from './gags';
 import type { FindKind } from './Finds';
 import type { ShopKind } from './street';
 
@@ -127,7 +128,8 @@ export type SimEvent =
   /** Owner and Miwa head into a shop / come back out (with what the visit gave them). */
   | { type: 'shopEnter'; kind: ShopKind }
   /** `fed`: somebody in there gave Miwa a little something (a café, restaurant or pet shop). */
-  | { type: 'shopExit'; kind: ShopKind; gift: ShopGift; fed: boolean }
+  /** `gag`: …or she got up to something. */
+  | { type: 'shopExit'; kind: ShopKind; gift: ShopGift; fed: boolean; gag: GagId | null }
   /** Tried to go in, but Miwa is busy with something (sort her out first). */
   | { type: 'enterBlocked'; behavior: BehaviorId }
   /**

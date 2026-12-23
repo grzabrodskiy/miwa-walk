@@ -1,7 +1,9 @@
 import { clamp01, lerp, smoothstep } from '@/core/math';
 import { hash2 } from '@/core/Rng';
 import { shopClass } from '@/sim/street';
+import { TUNING } from '@/sim/tuning';
 import type { ShopVisit } from '@/sim/WalkSim';
+import { gagPose } from './gags/gagActs';
 import type { ShibaScript } from './ShibaView';
 
 /**
@@ -144,6 +146,52 @@ export const INSIDE_BEATS = {
 } as const;
 
 /**
+ * INSIDE_BEATS (and the browsing below) are the visit told at leisure; how fast it's
+ * played depends on the sort of visit. [seconds inside, story time] pairs: brisk over to
+ * the shelves and back, and with a gag on, a long look down at Miwa.
+ */
+type Pace = keyof typeof TUNING.shops.insideTime;
+const LEISURE = 7.2;
+const PACES: Record<Pace, readonly (readonly [number, number])[]> = {
+  buying: [
+    [0, 0],
+    [0.5, 0.9],
+    [2, 2.7],
+    [3.85, 4.55],
+    [4.1, 4.85],
+    [5.5, 6.55],
+  ],
+  looking: [
+    [0, 0],
+    [0.5, 0.9],
+    [2, 2.7],
+    [3.7, 4.85],
+    [4.95, 6.55],
+  ],
+  gag: [
+    [0, 0],
+    [0.5, 0.9],
+    [2, 2.7],
+    [3.95, 4.64],
+    [5.45, 4.69],
+    [5.6, 4.85],
+    [7, 6.55],
+  ],
+};
+
+/** Where in the story of the visit (INSIDE_BEATS) they are. */
+export function insideClock(v: ShopVisit): number {
+  const pace = v.pace ?? 'looking';
+  const knots = [...PACES[pace], [TUNING.shops.insideTime[pace], LEISURE] as const];
+  for (let i = 1; i < knots.length; i++) {
+    const [r0, s0] = knots[i - 1]!;
+    const [r1, s1] = knots[i]!;
+    if (v.t < r1) return lerp(s0, s1, (v.t - r0) / (r1 - r0));
+  }
+  return LEISURE;
+}
+
+/**
  * Coming out: her hand goes to the handle first, pulls the door in toward her and
  * stays on it (the door swings to her hinge side) while she steps out and Miwa trots
  * past; she lets go and it swings shut behind them on its closer.
@@ -212,6 +260,8 @@ export function doorBeat(v: ShopVisit | null): DoorBeat | null {
   if (v.phase === 'inside') {
     // The door shuts behind them; over to the shelves, a browse, and back.
     const B = INSIDE_BEATS;
+    const t = insideClock(v);
+    const gag = v.gag ? gagPose(v.gag, v.t) : null;
     const along = v.soldOut ? 0.18 * ramp(t, ...B.lookAlong) : 0;
     const ownerShift = (ramp(t, ...B.walkOver) - along) * (1 - ramp(t, ...B.walkBack));
     const shibaShift = ramp(t, ...B.miwaOver) * (1 - ramp(t, ...B.miwaBack));
@@ -240,11 +290,12 @@ export function doorBeat(v: ShopVisit | null): DoorBeat | null {
               : Math.PI / 2;
     return {
       ...browsing(v, t),
+      ...(gag ? { shibaScript: gag.script } : null),
       ownerView,
       ownerDepth: 1 + (WINDOW_DEPTH - 1) * ownerShift,
       ownerWalk: 0,
       reach: 0,
-      shibaYaw,
+      shibaYaw: gag?.yaw ?? shibaYaw,
       shibaDepth: 1 + (WINDOW_DEPTH - 1) * shibaShift,
       shibaWalk: Math.max(during(t, ...B.miwaOver), during(t, ...B.miwaBack)) * 1.6,
       door: 1 - ramp(t, ...B.shut),
@@ -332,7 +383,7 @@ function browsing(v: ShopVisit, t: number): Partial<DoorBeat> {
     turnExtra = 0.1 * back;
   }
   // Then a look down at Miwa before they go.
-  const lookMiwa = pulse(t, 4.38, 4.63, 4.7, 4.95);
+  const lookMiwa = pulse(t, 4.34, 4.63, 4.7, 4.99);
   nod += 0.9 * lookMiwa;
   const ownerTurn = atShelf ? 0.2 + turnExtra : 0;
 
@@ -343,8 +394,10 @@ function browsing(v: ShopVisit, t: number): Partial<DoorBeat> {
     script = { head: -0.35, ears: 0.45, snuffle: true }; // nose up: so many smells
   } else if (t < INSIDE_BEATS.miwaBrowse) {
     script = { head: 0.3, ears: 0.2, snuffle: true }; // nose to the floor on the way over
-  } else if (t < 3.5) {
+  } else if (t < 3.5 || (v.pace === 'looking' && t < 4.2)) {
     script = { head: 0.62, ears: 0.25, tail: -0.1, snuffle: true }; // the foot of the shelves
+  } else if (v.pace === 'looking' && t < 4.7) {
+    script = { head: -0.45, ears: 0.5, look: 0.5, wag: 0.5 }; // (no time to sit: off already?)
   } else if (t < 4.6) {
     const watching = holding || hand.shelf > 0.3 || shrug > 0.2;
     script = {

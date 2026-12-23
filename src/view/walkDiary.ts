@@ -1,5 +1,6 @@
 import type { OwnerId } from '@/scenes/voices';
 import type { FindKind } from '@/sim/Finds';
+import type { GagId } from '@/sim/gags';
 import type { Breed } from '@/sim/NpcDog';
 import type { ShopKind } from '@/sim/street';
 import type { SimEvent } from '@/sim/types';
@@ -42,6 +43,8 @@ export class WalkDiary {
   shopVisits = 0;
   /** Where somebody slipped her a titbit. */
   fedAt: ShopKind[] = [];
+  /** What she got up to in the shops. */
+  gags: GagId[] = [];
   soldOut: ShopKind[] = [];
   refused = 0;
   smiles = 0;
@@ -131,6 +134,7 @@ export class WalkDiary {
         break;
       case 'shopExit':
         if (e.fed) this.fedAt.push(e.kind);
+        if (e.gag) this.gags.push(e.gag);
         break;
       case 'soldOut':
         this.soldOut.push(e.kind);
@@ -204,6 +208,28 @@ const FIND_STORIES: Record<FindKind, string> = {
   biscuits: 'She sniffed out a whole bag of biscuits.',
 };
 
+const GAG_STORIES: Record<GagId, string> = {
+  baguette: 'She walked out of the bakery with a baguette, and ate it.',
+  foam: 'She came out of the café with a foam moustache.',
+  prints: 'She left her nose prints all over the patisserie window.',
+  frosting: 'She came out of the patisserie with blueberry cream on her nose.',
+  nap: 'She nodded off in the tea house.',
+  daisy: 'The florist put a daisy behind her ear.',
+  pollen: 'She sniffed so many flowers that she sneezed.',
+  glasses: 'She came out of the bookshop in reading glasses.',
+  pencil: 'She took a pencil from the stationery shop for a stick.',
+  note: 'She wore a sticky note out of the stationery shop.',
+  mud: 'She dug up the garden shop and left muddy prints down the street.',
+  prawn: 'She stole a fried prawn from the bento shop.',
+  noodle: 'She slurped up a noodle, outside the ramen shop.',
+  duck: 'She chose herself a squeaky duck.',
+  carrot: 'She helped herself to a carrot at the greengrocer’s.',
+  pistachio: 'She got pistachio gelato on her nose.',
+  plush: 'She tried to adopt a stuffed dog.',
+  howl: 'She howled along to the jazz in the record shop.',
+  cheese: 'She made off with a wedge of cheese.',
+};
+
 /** What the walk came to, in words, for the end card. */
 export interface WalkStory {
   /** A stamp for the walk ("A model walk"). */
@@ -267,6 +293,7 @@ export function writeStory(d: WalkDiary, f: WalkFacts): WalkStory {
         ? 'She found a lost glove and took it back to its owner. Hero!'
         : FIND_STORIES[best],
     );
+  if (d.gags.length) add(7, GAG_STORIES[d.gags[d.gags.length - 1]!]);
   if (d.fedAt.length) {
     const where = SHOP_ITEMS[d.fedAt[0]!].shop;
     add(

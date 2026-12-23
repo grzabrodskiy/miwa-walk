@@ -121,7 +121,22 @@ export interface ShibaScript {
   wag?: number;
   /** Eyes shut (asleep, or blissed out). */
   sleep?: boolean;
+  /** Jaw open (0..1): a howl, a yawn. */
+  jaw?: number;
 }
+
+/** Where something can sit on her head (see `wear`): facing right, from the neck pivot. */
+const WEAR_AT = {
+  nose: { u: 57, v: 0, y: -12, nu: 1, nv: 0, z: 5.5, stretch: 0.85 },
+  tongue: { u: 57, v: 0, y: 1, nu: 1, nv: 0, z: 6, stretch: 0.8 },
+  ear: { u: 17, v: 21, y: -43, nu: 0.45, nv: 0.89, z: 3.4, stretch: 0 },
+  bridge: { u: 42, v: 0, y: -27, nu: 1, nv: 0, z: 3.6, stretch: 0.6 },
+  lensNear: { u: 34, v: 13, y: -26, nu: 0.55, nv: 0.83, z: 3.7, stretch: 0 },
+  lensFar: { u: 34, v: -13, y: -26, nu: 0.55, nv: -0.83, z: 3.7, stretch: 0 },
+  armNear: { u: 20, v: 24, y: -28, nu: 0, nv: 1, z: 3.5, stretch: 0 },
+  armFar: { u: 20, v: -24, y: -28, nu: 0, nv: -1, z: 3.5, stretch: 0 },
+} as const;
+export type WearSpot = keyof typeof WEAR_AT;
 
 interface Pose {
   /** 0 = standing, 1 = sitting on her haunches. */
@@ -333,6 +348,11 @@ export class ShibaView {
     null;
   private sniffTarget: PointData | null = null;
   private carrying: HeadPart | null = null;
+  private readonly worn = new Map<WearSpot, HeadPart>();
+  /** Stuck on her side (the one toward us when she faces right). */
+  private flank: Container | null = null;
+  /** A paw just came down here (global): for leaving prints. */
+  onPawDown: ((p: Point) => void) | null = null;
   /** The scent ahead comes with something lying there: a brighter tell. */
   private onto = false;
   /** A treat in the air: her eyes and nose follow it in (global point). */
@@ -641,7 +661,9 @@ export class ShibaView {
         : chewing < CHEW_SNAP_S
           ? 0
           : 0.3 * Math.max(0, Math.sin((chewing - CHEW_SNAP_S) * Math.PI * 2 * CHEW_HZ));
-    const open = clamp01(s.mouth.update(shiba.screaming ? 1 : chewOpen, dt));
+    const open = clamp01(
+      s.mouth.update(shiba.screaming ? 1 : Math.max(chewOpen, sc?.jaw ?? 0), dt),
+    );
     const nod =
       s.head.update(this.sniffPitch(cy) ?? target.head, dt) +
       (this.sniffTarget || sc?.snuffle ? Math.sin(this.time * 19) * 0.045 : 0) + // snuffling
@@ -732,6 +754,7 @@ export class ShibaView {
     );
     // A paw just landed (one tick per frame, however many touched down together).
     if (this.legs.some((l, i) => swinging[i] && l.state.swing < 0)) this.onFootfall?.();
+    const landed = this.legs.filter((l, i) => swinging[i] && l.state.swing < 0);
     if (jumpY > 0 || this.airborne) {
       // Airborne: every paw leaves the ground with her, legs folding up under her (and
       // planted again, flat, the moment she lands).
@@ -766,6 +789,16 @@ export class ShibaView {
     }
     this.pose.y = poseY;
     this.pose.scale.y = breathe;
+    if (this.onPawDown)
+      for (const { joints, v } of landed)
+        this.onPawDown(
+          this.pose.toGlobal(this.scratch.set(joints.paw.u * cy - v * sy, joints.paw.y), this.tmp),
+        );
+    if (this.flank) {
+      this.flank.x = -22 * cy;
+      this.flank.scale.x = Math.max(0, cy);
+      this.flank.zIndex = 0.6;
+    }
 
     this.emoteTimer = Math.max(0, this.emoteTimer - dt);
     const pa = this.pendingAnswer;
@@ -905,28 +938,63 @@ export class ShibaView {
 
   /** Something in her mouth (null: nothing): it turns and nods with her head. */
   carry(item: Container | null): void {
-    if (this.carrying) {
-      this.head.removeChild(this.carrying.g);
-      this.headParts.splice(this.headParts.indexOf(this.carrying), 1);
-      this.carrying = null;
-    }
+    if (this.carrying) this.takeOff(this.carrying);
+    this.carrying = item
+      ? this.putOn({ g: item, u: MOUTH.u, v: 0, y: MOUTH.y, nu: 1, nv: 0, z: 4.5, stretch: 0.8 })
+      : null;
+  }
+
+  /** Something on her nose, behind her ear, round her eyes (null: nothing there). */
+  wear(spot: WearSpot, item: Container | null): void {
+    const was = this.worn.get(spot);
+    if (was) this.takeOff(was);
+    this.worn.delete(spot);
+    if (item) this.worn.set(spot, this.putOn({ g: item, ...WEAR_AT[spot] }));
+  }
+
+  /** Something stuck on her side (null: nothing). */
+  stickOnSide(item: Container | null): void {
+    if (this.flank) this.pose.removeChild(this.flank);
+    this.flank = item;
     if (!item) return;
-    this.carrying = {
-      g: this.head.addChild(item),
-      u: MOUTH.u,
-      v: 0,
-      y: MOUTH.y,
-      nu: 1,
-      nv: 0,
-      z: 4.5,
-      stretch: 0.8,
-    };
-    this.headParts.push(this.carrying);
+    item.position.set(-22, -80);
+    this.pose.addChild(item);
+  }
+
+  private putOn(p: HeadPart): HeadPart {
+    this.head.addChild(p.g);
+    this.headParts.push(p);
+    // (In place at once: not a frame at the neck first.)
+    this.poseHead(this.springs.headYaw.value, this.springs.ears.value);
+    return p;
+  }
+  private takeOff(p: HeadPart): void {
+    this.head.removeChild(p.g);
+    this.headParts.splice(this.headParts.indexOf(p), 1);
+  }
+
+  /** A bite of what she's holding: a dip of the head and a few chews. */
+  munch(): void {
+    this.chewT = CHEW_S;
+    this.springs.head.impulse(1.8);
+  }
+
+  /** Ah… ah… choo: the head snaps down, ears flying. */
+  sneeze(): void {
+    this.springs.head.impulse(9);
+    this.springs.ears.impulse(-8);
+    this.springs.body.impulse(1.4);
+    this.showEmote('achoo!', 0xf2c46b, 1.1);
   }
 
   /** Here, take it: chin up, holding it out. */
   offer(): void {
     this.springs.head.impulse(-3);
+  }
+
+  /** A bubble of hers. */
+  say(glyph: string, color: number, seconds: number): void {
+    this.showEmote(glyph, color, seconds);
   }
 
   /** Aim her nose at this global point (null = stop). */

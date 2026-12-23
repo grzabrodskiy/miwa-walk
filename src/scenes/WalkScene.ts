@@ -1,5 +1,6 @@
 import type { GameAudio } from '@/audio/GameAudio';
 import type { LineMemory } from '@/view/LineMemory';
+import { GagView } from '@/view/gags/GagView';
 import { FindsView } from '@/view/finds/FindsView';
 import type { NpcDog } from '@/sim/NpcDog';
 import { Container, Graphics, Point, Rectangle, Sprite, type Texture } from 'pixi.js';
@@ -15,7 +16,7 @@ import { BirdView } from '@/view/BirdView';
 import { CatView } from '@/view/CatView';
 import type { Activity } from '@/view/homePicture';
 import { WalkDiary } from '@/view/walkDiary';
-import { BALK_TURN_S, doorBeat, DOORSTEP, INSIDE_BEATS } from '@/view/doorChoreo';
+import { BALK_TURN_S, doorBeat, DOORSTEP, INSIDE_BEATS, insideClock } from '@/view/doorChoreo';
 import { DoorView } from '@/view/DoorView';
 import { RainView } from '@/view/RainView';
 import { Dust } from '@/view/Dust';
@@ -226,6 +227,7 @@ export class WalkScene implements Scene {
   private readonly people: StreetPeople;
   /** What saying yes to Miwa turns up. */
   private readonly finds: FindsView;
+  private readonly gags: GagView;
   private readonly noseA = new Point();
   private readonly noseB = new Point();
   private readonly sniffPoint = new Point();
@@ -363,6 +365,14 @@ export class WalkScene implements Scene {
       this.shiba,
       this.people.gloveHand,
       this.people.gloveTaken,
+      {
+        // (Whoever's walking her: the owners can swap.)
+        mouth: (out) => this.owner.basketMouth(out),
+        drop: (g, size) => this.owner.dropInBasket(g, size),
+      },
+    );
+    this.gags = new GagView(this.sim, this.actors, this.shiba, this.finds.handOver, (s) =>
+      this.audio?.gag(s),
     );
     this.world.addChild(
       this.door.root,
@@ -505,6 +515,7 @@ export class WalkScene implements Scene {
       this.hud.onEvent(e);
       this.shiba.onEvent(e);
       this.people.onEvent(e);
+      this.gags.onEvent(e);
       this.finds.onEvent(e);
       this.findLine(e);
       this.spotter.onEvent(e);
@@ -605,8 +616,14 @@ export class WalkScene implements Scene {
         viewW: this.viewW,
         alpha,
         tint: this.actorTint,
-        hand: this.hand,
         indoors: this.inShop,
+        dt: frameDt,
+      });
+      this.gags.update({
+        anchorX,
+        cameraPx,
+        viewW: this.viewW,
+        tint: this.actorTint,
         dt: frameDt,
       });
       // Visual rope length follows the gameplay leash: when the sim says taut, the
@@ -757,7 +774,7 @@ export class WalkScene implements Scene {
     // Into the basket as her hand comes down from the shelf.
     const dropped =
       visit?.phase === 'out' ||
-      (visit?.phase === 'inside' && visit.t >= INSIDE_BEATS.drop[0] + 0.25);
+      (visit?.phase === 'inside' && insideClock(visit) >= INSIDE_BEATS.drop[0] + 0.25);
     if (
       visit?.buying &&
       dropped &&
@@ -831,7 +848,7 @@ export class WalkScene implements Scene {
     this.shiba.setYawOverride(beat?.shibaYaw != null ? mirrorYaw(beat.shibaYaw) - outAngle : null);
     this.shiba.setDepthWalk(beat?.shibaWalk ?? 0);
     const sc = beat?.shibaScript;
-    this.shiba.setScript(sc ? { ...sc, look: (sc.look ?? 0) * wd } : null);
+    this.shiba.setScript(sc ? { ...sc, look: (sc.look ?? 0) * wd } : this.gags.script);
 
     const walkers = [
       { root: this.owner.root, d: beat?.ownerDepth ?? 0, mask: this.door.ownerMask, z: 10 },
@@ -1057,6 +1074,9 @@ export class WalkScene implements Scene {
       if (this.sim.won && !this.hud.winVisible) {
         this.speak(this.fill(this.line(this.voice.done)), 2.4);
         this.winDelay = 1.8; // let her line land, then the card
+      } else if (e.gag) {
+        // What you've just seen her do. (What was bought is in the toast.)
+        this.speak(this.line(this.voice.gags[e.gag]), 2.4);
       } else if (bought) {
         // Pleased with what she got (a fresh line each time).
         const line = this.line(this.voice.bought[bought]);
@@ -1071,7 +1091,7 @@ export class WalkScene implements Scene {
       } else if (fedLine) {
         this.speak(fedLine, 2.2);
       } else {
-        // A dig at whatever Miwa got up to in there (a fresh line each time).
+        // An ordinary visit: only what anybody could have seen.
         const exitLine = this.line(this.voice.exit[e.kind]);
         const eager = this.lastVisitEager && Math.random() < 0.4;
         this.speak(eager ? this.line(this.voice.eager) : exitLine, 2);

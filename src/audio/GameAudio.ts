@@ -1,3 +1,4 @@
+import type { GagSound } from '@/view/gags/GagView';
 import type { SimEvent } from '@/sim/types';
 import { AudioEngine } from './AudioEngine';
 import { Music, type MusicStyle } from './music';
@@ -77,6 +78,11 @@ export class GameAudio {
 
   ui(): void {
     if (this.engine.ready) S.uiTick(this.engine);
+  }
+
+  /** Miwa, up to something in a shop (heard through the glass, or out on the street). */
+  gag(s: GagSound): void {
+    if (this.engine.ready) S[s](this.engine, this.pans.shiba);
   }
 
   /** A photo was taken. */

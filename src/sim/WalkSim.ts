@@ -1,3 +1,4 @@
+import { GAGS, type GagId } from './gags';
 import { approach, clamp, clamp01, damp, lerp, sign } from '@/core/math';
 import { Rng } from '@/core/Rng';
 import { Birds } from './Birds';
@@ -146,6 +147,11 @@ export class WalkSim {
   private readonly soldOutKinds = new Set<ShopKind>();
   /** Whether somebody in a shop feeds Miwa: its own stream. */
   private readonly feedRng: Rng;
+  private readonly gagRng: Rng;
+  /** What she's got up to already: never the same trick twice in a walk. */
+  private readonly gagsDone = new Set<GagId>();
+  /** Debug: this one, next time they're in a shop (whatever the shop). */
+  nextGag: GagId | null = null;
   /**
    * The door she last refused: her mind's made up about it until she's been to another
    * shop's door (asking again right away gets the same "nope"; a treat still works).
@@ -167,6 +173,7 @@ export class WalkSim {
     this.shopRng = new Rng(opts.seed ^ 0x5409);
     this.shopWhims = opts.shopWhims ?? true;
     this.feedRng = new Rng(opts.seed ^ 0xfeed);
+    this.gagRng = new Rng(opts.seed ^ 0x9a95);
     this.treats = opts.treats ?? TUNING.treats.start;
     this.routeLength = opts.routeLength ?? TUNING.route.length;
     this.duration = opts.duration ?? 'normal';
@@ -680,6 +687,8 @@ export class WalkSim {
             this.soldOutKinds.add(v.kind);
           }
           v.buying = needed && !v.soldOut;
+          v.gag = this.rollGag(v);
+          v.pace = v.gag ? 'gag' : needed || v.fed ? 'buying' : 'looking';
           if (v.eager) {
             shiba.mood = Math.min(1, shiba.mood + S.eagerMood);
             shiba.bond = Math.min(100, shiba.bond + S.eagerBond);
@@ -687,7 +696,7 @@ export class WalkSim {
         }
         break;
       case 'inside':
-        if (v.t >= S.insideTime) {
+        if (v.t >= S.insideTime[v.pace ?? 'looking']) {
           v.phase = 'out';
           v.t = 0;
         }
@@ -704,12 +713,28 @@ export class WalkSim {
             kind: v.kind,
             gift: v.gift ?? 'browse',
             fed: v.fed === true,
+            gag: v.gag ?? null,
           });
           this.visit = null;
           shiba.force('trot');
         }
         break;
     }
+  }
+
+  /** Does she get up to something in here? Not if she's been fed, or has her mouth full. */
+  private rollGag(v: ShopVisit): GagId | null {
+    // (Always the same two rolls a visit, so one walk's luck doesn't shift another's.)
+    const roll = this.gagRng.next();
+    const pick = this.gagRng.next();
+    const left = GAGS[v.kind].filter((g) => !this.gagsDone.has(g));
+    let gag: GagId | null = null;
+    if (this.nextGag) gag = this.nextGag;
+    else if (!v.fed && !v.soldOut && !inMouth(this.company?.kind) && left.length)
+      gag = roll < TUNING.shops.gagChance ? left[Math.floor(pick * left.length)]! : null;
+    this.nextGag = null;
+    if (gag) this.gagsDone.add(gag);
+    return gag;
   }
 
   /** Back out of a shop on the list: tick it off; the last one wins the walk. */
@@ -1260,6 +1285,10 @@ export interface ShopVisit {
   gift?: ShopGift;
   /** Somebody in there gave Miwa a little something. */
   fed?: boolean;
+  /** …or she's getting up to something (see sim/gags.ts). */
+  gag?: GagId | null;
+  /** Which sort of visit it is: how long they're inside (TUNING.shops.insideTime). */
+  pace?: keyof typeof TUNING.shops.insideTime;
   /** She asked to go in (pulled for the door): extra happy about it. */
   eager?: boolean;
   /** She'll refuse at the door. */

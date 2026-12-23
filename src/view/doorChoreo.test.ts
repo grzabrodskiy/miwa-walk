@@ -1,21 +1,44 @@
 import { describe, expect, it } from 'vitest';
 import { TUNING } from '@/sim/tuning';
 import type { ShopVisit } from '@/sim/WalkSim';
-import { doorBeat, IN_BEATS, INSIDE_BEATS, OUT_BEATS } from './doorChoreo';
+import { doorBeat, IN_BEATS, insideClock, INSIDE_BEATS, OUT_BEATS } from './doorChoreo';
 
 const S = TUNING.shops;
 const DT = 1 / 120;
+const PACES = Object.keys(S.insideTime) as (keyof typeof S.insideTime)[];
+const VISIT: ShopVisit = {
+  phase: 'in',
+  t: 0,
+  doorX: 0,
+  chunk: 0,
+  kind: 'cafe',
+  side: -1,
+  onward: 1,
+};
 
 /** Every frame of a whole visit (in → inside → out), in order. */
-function frames(): NonNullable<ReturnType<typeof doorBeat>>[] {
+function frames(
+  pace: keyof typeof S.insideTime = 'looking',
+  extra: Partial<ShopVisit> = {},
+): NonNullable<ReturnType<typeof doorBeat>>[] {
   const out = [];
   for (const [phase, len] of [
     ['in', S.inTime],
-    ['inside', S.insideTime],
+    ['inside', S.insideTime[pace]],
     ['out', S.outTime],
   ] as const) {
     for (let t = 0; t <= len; t += DT) {
-      const v: ShopVisit = { phase, t, doorX: 0, chunk: 0, kind: 'cafe', side: -1, onward: 1 };
+      const v: ShopVisit = {
+        phase,
+        t,
+        doorX: 0,
+        chunk: 0,
+        kind: 'cafe',
+        side: -1,
+        onward: 1,
+        pace,
+        ...extra,
+      };
       out.push(doorBeat(v)!);
     }
   }
@@ -26,12 +49,15 @@ describe('door choreography', () => {
   it('fits inside the sim timings', () => {
     expect(IN_BEATS.miwaIn[1]).toBeLessThanOrEqual(S.inTime);
     expect(IN_BEATS.miwaTurn).toBeGreaterThanOrEqual(S.followAt);
-    expect(INSIDE_BEATS.miwaFaceOut).toBeLessThanOrEqual(S.insideTime);
+    for (const pace of PACES) {
+      const end = insideClock({ ...VISIT, phase: 'inside', t: S.insideTime[pace], pace });
+      expect(INSIDE_BEATS.miwaFaceOut).toBeLessThanOrEqual(end);
+    }
     expect(OUT_BEATS.close[1]).toBeLessThanOrEqual(S.outTime);
   });
 
   it('nobody pops: depths and the door move continuously across all phases', () => {
-    const f = frames();
+    const f = PACES.flatMap((p) => frames(p));
     for (let i = 1; i < f.length; i++) {
       for (const k of [
         'ownerDepth',
@@ -73,14 +99,14 @@ describe('door choreography', () => {
     expect(Math.max(...f.map((b) => b.shibaShift))).toBe(1);
     const at = (phase: 'inside' | 'out', t: number) =>
       doorBeat({ phase, t, doorX: 0, chunk: 0, kind: 'cafe', side: -1, onward: 1 })!;
-    expect(at('inside', S.insideTime).ownerShift).toBe(0);
-    expect(at('inside', S.insideTime).shibaShift).toBe(0);
-    expect(at('inside', S.insideTime).ownerView).toBe('front');
+    expect(at('inside', S.insideTime.looking).ownerShift).toBe(0);
+    expect(at('inside', S.insideTime.looking).shibaShift).toBe(0);
+    expect(at('inside', S.insideTime.looking).ownerView).toBe('front');
     // The door stays shut while they're at the window.
     expect(at('inside', 3.6).door).toBe(0);
     // Walking sideways she's in profile, facing where she's going.
     expect(at('inside', 2.0).ownerFacing).toBe(1);
-    expect(at('inside', 5.4).ownerFacing).toBe(-1);
+    expect(at('inside', 4.2).ownerFacing).toBe(-1);
   });
 });
 
@@ -88,8 +114,15 @@ describe('browsing inside', () => {
   /** The inside phase, frame by frame, for a visit of this sort. */
   const inside = (extra: Partial<ShopVisit>, chunk = 3) => {
     const out = [];
-    for (let t = 0; t <= S.insideTime; t += DT) {
+    // (`t` in the results is the story's time, as in INSIDE_BEATS, whatever the pace.)
+    const pace = extra.gag
+      ? 'gag'
+      : extra.buying || extra.soldOut || extra.fed
+        ? 'buying'
+        : 'looking';
+    for (let t = 0; t <= S.insideTime[pace]; t += DT) {
       const v: ShopVisit = {
+        pace,
         phase: 'inside',
         t,
         doorX: 0,
@@ -99,7 +132,7 @@ describe('browsing inside', () => {
         onward: 1,
         ...extra,
       };
-      out.push({ t, b: doorBeat(v)! });
+      out.push({ t: insideClock(v), b: doorBeat(v)! });
     }
     return out;
   };
@@ -107,7 +140,13 @@ describe('browsing inside', () => {
     b!.hand ? b!.hand.shelf + b!.hand.inspect + b!.hand.basket : 0;
 
   it('her head and hand move smoothly (no snaps), whatever the visit', () => {
-    for (const extra of [{ buying: true }, { soldOut: true }, {}, { fed: true }]) {
+    for (const extra of [
+      { buying: true },
+      { soldOut: true },
+      {},
+      { fed: true },
+      { gag: 'nap' as const },
+    ]) {
       const f = inside(extra);
       for (let i = 1; i < f.length; i++) {
         const a = f[i - 1]!.b;

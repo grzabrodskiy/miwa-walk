@@ -368,6 +368,9 @@ const WICKER = 0xc49a62;
 const WICKER_DARK = 0x9a7448;
 const WICKER_LIGHT = 0xdcb57e;
 
+/** The rim, below where it hangs from (px). */
+export const BASKET_RIM = 34;
+
 /**
  * A wicker basket hanging from its handle at (0, 0) (draw into a Graphics placed at
  * the hang point). `width` foreshortens it when seen end-on (1 = side on, ~0.55
@@ -375,8 +378,7 @@ const WICKER_LIGHT = 0xdcb57e;
  */
 export function drawBasket(g: Graphics, items: readonly ShopKind[], width = 1, seed = 0): void {
   const w = 40 * width; // half width
-  const rimY = 34;
-  const depth = 40;
+  const rimY = BASKET_RIM;
   // Handle: a loop up over the forearm.
   g.moveTo(-w * 0.78, rimY)
     .bezierCurveTo(-w * 0.7, -6, w * 0.7, -6, w * 0.78, rimY)
@@ -390,6 +392,14 @@ export function drawBasket(g: Graphics, items: readonly ShopKind[], width = 1, s
     const u = (BASKET_SLOTS[i % BASKET_SLOTS.length] ?? 0) * w;
     drawItem(g, items[i]!, u, rimY + 10, 0.95, (u / w) * 0.35, seed);
   }
+  drawBasketFront(g, width);
+}
+
+/** The near side of the basket, in front of whatever's in it. */
+export function drawBasketFront(g: Graphics, width = 1): void {
+  const w = 40 * width;
+  const rimY = BASKET_RIM;
+  const depth = 40;
   // Body: tapering a little toward the base, woven bands, a lighter rim in front.
   g.poly([-w, rimY, w, rimY, w * 0.82, rimY + depth, -w * 0.82, rimY + depth]).fill(WICKER);
   for (let v = rimY + 9; v < rimY + depth - 3; v += 8) {

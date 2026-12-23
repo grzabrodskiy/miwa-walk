@@ -1175,7 +1175,7 @@ describe('WalkSim', () => {
       return { sim, door };
     }
     const S = TUNING.shops;
-    const visitTime = 6 + S.inTime + S.insideTime + S.outTime;
+    const visitTime = 6 + S.inTime + S.insideTime.gag + S.outTime;
 
     it('goes in, spends a moment inside, and comes back out, with no jumps', () => {
       const { sim, door } = atShop(4);

@@ -379,6 +379,75 @@ export function squeak(e: AudioEngine, pan: number): void {
   e.tone({ f0: 2300, f1: 1500, dur: 0.1, gain: 0.06, pan, at: 0.36 });
 }
 
+/** A crusty bite. */
+export function crunch(e: AudioEngine, pan: number): void {
+  for (let i = 0; i < 3; i++)
+    e.noise({
+      dur: 0.045,
+      gain: 0.26 - i * 0.06,
+      filter: 'bandpass',
+      freq: rnd(1500, 3200),
+      q: 1.6,
+      pan,
+      at: i * rnd(0.05, 0.09),
+    });
+}
+
+/** A long noodle going up. */
+export function slurp(e: AudioEngine, pan: number): void {
+  e.noise({
+    attack: 0.12,
+    dur: 1.05,
+    gain: 0.2,
+    filter: 'bandpass',
+    freq: 700,
+    freq1: 2900,
+    q: 5,
+    pan,
+  });
+  e.tone({ f0: 500, f1: 1100, dur: 0.07, gain: 0.08, pan, at: 1.1 });
+}
+
+/** One wet lick. */
+export function lick(e: AudioEngine, pan: number): void {
+  e.noise({ dur: 0.13, gain: 0.16, filter: 'bandpass', freq: 900, freq1: 2000, q: 3, pan });
+}
+
+/** Ah-CHOO, dog size. */
+export function sneeze(e: AudioEngine, pan: number): void {
+  e.noise({ dur: 0.2, gain: 0.5, filter: 'bandpass', freq: 2600, freq1: 900, q: 1.1, pan });
+  e.voice({ f: [900, 520], dur: 0.13, gain: 0.22, formants: SHIBA_FORMANTS, pan, breath: 0.6 });
+}
+
+/** Aroo: singing along. */
+export function howl(e: AudioEngine, pan: number): void {
+  e.voice({
+    f: [420, 690, 760, 730, 560],
+    dur: 0.95,
+    gain: 0.26,
+    formants: [
+      [620, 5],
+      [1250, 7],
+    ],
+    vib: [5.5, 14],
+    pan,
+    attack: 0.09,
+  });
+}
+
+/** A big yawn, with the squeak at the end. */
+export function yawn(e: AudioEngine, pan: number): void {
+  e.voice({
+    f: [640, 820, 700, 1150],
+    dur: 0.95,
+    gain: 0.13,
+    formants: SHIBA_FORMANTS,
+    pan,
+    attack: 0.2,
+    breath: 0.7,
+  });
+}
+
 /** Three very small cats. */
 export function mews(e: AudioEngine, pan: number): void {
   for (let i = 0; i < 3; i++) {

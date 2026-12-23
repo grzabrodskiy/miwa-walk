@@ -16,7 +16,7 @@ import { legFK, sampleGait, type GaitAngles, type LegFK } from './rig/humanGait'
 import { OwnerFacing, type FacingPose, type FacingView } from './OwnerFacing';
 import { SamuraiFacing } from './SamuraiFacing';
 import { BUBBLE, PALETTE, SPEECH_FONT, UI_FONT_SCALE } from './palette';
-import { drawBasket } from './shopItems';
+import { BASKET_RIM, drawBasket, drawBasketFront } from './shopItems';
 import { drawTreat } from './treatArt';
 import { drawHand } from './rig/hands';
 import { Limb, type LimbShape } from './rig/limb';
@@ -141,6 +141,13 @@ export const TREAT_SCALE = 1.3;
 /** Top of the basket's handle (basket space), held in the fist; pendulum length (rig units). */
 const BASKET_HANDLE_TOP = 4;
 const BASKET_LEN = 45;
+/** Something dropped in is out of sight in this long (s). */
+const DROP_S = 0.34;
+const drawnFront = () => {
+  const g = new Graphics();
+  drawBasketFront(g);
+  return g;
+};
 /** Rig units per metre (she's ~410 tall for 1.65 m). */
 const BODY_PX_PER_M = 250;
 const NEAR_SHOULDER = { x: -6, y: -126 } as const; // body space (hip at origin)
@@ -399,6 +406,9 @@ export class OwnerView {
   /** Shopping basket on her leash forearm: it swings as she walks and lags when she stops. */
   private readonly basket = new Container();
   private readonly basketArt = new Graphics();
+  /** Things dropping into it: over its far rim, behind its near side. */
+  private readonly dropping: { g: Graphics; t: number; size: number; y: number }[] = [];
+  private readonly basketDrops = new Container();
   private readonly basketSwing = new Spring(0, 64, 4); // a short pendulum: √(g/L) ≈ 8 rad/s
   private basketItems: readonly ShopKind[] = [];
   private lastHangX = Number.NaN;
@@ -477,7 +487,7 @@ export class OwnerView {
       this.nearArm.root,
       layers.neck,
     );
-    this.basket.addChild(this.basketArt);
+    this.basket.addChild(this.basketArt, this.basketDrops, drawnFront());
     this.setBasket([]);
     // Coat overlaps the tops of both legs.
     this.flip.addChild(this.farLeg.root, this.nearLeg.root, this.body);
@@ -938,6 +948,7 @@ export class OwnerView {
     // Hang plumb whatever her lean, plus the swing.
     const swing = clamp(this.basketSwing.update(sway, dt), -0.5, 0.5);
     this.basket.rotation = swing - this.body.rotation;
+    this.stepDrops(dt);
 
     // ---- hair: reacts to acceleration (secondary motion).
     const accel = (velocity - this.lastVelocity) / Math.max(dt, 1e-4);
@@ -966,6 +977,35 @@ export class OwnerView {
     drawBasket(this.basketArt, this.basketItems, 1, seed);
     this.facingFig.basket = this.basketItems;
     this.facingFig.basketSeed = seed;
+  }
+
+  /** Just over the basket's rim, as she walks along (global). */
+  basketMouth(out: Point): Point {
+    return this.basket.toGlobal(this.scratch.set(0, BASKET_RIM - 14), out);
+  }
+
+  /** Something's landed in the basket (at `basketMouth`, `size` big on screen): down it goes. */
+  dropInBasket(g: Graphics, size: number): void {
+    const local = size / Math.max(0.01, Math.abs(this.root.scale.y));
+    g.position.set(0, BASKET_RIM - 14);
+    g.scale.set(local);
+    g.tint = 0xffffff; // (lit with her)
+    this.basketDrops.addChild(g);
+    this.dropping.push({ g, t: 0, size: local, y: BASKET_RIM - 14 });
+    this.basketSwing.impulse(0.7);
+  }
+
+  private stepDrops(dt: number): void {
+    for (const d of [...this.dropping]) {
+      d.t += dt;
+      const u = clamp01(d.t / DROP_S);
+      d.g.y = d.y + 38 * u * u;
+      // (Only smaller once it's behind the wicker: it isn't seen to shrink.)
+      d.g.scale.set(d.size * lerp(1, 0.4, smoothstep(clamp01((u - 0.25) / 0.75))));
+      if (u < 1) continue;
+      d.g.destroy();
+      this.dropping.splice(this.dropping.indexOf(d), 1);
+    }
   }
 
   /** Over her basket's rim (facing-figure px): where things go in. */

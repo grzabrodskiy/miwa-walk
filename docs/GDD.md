@@ -80,7 +80,7 @@ minutes left. Each walk's limit is fitted to its own list (the walk to the furth
 shop it needs, the next one along where one is sold out, plus a visit per shop,
 plus the same time to spare on every walk, rounded to 5 story minutes), so a decent
 walk finishes close to the limit. Target on Normal: 60–70% of walks make it. Bots (150 walks each,
-passive / basic / skilled): Short 43 / 69 / 99%, Normal 43 / 71 / 98%, Long 36 / 71 / 100%.
+passive / basic / skilled): Short 41 / 67 / 97%, Normal 39 / 70 / 98%, Long 33 / 66 / 100%.
 (Basic calls her off but has no answer to a door she refuses; skilled gives a treat there.) In time: "Great
 job, Miwa! Right on time for your nap." Out of time: "It's time to go home. We'll
 finish the shopping another day." Either way the **end card** fills most of the
@@ -335,8 +335,8 @@ that the director fills based on day, weather and time of day.
   but then you never find out. Each can be seen coming, and at a post her tell sparkles
   (👃 ✨).
   - At the foot of a post she wants to read: a **lost glove** (she carries it to whoever
-    lost it, further along, who thanks her with a biscuit), a **bag of biscuits** (one more
-    treat for your pocket), a **tennis ball** (carried like treasure, then handed to you),
+    lost it, further along, who holds out a hand, takes it, and gives you a biscuit for her), a **bag of biscuits** (one more
+    treat for you), a **tennis ball** (carried like treasure, then dropped in your basket),
     or a **butterfly** (it sits on her nose, then dances along ahead of her).
   - A cat that doesn't run has a **box of kittens**: let her go and look, and up they pop.
     She walks at heel after, still thinking about them.
@@ -396,9 +396,24 @@ the window, browse a moment facing the street, and come back. They come back out
 toward the camera: her hand takes the handle and pulls the door open, she steps
 aside toward the hinge holding it, Miwa slips past on the open side (heading the
 way they're walking), she lets go, it swings shut and she turns back to the street. The umbrella is folded indoors. Inside, perspective is kept (heads
-stay level, feet climb toward the horizon as they go deeper). Coming out, she teases
-Miwa about whatever she got up to in there ("You charmed the barista again.", "You did not
-have to eat that book."): a rotating set of lines per kind of shop. Pet shop: treats back up to 5. Café or tea house:
+stay level, feet climb toward the horizon as they go deeper). 
+**Shop moments.** On about half the visits where nobody feeds her, Miwa gets up to
+something, and you see it through the window while the owner's at the shelf: she rummages,
+sits there with it, the owner looks down, and she looks anywhere else. It comes out onto
+the street with her and ends there. In her mouth, and eaten in three bites: a baguette
+(bakery), a fried prawn (bento), a carrot (greengrocer), a wedge of cheese; a noodle is
+slurped (ramen). In her mouth, and dropped in the basket: a pencil (stationery), a squeaky
+duck (pet shop), a stuffed dog (toys). On her nose, and licked off: foam (café), blueberry
+cream (patisserie), pistachio gelato, mud with a trail of paw prints (garden); pollen is
+sneezed off (flowers). Worn till the next shop: a daisy behind the ear (flowers), reading
+glasses (books), a sticky note (stationery). Things she does: nose prints on the glass
+(patisserie), a nap (tea house, and a yawn outside), howling along (records). Each at most
+once a walk, and they change nothing but the fun. The owner's line on the way out is always
+about what you just saw; after an ordinary visit it only mentions what anybody could have
+seen (sniffing, staring, sitting nicely). An ordinary visit takes about 12 s all told, one
+with a moment about 14.
+
+Pet shop: treats back up to 5. Café or tea house:
 strength restored. Sometimes (not every visit: 50% in a pet shop, 40% in a café,
 tea house, bakery, patisserie, bento or ramen place, never elsewhere) somebody gives
 Miwa a little something: mood and bond ↑, a ♥ from her, and the owner says so on the
