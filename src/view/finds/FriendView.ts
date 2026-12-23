@@ -1,14 +1,27 @@
 import { type Container, Graphics } from 'pixi.js';
-import { clamp01, damp, lerp } from '@/core/math';
-import type { Friend, FriendId } from '@/sim/Friend';
+import { clamp, clamp01, damp, lerp } from '@/core/math';
+import type { Friend, FriendId, PlayMove } from '@/sim/Friend';
 import { TUNING } from '@/sim/tuning';
 import { laneScale, laneY, PX_PER_M } from '../projection';
 import { GOMA, KINAKO, KURO, MOCHI, type ShibaCoat } from '../shibaCoats';
-import { ShibaView } from '../ShibaView';
+import { type ShibaScript, ShibaView } from '../ShibaView';
 
 /** They sit by the wall like the other dogs, and trot along just inside Miwa's line. */
 const SITS = 0.15;
 const TROTS = 0.6;
+/** They play between the two: clear of the wall, and of Miwa as they tear past her. */
+const PLAYS = 0.35;
+/** The bell rings at most this often (s): a jingle, not an alarm. */
+const RING_EVERY = 0.2;
+
+/** What a friend's body says at each point of a game. */
+const PLAY_POSES: Record<PlayMove, ShibaScript> = {
+  // (Flat out, ears back.)
+  run: { ears: -0.35, head: -0.05, tail: 0.1 },
+  sniff: { ears: 0.2 },
+  bow: { bow: 1, wag: 1.4 },
+  watch: { ears: 0.5, head: -0.05 },
+};
 
 interface Look {
   coat: ShibaCoat;
@@ -52,7 +65,7 @@ function bandana(g: Graphics): void {
     g.circle(x, y, 1.7).fill(0xeef0f4);
 }
 
-/** Mochi's: a little gold bell. */
+/** Mochi's: a little gold bell (it swings from the collar: see `swingBell`). */
 function bell(g: Graphics): void {
   g.circle(0, 23, 8)
     .fill(0xe8b64a)
@@ -88,10 +101,19 @@ export class FriendView {
   private lastX = NaN;
   private still = 0;
   private screamT = 0;
+  private move: PlayMove | null = null;
+  /** Mochi's bell: how far it's swung (rad), how fast, and since it last rang (s). */
+  private readonly bell: Graphics | null = null;
+  private swing = 0;
+  private swingV = 0;
+  private rangT = 0;
+  private lastV = 0;
 
   constructor(
     readonly friend: Friend,
     parent: Container,
+    /** The bell rings, this hard (0..1). */
+    private readonly ring: (hard: number) => void,
   ) {
     this.look = FRIEND_LOOKS[friend.id];
     this.shiba = new ShibaView(this.look.coat);
@@ -99,6 +121,14 @@ export class FriendView {
       const g = new Graphics();
       this.look.wear(g);
       this.shiba.wearAtThroat(g, 6);
+      if (this.look.wear === bell) {
+        this.bell = g;
+        // Every paw that lands gives it a knock, one way and then the other.
+        this.shiba.onFootfall = () => {
+          const knock = 2 + 3 * clamp01(Math.abs(friend.velocity) / 3);
+          this.swingV += this.swingV >= 0 ? knock : -knock;
+        };
+      }
     }
     parent.addChild(this.shiba.root);
     this.lane = friend.state === 'sitting' ? SITS : TROTS;
@@ -115,6 +145,28 @@ export class FriendView {
     this.shiba.yell(text, seconds);
   }
 
+  /** Down in a play-bow: "Come on, then!" */
+  bow(): void {
+    this.shiba.say('♪!', 0xf2c46b, 1.1);
+  }
+
+  /** Swinging from the collar; the clapper rings it at the ends of a good swing. */
+  private swingBell(dt: number): void {
+    if (!this.bell) return;
+    const { velocity } = this.friend;
+    this.swingV -= clamp((velocity - this.lastV) * 1.6, -4, 4); // (left behind by a start, on by a stop)
+    this.lastV = velocity;
+    const was = this.swingV;
+    this.swingV += (-190 * this.swing - 5 * this.swingV) * dt;
+    this.swing = clamp(this.swing + this.swingV * dt, -0.6, 0.6);
+    this.bell.rotation = this.swing;
+    this.rangT += dt;
+    const turned = was > 0 !== this.swingV > 0;
+    if (!turned || Math.abs(this.swing) < 0.09 || this.rangT < RING_EVERY) return;
+    this.rangT = 0;
+    this.ring(clamp01(Math.abs(this.swing) / 0.45));
+  }
+
   /** `x` in street px; `miwaX` in metres; `along`: keeping Miwa company; `waiting`: she's in a shop. */
   update(
     f: { alpha: number; dt: number },
@@ -127,7 +179,13 @@ export class FriendView {
     const x = lerp(friend.prevX, friend.x, f.alpha) * PX_PER_M;
     // Out from the wall to trot along; back to it as they get home.
     const nearHome = Math.abs(friend.x - friend.dog.x) < 1.3;
-    const lane = friend.state === 'sitting' || (friend.state === 'home' && nearHome) ? SITS : TROTS;
+    const playing = friend.state === 'playing';
+    const lane =
+      friend.state === 'sitting' || (friend.state === 'home' && nearHome)
+        ? SITS
+        : playing || friend.state === 'following'
+          ? PLAYS
+          : TROTS;
     const speed = Math.abs(friend.velocity);
     if (f.dt > 0) this.lane = damp(this.lane, lane, 2.2 * clamp01(speed), f.dt);
     const size = TUNING.finds.friends[friend.id].size;
@@ -138,8 +196,20 @@ export class FriendView {
     // Sitting till she comes close; along with her, they sit if everyone stops for long.
     const near = Math.abs(miwaX - friend.x) < 2.2;
     const sit =
-      friend.state === 'sitting' ? !near : this.still > (waiting ? 0.7 : this.look.patience);
-    shiba.setScript({ ...(sit ? { sit: 1 } : {}), wag: this.look.wag[near || along ? 1 : 0] });
+      friend.state === 'sitting'
+        ? !near
+        : !playing && this.still > (waiting ? 0.7 : this.look.patience);
+    const script: ShibaScript = { wag: this.look.wag[near || along || playing ? 1 : 0] };
+    if (sit) script.sit = 1;
+    if (playing) Object.assign(script, PLAY_POSES[friend.move ?? 'watch']);
+    // Out of the bow with a bounce, and the other one's up for it.
+    if (this.move !== friend.move) {
+      if (this.move === 'bow') shiba.hop(26);
+      else if (this.move === 'watch' && friend.move === 'run') shiba.hop(16);
+      this.move = friend.move;
+    }
+    shiba.setScript(script);
+    this.swingBell(f.dt);
     const moved = Number.isNaN(this.lastX) ? 0 : x - this.lastX;
     this.lastX = x;
     shiba.update(

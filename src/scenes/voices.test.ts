@@ -25,6 +25,7 @@ describe('owner voices', () => {
         const name = new RegExp(who, 'i');
         expect(v.friends[who].hello.filter((l) => name.test(l)).length).toBeGreaterThan(1);
       }
+      expect(v.play.length).toBeGreaterThan(2);
       for (const gag of GAG_IDS) expect(v.gags[gag].length).toBeGreaterThan(2);
       for (const [key, value] of Object.entries(v)) {
         if (Array.isArray(value)) expect(value.length, `${id}.${key}`).toBeGreaterThan(0);
@@ -41,6 +42,7 @@ describe('owner voices', () => {
           .replace('{item}', '“Little Women”')
           .replace('{shop}', 'tea house')
           .replace('{min}', '30')
+          .replaceAll(/{[ab]}/g, 'Kinako')
           .replace('{reason}', "Grandma's visit");
         expect(filled.length, line).toBeLessThanOrEqual(72);
       }

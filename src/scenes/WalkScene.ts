@@ -15,7 +15,7 @@ import { type ShopKind, doorAt, FACADE_CHUNK_M, GROUND_SALT } from '@/sim/street
 import { BirdView } from '@/view/BirdView';
 import { CatView } from '@/view/CatView';
 import type { Activity } from '@/view/homePicture';
-import { WalkDiary } from '@/view/walkDiary';
+import { friendName, WalkDiary } from '@/view/walkDiary';
 import { BALK_TURN_S, doorBeat, DOORSTEP, INSIDE_BEATS, insideClock } from '@/view/doorChoreo';
 import { DoorView } from '@/view/DoorView';
 import { RainView } from '@/view/RainView';
@@ -371,6 +371,7 @@ export class WalkScene implements Scene {
         mouth: (out) => this.owner.basketMouth(out),
         drop: (g, size) => this.owner.dropInBasket(g, size),
       },
+      (dog, hard) => this.audio?.friendBell(dog, hard),
     );
     this.gags = new GagView(this.sim, this.actors, this.shiba, this.finds.handOver, (s) =>
       this.audio?.gag(s),
@@ -1211,6 +1212,10 @@ export class WalkScene implements Scene {
           : this.voice.finds[e.kind];
       this.speak(this.line(lines), 2.4);
     }
+    if (e.type === 'friendsMeet') {
+      const line = this.line(this.voice.play);
+      this.speak(line.replace('{a}', friendName(e.guest)).replace('{b}', friendName(e.host)), 2.4);
+    }
     if (e.type !== 'findEnd') return;
     if (e.how === 'returned')
       this.nextLine = { text: this.line(this.voice.gloveBack), wait: 2.4 }; // (thanks first)
@@ -1426,7 +1431,9 @@ export class WalkScene implements Scene {
   /** Miwa and a shiba friend, nose to nose. True while they are. */
   private meetFriend(dog: NpcDog): boolean {
     const { shiba } = this.sim;
-    const friend = this.finds.friends.get(dog.id)?.shiba ?? null;
+    const view = this.finds.friends.get(dog.id);
+    if (view?.friend.mate) return false; // (nose to nose with somebody else)
+    const friend = view?.shiba ?? null;
     const close =
       friend !== null &&
       shiba.behavior === 'greet' &&

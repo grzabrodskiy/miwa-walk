@@ -55,6 +55,8 @@ export class WalkDiary {
   finds: FindKind[] = [];
   /** The shiba friends who came along. */
   friends: FriendId[] = [];
+  /** The last two of them to have a game together. */
+  game: readonly [FriendId, FriendId] | null = null;
   gloveBack = false;
   private lastX: number;
   private sampleT = 0;
@@ -155,6 +157,9 @@ export class WalkDiary {
         this.finds.push(e.kind);
         if (e.friend) this.friends.push(e.friend);
         break;
+      case 'friendsMeet':
+        this.game = [e.guest, e.host];
+        break;
       case 'findEnd':
         if (e.how === 'returned') this.gloveBack = true;
         break;
@@ -215,7 +220,7 @@ const FRIEND_STORIES: Record<FriendId, string> = {
 };
 const friendStory = ([a, b]: readonly FriendId[]): string =>
   b ? `${friendName(a!)} and ${friendName(b)} both came along for a while.` : FRIEND_STORIES[a!];
-const friendName = (id: FriendId): string => id[0]!.toUpperCase() + id.slice(1);
+export const friendName = (id: FriendId): string => id[0]!.toUpperCase() + id.slice(1);
 const FIND_STORIES: Record<FindKind, string> = {
   kittens: 'She made friends with a whole box of kittens.',
   glove: 'She found somebody’s lost glove.',
@@ -313,6 +318,10 @@ export function writeStory(d: WalkDiary, f: WalkFacts): WalkStory {
           ? friendStory(d.friends)
           : FIND_STORIES[best],
     );
+  if (d.game) {
+    const [a, b] = d.game;
+    add(8, `${friendName(a)} and ${friendName(b)} played chase up and down the street.`);
+  }
   if (d.gags.length) add(7, GAG_STORIES[d.gags[d.gags.length - 1]!]);
   if (d.fedAt.length) {
     const where = SHOP_ITEMS[d.fedAt[0]!].shop;

@@ -355,13 +355,69 @@ export const TUNING = {
     /** She stands this far from the cat's box (m from its middle). */
     boxGap: 0.9,
     /** A shiba friend keeping her company, and going home after at `homeSpeed` (m/s). */
-    friend: { gain: 1.8, accel: 5, maxSpeed: 2.8, homeSpeed: 1.7, faceSpeed: 0.25 },
+    friend: {
+      gain: 1.8,
+      accel: 5,
+      maxSpeed: 2.8,
+      homeSpeed: 1.7,
+      faceSpeed: 0.25,
+      playAccel: 9,
+    },
     /** Who they are: how big next to her, and how far ahead of her they trot (m). */
     friends: {
       kuro: { size: 1, ahead: 1.25 },
       goma: { size: 1.05, ahead: 1.35 },
       mochi: { size: 0.95, ahead: 1.2 },
       kinako: { size: 0.76, ahead: 1.1 },
+    },
+    /**
+     * Two friends meeting (sim/Play.ts). One who's along runs ahead from `spotAt` (m) off.
+     * One she's passed tags along `followGap` behind (out of sight) if there's another within
+     * `followFor`, and sets off for them when Miwa's `callAt` away: they gallop past her.
+     * (If she's that close as she passes, they're up as soon as she's `passedBy`, unless
+     * she'd get there first: nearer than `callAtLeast`.)
+     */
+    play: {
+      spotAt: 5.6,
+      followGap: 6,
+      followFor: 60,
+      callAt: 11.5,
+      callAtLeast: 8,
+      passedBy: 1.5,
+      /**
+       * Noses together (s): longer if Miwa isn't within `inView` (m) yet, up to `sniffAtMost`,
+       * then for `sniffSeen` more. A play-bow (at least this much if she's on their heels).
+       */
+      sniff: 1.1,
+      sniffAtMost: 1.8,
+      sniffSeen: 0.7,
+      inView: 4.7,
+      bow: 0.95,
+      bowAtLeast: 0.5,
+      /** Miwa this close (m) hurries them on. */
+      crowd: 1.45,
+      /** Backing off to bow: how far (m) and how fast (m/s). */
+      bowRoom: 0.35,
+      backOff: 0.9,
+      /** Turning to run, and how long the chaser gives them (s). */
+      turn: 0.25,
+      headStart: 0.1,
+      /** Running up, being chased, chasing (m/s), and how far behind the chaser stops (m). */
+      dash: 3.4,
+      runner: 3.6,
+      chaser: 3.4,
+      tail: 1.3,
+      /**
+       * They run to this far ahead of Miwa (m), at least `dashAtLeast`, then back to just past
+       * home; or, out of her sight, first back to `upTo` from her and then home.
+       */
+      lead: 5,
+      upTo: 1.6,
+      dashAtLeast: 2.2,
+      pastHome: 1.4,
+      /** It does Miwa good to see it. */
+      mood: 0.05,
+      bond: 0.5,
     },
   },
 

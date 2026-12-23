@@ -85,6 +85,11 @@ export class GameAudio {
     if (this.engine.ready) S[s](this.engine, this.pans.shiba);
   }
 
+  /** The little bell a friend wears (dog `id`), swung this hard (0..1). */
+  friendBell(id: number, hard: number): void {
+    if (this.engine.ready) S.littleBell(this.engine, this.pans.dog(id), hard);
+  }
+
   /** A photo was taken. */
   shutter(): void {
     if (this.engine.ready) S.shutter(this.engine);
@@ -178,6 +183,9 @@ export class GameAudio {
         break;
       case 'dogBark':
         S.bark(e, this.pans.dog(ev.id), true);
+        break;
+      case 'playBow':
+        S.yip(e, this.pans.dog(ev.id));
         break;
       case 'dogHeard': {
         const pan = this.pans.dog(ev.id);

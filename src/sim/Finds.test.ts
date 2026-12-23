@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { FIND_KINDS, type FindKind } from './Finds';
-import { FRIEND_IDS, type FriendId } from './Friend';
+import { type Friend, FRIEND_IDS, type FriendId } from './Friend';
 import { streetProp, GROUND_CHUNK_M } from './street';
 import { TUNING } from './tuning';
 import { EMPTY_INPUT, type InputFrame, type SimEvent } from './types';
@@ -94,18 +94,79 @@ describe('surprises', () => {
     }
   });
 
-  it('with one friend along, she is glad to see the next one, and walks on', () => {
-    const sim = street('friend', 'kuro');
-    sim.weather.step = () => {};
-    walk(sim, has('find'));
-    sim.spawnFind('friend', 'mochi');
-    const mochi = sim.friends[1]!;
-    const seen = walk(sim, () => sim.shiba.x > mochi.x + 1, undefined, 10);
-    expect(sim.shiba.x).toBeGreaterThan(mochi.x);
-    expect(seen).toContainEqual({ type: 'dogSpotted', id: mochi.dog.id, temperament: 'friendly' });
-    expect(seen.filter((e) => e.type === 'reaction').map((e) => e.feeling)).toEqual(['love']);
-    expect(seen.some((e) => e.type === 'behaviorStart')).toBe(false);
-    expect(sim.company?.friend?.id).toBe('kuro');
+  describe('two friends', () => {
+    /** Kuro met, and Mochi `off` m on from Miwa. */
+    const pair = (off: number, along: boolean) => {
+      const sim = street('friend', 'kuro');
+      sim.weather.step = () => {};
+      sim.shiba.heelLeft = 1e6; // (no whims of her own)
+      if (along) walk(sim, has('find'));
+      else sim.dogs[0]!.noticed = true; // (she walks straight past him)
+      sim.spawnFind('friend', 'mochi');
+      const [kuro, mochi] = sim.friends as [Friend, Friend];
+      Object.assign(mochi.dog, { x: sim.shiba.x + off });
+      mochi.x = mochi.prevX = mochi.dog.x;
+      return { sim, kuro, mochi };
+    };
+
+    it.each([
+      ['along with her', true, 1],
+      ['along with her, and she stops to watch', true, 0],
+      ['following on behind', false, 1],
+      ['sitting just down the street', false, 1],
+    ])('%s: noses, a bow each, and a chase there and back', (how, along, move) => {
+      const { sim, kuro, mochi } = pair(along ? 5 : how.startsWith('s') ? 14 : 22, along);
+      const seen: SimEvent[] = [];
+      const moves = new Set<string>();
+      let speeds = 0;
+      let apart = Infinity;
+      let nearest = Infinity;
+      const bowed = (es: SimEvent[]) => es.filter((e) => e.type === 'playBow').length;
+      for (let t = 0; t < 45 && !(mochi.played && !sim.play); t += DT) {
+        const run = move || !sim.play;
+        sim.step(DT, { ...EMPTY_INPUT, move: run ? 1 : 0 });
+        seen.push(...sim.drainEvents());
+        for (const f of [kuro, mochi]) {
+          expect(f.x - f.prevX).toBeCloseTo(f.velocity * DT, 6); // (nothing jumps)
+          speeds = Math.max(speeds, Math.abs(f.velocity));
+          if (f.move) moves.add(f.move);
+        }
+        if (sim.play && !move && bowed(seen) === 2)
+          nearest = Math.min(nearest, Math.abs(kuro.x - sim.shiba.x)); // (come to show her)
+        if (sim.play) apart = Math.min(apart, Math.abs(kuro.x - mochi.x));
+      }
+      expect(seen).toContainEqual({ type: 'friendsMeet', guest: 'kuro', host: 'mochi' });
+      const bows = seen.flatMap((e) => (e.type === 'playBow' ? [e.id] : []));
+      expect(bows.sort()).toEqual([kuro.dog.id, mochi.dog.id].sort()); // (one each)
+      expect([...moves].sort()).toEqual(['bow', 'run', 'sniff', 'watch']);
+      expect(speeds).toBeLessThanOrEqual(F.play.runner);
+      expect(apart).toBeGreaterThan(0.8); // (never through each other)
+      if (!move) expect(nearest).toBeLessThan(2.5);
+      // Then each back to what they were doing.
+      expect(mochi.state).toBe('home');
+      expect(kuro.state).toBe(along ? 'along' : 'home');
+      expect([kuro.mate, mochi.mate, kuro.move, mochi.move]).toEqual([null, null, null, null]);
+      for (let t = 0; t < 60; t += DT) sim.step(DT, EMPTY_INPUT);
+      for (const f of [kuro, mochi]) expect([f.state, f.x]).toEqual(['sitting', f.dog.x]);
+    });
+
+    it('rain breaks it up, and they run for home', () => {
+      const { sim, kuro, mochi } = pair(5, true);
+      walk(sim, has('friendsMeet'));
+      vi.spyOn(sim.weather, 'raining', 'get').mockReturnValue(true);
+      sim.step(DT, EMPTY_INPUT);
+      expect(sim.play).toBeNull();
+      expect([kuro.state, mochi.state]).toEqual(['home', 'home']);
+    });
+
+    it('one following turns for home if she comes back their way', () => {
+      const { sim, kuro } = pair(40, false);
+      for (let t = 0; t < 12; t += DT) sim.step(DT, { ...EMPTY_INPUT, move: 1 });
+      expect(kuro.state).toBe('following');
+      expect(sim.shiba.x - kuro.x).toBeGreaterThan(5); // (out of sight)
+      for (let t = 0; t < 6; t += DT) sim.step(DT, { ...EMPTY_INPUT, move: -1 });
+      expect(['home', 'sitting']).toContain(kuro.state);
+    });
   });
 
   it('biscuits: one more treat, never past what a pocket holds', () => {

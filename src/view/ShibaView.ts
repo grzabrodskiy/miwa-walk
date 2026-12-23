@@ -119,7 +119,20 @@ export interface ShibaScript {
   sleep?: boolean;
   /** Jaw open (0..1): a howl, a yawn. */
   jaw?: number;
+  /** A play-bow (0..1): elbows down, rump and tail up, looking at whoever it's for. */
+  bow?: number;
 }
+
+/** A play-bow, all the way down. */
+const BOW: Pose = {
+  sit: 0,
+  body: 0.4,
+  head: -0.5,
+  ears: 0.3,
+  frontLegs: -0.75,
+  backLegs: 0,
+  tail: -0.35,
+};
 
 /** Where something can sit on her head (see `wear`): facing right, from the neck pivot. */
 const WEAR_AT = {
@@ -148,6 +161,7 @@ interface Pose {
   tail: number;
 }
 
+const POSE_KEYS = ['sit', 'body', 'head', 'ears', 'frontLegs', 'backLegs', 'tail'] as const;
 const NEUTRAL: Pose = { sit: 0, body: 0, head: 0, ears: 0, frontLegs: 0, backLegs: 0, tail: 0 };
 
 /** Target poses per behavior while active. Tells override ears/head for readability. */
@@ -342,6 +356,7 @@ export class ShibaView {
   /** A leap up after pigeons as they take off: seconds into it (−1 = on the ground). */
   private jumpT = -1;
   private jumpWanted = false;
+  private jumpPx: number = JUMP_PX;
   private airborne = false;
   private pendingAnswer: { glyph: string; color: number; seconds: number; delay: number } | null =
     null;
@@ -551,6 +566,7 @@ export class ShibaView {
         const v = sc[k];
         if (v !== undefined) target[k] = v;
       }
+      if (sc.bow) for (const k of POSE_KEYS) target[k] = lerp(target[k], BOW[k], sc.bow);
     }
     const happy = !shiba.misbehaving && shiba.moodState !== 'grumpy' && shiba.mood > 0.5;
     const eager =
@@ -627,15 +643,15 @@ export class ShibaView {
     const shiver = Math.sin(this.time * 61) * 0.012 * this.wetness;
     // The leap: up off all fours, nose high at take-off, levelling as she comes down.
     if (this.jumpWanted) {
-      if (shiba.behavior === 'chase' && this.jumpT < 0 && sit < 0.05) this.jumpT = 0;
+      if (shiba.behavior === 'chase' && this.jumpT < 0 && sit < 0.05) this.hop(JUMP_PX);
       this.jumpWanted = false;
     }
     let jumpY = 0;
     let jumpPitch = 0;
     if (this.jumpT >= 0) {
       const u = this.jumpT / JUMP_S;
-      jumpY = Math.sin(Math.PI * u) * JUMP_PX;
-      jumpPitch = -0.45 * Math.sin(Math.PI * u) * (1.2 - u);
+      jumpY = Math.sin(Math.PI * u) * this.jumpPx;
+      jumpPitch = -0.45 * (this.jumpPx / JUMP_PX) * Math.sin(Math.PI * u) * (1.2 - u);
       this.jumpT += dt;
       if (this.jumpT >= JUMP_S) {
         this.jumpT = -1;
@@ -972,6 +988,13 @@ export class ShibaView {
   munch(): void {
     this.chewT = CHEW_S;
     this.springs.head.impulse(1.8);
+  }
+
+  /** Up off all fours, this high (px). */
+  hop(height: number): void {
+    if (this.jumpT >= 0) return;
+    this.jumpT = 0;
+    this.jumpPx = height;
   }
 
   /** Ah… ah… choo: the head snaps down, ears flying. */

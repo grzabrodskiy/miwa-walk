@@ -367,7 +367,13 @@ that the director fills based on day, weather and time of day.
     **Goma** (sesame, indigo bandana), **Mochi** (cream, very fluffy, a gold bell) and **Kinako** (pale
     gold, a puppy with one floppy ear and a plum bow). There's one about on every walk, two on half
     of them, three on one in five and all four on one in twenty, each sitting outside a shop: let Miwa say hello and that one trots along a length ahead for a while (and waits
-    outside the shops), then goes home. A second one she passes meanwhile gets a ♡. The owners know them all by name.
+    outside the shops), then goes home. The owners know them all by name.
+    **Two of them have a game** when Miwa gets near the second: the one who's along runs ahead,
+    or the one she passed earlier (who's been tagging along out of sight) gallops up from behind.
+    They sniff noses, one drops into a play-bow, they race off up the street, the other bows,
+    and they chase each other back past her, home. Meet out of her sight, and they come and play in
+    front of her instead. It costs the player nothing (they keep out of her way), cheers Miwa up a
+    little, and happens on about four walks in ten. Mochi's bell jingles as she moves.
   - While she's carrying something or has company nothing else tempts her, she has no whims
     and refuses no doors: as good as a treat. A treat or the scream makes her drop what's
     in her mouth; the scream or the rain sends the butterfly and the pigeon off (a

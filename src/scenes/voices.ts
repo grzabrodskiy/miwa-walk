@@ -53,6 +53,8 @@ export interface Voice {
   /** What she turned up, when you let her; the glove's back. */
   finds: Readonly<Record<Exclude<FindKind, 'friend'>, readonly string[]>>;
   gloveBack: readonly string[];
+  /** Two of her friends meet ({a} ran up to {b}) and start a game. */
+  play: readonly string[];
   /** Her shiba friends: spotted, coming along, off home again. */
   friends: Readonly<
     Record<FriendId, Readonly<Record<'hello' | 'along' | 'bye', readonly string[]>>>
@@ -410,6 +412,13 @@ const WOMAN: Voice = {
     ],
   },
   gloveBack: ['You’re a hero, Miwa!', 'Case closed, detective!', 'You made somebody’s day!'],
+  play: [
+    '{a} and {b}! Best friends!',
+    'Oh, {a} came all this way for {b}!',
+    'Go on, {b}, {a} wants to play!',
+    'Zoomies! {a} and {b} have the zoomies!',
+    'Look at {a} and {b} go, Miwa!',
+  ],
   friends: {
     kuro: {
       hello: [
@@ -830,6 +839,13 @@ const SAMURAI: Voice = {
     'A debt of honour, repaid.',
     'Well done. The hand is warm again.',
     'Kindness is the greater victory.',
+  ],
+  play: [
+    '{a} challenges {b}. An honourable duel!',
+    '{a} and {b}. Old rivals, older friends.',
+    'Observe the footwork, Miwa.',
+    '{b} accepts the challenge!',
+    'A bow before battle. Well raised, {b}.',
   ],
   friends: {
     kuro: {

@@ -619,6 +619,18 @@ export function doorBell(e: AudioEngine, pan: number): void {
   }
 }
 
+/**
+ * Mochi's bell: small, round and soft, always the same note. The partials of a little
+ * brass bell, well under the paws and voices; a harder swing is brighter, not just louder.
+ */
+export function littleBell(e: AudioEngine, pan: number, hard: number): void {
+  const f = 2640 * rnd(0.995, 1.005);
+  const g = 0.012 + 0.018 * hard;
+  e.tone({ f0: f, dur: 0.32, gain: g, pan });
+  e.tone({ f0: f * 1.52, dur: 0.2, gain: g * 0.4, pan });
+  e.tone({ f0: f * 2.74, dur: 0.1, gain: g * 0.35 * hard, pan });
+}
+
 /** Bought it: a cheerful till "ding". */
 export function bought(e: AudioEngine): void {
   e.tone({ type: 'triangle', f0: 1318, dur: 0.5, gain: 0.08 });

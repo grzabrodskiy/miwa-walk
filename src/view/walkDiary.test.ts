@@ -40,6 +40,13 @@ describe('the walk diary and its story', () => {
     expect(d.mood.length).toBe(5);
   });
 
+  it('tells who played with whom', () => {
+    const sim = new WalkSim({ seed: 3 });
+    const d = new WalkDiary(sim);
+    d.record({ type: 'friendsMeet', guest: 'kuro', host: 'mochi' }, sim);
+    expect(writeStory(d, facts()).story).toMatch(/Kuro and Mochi played chase/);
+  });
+
   it('a quiet walk still gets a line, and a good stamp', () => {
     const s = writeStory(fresh(), facts());
     expect(s.story).toMatch(/quiet walk/);

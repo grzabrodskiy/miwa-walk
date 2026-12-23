@@ -97,6 +97,10 @@ export type SimEvent =
   | { type: 'scentSpotted'; x: number; find: FindKind | null }
   /** You let her, and look what she's found. */
   | { type: 'find'; kind: FindKind; x: number; friend?: FriendId }
+  /** Two of her friends nose to nose: the start of a game. */
+  | { type: 'friendsMeet'; guest: FriendId; host: FriendId }
+  /** …and one of them (dog `id`) goes down in a play-bow. */
+  | { type: 'playBow'; id: number }
   /** A cat ahead with a box of kittens. */
   | { type: 'kittensSpotted'; id: number }
   /**

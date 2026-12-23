@@ -5,6 +5,7 @@ import { Birds } from './Birds';
 import { Cat, type CatTraits } from './Cat';
 import { hideFinds, inMouth, type Company, type FindKind, type ScentSpot } from './Finds';
 import { Friend, type FriendId } from './Friend';
+import { Play } from './Play';
 import { NpcDog, type Breed, type Temperament } from './NpcDog';
 import { Owner } from './Owner';
 import { Shiba } from './Shiba';
@@ -115,6 +116,8 @@ export class WalkSim {
   private wasScreaming = false;
   /** Her shiba friends who are about today. */
   readonly friends: Friend[] = [];
+  /** Two of them, having a game. */
+  play: Play | null = null;
   /**
    * Lamp posts and hydrants along the route (the view draws the same ones).
    */
@@ -925,6 +928,8 @@ export class WalkSim {
     }
     for (const dog of this.dogs) {
       if (dog.noticed) continue;
+      // (In the middle of a game: she'll leave them to it, and say hello if they're back in time.)
+      if (dog.friend && this.friends.find((f) => f.dog === dog)?.state !== 'sitting') continue;
       const ahead = (dog.x - shiba.x) * shiba.heading;
       if (ahead <= 0 || ahead >= TUNING.dogs.perceive) continue;
       dog.noticed = true;
@@ -1125,9 +1130,9 @@ export class WalkSim {
         this.found('kittens');
       }
     }
-    for (const f of this.friends) f.step(dt, shiba.x, shiba.actualVelocity, shiba.heading);
+    this.stepFriends(dt);
     if (!company || this.visit) return;
-    company.t += dt;
+    if (company.friend?.state !== 'playing') company.t += dt; // (they'll be back when they've played)
     const { kind } = company;
     const waiting = this.gloveOwner;
     if (kind === 'glove' && waiting && Math.abs(shiba.x - waiting.x) < F.reach) {
@@ -1137,6 +1142,61 @@ export class WalkSim {
       this.partWith('returned');
     } else if (!inMouth(kind) && this.weather.raining) this.partWith('left');
     else if (company.t >= company.stay) this.partWith('done');
+  }
+
+  /** Her friends about their business, and playing when two of them meet. */
+  private stepFriends(dt: number): void {
+    const { shiba, friends } = this;
+    const P = TUNING.finds.play;
+    for (const f of friends) f.step(dt, shiba.x, shiba.actualVelocity, shiba.heading);
+    if (this.play) {
+      const { guest } = this.play;
+      const over =
+        this.weather.raining ||
+        guest.state !== 'playing' ||
+        !this.play.step(dt, shiba.x, (e) => {
+          this.events.push(e);
+          if (e.type !== 'friendsMeet') return;
+          shiba.delight(P.mood, P.bond);
+          this.react('love');
+        });
+      if (over) {
+        this.play.end(this.company?.friend === guest);
+        this.play = null;
+      }
+      return;
+    }
+    if (this.weather.raining || this.visit) return;
+    const h = shiba.heading;
+    // The next one up the street, sitting there with nobody to play with.
+    const host = friends
+      .filter((f) => f.state === 'sitting' && !f.played && h * (f.x - shiba.x) > 0)
+      .sort((a, b) => h * (a.x - b.x))[0];
+    const follower = friends.find((f) => f.state === 'following');
+    if (!host && follower) follower.state = 'home';
+    if (!host || this.greeting === host.dog) return;
+    const off = h * (host.x - shiba.x);
+    const along = this.company?.friend;
+    if (along) {
+      if (along.state === 'along' && h * (host.x - along.x) < P.spotAt)
+        this.play = new Play(along, host, h);
+      return;
+    }
+    if (follower) {
+      if (off < P.callAt) this.play = new Play(follower, host, h);
+      return;
+    }
+    // Somebody she's passed: tagging along behind till she's nearly there, or, with the
+    // two of them close together, straight up and over.
+    if (off < P.callAtLeast || off > P.followFor) return;
+    const soon = off < P.callAt;
+    const guest = friends
+      .filter((f) => (f.state === 'sitting' || f.state === 'home') && !f.played)
+      .filter((f) => f.dog.noticed && this.greeting !== f.dog)
+      .filter((f) => h * (shiba.x - f.x) >= (soon ? P.passedBy : P.followGap))
+      .sort((a, b) => h * (b.x - a.x))[0];
+    if (guest && soon) this.play = new Play(guest, host, h);
+    else guest?.follow(h);
   }
 
   private found(kind: FindKind, dog?: NpcDog): void {

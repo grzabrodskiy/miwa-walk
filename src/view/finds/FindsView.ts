@@ -81,6 +81,7 @@ export class FindsView {
   /** Her friends' own views (they're shibas too), by dog, while they're on screen. */
   readonly friends = new Map<number, FriendView>();
   private readonly tmp = new Point();
+  private readonly tmp2 = new Point();
   private f!: FindsFrame;
 
   constructor(
@@ -93,6 +94,8 @@ export class FindsView {
     private readonly taken: (size: number, dir: 1 | -1) => void,
     /** The owner's basket: where it is (global), and something for it. */
     private readonly keep: { mouth(out: Point): Point; drop(g: Graphics, size: number): void },
+    /** Mochi's bell: which dog is wearing it, and how hard it rang (0..1). */
+    private readonly ring: (dog: number, hard: number) => void,
   ) {}
 
   onEvent(e: SimEvent): void {
@@ -100,6 +103,7 @@ export class FindsView {
     else if (e.type === 'findEnd') this.gone(e.kind, e.how);
     else if (e.type === 'greetSniff') this.friends.get(e.id)?.shiba.onEvent(e);
     else if (e.type === 'dogHeard') this.friends.get(e.id)?.joinIn();
+    else if (e.type === 'playBow') this.friends.get(e.id)?.bow();
   }
 
   update(f: FindsFrame): void {
@@ -476,10 +480,31 @@ export class FindsView {
         this.friends.delete(id);
         continue;
       }
-      if (!v) this.friends.set(id, (v = new FriendView(friend, this.parent)));
+      if (!v)
+        this.friends.set(
+          id,
+          (v = new FriendView(friend, this.parent, (hard) => this.ring(id, hard))),
+        );
       v.update(f, shiba.x, company?.friend === friend, visit !== null, (root, x, y, z, size) =>
         this.put(root, x, y, z, size),
       );
+    }
+    this.noseToNose();
+  }
+
+  /** Two friends sniffing hello: both aim for the point between their noses. */
+  private noseToNose(): void {
+    for (const v of this.friends.values()) {
+      const { move, mate } = v.friend;
+      if (!mate) continue; // (Miwa's hellos are the scene's)
+      const other = this.friends.get(mate.dog.id);
+      if (move !== 'sniff' || !other) {
+        v.shiba.sniffAt(null);
+        continue;
+      }
+      const a = v.shiba.noseGlobal(this.tmp);
+      const b = other.shiba.noseGlobal(this.tmp2);
+      v.shiba.sniffAt(a.set((a.x + b.x) / 2, (a.y + b.y) / 2).clone());
     }
   }
 }
