@@ -89,7 +89,7 @@ export const PALETTE = {
     collar: 0x7d4cc2,
     tag: 0xe8b64a,
   },
-  leash: 0x2a4a4e,
+  leash: 0x7d4cc2,
 
   ui: {
     panel: 0x1d2326,
