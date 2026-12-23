@@ -514,7 +514,7 @@ export class WalkScene implements Scene {
       audio.setPans({
         owner: this.panX(this.owner.root.x),
         shiba: this.panX(this.shiba.root.x),
-        dog: (id) => at(this.dogViews.get(id)),
+        dog: (id) => at(this.dogViews.get(id) ?? this.finds.friends.get(id)?.shiba),
         cat: (id) => at(this.catViews.get(id)),
         birds: (id) => at(this.birdViews.get(id)),
       });
@@ -538,6 +538,7 @@ export class WalkScene implements Scene {
       this.findLine(e);
       this.spotter.onEvent(e);
       if (e.type === 'dogBark') this.dogViews.get(e.id)?.onBark();
+      if (e.type === 'dogHeard') this.dogViews.get(e.id)?.onScream(e.how);
       if (e.type === 'heldFirm') this.owner.holdFirm(this.sim.shiba.x > this.sim.owner.x);
       this.ownerSpeech(e);
       this.shopEvent(e);

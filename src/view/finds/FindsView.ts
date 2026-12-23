@@ -99,10 +99,7 @@ export class FindsView {
     if (e.type === 'find') this.found(e.kind);
     else if (e.type === 'findEnd') this.gone(e.kind, e.how);
     else if (e.type === 'greetSniff') this.friends.get(e.id)?.shiba.onEvent(e);
-    else if (e.type === 'scream') {
-      const along = this.sim.company?.friend;
-      if (along) this.friends.get(along.dog.id)?.scream(e);
-    }
+    else if (e.type === 'dogHeard') this.friends.get(e.id)?.joinIn();
   }
 
   update(f: FindsFrame): void {

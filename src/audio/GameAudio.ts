@@ -179,6 +179,13 @@ export class GameAudio {
       case 'dogBark':
         S.bark(e, this.pans.dog(ev.id), true);
         break;
+      case 'dogHeard': {
+        const pan = this.pans.dog(ev.id);
+        if (ev.how === 'yap') S.bark(e, pan, true);
+        else if (ev.how === 'startle') S.boof(e, pan);
+        else S.dogHowl(e, pan, ev.size, ev.how === 'join');
+        break;
+      }
       case 'dogSpotted':
         if (ev.temperament === 'friendly') S.bark(e, this.pans.dog(ev.id), false);
         break;

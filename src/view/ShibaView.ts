@@ -821,9 +821,7 @@ export class ShibaView {
         break;
       }
       case 'scream':
-        this.showEmote('AAAA!', 0xe0533d, e.duration);
-        this.springs.ears.impulse(-5);
-        this.springs.head.impulse(-3);
+        this.yell('AAAA!', e.duration);
         break;
       // Rain: she hates it starting (at once: it's on her too) and is all smiles when it
       // stops, after the owner's line (and after her shake, if she's soaked).
@@ -1276,6 +1274,13 @@ export class ShibaView {
         p.g.zIndex = 0; // skull
       }
     }
+  }
+
+  /** A scream, put her own way. (The pose comes from the state's `screaming`.) */
+  yell(text: string, seconds: number): void {
+    this.showEmote(text, 0xe0533d, seconds);
+    this.springs.ears.impulse(-5);
+    this.springs.head.impulse(-3);
   }
 
   private showEmote(glyph: string, color: number, seconds: number): void {

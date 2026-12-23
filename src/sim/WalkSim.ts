@@ -112,6 +112,7 @@ export class WalkSim {
   company: Company | null = null;
   /** Where whoever lost a glove is waiting, and whether they have it back. */
   readonly gloveOwner: { x: number; happy: boolean } | null;
+  private wasScreaming = false;
   /** Her shiba friends who are about today. */
   readonly friends: Friend[] = [];
   /**
@@ -1026,9 +1027,29 @@ export class WalkSim {
     this.events.push({ type: 'reaction', feeling });
   }
 
+  /** Every dog in earshot of her scream answers it, the nearest first. */
+  private stepReplies(): void {
+    const { shiba, time } = this;
+    const D = TUNING.dogs;
+    const began = shiba.screaming && !this.wasScreaming;
+    this.wasScreaming = shiba.screaming;
+    for (const dog of this.dogs) {
+      const friend = dog.friend && this.friends.find((f) => f.dog === dog);
+      if (began) {
+        const far = Math.abs((friend ? friend.x : dog.x) - shiba.x);
+        if (far < D.earshot) dog.answersAt = time + D.answerAfter + far * D.answerPerM;
+      }
+      if (dog.answersAt === null || time < dog.answersAt) continue;
+      dog.answersAt = null;
+      const size = friend ? TUNING.finds.friends[friend.id].size : dog.size;
+      this.events.push({ type: 'dogHeard', id: dog.id, how: dog.reply, size });
+    }
+  }
+
   private stepDogs(dt: number): void {
     const { shiba } = this;
     const D = TUNING.dogs;
+    this.stepReplies();
     for (const dog of this.dogs) {
       if (dog.temperament !== 'yappy') continue;
       dog.barkCooldown = Math.max(0, dog.barkCooldown - dt);

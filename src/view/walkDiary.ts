@@ -37,6 +37,8 @@ export class WalkDiary {
   plants = 0;
   flops = 0;
   screams = 0;
+  /** Dogs who joined in when she did. */
+  choir = 0;
   showers = 0;
   umbrella = 0;
   soaked = 0;
@@ -119,6 +121,9 @@ export class WalkDiary {
         break;
       case 'scream':
         this.screams++;
+        break;
+      case 'dogHeard':
+        if (e.how === 'join' || e.how === 'howl') this.choir++;
         break;
       case 'rainStart':
         this.showers++;
@@ -376,7 +381,8 @@ export function writeStory(d: WalkDiary, f: WalkFacts): WalkStory {
       3,
       `She came when called ${d.callsAnswered} time${d.callsAnswered === 1 ? '' : 's'} out of ${d.calls}.`,
     );
-  if (d.screams) add(4, `She let out the shiba scream ${times(d.screams)}.`);
+  if (d.choir) add(6, 'She screamed, and the other dogs joined in. What a choir!');
+  else if (d.screams) add(4, `She let out the shiba scream ${times(d.screams)}.`);
   if (d.birdsFlushed >= 2) add(2, `She scattered the pigeons ${times(d.birdsFlushed)}.`);
   if (!lines.length) add(1, 'A quiet walk: no drama, just the two of you and the shops.');
 

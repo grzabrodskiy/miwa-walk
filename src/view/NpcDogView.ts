@@ -1,7 +1,7 @@
 import { Container, Graphics, Point, Text, type PointData } from 'pixi.js';
-import { clamp, clamp01 } from '@/core/math';
+import { clamp, clamp01, smoothstep } from '@/core/math';
 import { Spring } from '@/core/Spring';
-import type { NpcDog } from '@/sim/NpcDog';
+import type { DogReply, NpcDog } from '@/sim/NpcDog';
 import { BREED_LOOKS, COLLARS, type BreedLook, type DogCoat } from './dogBreeds';
 import { BUBBLE, PALETTE, UI_FONT, UI_FONT_SCALE } from './palette';
 
@@ -9,6 +9,10 @@ const POST_X = -80;
 const POST_RING_Y = -52;
 const LEASH_COLOR = 0x4a5a6a;
 const NOSE_INK = 0x1e1f24;
+/** Answering the shiba scream: how long each takes (s). */
+const REPLY_S: Record<DogReply, number> = { join: 0, howl: 1.7, yap: 0.8, startle: 2 };
+/** Startled: this long bolt upright, then the head tilts. */
+const JUMP_S = 0.45;
 
 /**
  * A dog tied to a post outside a shop, drawn from its breed's proportions and
@@ -26,6 +30,11 @@ export class NpcDogView {
   private readonly leash = new Graphics();
   private readonly bubble = new Container({ label: BUBBLE });
   private readonly bubbleText: Text;
+  private readonly bubbleBg = new Graphics();
+  /** Answering her scream. */
+  private reply: { how: DogReply; t: number } | null = null;
+  /** It's heard her scream: from now on it keeps an eye on her. */
+  private heard = false;
   /** Where the leash clips on (body space); follows the neck as the head moves. */
   private readonly collar = new Point();
   private readonly neck = new Graphics();
@@ -86,15 +95,7 @@ export class NpcDogView {
       },
     });
     this.bubbleText.anchor.set(0.5);
-    const w = this.bubbleText.width + 28;
-    this.bubble.addChild(
-      new Graphics()
-        .roundRect(-w / 2, -26, w, 52, 22)
-        .fill(PALETTE.ui.panel)
-        .poly([-8, 24, 8, 24, -4, 38])
-        .fill(PALETTE.ui.panel),
-      this.bubbleText,
-    );
+    this.bubble.addChild(this.bubbleBg, this.bubbleText);
     this.bubble.y = (this.head.y - 60) * dog.size - 30;
     this.bubble.scale.set(0);
 
@@ -282,9 +283,56 @@ export class NpcDogView {
   onBark(): void {
     this.bark.impulse(9);
     this.hop.impulse(-7);
-    this.bubbleTimer = 0.7;
+    this.say(this.dog.id % 2 ? 'yap!' : 'yip!', 0.7);
+  }
+
+  /** Miwa's screamed: howl along, yap back, or jump and wonder what that was. */
+  onScream(how: DogReply): void {
+    this.reply = { how, t: 0 };
+    this.heard = true;
+    if (how === 'howl') this.say('awooo!', REPLY_S.howl - 0.2);
+    else if (how === 'yap') this.onBark();
+    else {
+      this.hop.impulse(-6);
+      this.say('!', JUMP_S);
+    }
+  }
+
+  private say(text: string, seconds: number): void {
+    this.bubbleTimer = seconds;
     this.bubbleScale.impulse(6);
-    this.bubbleText.text = this.dog.id % 2 ? 'yap!' : 'yip!';
+    if (this.bubbleText.text === text && this.bubbleBg.width > 1) return;
+    this.bubbleText.text = text;
+    const w = Math.max(48, this.bubbleText.width + 28);
+    this.bubbleBg
+      .clear()
+      .roundRect(-w / 2, -26, w, 52, 22)
+      .fill(PALETTE.ui.panel)
+      .poly([-8, 24, 8, 24, -4, 38])
+      .fill(PALETTE.ui.panel);
+  }
+
+  /** How far into its answer (0..1 each): head thrown back; bolt upright; head on one side. */
+  private stepReply(dt: number): { howl: number; jump: number; tilt: number } {
+    const r = this.reply;
+    const none = { howl: 0, jump: 0, tilt: 0 };
+    if (!r) return none;
+    const before = r.t;
+    r.t += dt;
+    const T = REPLY_S[r.how];
+    if (r.t >= T) {
+      this.reply = null;
+      return none;
+    }
+    const pulse = (from: number, to: number, ease: number) =>
+      smoothstep(clamp01((r.t - from) / ease)) * smoothstep(clamp01((to - r.t) / ease));
+    if (r.how === 'howl') return { ...none, howl: pulse(0, T, 0.3) };
+    if (r.how === 'yap') {
+      if (before < 0.38 && r.t >= 0.38) this.onBark(); // (and another thing!)
+      return none;
+    }
+    if (before < JUMP_S && r.t >= JUMP_S) this.say('?', 1.2);
+    return { howl: 0, jump: pulse(0, JUMP_S + 0.2, 0.1), tilt: pulse(JUMP_S, T, 0.22) };
   }
 
   /** Nose position in global (screen) space, for lining up a nose-to-nose sniff. */
@@ -303,11 +351,12 @@ export class NpcDogView {
     const size = this.dog.size;
     const near = clamp01(1 - (Math.abs(shibaDx) - 0.6) / 2.4);
     // Look at Miwa once she's around; otherwise face the street (right).
-    const face = near > 0.2 ? Math.sign(shibaDx) || 1 : 1;
+    const face = near > 0.2 || this.heard ? Math.sign(shibaDx) || 1 : 1;
     this.flip.scale.x = face * size;
 
     const friendly = this.dog.temperament === 'friendly';
     const rise = this.rise.update(friendly ? (greeting ? 1 : near * 0.4) : 0, dt);
+    const { howl, jump, tilt } = this.stepReply(dt);
     const hop = this.hop.update(0, dt);
     const bark = this.bark.update(0, dt);
 
@@ -316,8 +365,8 @@ export class NpcDogView {
     let pitchTarget = greeting ? 0.15 : 0;
     let reachXT = 0;
     let reachYT = 0;
-    const sniffing = this.sniffTarget !== null;
-    if (this.sniffTarget) {
+    const sniffing = this.sniffTarget !== null && !this.reply;
+    if (this.sniffTarget && !this.reply) {
       const p = this.body.toLocal(this.sniffTarget, undefined, this.tmp);
       const hb = this.headBase;
       const n = this.nose.position;
@@ -337,11 +386,17 @@ export class NpcDogView {
     // ground (lifting the whole body left the dog hovering over its shadow).
     this.body.y = hop * 3;
     this.body.x = lean * 0.4;
-    this.body.rotation = -rise * 0.1 + lean * 0.002;
+    this.body.rotation = -rise * 0.1 + lean * 0.002 - jump * 0.09 - howl * 0.06;
     const snuffle = sniffing ? Math.sin(this.time * 17) * 0.05 : 0; // quick sniffing nods
     this.head.rotation =
-      pitch - bark * 0.05 + snuffle + (sniffing ? 0 : Math.sin(this.time * 1.3) * 0.03);
-    this.mouth.visible = Math.abs(bark) > 0.6;
+      pitch -
+      bark * 0.05 +
+      snuffle +
+      (sniffing ? 0 : Math.sin(this.time * 1.3) * 0.03) -
+      howl * (0.85 + Math.sin(this.time * 38) * 0.025) - // nose to the sky, warbling
+      jump * 0.18 +
+      tilt * 0.34;
+    this.mouth.visible = Math.abs(bark) > 0.6 || howl > 0.5;
     const keen = Math.max(near, rise);
     const wagRate = friendly ? 6 + 18 * keen : 14;
     const wagAmp = friendly ? 0.08 + 0.35 * keen : 0.25 * clamp01(Math.abs(bark));

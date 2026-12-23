@@ -856,6 +856,41 @@ describe('WalkSim', () => {
           expect(Math.abs(d.x - c.x)).toBeGreaterThanOrEqual(TUNING.dogs.minGapToCat);
     });
 
+    it('every dog in earshot answers her scream once, the nearest first, in its own way', () => {
+      const D = TUNING.dogs;
+      const sim = walk({ seed: 7 });
+      sim.cats.length = sim.dogs.length = sim.birds.length = sim.friends.length = 0;
+      sim.shiba.force('trot', 'active');
+      sim.shiba.phaseDuration = 999;
+      const far = sim.spawnDog(D.earshot + 1, 'friendly', 'husky');
+      const husky = sim.spawnDog(7, 'friendly', 'husky');
+      const lab = sim.spawnDog(5.5, 'friendly', 'lab');
+      const terrier = sim.spawnDog(4.5, 'yappy', 'terrier');
+      sim.spawnFind('friend', 'goma'); // (2.9 m)
+      for (const d of sim.dogs) d.noticed = true; // (she's not here to make friends)
+      const { mood } = sim.shiba;
+      const said = () => {
+        const heard: [number, string][] = [];
+        sim.step(DT, input({ screamPressed: true }));
+        run(sim, 2.5, () => {
+          for (const e of sim.drainEvents()) if (e.type === 'dogHeard') heard.push([e.id, e.how]);
+          return input();
+        });
+        return heard;
+      };
+      const all = [
+        [sim.friends[0]!.dog.id, 'join'],
+        [terrier.id, 'yap'],
+        [lab.id, 'startle'],
+        [husky.id, 'howl'],
+      ];
+      expect(said()).toEqual(all);
+      expect(far.answersAt).toBeNull();
+      expect(sim.shiba.mood).toBeCloseTo(mood, 1); // (all in fun)
+      run(sim, TUNING.scream.cooldown, () => input());
+      expect(said()).toEqual(all); // …and again next time
+    });
+
     it('a friendly dog gets a greet or a snub; letting her greet pays off', () => {
       let greets = 0;
       let snubs = 0;

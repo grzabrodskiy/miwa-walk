@@ -1,6 +1,7 @@
 import type { GagId } from './gags';
 import type { FindKind } from './Finds';
 import type { FriendId } from './Friend';
+import type { DogReply } from './NpcDog';
 import type { ShopKind } from './street';
 
 /** One fixed tick of player intent. Produced by the input layer, consumed by the sim. */
@@ -80,6 +81,8 @@ export type SimEvent =
   | { type: 'birdsFlew'; id: number }
   | { type: 'dogSpotted'; id: number; temperament: 'friendly' | 'yappy' }
   | { type: 'dogBark'; id: number }
+  /** A dog answers her scream (`size`: how deep it sounds). */
+  | { type: 'dogHeard'; id: number; how: DogReply; size: number }
   /** How she feels about a distraction she just met (drives her reaction bubble). */
   | { type: 'reaction'; feeling: Feeling }
   | { type: 'rainStart' }

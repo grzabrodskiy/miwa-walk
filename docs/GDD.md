@@ -342,6 +342,9 @@ that the director fills based on day, weather and time of day.
   dogs (mostly greets them) and is a bit wary of big ones (a "grr" snub that
   costs a little mood). A greet ends nose to nose; a big dog bends down to
   her. Small breeds can be yappy: they bark and she may scream back.
+  Her scream sets the whole street off, the nearest first: shiba friends scream along (each
+  in their own voice), huskies, beagles, dachshunds and shepherds howl, yappy ones yap back,
+  and the rest jump, then tilt their heads at her.
 - **Reactions**: every distraction gets a feeling bubble over Miwa, decided
   by the sim: ♡ love (small friendly dog), ? curious (a bigger dog to sniff),
   !! excited (a cat to chase), "ignore / whatever / no care / meh / nope"
@@ -368,7 +371,7 @@ that the director fills based on day, weather and time of day.
   - While she's carrying something or has company nothing else tempts her, she has no whims
     and refuses no doors: as good as a treat. A treat or the scream makes her drop what's
     in her mouth; the scream or the rain sends the butterfly and the pigeon off (a
-    shiba friend screams along).
+    shiba friend stays, and screams along).
 - **Scent spots**: lamp posts, hydrants, bushes. These are already placed in
   the graybox street.
 - **Weather**: light and heavy rain (cover seeking, puddles, shaking off; when it starts the owner takes it cheerfully ("Ooh, rain! Umbrella time.") and Miwa pulls a 😖 face, and when it stops she says something bright and Miwa answers 😄),

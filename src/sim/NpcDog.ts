@@ -4,6 +4,9 @@ import { TUNING } from './tuning';
 export type Temperament = 'friendly' | 'yappy';
 export type Breed = keyof typeof TUNING.dogs.breeds;
 
+/** What a dog makes of the shiba scream: joins in (her friends), howls, yaps back, or jumps. */
+export type DogReply = 'join' | 'howl' | 'yap' | 'startle';
+
 /**
  * A dog tied up outside a shop while its owner is inside. Friendly dogs are a
  * greet-or-snub moment for Miwa (she likes small dogs, is wary of big ones);
@@ -16,6 +19,8 @@ export class NpcDog {
   /** Already reacted to this dog's barking (yappy). */
   answered = false;
   barkCooldown = 0;
+  /** She's screamed: when it answers (walk time, s), if it's still to. */
+  answersAt: number | null = null;
   /** Relative size (1 = a medium dog like a collie). */
   readonly size: number;
 
@@ -26,6 +31,12 @@ export class NpcDog {
     readonly breed: Breed,
   ) {
     this.size = TUNING.dogs.breeds[breed];
+  }
+
+  get reply(): DogReply {
+    if (this.friend) return 'join';
+    if (this.temperament === 'yappy') return 'yap';
+    return TUNING.dogs.howlers.includes(this.breed) ? 'howl' : 'startle';
   }
 
   get big(): boolean {

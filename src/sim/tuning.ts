@@ -300,6 +300,14 @@ export const TUNING = {
     /** Every yap at her costs this much mood: nobody likes being yapped at. */
     barkMood: 0.05,
     screamBackChance: 0.6,
+    /**
+     * Her scream: every dog this near (m) answers, after a beat (s) that grows with the
+     * distance (s per m), so it runs down the street. These breeds howl.
+     */
+    earshot: 8,
+    answerAfter: 0.3,
+    answerPerM: 0.09,
+    howlers: ['husky', 'beagle', 'dachshund', 'shepherd'] as readonly string[],
   },
 
   /**

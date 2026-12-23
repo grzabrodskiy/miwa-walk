@@ -2,7 +2,6 @@ import { type Container, Graphics } from 'pixi.js';
 import { clamp01, damp, lerp } from '@/core/math';
 import type { Friend, FriendId } from '@/sim/Friend';
 import { TUNING } from '@/sim/tuning';
-import type { SimEvent } from '@/sim/types';
 import { laneScale, laneY, PX_PER_M } from '../projection';
 import { GOMA, KINAKO, KURO, MOCHI, type ShibaCoat } from '../shibaCoats';
 import { ShibaView } from '../ShibaView';
@@ -19,13 +18,15 @@ interface Look {
   wag: readonly [number, number];
   /** Stands about this long (s) before sitting down, when the others stop. */
   patience: number;
+  /** Joining in when Miwa screams: what it sounds like, and for how long (s). */
+  yell: readonly [string, number];
 }
 
 export const FRIEND_LOOKS: Record<FriendId, Look> = {
-  kuro: { coat: KURO, wag: [0.4, 0.9], patience: 1.6 },
-  goma: { coat: GOMA, wear: bandana, wag: [0.3, 0.7], patience: 2.4 },
-  mochi: { coat: MOCHI, wear: bell, wag: [0.4, 0.8], patience: 0.8 },
-  kinako: { coat: KINAKO, wear: bow, wag: [0.9, 1.4], patience: 3 },
+  kuro: { coat: KURO, wag: [0.4, 0.9], patience: 1.6, yell: ['AAAH!', 1.3] },
+  goma: { coat: GOMA, wear: bandana, wag: [0.3, 0.7], patience: 2.4, yell: ['AROOO!', 1.6] },
+  mochi: { coat: MOCHI, wear: bell, wag: [0.4, 0.8], patience: 0.8, yell: ['awooo~', 1.5] },
+  kinako: { coat: KINAKO, wear: bow, wag: [0.9, 1.4], patience: 3, yell: ['aaa!', 0.9] },
 };
 
 /** Goma's: indigo, spotted, the point down the chest. */
@@ -108,9 +109,10 @@ export class FriendView {
   }
 
   /** They know this one. Everybody! */
-  scream(e: Extract<SimEvent, { type: 'scream' }>): void {
-    this.screamT = e.duration;
-    this.shiba.onEvent(e);
+  joinIn(): void {
+    const [text, seconds] = this.look.yell;
+    this.screamT = seconds;
+    this.shiba.yell(text, seconds);
   }
 
   /** `x` in street px; `miwaX` in metres; `along`: keeping Miwa company; `waiting`: she's in a shop. */

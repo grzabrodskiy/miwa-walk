@@ -556,6 +556,26 @@ export function bark(e: AudioEngine, pan: number, yappy: boolean): void {
   });
 }
 
+/** Joining in with the scream: a rising, wavering howl (another shiba's is higher and rougher). */
+export function dogHowl(e: AudioEngine, pan: number, size: number, shiba: boolean): void {
+  const f = ((shiba ? 640 : 400) / Math.sqrt(size)) * rnd(0.95, 1.05);
+  e.voice({
+    f: [f * 0.7, f * 1.25, f * 1.3, f * 1.2, f * 0.75],
+    dur: shiba ? 1.1 : 1.4,
+    gain: 0.2,
+    formants: shiba
+      ? SHIBA_FORMANTS
+      : [
+          [600, 4],
+          [1300, 5],
+        ],
+    vib: [6, shiba ? 40 : 14],
+    pan,
+    attack: 0.09,
+    breath: shiba ? 0.35 : 0.15,
+  });
+}
+
 /** Birds: a few quick chirps. */
 export function chirps(e: AudioEngine, pan: number, n = 3, bus: 'sfx' | 'amb' = 'sfx'): void {
   let t = 0;
