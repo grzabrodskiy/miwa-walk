@@ -23,6 +23,7 @@ import { OptionsMenu, type MenuAction, type MenuChoice } from '@/view/OptionsMen
 import { PALETTE } from '@/view/palette';
 import { AlbumPanel } from '@/view/AlbumPanel';
 import { Album, deviceStorage } from './album';
+import { LineMemory } from '@/view/LineMemory';
 import { photoSharer } from './sharePhoto';
 import { DESIGN_HEIGHT, MIN_DESIGN_WIDTH, type LaunchFlags } from './config';
 
@@ -75,6 +76,7 @@ export class Game {
   private readonly overlayRoot = new Container();
   private readonly menu = new OptionsMenu();
   private readonly album = new Album(deviceStorage());
+  private readonly memory = new LineMemory(deviceStorage());
   private readonly albumPanel = new AlbumPanel(this.album);
   private readonly haptics = new Haptics();
   private readonly audio = new GameAudio();
@@ -240,6 +242,7 @@ export class Game {
     this.walk = new WalkScene({
       seed,
       input: this.input,
+      memory: this.memory,
       isTouch: this.isTouch,
       onNewWalk: () => (this.newWalkPending = true),
       owner: this.owner,

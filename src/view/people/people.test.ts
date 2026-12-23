@@ -72,7 +72,9 @@ describe('the people on the street', () => {
     for (const m of moments)
       for (const role of [...STANDING_ROLES, ...WALKER_ROLES])
         for (const kind of SHOP_KINDS) {
-          const lines = linesFor(m, role, kind);
+          const { own, others } = linesFor(m, role, kind);
+          expect(own.length).toBeGreaterThan(0);
+          const lines = [...own, ...others];
           expect(lines.length).toBeGreaterThan(0);
           for (const l of lines) expect(l.length, l).toBeLessThanOrEqual(31);
         }

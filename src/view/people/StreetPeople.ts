@@ -3,6 +3,7 @@ import { hash2, Rng } from '@/core/Rng';
 import { FACADE_CHUNK_M } from '@/sim/street';
 import type { SimEvent } from '@/sim/types';
 import type { WalkSim } from '@/sim/WalkSim';
+import type { LineMemory } from '../LineMemory';
 import { laneScale, laneY, PX_PER_M } from '../projection';
 import { standingAt, walkerAt, type WalkerRole } from './cast';
 import { linesFor, type PeopleMoment } from './lines';
@@ -62,11 +63,11 @@ export class StreetPeople {
   private readonly busy: readonly number[];
   private quiet = 0;
   private waiting: { who: Someone; text: string; left: number } | null = null;
-  private readonly said = new Map<string, number>();
 
   constructor(
     private readonly sim: WalkSim,
     private readonly parent: Container,
+    private readonly memory: LineMemory,
   ) {
     this.rng = new Rng(hash2(sim.seed, 0x9e091e));
     this.busy = [...sim.cats, ...sim.dogs].map((a) => a.x);
@@ -189,12 +190,8 @@ export class StreetPeople {
   }
 
   private say(who: Someone, moment: PeopleMoment): void {
-    const lines = linesFor(moment, who.role, who.kind);
-    // The line least heard so far.
-    let best = lines[0]!;
-    for (const l of this.rng.chance(0.5) ? lines : [...lines].reverse())
-      if ((this.said.get(l) ?? 0) < (this.said.get(best) ?? 0)) best = l;
-    this.waiting = { who, text: best, left: PATIENCE_S };
+    const { own, others } = linesFor(moment, who.role, who.kind);
+    this.waiting = { who, text: this.memory.pick(own, others), left: PATIENCE_S };
   }
 
   private speak(f: PeopleFrame): void {
@@ -209,7 +206,7 @@ export class StreetPeople {
     if (w.left <= 0 || f.miwaX === null) this.waiting = null;
     else if (this.quiet <= 0 && !f.ownerTalking) {
       w.who.bubble.say(w.text);
-      this.said.set(w.text, (this.said.get(w.text) ?? 0) + 1);
+      this.memory.said(w.text);
       this.quiet = HUSH_S;
       this.waiting = null;
     }

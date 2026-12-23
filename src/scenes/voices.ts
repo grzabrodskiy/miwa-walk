@@ -3,14 +3,14 @@ import type { ShopKind } from '@/sim/street';
 /**
  * What each owner says, by moment. Placeholders: {item} (the thing bought), {shop}
  * (that kind of shop), {min} (minutes), {reason} (what they must be home for, as said
- * to Miwa: "your nap"). Lines play from shuffle bags, so they rarely repeat.
+ * to Miwa: "your nap"). Nobody repeats a line while there's another to say (LineMemory).
  */
 export interface Voice {
   /** Taking over the leash (the player switched owners). */
   takeOver: readonly string[];
   call: readonly string[];
   praise: readonly string[];
-  treat: { readonly lure: string; readonly reward: string; readonly snack: string };
+  treat: Readonly<Record<'lure' | 'reward' | 'snack', readonly string[]>>;
   start: readonly string[];
   warn: readonly string[];
   done: readonly string[];
@@ -68,7 +68,11 @@ const WOMAN: Voice = {
     'Well done!',
     'So proud of you!',
   ],
-  treat: { lure: 'Treat, Miwa!', reward: 'Here you go!', snack: 'Snack time!' },
+  treat: {
+    lure: ['Treat, Miwa!', 'Look what I have!', 'Ooh, what’s this, Miwa?', 'Biscuit beats that!'],
+    reward: ['Here you go!', 'You earned this one!', 'That’s for listening!', 'Good choice, Miwa!'],
+    snack: ['Snack time!', 'Just because I love you.', 'One for you, Miwa.', 'Catch!'],
+  },
   start: [
     "{min} minutes till {reason}, Miwa. Let's go!",
     'We have {min} minutes before {reason}. Quick shop!',
@@ -313,9 +317,13 @@ const SAMURAI: Voice = {
     'Strong and loyal. Good.',
   ],
   treat: {
-    lure: 'Offer bait, and the enemy follows.',
-    reward: 'Reward the brave. Well done.',
-    snack: 'A gift, little one.',
+    lure: [
+      'Offer bait, and the enemy follows.',
+      'A biscuit is a mighty weapon.',
+      'This way lies glory. And chicken.',
+    ],
+    reward: ['Reward the brave. Well done.', 'Honour, and a biscuit.', 'Discipline tastes good.'],
+    snack: ['A gift, little one.', 'Rations for the warrior.', 'Eat. Then we march.'],
   },
   start: [
     'Speed is the essence of war. {min} minutes till {reason}!',

@@ -1,4 +1,5 @@
 import type { GameAudio } from '@/audio/GameAudio';
+import type { LineMemory } from '@/view/LineMemory';
 import { Container, Graphics, Point, Rectangle, Sprite, type Texture } from 'pixi.js';
 import { clamp, clamp01, damp, lerp, smoothstep } from '@/core/math';
 import type { InputManager } from '@/input/InputManager';
@@ -53,6 +54,8 @@ import { VOICES, type AnimalLine, type OwnerId, type Voice } from './voices';
 export interface WalkSceneOptions {
   seed: number;
   input: InputManager;
+  /** What's been said lately, kept from walk to walk. */
+  memory: LineMemory;
   isTouch: boolean;
   /** The player wants another walk (from the win card). */
   onNewWalk?: () => void;
@@ -240,9 +243,10 @@ export class WalkScene implements Scene {
   private readonly basket: ShopKind[] = [];
   private boughtThisVisit: ShopKind | null = null;
   private soldOutThisVisit: ShopKind | null = null;
-  /** Who's walking Miwa, and so what they say (shuffle bags per moment, by key). */
+  /** Who's walking Miwa, and so what they say. */
   private voice: Voice;
-  private readonly bags = new Map<string, LineBag>();
+  /** What's been said lately (by anyone), so nobody repeats themselves. */
+  private readonly memory: LineMemory;
   private winDelay = 0;
   /** A second line she says once the first has landed (seconds to wait). */
   private nextLine: { text: string; wait: number } | null = null;
@@ -280,6 +284,7 @@ export class WalkScene implements Scene {
     this.spotter = new PhotoSpotter(this.daylight);
     this.bake = opts.bake;
     this.album = opts.album;
+    this.memory = opts.memory;
     this.reason = deadlineReason(this.ownerId, opts.seed, this.daylight);
     this.sim.snapshotInto(this.prev);
     this.sim.snapshotInto(this.curr);
@@ -345,7 +350,7 @@ export class WalkScene implements Scene {
       this.shiba.root,
       this.leash.graphics,
     );
-    this.people = new StreetPeople(this.sim, this.actors);
+    this.people = new StreetPeople(this.sim, this.actors, this.memory);
     this.world.addChild(
       this.door.root,
       this.rain.ground,
@@ -494,21 +499,19 @@ export class WalkScene implements Scene {
       this.shopEvent(e);
       this.clockEvent(e);
       this.animalLine(e);
-      if (e.type === 'rainStart') this.speak(this.line('rainStart', this.voice.rainStart), 2.2);
-      if (e.type === 'rainStop') this.speak(this.line('rainStop', this.voice.rainStop), 2.2);
+      if (e.type === 'rainStart') this.speak(this.line(this.voice.rainStart), 2.2);
+      if (e.type === 'rainStop') this.speak(this.line(this.voice.rainStop), 2.2);
       if (e.type === 'shakeOff') this.rain.shakeSpray(this.sim.shiba.x, this.shiba.root.y - 70);
-      if (e.type === 'scentSpotted') this.speak(this.line('scent', this.voice.scent), 2);
-      if (e.type === 'heldFirm') this.speak(this.line('held', this.voice.held), 1.8);
+      if (e.type === 'scentSpotted') this.speak(this.line(this.voice.scent), 2);
+      if (e.type === 'heldFirm') this.speak(this.line(this.voice.held), 1.8);
       if (e.type === 'moodShift' && e.state !== 'okay')
         this.speak(
-          e.state === 'happy'
-            ? this.line('moodHappy', this.voice.moodHappy)
-            : this.line('moodGrumpy', this.voice.moodGrumpy),
+          e.state === 'happy' ? this.line(this.voice.moodHappy) : this.line(this.voice.moodGrumpy),
           2,
         );
-      if (e.type === 'ownerExhausted') this.speak(this.line('ledBack', this.voice.ledBack), 2);
+      if (e.type === 'ownerExhausted') this.speak(this.line(this.voice.ledBack), 2);
       if (e.type === 'behaviorStart' && e.behavior === 'flop') {
-        this.speak(this.line('flop', this.voice.flop), 2);
+        this.speak(this.line(this.voice.flop), 2);
       }
       if (e.type === 'scream') this.trauma = Math.min(1, this.trauma + 0.3);
       if (e.type === 'leashSnap') {
@@ -1014,7 +1017,7 @@ export class WalkScene implements Scene {
     // The list finished out on the street (only the debug win does this; a real one
     // ends coming out of a shop, below): her line, then the card.
     if (e.type === 'listDone' && !this.sim.visit) {
-      this.speak(this.fill(this.line('done', this.voice.done)), 2.4);
+      this.speak(this.fill(this.line(this.voice.done)), 2.4);
       this.winDelay = 1.8;
     }
     if (e.type === 'bought') this.boughtThisVisit = e.kind; // (ticked off as they come out)
@@ -1024,19 +1027,17 @@ export class WalkScene implements Scene {
       const soldOut = this.soldOutThisVisit;
       this.boughtThisVisit = this.soldOutThisVisit = null;
       // Somebody in there fed Miwa: she says so (after the shopping line, if there is one).
-      const fedLine = e.fed
-        ? this.line(`fed:${e.kind}`, this.voice.fed[e.kind] ?? this.voice.fedAny)
-        : null;
+      const fedLine = e.fed ? this.line(this.voice.fed[e.kind] ?? this.voice.fedAny) : null;
       if (this.sim.won && !this.hud.winVisible) {
-        this.speak(this.fill(this.line('done', this.voice.done)), 2.4);
+        this.speak(this.fill(this.line(this.voice.done)), 2.4);
         this.winDelay = 1.8; // let her line land, then the card
       } else if (bought) {
         // Pleased with what she got (a fresh line each time).
-        const line = this.line(`bought:${bought}`, this.voice.bought[bought]);
+        const line = this.line(this.voice.bought[bought]);
         this.speak(line.replace('{item}', itemName(bought, this.sim.seed, this.ownerId)), 2.4);
         if (fedLine) this.nextLine = { text: fedLine, wait: 2.6 };
       } else if (soldOut) {
-        const line = this.line('soldOut', this.voice.soldOut)
+        const line = this.line(this.voice.soldOut)
           .replace('{item}', itemPhrase(soldOut, this.sim.seed, this.ownerId))
           .replace('{shop}', SHOP_ITEMS[soldOut].shop);
         this.speak(line, 2.6);
@@ -1045,9 +1046,9 @@ export class WalkScene implements Scene {
         this.speak(fedLine, 2.2);
       } else {
         // A dig at whatever Miwa got up to in there (a fresh line each time).
-        const exitLine = this.line(`exit:${e.kind}`, this.voice.exit[e.kind]);
+        const exitLine = this.line(this.voice.exit[e.kind]);
         const eager = this.lastVisitEager && Math.random() < 0.4;
-        this.speak(eager ? this.line('eager', this.voice.eager) : exitLine, 2);
+        this.speak(eager ? this.line(this.voice.eager) : exitLine, 2);
       }
       const left = this.sim.list.filter((x) => !x.got).length;
       const gift = bought
@@ -1067,7 +1068,7 @@ export class WalkScene implements Scene {
       this.hud.toast(toast, 2.6);
     }
     if (e.type === 'shopPull') {
-      this.speak(this.line('pull', this.voice.pull));
+      this.speak(this.line(this.voice.pull));
       this.hud.toast(
         `Miwa wants into ${shopFor(this.sim.seed, e.chunk).name}! ▲ go in, or call her on`,
         2.6,
@@ -1078,8 +1079,8 @@ export class WalkScene implements Scene {
     const treatKey = this.isTouch ? '' : ' (Space)';
     if (e.type === 'shopBalk') {
       // (Trying the door she refused again: "still no?")
-      if (e.again) this.speak(this.line('refused', this.voice.refused));
-      else this.speak(this.line('balk', this.voice.balk));
+      if (e.again) this.speak(this.line(this.voice.refused));
+      else this.speak(this.line(this.voice.balk));
       this.hud.toast(
         e.again
           ? `Still no. A treat${treatKey} might do it, or try another shop first`
@@ -1088,11 +1089,11 @@ export class WalkScene implements Scene {
       );
     }
     if (e.type === 'shopGiveUp') {
-      this.speak(this.line('giveUp', this.voice.giveUp));
+      this.speak(this.line(this.voice.giveUp));
       this.hud.toast('Visit another shop first, and she may come round to this one', 3);
     }
     if (e.type === 'doorRefused') {
-      this.speak(this.line('refused', this.voice.refused));
+      this.speak(this.line(this.voice.refused));
       this.hud.toast(
         e.treat
           ? 'She ate the treat… and still says no. Try another shop first'
@@ -1101,7 +1102,7 @@ export class WalkScene implements Scene {
       );
     }
     if (e.type === 'reconsidered') {
-      this.speak(this.line('reconsider', this.voice.reconsider));
+      this.speak(this.line(this.voice.reconsider));
       this.hud.toast('She changed her mind!', 1.8);
     }
   }
@@ -1109,11 +1110,11 @@ export class WalkScene implements Scene {
   /** The clock: a nudge when it's getting late; out of time, home (the card follows). */
   private clockEvent(e: SimEvent): void {
     if (e.type === 'timeWarn') {
-      this.speak(this.fill(this.line('warn', this.voice.warn), e.minutesLeft), 2.2);
+      this.speak(this.fill(this.line(this.voice.warn), e.minutesLeft), 2.2);
       this.hud.toast(`${e.minutesLeft} minutes till ${this.reason.shown}`, 2);
     }
     if (e.type === 'timeUp') {
-      this.speak(this.fill(this.line('timeUp', this.voice.timeUp)), 3);
+      this.speak(this.fill(this.line(this.voice.timeUp)), 3);
       this.winDelay = 2.4;
     }
   }
@@ -1123,7 +1124,7 @@ export class WalkScene implements Scene {
    * line waits for Miwa's verdict (the reaction that follows dogSpotted).
    */
   private animalLine(e: SimEvent): void {
-    const say = (key: AnimalLine) => this.speak(this.line(key, this.voice.animals[key]), 2);
+    const say = (key: AnimalLine) => this.speak(this.line(this.voice.animals[key]), 2);
     if (e.type === 'catSpotted') say(e.ignored ? 'catIgnored' : 'cat');
     if (e.type === 'birdsSpotted') say(e.ignored ? 'birdsIgnored' : 'birds');
     if (e.type === 'dogSpotted') {
@@ -1154,19 +1155,19 @@ export class WalkScene implements Scene {
     return line.replace('{min}', String(minutes)).replace('{reason}', this.reason.said);
   }
 
-  /** The next line for a moment (its own shuffle bag, by key, for this voice). */
-  private line(key: string, lines: readonly string[]): string {
-    let bag = this.bags.get(key);
-    if (!bag) this.bags.set(key, (bag = new LineBag(lines)));
-    return bag.next();
+  /** Something to say from these, not heard lately. */
+  private line(lines: readonly string[]): string {
+    const line = this.memory.pick(lines);
+    this.memory.said(line);
+    return line;
   }
 
   /** The owner's spoken verbs get her speech bubble (Miwa answers in hers). */
   private ownerSpeech(e: SimEvent): void {
-    if (e.type === 'call') this.speak(this.line('call', this.voice.call));
-    else if (e.type === 'praise') this.speak(this.line('praise', this.voice.praise));
+    if (e.type === 'call') this.speak(this.line(this.voice.call));
+    else if (e.type === 'praise') this.speak(this.line(this.voice.praise));
     else if (e.type === 'treat') {
-      this.speak(this.voice.treat[e.kind]);
+      this.speak(this.line(this.voice.treat[e.kind]));
       this.owner.tossTreat();
     }
     // The samurai bows to her when she's been good: praised, came when called, or let
@@ -1433,7 +1434,6 @@ export class WalkScene implements Scene {
     this.voice = VOICES[id];
     this.reason = deadlineReason(id, this.sim.seed, this.daylight);
     this.hud.reason = this.reason.shown;
-    this.bags.clear();
     this.heldLine = null;
     this.nextLine = null;
     this.hud.setOwner(id);
@@ -1441,7 +1441,7 @@ export class WalkScene implements Scene {
     for (const h of [20, 120, 220, 320]) {
       for (const dir of [-1, 1]) this.dust.burst(next.root.x, next.root.y - h * s, 5, dir, s * 1.6);
     }
-    this.speak(this.line('takeOver', this.voice.takeOver), 2);
+    this.speak(this.line(this.voice.takeOver), 2);
     this.onOwnerChange?.(id);
   }
 
@@ -1624,28 +1624,6 @@ const SHOP_TOASTS = {
   coffee: 'A hot drink: strength restored',
   browse: 'Just browsing',
 } as const;
-
-/** Shuffle bag: every line plays once (in random order) before any repeats. */
-class LineBag {
-  private bag: string[] = [];
-  private last = '';
-
-  constructor(private readonly lines: readonly string[]) {}
-
-  next(): string {
-    if (this.bag.length === 0) {
-      this.bag = [...this.lines];
-      for (let i = this.bag.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [this.bag[i], this.bag[j]] = [this.bag[j]!, this.bag[i]!];
-      }
-      // Never the same line twice in a row across a refill.
-      if (this.bag.length > 1 && this.bag[this.bag.length - 1] === this.last) this.bag.reverse();
-    }
-    this.last = this.bag.pop()!;
-    return this.last;
-  }
-}
 
 /** Cats and tied-up dogs sit by the building line, just behind the walkers. */
 const CAT_LANE = 0.15;
