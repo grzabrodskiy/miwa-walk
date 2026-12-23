@@ -1,20 +1,24 @@
 import { Container, Graphics, Text, type PointData } from 'pixi.js';
 import { clamp01, lerp, smoothstep } from '@/core/math';
 import { Spring } from '@/core/Spring';
-import { DOOR_INSET, DOOR_W, facadeLayout, shopAt } from '@/sim/street';
 import { PALETTE, shade, UI_FONT, UI_FONT_SCALE } from './palette';
-import { GROUND_Y, PX_PER_M } from './projection';
-import { drawShopInterior } from './shopInteriors';
+import { GROUND_Y } from './projection';
+import {
+  DOOR_GLASS_H,
+  DOOR_GLASS_INSET,
+  DOOR_GLASS_Y0,
+  DOOR_H_PX,
+  DOOR_W_PX,
+  drawGlazing,
+  drawShopRoom,
+  shopOpenings,
+  WIN_Y0,
+  WIN_Y1,
+} from './shopWindows';
+import { tinted } from './light';
 
-/** Door geometry (px), matching the facade art in streetGraybox.ts. */
-export const DOOR_W_PX = DOOR_W * PX_PER_M;
-export const DOOR_H_PX = 2.1 * PX_PER_M;
 /** Slack around the door for a tap (design px): doors are narrow for a thumb. */
 const DOOR_TAP_MARGIN_PX = 30;
-/** Shop window glass, matching streetGraybox.ts: 0.3 m to 1.95 m above the ground. */
-const WIN_Y0 = -1.95 * PX_PER_M;
-const WIN_Y1 = -0.3 * PX_PER_M;
-
 /**
  * The shop on an errand: the door swings open onto a warm interior and spills
  * light on the step; once they're in, the shop lights show through the door glass
@@ -61,6 +65,9 @@ export class DoorView {
   /** Hinge on the side away from the handle (the art puts the handle on the far side). */
   private hingeLeft = true;
   private chunk = Number.NaN;
+  /** The street's light on the storefront, and how opaque its glass is (see light.ts). */
+  private tint = 0xffffff;
+  private glass = 1;
 
   constructor() {
     this.root.addChild(
@@ -92,11 +99,10 @@ export class DoorView {
   setDoor(seed: number, chunk: number, screenX: number): void {
     if (chunk !== this.chunk) {
       this.chunk = chunk;
-      const l = facadeLayout(seed, chunk);
-      this.hingeLeft = l.doorLeft;
-      const doorLocal = l.doorLeft ? DOOR_INSET : l.width - DOOR_INSET - DOOR_W;
-      this.winX0 = (l.windowX - doorLocal) * PX_PER_M;
-      this.winX1 = this.winX0 + l.windowW * PX_PER_M;
+      const o = shopOpenings(seed, chunk);
+      this.hingeLeft = o.doorLeft;
+      this.winX0 = o.winX0;
+      this.winX1 = o.winX1;
       this.windowDir = this.windowOffsetPx > 0 ? 1 : -1;
       // Clip: the doorway (plus the step in front of it) and the window glass.
       for (const m of this.masks) {
@@ -111,9 +117,7 @@ export class DoorView {
         .rect(0, -DOOR_H_PX, DOOR_W_PX, DOOR_H_PX)
         .rect(this.winX0, WIN_Y0, this.winX1 - this.winX0, WIN_Y1 - WIN_Y0)
         .fill(0xffffff);
-      const x0 = Math.min(0, this.winX0) - 20;
-      const x1 = Math.max(DOOR_W_PX, this.winX1) + 20;
-      drawShopInterior(this.interior.clear(), shopAt(seed, chunk).kind, x0, x1, chunk, seed);
+      drawShopRoom(this.interior.clear(), seed, chunk);
     }
     this.root.position.set(screenX, GROUND_Y);
     this.panel.position.set(screenX, GROUND_Y);
@@ -129,6 +133,13 @@ export class DoorView {
     const m = DOOR_TAP_MARGIN_PX;
     if (p.x >= -m && p.x <= DOOR_W_PX + m && p.y >= -DOOR_H_PX - m && p.y <= m) return true;
     return this.prompt.getBounds().containsPoint(global.x, global.y);
+  }
+
+  /** Match the storefront it stands in: its tint and its glass (from the street). */
+  setLight(tint: number, glass: number, room: number): void {
+    this.interior.tint = room;
+    this.tint = tint;
+    this.glass = glass;
   }
 
   /** Which side of the door the handle is on (screen: -1 left, 1 right). */
@@ -167,31 +178,20 @@ export class DoorView {
     const w = DOOR_W_PX;
     const h = DOOR_H_PX;
 
-    // Glass: opaque as the facade paints it when the shop is dark, see-through lit.
-    const glassAlpha = lerp(1, 0.3, lit);
+    // Glass: as it looks from the street, clearing as we follow them in.
+    const glassAlpha = lerp(this.glass, Math.min(this.glass, 0.3), lit);
+    const glass = tinted(PALETTE.glass, this.tint);
+    const doorColor = tinted(PALETTE.door, this.tint);
     // Window glass over whoever's inside, with the facade's reflection and mullion.
     const wx = this.winX0;
     const ww = this.winX1 - this.winX0;
     const wh = WIN_Y1 - WIN_Y0;
-    p.rect(wx, WIN_Y0, ww, wh).fill({ color: PALETTE.glass, alpha: glassAlpha });
-    p.poly([
-      wx + ww * 0.2,
-      WIN_Y0,
-      wx + ww * 0.36,
-      WIN_Y0,
-      wx + ww * 0.16,
-      WIN_Y1,
-      wx,
-      WIN_Y1,
-    ]).fill({
-      color: 0xffffff,
-      alpha: 0.12,
-    });
-    p.rect(wx + ww / 2 - 4, WIN_Y0, 8, wh).fill(PALETTE.windowFrame);
+    p.rect(wx, WIN_Y0, ww, wh).fill({ color: glass, alpha: glassAlpha });
+    drawGlazing(p, wx, ww, 0, this.tint);
 
     // The door swings inward on its hinge: it narrows (foreshortened), its far edge
     // reads a little shorter (perspective) and it darkens as it turns from the light.
-    // Shut and dark, it's pixel-identical to the facade's door, so nothing pops.
+    // Shut, it's pixel-identical to the facade's door, so nothing pops.
     const turn = smoothstep(o);
     const at = (u: number, v: number) => this.doorPoint(turn, u, v);
     const quad = (u0: number, v0: number, u1: number, v1: number) => [
@@ -201,21 +201,21 @@ export class DoorView {
       ...at(u0, v1),
     ];
     // Wood around the glass (four strips), so the glass itself can be see-through.
-    const gu0 = 18 / w;
-    const gu1 = 1 - 18 / w;
-    const gv0 = 22 / h;
-    const gv1 = gv0 + 0.42;
-    const wood = shade(PALETTE.door, 0.3 * turn);
+    const gu0 = DOOR_GLASS_INSET / w;
+    const gu1 = 1 - DOOR_GLASS_INSET / w;
+    const gv0 = (DOOR_GLASS_Y0 + h) / h;
+    const gv1 = gv0 + DOOR_GLASS_H / h;
+    const wood = shade(doorColor, 0.3 * turn);
     p.poly(quad(0, 0, 1, gv0)).fill(wood);
     p.poly(quad(0, gv1, 1, 1)).fill(wood);
     p.poly(quad(0, gv0, gu0, gv1)).fill(wood);
     p.poly(quad(gu1, gv0, 1, gv1)).fill(wood);
     p.poly(quad(gu0, gv0, gu1, gv1)).fill({
-      color: shade(PALETTE.glass, 0.25 * turn),
+      color: shade(glass, 0.25 * turn),
       alpha: glassAlpha,
     });
     const [kx, ky] = at(HANDLE_U, HANDLE_V);
-    p.ellipse(kx!, ky!, 6 * (1 - 0.6 * turn), 6).fill(PALETTE.hydrant); // handle
+    p.ellipse(kx!, ky!, 6 * (1 - 0.6 * turn), 6).fill(tinted(PALETTE.hydrant, this.tint)); // handle
 
     // Light spilling out over the step and onto the sidewalk.
     g.poly([0, 0, w, 0, w + 40, 70, -40, 70]).fill({ color: LAMP, alpha: 0.18 * o });

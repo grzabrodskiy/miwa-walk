@@ -126,6 +126,13 @@ where the bones will go. M2 formalizes this:
 
 ## Rendering and post-processing
 
+**Light** (`view/light.ts`): day or evening comes from the seed, and how far the sun's
+gone from the walk's clock. It's layer tints, sky sprites and a few additive glows, not a
+full-screen filter. The storefront's glass, reflections and lights are layers of their
+own (`view/shopWindows.ts`). Each shop's room is baked into a texture as its building
+scrolls in (about 3 ms) and freed when it leaves. `DoorView` draws the same room live
+during a visit, so its tint and glass must match the street's (`setLight`).
+
 Layer stack: sky → clouds → far → mid → facades → ground → actors (sorted by
 lane) → weather → post-processing → HUD.
 

@@ -14,6 +14,15 @@ import {
 } from '@/sim/street';
 import { PALETTE, shade, UI_FONT } from './palette';
 import { signFontFor } from './signFonts';
+import {
+  TWO_STOREY_CHANCE,
+  UPSTAIRS_AT,
+  UPSTAIRS_H,
+  UPSTAIRS_W,
+  UPSTAIRS_Y,
+  WIN_Y0,
+  WIN_Y1,
+} from './shopWindows';
 import { CURB_Y, GROUND_Y, PX_PER_M, ROAD_Y } from './projection';
 
 /**
@@ -50,27 +59,53 @@ export function buildFar(_i: number, rng: Rng, w: number): Container {
   return new Container({ children: [g] });
 }
 
-export function buildMid(_i: number, rng: Rng, w: number): Container {
-  const g = new Graphics();
+/** Blocks across the way: their outlines and windows, rolled from the chunk's stream. */
+function midBlocks(rng: Rng, w: number) {
+  const blocks: {
+    x: number;
+    top: number;
+    w: number;
+    roof: number;
+    tank: boolean;
+    windows: [x: number, y: number][];
+  }[] = [];
   let x = rng.range(-40, 40);
   while (x < w) {
     const bw = rng.range(160, 320);
     const top = rng.range(60, 320);
-    g.rect(x, top, bw, GROUND_Y - top).fill(PALETTE.mid);
-    if (rng.chance(0.4)) {
-      g.poly([x - 10, top, x + bw / 2, top - rng.range(40, 80), x + bw + 10, top]).fill(
-        PALETTE.mid,
-      );
-    } else if (rng.chance(0.3)) {
-      g.rect(x + bw * 0.6, top - 50, 34, 50).fill(PALETTE.mid); // water tank / vent
-    }
-    for (let wy = top + 30; wy < GROUND_Y - 60; wy += 70) {
-      for (let wx = x + 22; wx < x + bw - 30; wx += 52) {
-        if (rng.chance(0.55)) g.rect(wx, wy, 20, 30).fill(PALETTE.midWindow);
-      }
-    }
+    const roof = rng.chance(0.4) ? rng.range(40, 80) : 0;
+    const tank = roof === 0 && rng.chance(0.3);
+    const windows: [number, number][] = [];
+    for (let wy = top + 30; wy < GROUND_Y - 60; wy += 70)
+      for (let wx = x + 22; wx < x + bw - 30; wx += 52)
+        if (rng.chance(0.55)) windows.push([wx, wy]);
+    blocks.push({ x, top, w: bw, roof, tank, windows });
     x += bw + rng.range(10, 60);
   }
+  return blocks;
+}
+
+export function buildMid(_i: number, rng: Rng, w: number): Container {
+  const g = new Graphics();
+  for (const b of midBlocks(rng, w)) {
+    g.rect(b.x, b.top, b.w, GROUND_Y - b.top).fill(PALETTE.mid);
+    if (b.roof)
+      g.poly([b.x - 10, b.top, b.x + b.w / 2, b.top - b.roof, b.x + b.w + 10, b.top]).fill(
+        PALETTE.mid,
+      );
+    if (b.tank) g.rect(b.x + b.w * 0.6, b.top - 50, 34, 50).fill(PALETTE.mid); // tank / vent
+    for (const [x, y] of b.windows) g.rect(x, y, 20, 30).fill(PALETTE.midWindow);
+  }
+  return new Container({ children: [g] });
+}
+
+/** Lights coming on in some of those windows (give it buildMid's own layer seed). */
+export function buildMidLights(i: number, rng: Rng, w: number): Container {
+  const g = new Graphics();
+  const home = new Rng(hash2(0x11947, i));
+  for (const b of midBlocks(rng, w))
+    for (const [x, y] of b.windows)
+      if (home.chance(0.4)) g.rect(x, y, 20, 30).fill(home.chance(0.7) ? 0xf7c98b : 0xf3dcae);
   return new Container({ children: [g] });
 }
 
@@ -96,7 +131,7 @@ function buildFacade(
 ): Container {
   const g = new Graphics();
   const bw = layout.width * M;
-  const twoStory = rng.chance(0.35);
+  const twoStory = rng.chance(TWO_STOREY_CHANCE); // (first roll: upstairsBuilder repeats it)
   // Single-story shops are tall enough for a sign band above the awning.
   const h = twoStory ? 6.2 * M : rng.range(3.15, 3.45) * M;
   const base = GROUND_Y;
@@ -117,11 +152,11 @@ function buildFacade(
     g.rect(-12, top + 8, bw + 24, 8).fill({ color: 0x000000, alpha: 0.12 });
   } else {
     g.rect(0, base - 3.1 * M, bw, 14).fill(shade(wall, 0.18));
-    for (const fx of [0.22, 0.62]) {
+    for (const fx of UPSTAIRS_AT) {
       const wx = bw * fx;
-      const wy = base - 4.9 * M;
-      g.rect(wx - 8, wy - 8, 0.9 * M + 16, 1.2 * M + 16).fill(PALETTE.windowFrame);
-      g.rect(wx, wy, 0.9 * M, 1.2 * M).fill(PALETTE.glass);
+      const wy = base + UPSTAIRS_Y;
+      g.rect(wx - 8, wy - 8, UPSTAIRS_W + 16, UPSTAIRS_H + 16).fill(PALETTE.windowFrame);
+      g.rect(wx, wy, UPSTAIRS_W, UPSTAIRS_H).fill(PALETTE.glass);
     }
   }
 
@@ -132,23 +167,13 @@ function buildFacade(
   const doorX = doorLeft ? DOOR_INSET * M : bw - DOOR_INSET * M - doorW;
   const winW = layout.windowW * M;
   const winX = layout.windowX * M;
-  // Shop display window: low sill (0.3 m), so you can see a dog inside.
-  const winH = 1.65 * M;
-  const winY = base - 0.3 * M - winH;
+  // Shop display window. (What's inside, the glass and its centre bar go over this, in
+  // layers of their own: see shopWindows.ts.)
+  const winH = WIN_Y1 - WIN_Y0;
+  const winY = base + WIN_Y0;
 
   g.rect(winX - 9, winY - 9, winW + 18, winH + 18).fill(PALETTE.windowFrame);
   g.rect(winX, winY, winW, winH).fill(PALETTE.glass);
-  g.poly([
-    winX + winW * 0.2,
-    winY,
-    winX + winW * 0.36,
-    winY,
-    winX + winW * 0.16,
-    winY + winH,
-    winX,
-    winY + winH,
-  ]).fill({ color: 0xffffff, alpha: 0.12 });
-  g.rect(winX + winW / 2 - 4, winY, 8, winH).fill(PALETTE.windowFrame);
   g.rect(winX - 16, winY + winH + 9, winW + 32, 12).fill(shade(PALETTE.windowFrame, 0.1));
 
   g.rect(doorX - 8, base - doorH - 8, doorW + 16, doorH + 8).fill(PALETTE.windowFrame);
@@ -358,7 +383,10 @@ function drawShopIcon(
         .stroke({ width: s * 0.12, color: 0x000000, alpha: 0.35 });
       break;
     case 'bowl':
-      g.arc(cx, cy - s * 0.1, s, 0, Math.PI).fill(c);
+      // (Start on the rim: an arc joins on to wherever the pen was, even the last sign's.)
+      g.moveTo(cx + s, cy - s * 0.1)
+        .arc(cx, cy - s * 0.1, s, 0, Math.PI)
+        .fill(c);
       for (const k of [-0.35, 0.05]) {
         g.moveTo(cx + s * k, cy - s * 0.25)
           .lineTo(cx + s * (k + 0.55), cy - s * 1.15)

@@ -6,6 +6,7 @@ import type { WalkSim } from '@/sim/WalkSim';
 import { PALETTE, shade, UI_FONT } from './palette';
 import { drawItem, itemName } from './shopItems';
 import { type Activity, buildHomePicture, PICTURE_ASPECT } from './homePicture';
+import type { Daylight } from './light';
 import { type WalkDiary, writeStory } from './walkDiary';
 
 const U = PALETTE.ui;
@@ -48,6 +49,8 @@ export interface EndCardOptions {
   reason: string;
   /** What they hurried home for (the picture). */
   activity: Activity;
+  /** The hour they got home. */
+  light: Daylight;
   owner: OwnerId;
   isTouch: boolean;
   onNewWalk: () => void;
@@ -96,6 +99,7 @@ export function buildEndCard(o: EndCardOptions): EndCard {
     items: sim.list.filter((e) => e.got).map((e) => e.kind),
     seed: sim.seed,
     won,
+    evening: o.light === 'evening',
     w: LW,
     h: picH,
   });

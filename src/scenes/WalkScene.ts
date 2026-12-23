@@ -20,6 +20,7 @@ import { NpcDogView } from '@/view/NpcDogView';
 import { Hud } from '@/view/Hud';
 import { LeashView } from '@/view/LeashView';
 import { OwnerView, TREAT_SCALE } from '@/view/OwnerView';
+import { type Daylight, daylightFor, lerpColor, lightAt } from '@/view/light';
 import { PALETTE } from '@/view/palette';
 import { ParallaxLayer } from '@/view/ParallaxLayer';
 import { GROUND_Y, laneScale, laneY, OWNER_ANCHOR, PX_PER_M } from '@/view/projection';
@@ -32,8 +33,18 @@ import {
   groundBuilder,
   GROUND_CHUNK_M,
   buildMid,
+  buildMidLights,
 } from '@/view/streetGraybox';
-import { verticalGradient, vignette } from '@/view/textures';
+import {
+  type Bake,
+  glassBuilder,
+  glazingBuilder,
+  lampLightBuilder,
+  roomBuilder,
+  spillBuilder,
+  upstairsBuilder,
+} from '@/view/shopWindows';
+import { hazeGradient, softGlow, verticalGradient, vignette } from '@/view/textures';
 import type { Scene } from './Scene';
 import { VOICES, type AnimalLine, type OwnerId, type Voice } from './voices';
 
@@ -47,6 +58,10 @@ export interface WalkSceneOptions {
   owner?: OwnerId;
   /** The player handed the leash to the other owner. */
   onOwnerChange?: (id: OwnerId) => void;
+  /** Renders something once into a texture (the app owns the renderer). */
+  bake: Bake;
+  /** The hour (default: the seed's; see light.ts). */
+  light?: Daylight;
   /** Short, normal or long (default normal). */
   duration?: Duration;
   /** The options button was pressed: open the options screen (else: hand over). */
@@ -75,11 +90,55 @@ export class WalkScene implements Scene {
       [1, PALETTE.skyBottom],
     ]),
   );
+  /** Evening skies over the day's: golden, then dusk over that. */
+  private readonly goldenSky = new Sprite(
+    verticalGradient([
+      [0, '#86a8cc'],
+      [0.45, '#f3c793'],
+      [0.8, '#ffdf9f'],
+      [1, '#ffe6b8'],
+    ]),
+  );
+  private readonly duskSky = new Sprite(
+    verticalGradient([
+      [0, '#4b4f86'],
+      [0.35, '#9a6f9c'],
+      [0.6, '#e08f86'],
+      [0.85, '#f7b67c'],
+      [1, '#f7b67c'],
+    ]),
+  );
+  private readonly sun = new Sprite(softGlow());
+  private readonly sunDisc = new Graphics().circle(0, 0, 46).fill(0xfff3d0);
+  private readonly haze = new Sprite(hazeGradient());
+  private readonly daylight: Daylight;
+  /** Debug: hold the light at this hour and point of the clock. */
+  private heldLight: { when: Daylight; clock: number } | null = null;
+  /** The street's light on the walkers (a tint). */
+  private actorTint = 0xffffff;
   private readonly world = new Container();
   private readonly actors = new Container({ sortableChildren: true });
   /** Wisps over fresh scent spots (behind everyone on the pavement). */
   private readonly scentWisps = new Graphics();
   private readonly layers: ParallaxLayer[];
+  /** What's in the shops, through their windows. */
+  private readonly rooms: ParallaxLayer;
+  /** The layers the light plays on, by what they are. */
+  private readonly lit: Record<
+    | 'clouds'
+    | 'far'
+    | 'mid'
+    | 'midLights'
+    | 'facade'
+    | 'glass'
+    | 'glazing'
+    | 'upstairs'
+    | 'ground'
+    | 'spill'
+    | 'lampPools'
+    | 'lampHeads',
+    ParallaxLayer
+  >;
   private readonly vignette = new Sprite(vignette());
   private owner: OwnerView;
   private ownerId: OwnerId;
@@ -183,20 +242,52 @@ export class WalkScene implements Scene {
     this.owner.onFootfall = () => this.audio?.footfall('owner');
     this.shiba.onFootfall = () => this.audio?.footfall('shiba');
     this.audio?.setOwner(this.ownerId === 'samurai');
-    this.reason = deadlineReason(this.ownerId, opts.seed);
+    this.daylight = opts.light ?? daylightFor(opts.seed);
+    this.reason = deadlineReason(this.ownerId, opts.seed, this.daylight);
     this.sim.snapshotInto(this.prev);
     this.sim.snapshotInto(this.curr);
 
     const s = opts.seed;
-    this.layers = [
-      new ParallaxLayer(0.04, 1600, s ^ 0x1, buildClouds),
-      new ParallaxLayer(0.15, 1400, s ^ 0x2, buildFar),
-      new ParallaxLayer(0.45, 900, s ^ 0x3, buildMid),
-      new ParallaxLayer(1, FACADE_CHUNK_M * PX_PER_M, s ^ 0x4, facadeBuilder(s)),
-      new ParallaxLayer(1, GROUND_CHUNK_M * PX_PER_M, s ^ GROUND_SALT, groundBuilder(s)),
-    ];
+    const facadeW = FACADE_CHUNK_M * PX_PER_M;
+    const groundW = GROUND_CHUNK_M * PX_PER_M;
+    const lit = (this.lit = {
+      clouds: new ParallaxLayer(0.04, 1600, s ^ 0x1, buildClouds),
+      far: new ParallaxLayer(0.15, 1400, s ^ 0x2, buildFar),
+      mid: new ParallaxLayer(0.45, 900, s ^ 0x3, buildMid),
+      midLights: new ParallaxLayer(0.45, 900, s ^ 0x3, buildMidLights),
+      facade: new ParallaxLayer(1, facadeW, s ^ 0x4, facadeBuilder(s)),
+      glass: new ParallaxLayer(1, facadeW, s, glassBuilder(s)),
+      glazing: new ParallaxLayer(1, facadeW, s, glazingBuilder(s)),
+      upstairs: new ParallaxLayer(1, facadeW, s ^ 0x4, upstairsBuilder(s)),
+      ground: new ParallaxLayer(1, groundW, s ^ GROUND_SALT, groundBuilder(s)),
+      spill: new ParallaxLayer(1, facadeW, s, spillBuilder(s)),
+      lampPools: new ParallaxLayer(1, groundW, s ^ GROUND_SALT, lampLightBuilder(s, 'pools')),
+      lampHeads: new ParallaxLayer(1, groundW, s ^ GROUND_SALT, lampLightBuilder(s, 'heads')),
+    });
+    // The shops' rooms are lit by their own lamps, whatever the hour.
+    this.rooms = new ParallaxLayer(1, facadeW, s, roomBuilder(s, opts.bake));
+    this.layers = [...Object.values(lit), this.rooms];
+    for (const l of [lit.spill, lit.lampPools, lit.lampHeads]) l.container.blendMode = 'add';
+    this.sun.anchor.set(0.5);
+    this.sun.blendMode = 'add';
+    this.sun.tint = 0xffc583;
+    this.sun.width = this.sun.height = 1500;
 
-    for (const layer of this.layers) this.world.addChild(layer.container);
+    this.world.addChild(
+      this.sunDisc,
+      lit.clouds.container,
+      lit.far.container,
+      lit.mid.container,
+      this.haze,
+      lit.midLights.container,
+      this.sun,
+      lit.facade.container,
+      this.rooms.container,
+      lit.glass.container,
+      lit.glazing.container,
+      lit.upstairs.container,
+      lit.ground.container,
+    );
     this.owner.root.zIndex = 10;
     this.shiba.root.zIndex = 11;
     this.leash.graphics.zIndex = 100;
@@ -220,7 +311,10 @@ export class WalkScene implements Scene {
     this.world.addChild(
       this.door.root,
       this.rain.ground,
+      lit.spill.container,
+      lit.lampPools.container,
       this.actors,
+      lit.lampHeads.container,
       this.door.prompt,
       this.rain.front,
     );
@@ -247,7 +341,15 @@ export class WalkScene implements Scene {
     this.hud.hitDoor = (g) => !this.sim.visit && this.sim.doorNearby !== null && this.door.hit(g);
     this.onNewWalk = opts.onNewWalk ?? null;
     this.onSimEvent = opts.onSimEvent ?? null;
-    this.root.addChild(this.sky, this.rain.sky, this.world, this.vignette, this.hud.root);
+    this.root.addChild(
+      this.sky,
+      this.goldenSky,
+      this.duskSky,
+      this.rain.sky,
+      this.world,
+      this.vignette,
+      this.hud.root,
+    );
   }
 
   enter(): void {
@@ -342,6 +444,7 @@ export class WalkScene implements Scene {
     const anchorX = this.viewW * this.anchor;
     const cameraPx = this.cameraX * PX_PER_M;
     for (const layer of this.layers) layer.update(cameraPx, anchorX, this.viewW);
+    this.applyLight();
 
     const ownerPx = ownerX * PX_PER_M;
     const shibaPx = shibaX * PX_PER_M;
@@ -434,7 +537,13 @@ export class WalkScene implements Scene {
       if (this.winDelay > 0 && !this.inShop && !this.heldLine) {
         this.winDelay -= frameDt;
         if (this.winDelay <= 0)
-          this.hud.showWin(this.sim, this.reason.shown, this.diary, this.reason.activity);
+          this.hud.showWin(
+            this.sim,
+            this.reason.shown,
+            this.diary,
+            this.reason.activity,
+            this.daylight,
+          );
       }
       // (A queued line waits while they're in a shop: nobody can see her say it.)
       if (this.nextLine && !this.inShop && (this.nextLine.wait -= frameDt) <= 0) {
@@ -445,6 +554,46 @@ export class WalkScene implements Scene {
     this.lastOwnerPx = ownerPx + this.ownerShiftPx;
     this.lastOwnerShiftPx = this.ownerShiftPx;
     this.lastShibaPx = shibaPx + this.shibaShiftPx;
+  }
+
+  /** The hour's light on the sky, the street and whoever's on it (see light.ts). */
+  private applyLight(): void {
+    const { sim, lit } = this;
+    const { when, clock } = this.heldLight ?? {
+      when: this.daylight,
+      clock: sim.time / sim.deadline,
+    };
+    const l = lightAt(when, clock, sim.weather.intensity);
+    this.goldenSky.alpha = l.goldenSky;
+    this.duskSky.alpha = l.duskSky;
+    this.goldenSky.visible = l.goldenSky > 0;
+    this.duskSky.visible = l.duskSky > 0;
+    this.sun.visible = this.sunDisc.visible = l.sun > 0.01;
+    this.sun.alpha = 0.5 * l.sun;
+    this.sunDisc.alpha = l.sun;
+    this.sun.position.set(this.viewW * SUN_X, lerp(SUN_Y[0], SUN_Y[1], l.sunset));
+    this.sunDisc.position.copyFrom(this.sun.position);
+    for (const k of ['clouds', 'far', 'mid', 'facade', 'ground'] as const)
+      lit[k].container.tint = l[k];
+    lit.glass.container.tint = lit.glazing.container.tint = l.facade;
+    lit.glass.container.alpha = l.glass;
+    for (const [layer, alpha] of [
+      [lit.spill, l.spill],
+      [lit.lampPools, l.lamps],
+      [lit.lampHeads, l.lamps],
+      [lit.upstairs, l.lamps],
+      [lit.midLights, l.lamps],
+    ] as const) {
+      layer.container.alpha = alpha;
+      layer.container.visible = alpha > 0.005;
+    }
+    this.haze.visible = l.haze > 0;
+    this.haze.alpha = l.haze;
+    this.haze.tint = l.hazeColor;
+    this.rooms.container.tint = l.rooms;
+    this.door.setLight(l.facade, l.glass, l.rooms);
+    this.actorTint = l.actors;
+    this.leash.graphics.tint = this.dust.container.tint = this.treat.tint = l.actors;
   }
 
   /**
@@ -553,7 +702,7 @@ export class WalkScene implements Scene {
       if (d <= 0) {
         root.mask = null;
         mask.visible = false; // an unused mask would draw as a plain white rect
-        root.tint = 0xffffff;
+        root.tint = this.actorTint;
         continue;
       }
       // Up the sidewalk to the doorstep…
@@ -572,7 +721,7 @@ export class WalkScene implements Scene {
           ? INSIDE_HORIZON_Y + (DOORSTEP_Y - INSIDE_HORIZON_Y) * k
           : lerp(laneY(WALK_LANE), DOORSTEP_Y, a);
       root.scale.set(u > 0 ? insideScale : lerp(laneScale(WALK_LANE), DOORSTEP_SCALE, a));
-      root.tint = lerpColor(0xffffff, INSIDE_TINT, Math.min(u, 1));
+      root.tint = lerpColor(this.actorTint, INSIDE_TINT, Math.min(u, 1));
       // Deeper is further back: behind the door panel and window glass (z 7.5) once inside.
       root.zIndex = z + 10 - d * 15;
       // Past the threshold the doorway and window frame them (the wall hides the rest).
@@ -940,6 +1089,7 @@ export class WalkScene implements Scene {
         this.actors.addChild(view.root);
       }
       place(view.root, sx, CAT_LANE);
+      view.root.tint = this.actorTint;
       view.root.zIndex = 10 + CAT_LANE * 10;
       if (frameDt > 0) view.update(cat, Math.abs(cat.x - this.sim.shiba.x), frameDt);
     }
@@ -963,6 +1113,7 @@ export class WalkScene implements Scene {
         this.actors.addChild(view.root);
       }
       place(view.root, sx, BIRD_LANE);
+      view.root.tint = this.actorTint;
       view.root.zIndex = 10 + BIRD_LANE * 10;
       if (frameDt > 0) view.update(birds, Math.abs(birds.x - this.sim.shiba.x), frameDt);
     }
@@ -1034,6 +1185,7 @@ export class WalkScene implements Scene {
         this.actors.addChild(view.root);
       }
       place(view.root, sx, CAT_LANE);
+      view.root.tint = this.actorTint;
       view.root.zIndex = 10 + CAT_LANE * 10;
       const greeting =
         shiba.behavior === 'greet' && shiba.phase === 'active' && shiba.lookX === dog.x;
@@ -1115,11 +1267,16 @@ export class WalkScene implements Scene {
   resize(width: number, height: number): void {
     this.viewW = width;
     this.viewH = height;
-    this.sky.width = width;
-    this.sky.height = height;
+    for (const sky of [this.sky, this.goldenSky, this.duskSky]) {
+      sky.width = width;
+      sky.height = height;
+    }
     this.vignette.width = width;
     this.vignette.height = height;
     this.rain.resize(width, height);
+    this.haze.width = width + 60;
+    this.haze.height = GROUND_Y;
+    this.haze.x = -30; // (past the edges: the camera shakes)
     // Bottom-align the 1080-tall street; extra height becomes sky.
     this.world.y = height - 1080;
     this.hud.resize(width, height);
@@ -1154,7 +1311,7 @@ export class WalkScene implements Scene {
     this.audio?.setOwner(id === 'samurai');
     this.ownerId = id;
     this.voice = VOICES[id];
-    this.reason = deadlineReason(id, this.sim.seed);
+    this.reason = deadlineReason(id, this.sim.seed, this.daylight);
     this.hud.reason = this.reason.shown;
     this.bags.clear();
     this.heldLine = null;
@@ -1171,6 +1328,17 @@ export class WalkScene implements Scene {
   /** Debug: end the walk now, won or out of time (the end card follows as usual). */
   debugFinish(won: boolean): void {
     this.sim.debugFinish(won);
+  }
+
+  /** Debug: day, golden hour, dusk, then back to the walk's own light. */
+  debugLight(): void {
+    const at = LIGHT_STOPS.findIndex((s) => s.held === this.heldLight);
+    this.heldLight = LIGHT_STOPS[(at + 1) % LIGHT_STOPS.length]!.held;
+  }
+
+  get lightLabel(): string {
+    const stop = LIGHT_STOPS.find((s) => s.held === this.heldLight);
+    return this.heldLight && stop ? stop.name : this.daylight;
   }
 
   /** Debug: force a behavior (digit hotkeys). */
@@ -1270,11 +1438,19 @@ const SIDESTEP_WEIGHT = 2;
 /** Any step left unfinished when she stops closes quickly (cycles/s). */
 const DOOR_FINISH_CYCLES_PER_S = 2.5;
 
-/** Linear blend of two 0xRRGGBB colours. */
-function lerpColor(a: number, b: number, t: number): number {
-  const ch = (s: number) => Math.round(lerp((a >> s) & 255, (b >> s) & 255, t)) << s;
-  return ch(16) | ch(8) | ch(0);
-}
+/** The low sun: across the view, and how far down it is at the start and at dusk (px). */
+const SUN_X = 0.68;
+const SUN_Y = [330, 640] as const;
+/** Debug: the lights to step through (null: the walk's own). */
+const LIGHT_STOPS: readonly {
+  name: string;
+  held: { when: Daylight; clock: number } | null;
+}[] = [
+  { name: 'auto', held: null },
+  { name: 'held at day', held: { when: 'day', clock: 0 } },
+  { name: 'held at golden hour', held: { when: 'evening', clock: 0 } },
+  { name: 'held at dusk', held: { when: 'evening', clock: 1 } },
+];
 
 /**
  * What they have to be home in time for (one per walk): as she says it to Miwa, and
@@ -1289,11 +1465,13 @@ interface DeadlineReason {
   shown: string;
   /** The end card's picture of it. */
   activity: Activity;
+  /** Never in the evening (nobody has lunch at sunset). */
+  dayOnly?: boolean;
 }
 const DEADLINE_REASONS: Readonly<Record<OwnerId, readonly DeadlineReason[]>> = {
   woman: [
-    { said: 'your nap', shown: "Miwa's nap", activity: 'nap' },
-    { said: 'lunch', shown: 'lunch', activity: 'lunch' },
+    { said: 'your nap', shown: "Miwa's nap", activity: 'nap', dayOnly: true },
+    { said: 'lunch', shown: 'lunch', activity: 'lunch', dayOnly: true },
     { said: 'your playdate', shown: "Miwa's playdate", activity: 'playdate' },
     { said: "Grandma's visit", shown: "Grandma's visit", activity: 'grandma' },
     { said: 'teatime', shown: 'teatime', activity: 'teatime' },
@@ -1309,8 +1487,8 @@ const DEADLINE_REASONS: Readonly<Record<OwnerId, readonly DeadlineReason[]>> = {
 };
 
 /** This walk's reason for this owner (the seed picks the same slot for either). */
-function deadlineReason(owner: OwnerId, seed: number): DeadlineReason {
-  const xs = DEADLINE_REASONS[owner];
+function deadlineReason(owner: OwnerId, seed: number, light: Daylight): DeadlineReason {
+  const xs = DEADLINE_REASONS[owner].filter((r) => light === 'day' || !r.dayOnly);
   return xs[Math.abs(seed) % xs.length]!;
 }
 

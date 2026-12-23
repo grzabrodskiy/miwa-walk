@@ -15,6 +15,7 @@ import { PALETTE, UI_FONT, UI_FONT_SCALE } from './palette';
 import { buildEndCard, END_H, END_W, moodWord } from './EndCard';
 import { drawItem, itemName } from './shopItems';
 import type { Activity } from './homePicture';
+import type { Daylight } from './light';
 import type { WalkDiary } from './walkDiary';
 import type { OwnerId } from '@/scenes/voices';
 
@@ -749,7 +750,13 @@ export class Hud {
   }
 
   /** The walk's over (everything bought in time, or out of time): the end card. */
-  showWin(sim: WalkSim, reason: string, diary: WalkDiary, activity: Activity): void {
+  showWin(
+    sim: WalkSim,
+    reason: string,
+    diary: WalkDiary,
+    activity: Activity,
+    light: Daylight,
+  ): void {
     if (this.winShown) return;
     this.winShown = true;
     // A dim over the street behind it (sized in placeWin), then the card.
@@ -758,6 +765,7 @@ export class Hud {
       diary,
       reason,
       activity,
+      light,
       owner: this.ownerId,
       isTouch: this.isTouch,
       onNewWalk: () => this.onNewWalk?.(),

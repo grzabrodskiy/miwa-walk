@@ -101,7 +101,7 @@ const WOMAN: Voice = {
   ],
   rainStop: [
     'The sun is back! Lovely.',
-    'Blue sky again, Miwa!',
+    'Clear sky again, Miwa!',
     'Maybe there is a rainbow somewhere!',
     'That was refreshing!',
     'All fresh and clean. Onward!',
@@ -276,7 +276,7 @@ const WOMAN: Voice = {
       'Look at all the pigeons!',
       'Not the birds, Miwa!',
     ],
-    birdsIgnored: ['Lovely pigeons today.', 'Hello, birdies!', 'Morning, pigeons!'],
+    birdsIgnored: ['Lovely pigeons today.', 'Hello, birdies!', 'Hello there, pigeons!'],
     greet: [
       'Want to meet a new friend?',
       'Say hello nicely, Miwa!',
@@ -522,7 +522,7 @@ const SAMURAI: Voice = {
       'Do not chase what flies.',
       'Leave the birds, little hunter.',
     ],
-    birdsIgnored: ['Still as the mountain. Good.', 'Morning, pigeons. We pass.'],
+    birdsIgnored: ['Still as the mountain. Good.', 'At ease, pigeons. We pass.'],
     greet: [
       'Make allies, Miwa. Greet with respect.',
       'Go on. Say hello.',

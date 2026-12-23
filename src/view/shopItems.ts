@@ -62,7 +62,7 @@ const SAMURAI_BOOKS = [
   'The Analects',
   'Tsurezuregusa',
   'Tale of Heike',
-  "Bashō's haiku",
+  "Basho's haiku",
   'Musashi',
 ] as const;
 

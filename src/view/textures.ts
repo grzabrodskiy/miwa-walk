@@ -33,3 +33,54 @@ export function vignette(strength = 0.38): Texture {
     ctx.fillRect(0, 0, 256, 256);
   });
 }
+
+/** Clear at the top to solid white by the horizon (tint it): haze. */
+export function hazeGradient(): Texture {
+  return verticalGradient([
+    [0, 'rgba(255,255,255,0)'],
+    [0.3, 'rgba(255,255,255,0.25)'],
+    [1, 'rgba(255,255,255,1)'],
+  ]);
+}
+
+let glowTexture: Texture | null = null;
+let floorTexture: Texture | null = null;
+
+/** A round, soft-edged glow in white (tint it): lamps, the low sun. Shared, never destroyed. */
+export function softGlow(): Texture {
+  return (glowTexture ??= canvasTexture(256, 256, (ctx) => {
+    const g = ctx.createRadialGradient(128, 128, 0, 128, 128, 128);
+    // (Falls off like light does: quickly at first, then a long faint tail.)
+    for (let i = 0; i <= 16; i++) {
+      const t = i / 16;
+      g.addColorStop(t, `rgba(255,255,255,${(1 - t) ** 2.4})`);
+    }
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 256, 256);
+  }));
+}
+
+/**
+ * Light from a shop window lying on the pavement: as wide as the window with soft sides,
+ * brightest at the wall (the top edge) and gone by the bottom. White: tint it.
+ */
+export function floorGlow(): Texture {
+  return (floorTexture ??= canvasTexture(256, 64, (ctx) => {
+    const down = ctx.createLinearGradient(0, 0, 0, 64);
+    for (let i = 0; i <= 8; i++)
+      down.addColorStop(i / 8, `rgba(255,255,255,${(1 - i / 8) ** 1.6})`);
+    ctx.fillStyle = down;
+    ctx.fillRect(0, 0, 256, 64);
+    // The sides: eased, so there's no edge to see.
+    const across = ctx.createLinearGradient(0, 0, 256, 0);
+    for (let i = 0; i <= 8; i++) {
+      const t = i / 8;
+      const a = t * t * (3 - 2 * t);
+      across.addColorStop(0.28 * t, `rgba(255,255,255,${a})`);
+      across.addColorStop(1 - 0.28 * t, `rgba(255,255,255,${a})`);
+    }
+    ctx.globalCompositeOperation = 'destination-in';
+    ctx.fillStyle = across;
+    ctx.fillRect(0, 0, 256, 64);
+  }));
+}

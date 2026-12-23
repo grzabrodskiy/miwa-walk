@@ -337,8 +337,8 @@ door (Miwa's nose up: so many smells), over to the shelves (Miwa nosing the floo
 three-quarters on to the shelf with her eyes running along it. Buying, she reaches
 up (a high shelf or a shoulder-height one), brings it down to look at it, puts it in
 the basket on her other arm and glances down at Miwa; sold out, she looks along the
-shelf, touches the gap, shakes her head and shrugs; just looking, she picks something
-up and puts it back. Miwa sniffs the foot of the shelves, sits and watches her and
+shelf, shakes her head and shrugs; just looking, her eyes go along the shelves and back
+(her hand only goes out to buy: a reach reads as taking something). Miwa sniffs the foot of the shelves, sits and watches her and
 what's in her hand (tail going in food and pet shops), looks round and sits up pretty
 when somebody slips her a titbit, and is up first when it's time to go. Nobody talks
 through the door: she says nothing going in, inside or coming out (any bubble pops
@@ -422,6 +422,15 @@ rigged in code with bones plus procedural layers: springs on ears, tail, hair
 and leash; look-at; reach toward the leash; breathing. The animation follows
 the classic principles: anticipation (the tells), follow-through, overlapping
 action, subtle squash.
+
+**The hour.** Nearly half of the walks are in the evening: golden as they set out, dusk
+by the time the clock runs out, so the light tells the time. The street lamps come on
+part-way, lights go on upstairs and across the way, and the shop windows spill onto the
+pavement. Rain brings out the shop lights by day too. The reason to hurry fits the hour
+(no lunch at sunset), and so does the sky in the end card's picture.
+
+**Shop windows** show the shop's own room, by day behind muted glass (a backdrop to the
+walkers, never competing with them), brighter as it gets dark.
 
 Camera: the owner stays at about 36% of screen width, with a slight look
 toward the shiba. Planned additions: a gentle zoom-out under strain,

@@ -1,4 +1,5 @@
 import { OWNER_IDS, type OwnerId } from '@/scenes/voices';
+import { DAYLIGHTS, type Daylight } from '@/view/light';
 import { DURATIONS, type Duration } from '@/sim/tuning';
 
 /** Logical design height; the world is laid out in a 1080-tall space and scaled to fit. */
@@ -16,6 +17,8 @@ export interface LaunchFlags {
   owner: OwnerId | null;
   /** `?duration=short|normal|long`; otherwise the last choice. */
   duration: Duration | null;
+  /** `?light=day|evening` picks the hour; otherwise it depends on the seed. */
+  light: Daylight | null;
   /** `?nomenu`: straight into the walk, no options screen first (capture scripts). */
   skipMenu: boolean;
 }
@@ -30,6 +33,7 @@ export function readLaunchFlags(search = window.location.search): LaunchFlags {
     seed: Number.isFinite(seedParam) && seedParam > 0 ? seedParam : (Date.now() & 0x7fffffff) >>> 0,
     owner: OWNER_IDS.find((id) => id === params.get('owner')) ?? null,
     duration: DURATIONS.find((id) => id === params.get('duration')) ?? null,
+    light: DAYLIGHTS.find((id) => id === params.get('light')) ?? null,
     skipMenu: params.has('nomenu'),
   };
 }

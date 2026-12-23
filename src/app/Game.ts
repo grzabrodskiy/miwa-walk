@@ -8,6 +8,7 @@ import {
   toggleFullscreen,
 } from './fullscreen';
 import { Application, Container } from 'pixi.js';
+import { clamp } from '@/core/math';
 import { FixedStepLoop } from '@/core/FixedStepLoop';
 import { DebugOverlay } from '@/debug/DebugOverlay';
 import { InputManager } from '@/input/InputManager';
@@ -191,6 +192,7 @@ export class Game {
           label: () => (this.walk.sim.weather.raining ? 'Stop rain (8)' : 'Rain (8)'),
           run: () => this.toggleRain(),
         },
+        { label: () => `Light: ${this.walk.lightLabel} (N)`, run: () => this.walk.debugLight() },
         { label: () => 'Cat (5)', run: () => this.walk.sim.spawnCat(4.5) },
         { label: () => 'Friendly dog (6)', run: () => this.walk.sim.spawnDog(4.5, 'friendly') },
         { label: () => 'Yappy dog (7)', run: () => this.walk.sim.spawnDog(4.5, 'yappy') },
@@ -223,6 +225,15 @@ export class Game {
       onNewWalk: () => (this.newWalkPending = true),
       owner: this.owner,
       duration: this.duration,
+      light: this.flags.light ?? undefined,
+      // (At the size it's shown: sharp on a big screen, small in a phone's memory.)
+      bake: (target, frame) =>
+        this.app.renderer.generateTexture({
+          target,
+          frame,
+          resolution: clamp(this.designRoot.scale.x * this.app.renderer.resolution, 0.75, 2),
+          antialias: true,
+        }),
       onOwnerChange: (id) => {
         this.owner = id;
         save(OWNER_KEY, id);
@@ -359,6 +370,9 @@ export class Game {
         return;
       case 'Digit8':
         this.toggleRain();
+        return;
+      case 'KeyN':
+        this.walk.debugLight();
         return;
       case 'Equal':
         this.walk.debugFinish(true);

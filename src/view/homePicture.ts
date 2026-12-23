@@ -114,6 +114,8 @@ export function buildHomePicture(o: {
   items: readonly ShopKind[];
   seed: number;
   won: boolean;
+  /** Home from an evening walk: a sunset sky outside. */
+  evening: boolean;
   w: number;
   h: number;
 }): HomePicture {
@@ -155,9 +157,9 @@ export function buildHomePicture(o: {
   const a: Actors = { fig, pose, shiba, shibaView };
 
   // The set, then who's where.
-  if (o.activity === 'playdate') garden(back);
+  if (o.activity === 'playdate') garden(back, o.evening);
   else if (samurai) dojo(back, SCROLL[o.activity] ?? '道', scene);
-  else livingRoom(back);
+  else livingRoom(back, o.evening);
   const life = stage(o.activity, a, props, front, fx, scene);
   // The shopping, home and put down (not in the dojo).
   if (!samurai && o.activity !== 'playdate') {
@@ -579,13 +581,19 @@ function wisps(
 
 // ---------------------------------------------------------------- sets
 
-function livingRoom(g: Graphics): void {
+/** The sky outside: a fair afternoon, or the last of the sunset. */
+const SKY = { day: 0xbfdfeb, evening: 0xf4bd90 } as const;
+
+function livingRoom(g: Graphics, evening: boolean): void {
   g.rect(VIEW.x0, VIEW.y0, VIEW.x1 - VIEW.x0, WALL_FOOT - VIEW.y0).fill(0xe6d8bd);
   // Soft wallpaper stripes.
   for (let x = VIEW.x0; x < VIEW.x1; x += 44)
     g.rect(x, VIEW.y0, 16, WALL_FOOT - VIEW.y0).fill({ color: 0xdccba9, alpha: 0.6 });
   // A window with the afternoon in it, and curtains.
-  g.roundRect(-110, -470, 210, 230, 6).fill(0xf6efe2).rect(-98, -458, 186, 206).fill(0xbfdbe8);
+  g.roundRect(-110, -470, 210, 230, 6)
+    .fill(0xf6efe2)
+    .rect(-98, -458, 186, 206)
+    .fill(evening ? SKY.evening : SKY.day);
   drawCumulus(g, -30, -282, 120, 52, cloudRandom(7)); // (a cloud going by)
   g.rect(-6, -458, 10, 206)
     .fill(0xf6efe2)
@@ -625,8 +633,8 @@ function livingRoom(g: Graphics): void {
     g.rect(VIEW.x0, y, VIEW.x1 - VIEW.x0, 2).fill({ color: 0x8c6240, alpha: 0.6 });
   // Afternoon light from the window, falling across the floor.
   g.poly([-98, WALL_FOOT, 88, WALL_FOOT, 160, VIEW.y1, -40, VIEW.y1]).fill({
-    color: 0xfff4d6,
-    alpha: 0.16,
+    color: evening ? 0xffc98a : 0xfff4d6,
+    alpha: evening ? 0.3 : 0.16,
   });
   // A rug under it all.
   g.ellipse(40, 32, 330, 40)
@@ -635,8 +643,10 @@ function livingRoom(g: Graphics): void {
     .stroke({ width: 4, color: 0xe8c48a });
 }
 
-function garden(g: Graphics): void {
-  g.rect(VIEW.x0, VIEW.y0, VIEW.x1 - VIEW.x0, WALL_FOOT - VIEW.y0).fill(0xbfe0ee);
+function garden(g: Graphics, evening: boolean): void {
+  g.rect(VIEW.x0, VIEW.y0, VIEW.x1 - VIEW.x0, WALL_FOOT - VIEW.y0).fill(
+    evening ? SKY.evening : SKY.day,
+  );
   drawCumulus(g, -200, -392, 220, 78, cloudRandom(3));
   drawCumulus(g, 250, -372, 160, 58, cloudRandom(11));
   // A tree, the fence, the hedge.
