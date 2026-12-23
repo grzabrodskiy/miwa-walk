@@ -23,6 +23,7 @@ import { OptionsMenu, type MenuAction, type MenuChoice } from '@/view/OptionsMen
 import { PALETTE } from '@/view/palette';
 import { AlbumPanel } from '@/view/AlbumPanel';
 import { Album, deviceStorage } from './album';
+import { FIND_KINDS } from '@/sim/Finds';
 import { LineMemory } from '@/view/LineMemory';
 import { photoSharer } from './sharePhoto';
 import { DESIGN_HEIGHT, MIN_DESIGN_WIDTH, type LaunchFlags } from './config';
@@ -77,6 +78,8 @@ export class Game {
   private readonly menu = new OptionsMenu();
   private readonly album = new Album(deviceStorage());
   private readonly memory = new LineMemory(deviceStorage());
+  /** Debug: which surprise F puts down next. */
+  private nextFind = 0;
   private readonly albumPanel = new AlbumPanel(this.album);
   private readonly haptics = new Haptics();
   private readonly audio = new GameAudio();
@@ -420,6 +423,9 @@ export class Game {
         return;
       case 'Digit8':
         this.toggleRain();
+        return;
+      case 'KeyF':
+        this.walk.sim.spawnFind(FIND_KINDS[this.nextFind++ % FIND_KINDS.length]!);
         return;
       case 'KeyN':
         this.walk.debugLight();

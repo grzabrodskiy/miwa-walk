@@ -2,6 +2,8 @@ import { approach, clamp, clamp01, damp, lerp, sign } from '@/core/math';
 import { Rng } from '@/core/Rng';
 import { Birds } from './Birds';
 import { Cat, type CatTraits } from './Cat';
+import { hideFinds, inMouth, type Company, type FindKind, type ScentSpot } from './Finds';
+import { Friend } from './Friend';
 import { NpcDog, type Breed, type Temperament } from './NpcDog';
 import { Owner } from './Owner';
 import { Shiba } from './Shiba';
@@ -11,7 +13,6 @@ import {
   doorAt,
   nearestDoor,
   streetProp,
-  type PropKind,
   nearestShelter,
   shopAt,
   shopClass,
@@ -21,7 +22,7 @@ import {
 } from './street';
 import { TUNING, type Duration } from './tuning';
 import { Weather } from './Weather';
-import type { Feeling, InputFrame, ShopGift, SimEvent, SimSnapshot } from './types';
+import type { Feeling, FindEnd, InputFrame, ShopGift, SimEvent, SimSnapshot } from './types';
 
 export interface WalkSimOptions {
   seed: number;
@@ -37,6 +38,8 @@ export interface WalkSimOptions {
   scents?: boolean;
   /** Shops sometimes out of what's on the list. Default on. */
   soldOuts?: boolean;
+  /** Surprises for saying yes to Miwa (Finds.ts). Default on. */
+  finds?: boolean;
   /** The time limit (sim seconds). Default: fitted to the list (see TUNING.deadline). */
   deadline?: number;
   /** Short, normal or long walk (TUNING.durations). Default normal. */
@@ -99,11 +102,21 @@ export class WalkSim {
   private chasing: Cat | null = null;
   private chasingBirds: Birds | null = null;
   private greeting: NpcDog | null = null;
+  /** The cat whose kittens she's gone to see. */
+  private visiting: Cat | null = null;
+  /** The post she's at (or going to), and how long her nose has been down there (s). */
+  private reading: ScentSpot | null = null;
+  private noseTime = 0;
+  /** What she has with her since a find, if anything. */
+  company: Company | null = null;
+  /** Where whoever lost a glove is waiting, and whether they have it back. */
+  readonly gloveOwner: { x: number; happy: boolean } | null;
+  /** Kuro, if he's about today. */
+  friend: Friend | null = null;
   /**
-   * Lamp posts and hydrants along the route (the view draws the same ones); `fresh`
-   * ones carry a new scent she'll want to read (once: then `read`).
+   * Lamp posts and hydrants along the route (the view draws the same ones).
    */
-  readonly scentSpots: { x: number; kind: PropKind; fresh: boolean; read: boolean }[] = [];
+  readonly scentSpots: ScentSpot[] = [];
   /** When she last read a scent spot (sim seconds). */
   private lastScentAt = -Infinity;
   /** Rain bookkeeping: seconds soaked this shower, retry time, last tick's cover state. */
@@ -189,7 +202,14 @@ export class WalkSim {
       const p = streetProp(opts.seed, i);
       if (p) {
         const fresh = scentRng.chance(TUNING.scent.freshChance) && (opts.scents ?? true);
-        this.scentSpots.push({ x: p.x, kind: p.kind, fresh, read: false });
+        this.scentSpots.push({
+          x: p.x,
+          kind: p.kind,
+          fresh,
+          read: false,
+          find: null,
+          found: false,
+        });
       }
     }
     // Cats come from their own stream so they don't shift the shiba's random choices.
@@ -239,6 +259,10 @@ export class WalkSim {
       if (this.cats.some(near) || this.dogs.some(near)) continue;
       this.birds.push(new Birds(this.birds.length, x, { count, tempting }));
     }
+    const lost = (opts.finds ?? true) ? hideFinds(opts.seed, this.routeLength, this) : null;
+    this.gloveOwner = lost === null ? null : { x: lost, happy: false };
+    const kuro = this.dogs.find((d) => d.friend);
+    if (kuro) this.friend = new Friend(kuro);
   }
 
   /** Debug hook: a few pigeons `ahead` m in front of Miwa. */
@@ -265,6 +289,28 @@ export class WalkSim {
     );
     this.dogs.push(dog);
     return dog;
+  }
+
+  /**
+   * Debug hook: this surprise, just ahead (at the next lamp post or hydrant, for those that
+   * lie at one). Returns false if there's no such post.
+   */
+  spawnFind(kind: FindKind): boolean {
+    if (kind === 'kittens') this.spawnCat(2.9).kittens = true;
+    else if (kind === 'pigeon') this.spawnBirds(2.9).rider = true;
+    else if (kind === 'friend') {
+      const dog = this.spawnDog(2.9, 'friendly', 'collie');
+      dog.friend = true;
+      this.friend = new Friend(dog);
+    } else {
+      const h = this.owner.heading;
+      const spot = this.scentSpots
+        .filter((s) => (s.x - this.shiba.x) * h > 0.5)
+        .sort((a, b) => (a.x - b.x) * h)[0];
+      if (!spot) return false;
+      Object.assign(spot, { fresh: true, read: false, find: kind, found: false });
+    }
+    return true;
   }
 
   private rollCatTraits(): CatTraits {
@@ -309,6 +355,7 @@ export class WalkSim {
     }
     this.stepCats(dt);
     this.stepDogs(dt);
+    this.stepFinds(dt);
 
     owner.actualVelocity = (owner.x - owner.prevX) / dt;
     shiba.actualVelocity = (shiba.x - shiba.prevX) / dt;
@@ -360,7 +407,8 @@ export class WalkSim {
       if (door && door.chunk === this.refusedDoor && this.treats > 0) this.reconsider(door);
       else this.giveTreat();
     }
-    if (input.screamPressed) shiba.scream();
+    if (input.screamPressed && shiba.scream() && this.company?.kind !== 'friend')
+      this.partWith(inMouth(this.company?.kind) ? 'dropped' : 'left');
     // Walking up to another shop's door: come back to the one she refused, and she'll go.
     if (this.refusedDoor !== null) {
       const near = this.doorNearby;
@@ -480,9 +528,15 @@ export class WalkSim {
     // Back at the one she refused, after another shop (shopping there or not): she goes.
     const forgiven = this.forgivenDoor === door.chunk;
     if (forgiven) this.forgivenDoor = null;
+    // (With company, or something in her mouth, she'd follow you anywhere.)
+    const cheerful = this.company !== null;
+    // (Kuro sits and waits outside; a butterfly or a pigeon won't come in.)
+    if (cheerful && !inMouth(this.company!.kind) && this.company!.kind !== 'friend')
+      this.partWith('left');
     const balk =
       again ||
       (this.shopWhims &&
+        !cheerful &&
         !eager &&
         !forgiven &&
         this.shopRng.chance(
@@ -607,7 +661,8 @@ export class WalkSim {
           v.phase = 'inside';
           v.t = 0;
           v.gift = this.shopGift(v.kind);
-          v.fed = this.feedRng.chance(S.feedChance[shopClass(v.kind)]);
+          v.fed =
+            this.feedRng.chance(S.feedChance[shopClass(v.kind)]) && !inMouth(this.company?.kind);
           if (v.fed) {
             shiba.mood = Math.min(1, shiba.mood + S.fedMood);
             shiba.bond = Math.min(100, shiba.bond + S.fedBond);
@@ -750,10 +805,13 @@ export class WalkSim {
       const ahead = (spot.x - shiba.x) * shiba.heading;
       if (ahead <= 0 || ahead >= K.perceive) continue;
       spot.read = true; // (noticed: she reads it now, or lets it go)
-      if (this.time - this.lastScentAt < K.rest || shiba.focused) return;
+      // (Something lying there is worth a look however lately she read one.)
+      if ((this.time - this.lastScentAt < K.rest && !spot.find) || shiba.focused) return;
+      this.reading = spot;
+      this.noseTime = 0;
       this.lastScentAt = this.time;
       shiba.fixate(spot.x - shiba.heading * K.noseGap, 'scent');
-      this.events.push({ type: 'scentSpotted', x: spot.x });
+      this.events.push({ type: 'scentSpotted', x: spot.x, find: spot.find });
       return;
     }
   }
@@ -781,8 +839,16 @@ export class WalkSim {
       const ahead = (cat.x - shiba.x) * shiba.heading;
       if (ahead > 0 && ahead < TUNING.cats.perceive) {
         cat.noticed = true;
+        if (cat.kittens && !cat.kittensHid && !shiba.focused) {
+          shiba.fixate(cat.x - shiba.heading * TUNING.finds.boxGap, 'greet');
+          shiba.lookX = cat.x;
+          this.visiting = cat;
+          this.events.push({ type: 'kittensSpotted', id: cat.id });
+          this.react('curious');
+          return;
+        }
         // (Just had a treat: she only has eyes for your pocket.)
-        const tempting = cat.traits.tempting && !shiba.focused;
+        const tempting = cat.traits.tempting && !shiba.focused && !cat.kittens;
         if (tempting) {
           shiba.fixate(cat.x);
           this.chasing = cat;
@@ -818,11 +884,11 @@ export class WalkSim {
         const D = TUNING.dogs;
         const like =
           D.greetBase + shiba.mood * D.greetMoodWeight + (D.sizeRef - dog.size) * D.sizeWeight;
-        if (this.dogRng.chance(like) && !shiba.focused) {
+        if ((this.dogRng.chance(like) || dog.friend) && !shiba.focused) {
           shiba.fixate(dog.noseSpot(shiba.x), 'greet');
           shiba.lookX = dog.x;
           this.greeting = dog;
-          this.react(dog.size < D.loveMaxSize ? 'love' : 'curious');
+          this.react(dog.friend || dog.size < D.loveMaxSize ? 'love' : 'curious');
         } else {
           shiba.force('snub', 'active');
           if (dog.big && !shiba.focused) {
@@ -925,13 +991,16 @@ export class WalkSim {
       if (!dog.answered) {
         dog.answered = true;
         // Shibas don't take that lying down: she screams back, or is at least startled.
-        if (!(this.dogRng.chance(D.screamBackChance) && shiba.scream())) this.react('startled');
+        const screams = this.dogRng.chance(D.screamBackChance) && !shiba.absorbed;
+        if (!(screams && shiba.scream())) this.react('startled');
       }
     }
     const dog = this.greeting;
     if (!dog) return;
     if (shiba.behavior !== 'greet') {
       this.greeting = null; // finished, called off, lured or pulled away
+      // (Said hello properly? Then he's coming too.)
+      if (dog.friend && shiba.recoverKind === 'content' && !this.company) this.found('friend');
       return;
     }
     shiba.targetX = dog.noseSpot(shiba.x);
@@ -948,10 +1017,10 @@ export class WalkSim {
    */
   private waitForGreeting(): void {
     const { owner, shiba } = this;
-    const dog = this.greeting;
-    if (!dog || shiba.behavior !== 'greet' || owner.exhausted) return;
+    const met = this.greeting ?? this.visiting;
+    if (!met || shiba.behavior !== 'greet' || owner.exhausted) return;
     const h = owner.heading;
-    if (h * (shiba.x - owner.x) <= 0 || h * (dog.x - shiba.x) <= 0) return;
+    if (h * (shiba.x - owner.x) <= 0 || h * (met.x - shiba.x) <= 0) return;
     const D = TUNING.dogs;
     const room = Math.max(0, h * (shiba.x - h * D.greetWaitGap - owner.x));
     const allowed = room * D.greetWaitEase;
@@ -959,6 +1028,72 @@ export class WalkSim {
       owner.velocity = h * allowed;
       if (allowed < 0.05) owner.walking = false;
     }
+  }
+
+  /** Surprises: turning them up, and what she has with her since. */
+  private stepFinds(dt: number): void {
+    const { shiba, company } = this;
+    const F = TUNING.finds;
+    const spot = this.reading;
+    if (spot && shiba.behavior !== 'scent') this.reading = null;
+    else if (spot?.find && shiba.sniffedTarget && (this.noseTime += dt) >= F.noseFor) {
+      this.reading = null;
+      spot.found = true;
+      shiba.satisfied(this.time);
+      this.found(spot.find);
+    }
+    const cat = this.visiting;
+    if (cat && (shiba.behavior !== 'greet' || cat.kittensHid)) this.visiting = null;
+    else if (cat) {
+      if (Math.abs(shiba.x - shiba.targetX!) < TUNING.dogs.noseTolerance) {
+        this.noseTime = shiba.sniffedTarget ? this.noseTime + dt : 0;
+        shiba.sniffedTarget = true;
+      }
+      if (shiba.sniffedTarget && !cat.kittensOut && this.noseTime >= F.kittensAfter) {
+        cat.kittensOut = true;
+        this.found('kittens');
+      }
+    }
+    this.friend?.step(dt, shiba.x, shiba.actualVelocity, shiba.heading);
+    if (!company || this.visit) return;
+    company.t += dt;
+    const { kind } = company;
+    const waiting = this.gloveOwner;
+    if (kind === 'glove' && waiting && Math.abs(shiba.x - waiting.x) < F.reach) {
+      waiting.happy = true;
+      this.pocketTreats();
+      shiba.delight(F.mood, F.bond);
+      this.partWith('returned');
+    } else if (!inMouth(kind) && this.weather.raining) this.partWith('left');
+    else if (company.t >= company.stay) this.partWith('done');
+  }
+
+  private found(kind: FindKind): void {
+    const { shiba } = this;
+    const F = TUNING.finds;
+    shiba.delight(kind === 'kittens' ? F.kittensMood : F.mood, F.bond);
+    this.events.push({ type: 'find', kind, x: shiba.x });
+    if (kind === 'biscuits') this.pocketTreats();
+    else if (kind === 'kittens') shiba.heelLeft = Math.max(shiba.heelLeft, F.kittensHeel);
+    else {
+      this.company = { kind, t: 0, stay: F.stay[kind] };
+      shiba.absorbed = true;
+      if (kind === 'friend' && this.friend) this.friend.state = 'along';
+    }
+  }
+
+  private partWith(how: FindEnd): void {
+    const c = this.company;
+    if (!c) return;
+    this.company = null;
+    this.shiba.absorbed = false;
+    if (c.kind === 'friend' && this.friend) this.friend.state = 'home';
+    this.events.push({ type: 'findEnd', kind: c.kind, how });
+  }
+
+  private pocketTreats(): void {
+    const max = TUNING.shops.treatsMax;
+    this.treats = Math.max(this.treats, Math.min(max, this.treats + TUNING.finds.treats));
   }
 
   private stepCats(dt: number): void {
@@ -1004,6 +1139,7 @@ export class WalkSim {
       (birds.state === 'flying' && birds.flyTime > B.giveUpAfter)
     ) {
       shiba.loseTarget(this.time); // they're up and away: she can't follow
+      if (birds.rider && !this.company) this.found('pigeon'); // (though one's coming back)
       this.chasingBirds = null;
     } else {
       shiba.targetX = birds.x;
@@ -1101,6 +1237,7 @@ export class WalkSim {
     }
     this.treats--;
     this.treatAt = this.time;
+    if (inMouth(this.company?.kind)) this.partWith('dropped'); // (one thing at a time)
     const kind = this.shiba.giveTreat(this.time);
     this.events.push({ type: 'treat', kind, left: this.treats });
   }
@@ -1145,13 +1282,13 @@ export interface ShopVisit {
 /**
  * This walk's time limit, fitted to its list (TUNING.deadline): out to the furthest
  * shop it takes (the next one along where the first is sold out) at an easy pace plus a
- * visit per shop, with some slack, shown as a round number of story minutes.
+ * visit per shop, with some time to spare, shown as a round number of story minutes.
  */
 export function fitDeadline(
   seed: number,
   list: readonly ShopKind[],
   outOf: ReadonlySet<ShopKind> = new Set(),
-  slack: number = TUNING.deadline.slack,
+  spare: number = TUNING.deadline.spare,
 ): { seconds: number; minutes: number } {
   const D = TUNING.deadline;
   let furthest = 0;
@@ -1166,7 +1303,7 @@ export function fitDeadline(
     furthest = Math.max(furthest, doorAt(seed, i).x);
     visits += tries;
   }
-  const seconds = (furthest / D.pace + visits * D.perShop) * slack;
+  const seconds = furthest / D.pace + visits * D.perShop + spare;
   const minutes = Math.max(
     D.roundTo,
     Math.round(seconds / D.secondsPerMinute / D.roundTo) * D.roundTo,

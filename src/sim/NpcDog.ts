@@ -10,6 +10,8 @@ export type Breed = keyof typeof TUNING.dogs.breeds;
  */
 export class NpcDog {
   noticed = false;
+  /** Kuro: not tied up, not whatever breed was rolled, and he knows her. */
+  friend = false;
   /** Already reacted to this dog's barking (yappy). */
   answered = false;
   barkCooldown = 0;
@@ -26,13 +28,14 @@ export class NpcDog {
   }
 
   get big(): boolean {
-    return this.size >= TUNING.dogs.bigAt;
+    return !this.friend && this.size >= TUNING.dogs.bigAt;
   }
 
   /** World x where Miwa's nose meets this dog's nose, approaching from `fromX`. */
   noseSpot(fromX: number): number {
     const D = TUNING.dogs;
     const side = fromX <= this.x ? -1 : 1;
-    return this.x + side * (D.shibaNoseReach + D.noseReachPerSize * this.size);
+    const his = this.friend ? D.shibaNoseReach : D.noseReachPerSize * this.size;
+    return this.x + side * (D.shibaNoseReach + his);
   }
 }

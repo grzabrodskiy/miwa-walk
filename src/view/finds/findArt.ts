@@ -1,0 +1,185 @@
+import type { Graphics } from 'pixi.js';
+
+/** Hand-knitted, mustard, with a teal cuff: somebody will want it back. */
+const WOOL = 0xe0b94e;
+const WOOL_SHADE = 0xb8923a;
+const CUFF = 0x4f8a86;
+const CUFF_LIGHT = 0x7fb3ad;
+
+/** A glove lying flat, centred on (0, 0), about 46 × 26 px, fingers to the right. */
+export function drawGlove(g: Graphics): Graphics {
+  const finger = (y: number, x1: number, y1: number) =>
+    g.moveTo(4, y).lineTo(x1, y1).stroke({ width: 7, color: WOOL, cap: 'round' });
+  g.moveTo(-4, 6).lineTo(6, 13).stroke({ width: 7.5, color: WOOL_SHADE, cap: 'round' }); // thumb
+  finger(-7, 18, -10);
+  finger(-2.5, 22, -4);
+  finger(2, 22, 2);
+  finger(6, 18, 7);
+  g.roundRect(-11, -11, 20, 21, 7).fill(WOOL);
+  g.moveTo(8, -4.6).lineTo(14, -6.4).moveTo(9, 0).lineTo(16, -0.8).moveTo(8, 4.4).lineTo(14, 4.6);
+  g.stroke({ width: 1.3, color: WOOL_SHADE, cap: 'round' });
+  for (const x of [-6, -1, 4])
+    g.moveTo(x - 1.5, -5)
+      .lineTo(x + 1, -2)
+      .lineTo(x + 3.5, -5);
+  g.stroke({ width: 1.4, color: WOOL_SHADE, cap: 'round', join: 'round' });
+  g.roundRect(-23, -10, 13, 19, 4).fill(CUFF);
+  for (const x of [-19.5, -15.5]) g.moveTo(x, -8).lineTo(x, 7);
+  return g.stroke({ width: 1.6, color: CUFF_LIGHT, cap: 'round' });
+}
+
+/** A tennis ball, 10 px round, well loved. */
+export const BALL_R = 10;
+export function drawBall(g: Graphics): Graphics {
+  return g
+    .circle(0, 0, BALL_R)
+    .fill(0xa9bb45)
+    .circle(-0.8, -1, BALL_R - 1.4)
+    .fill(0xc9da5c)
+    .arc(-12, 1, 11, -0.72, 0.55)
+    .stroke({ width: 1.9, color: 0xf6f8e2, cap: 'round' })
+    .moveTo(4.4, -8.1)
+    .bezierCurveTo(1, -3, 1.6, 3, 5.6, 7.4)
+    .stroke({ width: 1.9, color: 0xf6f8e2, cap: 'round' });
+}
+
+/** A paper bag of dog biscuits on its side, spilling; about 58 × 34 px, foot at y = 0. */
+export function drawBag(g: Graphics): Graphics {
+  const bone = (x: number, y: number) =>
+    g
+      .roundRect(x - 5, y - 2, 10, 4, 2)
+      .fill(0xd2a464)
+      .circle(x - 5, y - 1.8, 2.8)
+      .circle(x - 5, y + 1.8, 2.8)
+      .circle(x + 5, y - 1.8, 2.8)
+      .circle(x + 5, y + 1.8, 2.8)
+      .fill(0xd2a464);
+  g.poly([-30, -26, 10, -30, 14, -2, -30, 0]).fill(0xcbb693); // the bag
+  g.poly([-30, -26, -22, -27, -22, 0, -30, 0]).fill(0xb7a17d); // its folded bottom
+  g.poly([10, -30, 15, -27, 18, -5, 14, -2]).fill(0x8d7a5b); // dark inside
+  g.moveTo(-14, -26).lineTo(-12, -14).moveTo(0, -28).lineTo(-2, -20);
+  g.stroke({ width: 1.4, color: 0xa9946f, cap: 'round' });
+  // A paw print, so you know who they're for.
+  g.ellipse(-5, -10, 4.6, 3.8).fill(0x6f5f4a);
+  for (const [x, y] of [
+    [-10.5, -14],
+    [-7, -17],
+    [-2.6, -17],
+    [0.8, -14],
+  ] as const)
+    g.circle(x, y, 1.8).fill(0x6f5f4a);
+  bone(19, -5);
+  bone(27, -4);
+  return g;
+}
+
+/**
+ * A blue butterfly, body at the origin, seen from a little above. `open` 0 (wings up,
+ * together) .. 1 (flat out); drawn each frame.
+ */
+export function drawButterfly(g: Graphics, open: number): Graphics {
+  const w = 0.16 + 0.84 * open;
+  for (const s of [-1, 1] as const) {
+    const lift = (1 - open) * 9;
+    const x = (v: number) => s * v * w;
+    g.moveTo(0, -2)
+      .bezierCurveTo(x(6), -18 - lift, x(24), -21 - lift, x(21), -7 - lift * 0.6)
+      .bezierCurveTo(x(19), 0 - lift * 0.3, x(8), 1, 0, 1)
+      .fill(s < 0 ? 0x5f9fd0 : 0x7db8e4)
+      .moveTo(0, 0)
+      .bezierCurveTo(x(9), 0, x(17), 4 - lift * 0.4, x(13), 11 - lift * 0.4)
+      .bezierCurveTo(x(8), 15 - lift * 0.3, x(2), 8, 0, 3)
+      .fill(s < 0 ? 0x86bfe0 : 0xa6d6ee)
+      .circle(x(16), -12 - lift * 0.8, 2.4)
+      .circle(x(10), 7 - lift * 0.3, 1.8)
+      .fill(0xf5f3dc);
+  }
+  return g
+    .moveTo(0, -6)
+    .lineTo(-4, -13)
+    .moveTo(0, -6)
+    .lineTo(4, -13)
+    .stroke({ width: 1.2, color: 0x35405a, cap: 'round' })
+    .roundRect(-1.8, -7, 3.6, 14, 1.8)
+    .fill(0x35405a);
+}
+
+/** The kittens' cardboard box, standing on y = 0, `BOX.w` wide. */
+export const BOX = { w: 104, h: 44 } as const;
+const CARD = 0xc6ab80;
+const CARD_DARK = 0x9f8560;
+export function drawBoxBack(g: Graphics): Graphics {
+  const { w, h } = BOX;
+  return g
+    .ellipse(0, 1, w * 0.56, 7)
+    .fill({ color: 0x000000, alpha: 0.16 })
+    .poly([-w / 2 + 5, -h - 9, w / 2 - 5, -h - 9, w / 2 - 2, -4, -w / 2 + 2, -4])
+    .fill(CARD_DARK);
+}
+export function drawBoxFront(g: Graphics): Graphics {
+  const { w, h } = BOX;
+  g.poly([-w / 2, -h, w / 2, -h, w / 2 - 3, 0, -w / 2 + 3, 0]).fill(CARD);
+  // The front flap folded down, the side ones out.
+  g.poly([-w / 2, -h, w / 2, -h, w / 2 - 5, -h + 13, -w / 2 + 5, -h + 13]).fill(0xd6be97);
+  g.poly([-w / 2, -h, -w / 2 - 17, -h + 13, -w / 2 - 15, -h + 17, -w / 2 + 1, -h + 8]).fill(CARD);
+  g.poly([w / 2, -h, w / 2 + 17, -h + 13, w / 2 + 15, -h + 17, w / 2 - 1, -h + 8]).fill(CARD);
+  // A fish on the side: the finest sardines, once.
+  return g
+    .ellipse(-3, -15, 12, 5.5)
+    .fill(0x7d9aa8)
+    .poly([7, -15, 17, -21, 17, -9])
+    .fill(0x7d9aa8)
+    .circle(-9, -16.2, 1.3)
+    .fill(0xf4efe2);
+}
+
+export interface KittenCoat {
+  fur: number;
+  shade: number;
+  light: number;
+  stripe?: number;
+}
+/** (No gingers: those belong to Miwa.) */
+export const KITTENS: readonly KittenCoat[] = [
+  { fur: 0x9a9fa8, shade: 0x777c85, light: 0xece8e0, stripe: 0x666b74 },
+  { fur: 0x33343a, shade: 0x232428, light: 0xf2efe8 },
+  { fur: 0xefe6d6, shade: 0xd3c7b2, light: 0xffffff, stripe: 0xcbbb9f },
+];
+
+/**
+ * A kitten from the paws up, holding on to the rim (at y = 0): `look` −1..1 is which way
+ * it's looking, `blink` shuts its eyes.
+ */
+export function drawKitten(g: Graphics, C: KittenCoat, look: number, blink: boolean): Graphics {
+  const x = look * 2.4;
+  for (const s of [-1, 1] as const)
+    g.poly([s * 4 + x * 0.4, -30, s * 14 + x * 0.4, -29, s * 13 + x * 0.4, -42])
+      .fill(C.fur)
+      .poly([s * 6.5 + x * 0.4, -31, s * 12 + x * 0.4, -30, s * 11.6 + x * 0.4, -37.5])
+      .fill(0xe6b3b5);
+  g.ellipse(0, -3, 11, 11).fill(C.shade); // chest, down in the box
+  g.ellipse(0, -21, 15.5, 13.5).fill(C.fur);
+  if (C.stripe !== undefined) {
+    for (const d of [-4.5, 0, 4.5]) g.moveTo(d + x * 0.7, -33.5).lineTo(d * 0.7 + x * 0.7, -28);
+    g.stroke({ width: 2.2, color: C.stripe, cap: 'round' });
+  }
+  g.ellipse(x * 1.2, -15.5, 7.5, 5).fill(C.light);
+  for (const s of [-1, 1] as const) {
+    const ex = s * 6.4 + x;
+    if (blink)
+      g.moveTo(ex - 3, -21.5)
+        .quadraticCurveTo(ex, -19.5, ex + 3, -21.5)
+        .stroke({ width: 1.8, color: 0x2a2b30, cap: 'round' });
+    else
+      g.ellipse(ex, -22, 3.7, 4.3)
+        .fill(0x9fc7dd)
+        .ellipse(ex + look, -22, 2.5, 3.5)
+        .fill(0x1e1f24)
+        .circle(ex + look - 0.8, -23.6, 1.1)
+        .fill(0xffffff);
+  }
+  g.poly([x * 1.3 - 1.8, -18, x * 1.3 + 1.8, -18, x * 1.3, -15.8]).fill(0xd996a0);
+  // Two paws over the rim.
+  for (const s of [-1, 1] as const) g.ellipse(s * 8.5, 1, 5, 4.2).fill(C.light);
+  return g;
+}

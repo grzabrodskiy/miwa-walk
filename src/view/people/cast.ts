@@ -991,6 +991,15 @@ export function standingAt(
   return { chunk, x, role, kind, look, side };
 }
 
+/** Whoever lost a glove, waiting at `x` with a hand out on the side Miwa's coming from. */
+export function gloveOwnerAt(seed: number, x: number): StandingPerson {
+  const rng = new Rng(hash2(seed, 0x9107e));
+  const role = rng.pick(['granny', 'grandpa', 'girl', 'boy', 'dandy'] as const);
+  const look: Look = { ...PUBLIC[role], skin: rng.pick(SKINS), umbrella: rng.pick(UMBRELLAS) };
+  const chunk = Math.floor(x / FACADE_CHUNK_M);
+  return { chunk, x, role, kind: shopAt(seed, chunk).kind, look, side: -1 };
+}
+
 /** The n-th passer-by of the walk. */
 export function walkerAt(seed: number, n: number): { role: WalkerRole; look: Look } {
   const rng = new Rng(hash2(seed ^ 0x3a55e5, n));

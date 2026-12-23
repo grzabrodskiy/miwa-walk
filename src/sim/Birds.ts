@@ -24,6 +24,8 @@ export class Birds {
   flyTime = 0;
   dir: 1 | -1 = 1;
   noticed = false;
+  /** One of them (the white one) takes to Miwa, if she's let after them. */
+  rider = false;
 
   constructor(
     readonly id: number,

@@ -73,6 +73,13 @@ the sim is unaware of them.
   props, scent spots, cover spots (awnings, trees) and event slots. The chunk
   builders then read segment data instead of pure randomness.
 
+Surprises: `sim/Finds.ts` hides them (own random stream, so nothing else on the street
+moves), `WalkSim.stepFinds` runs them, and `sim/Friend.ts` drives Kuro. `view/finds/FindsView`
+draws what lies at the posts, what's in her mouth, the butterfly, the pigeon and Kuro (a
+second `ShibaView` in another coat); the kittens' box belongs to their cat's view, and
+whoever lost the glove stands with the street people. What anybody says goes through
+`view/LineMemory`, which remembers lines from walk to walk.
+
 ## The leash and tug-of-war physics
 
 Gameplay leash (`WalkSim.solveLeash`): an inextensible rope of length L

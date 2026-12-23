@@ -30,7 +30,7 @@ visually in the browser). Fix flaws there before adding new scope.
 ## Verifying visuals
 
 Run the dev server and check in the browser at /?debug&seed=42. Debug keys:
-1–4 force behaviors (9 the flop), 5 drops a cat ahead, 6/7 tie a friendly/yappy dog ahead, 8 toggles rain, P sends a passer-by, N steps through day, golden hour and dusk (`?light=day|evening` picks one), `=` wins the walk and `-` runs out the clock (both show the end card; also buttons in the overlay), `[` `]` time scale, `\` pause, `.` step.
+1–4 force behaviors (9 the flop), 5 drops a cat ahead, 6/7 tie a friendly/yappy dog ahead, 8 toggles rain, P sends a passer-by, F puts the next surprise ahead (glove, biscuits, ball, butterfly, kittens, pigeon, Kuro), N steps through day, golden hour and dusk (`?light=day|evening` picks one), `=` wins the walk and `-` runs out the clock (both show the end card; also buttons in the overlay), `[` `]` time scale, `\` pause, `.` step.
 
 ## How we work (local and cloud sessions alike)
 

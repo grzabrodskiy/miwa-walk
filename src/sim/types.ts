@@ -1,4 +1,6 @@
+import type { FindKind } from './Finds';
 import type { ShopKind } from './street';
+
 /** One fixed tick of player intent. Produced by the input layer, consumed by the sim. */
 export interface InputFrame {
   /** Walk direction: 1 = on along the street, -1 = back toward home, 0 = stand. */
@@ -60,6 +62,8 @@ export type TreatKind = 'lure' | 'reward' | 'snack';
 export type Feeling =
   'love' | 'curious' | 'excited' | 'ignore' | 'wary' | 'startled' | 'wet' | 'nope';
 
+export type FindEnd = 'done' | 'returned' | 'dropped' | 'left';
+
 /** Sim -> presentation messages (audio, VFX, HUD toasts, analytics). */
 export type SimEvent =
   | { type: 'behaviorTell'; behavior: BehaviorId }
@@ -83,7 +87,17 @@ export type SimEvent =
   | { type: 'greetSniff'; id: number }
   | { type: 'behaviorStart'; behavior: BehaviorId }
   /** A fresh scent on a lamp post or hydrant ahead: she's going to go and read it. */
-  | { type: 'scentSpotted'; x: number }
+  | { type: 'scentSpotted'; x: number; find: FindKind | null }
+  /** You let her, and look what she's found. */
+  | { type: 'find'; kind: FindKind; x: number }
+  /** A cat ahead with a box of kittens. */
+  | { type: 'kittensSpotted'; id: number }
+  /**
+   * What she had with her has gone: it stayed its time (`done`), the glove's back with
+   * whoever lost it (`returned`), she let go of it for a treat or a scream (`dropped`), or
+   * it took fright, or they went indoors (`left`).
+   */
+  | { type: 'findEnd'; kind: FindKind; how: FindEnd }
   /** She bolted and hit the end of the leash with your feet planted: stopped dead. */
   | { type: 'heldFirm' }
   /** A strike's over: how she takes it, for a beat (see RecoverKind). */

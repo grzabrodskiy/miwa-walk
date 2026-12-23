@@ -1,4 +1,5 @@
 import type { OwnerId } from '@/scenes/voices';
+import type { FindKind } from '@/sim/Finds';
 import type { Breed } from '@/sim/NpcDog';
 import type { ShopKind } from '@/sim/street';
 import type { SimEvent } from '@/sim/types';
@@ -44,6 +45,9 @@ export class WalkDiary {
   soldOut: ShopKind[] = [];
   refused = 0;
   smiles = 0;
+  /** Surprises she was allowed to turn up; and the glove got home. */
+  finds: FindKind[] = [];
+  gloveBack = false;
   private lastX: number;
   private sampleT = 0;
 
@@ -83,8 +87,10 @@ export class WalkDiary {
         this.birdsFlushed++;
         break;
       case 'dogSpotted': {
-        const breed = sim.dogs.find((d) => d.id === e.id)?.breed;
-        if (breed) (e.temperament === 'yappy' ? this.yappy : this.dogsMet).push(breed);
+        const dog = sim.dogs.find((d) => d.id === e.id);
+        const breed = dog?.breed;
+        if (breed && !dog.friend)
+          (e.temperament === 'yappy' ? this.yappy : this.dogsMet).push(breed);
         break;
       }
       case 'greetSniff':
@@ -133,6 +139,12 @@ export class WalkDiary {
       case 'shopGiveUp':
         this.refused++;
         break;
+      case 'find':
+        this.finds.push(e.kind);
+        break;
+      case 'findEnd':
+        if (e.how === 'returned') this.gloveBack = true;
+        break;
       case 'moodShift':
         if (e.state === 'happy') this.smiles++;
         break;
@@ -172,6 +184,25 @@ const NUMBER_WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven
 const count = (n: number) => NUMBER_WORDS[n] ?? String(n);
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const times = (n: number) => (n === 1 ? 'once' : n === 2 ? 'twice' : `${count(n)} times`);
+
+const FIND_ORDER: readonly FindKind[] = [
+  'kittens',
+  'glove',
+  'pigeon',
+  'friend',
+  'butterfly',
+  'ball',
+  'biscuits',
+];
+const FIND_STORIES: Record<FindKind, string> = {
+  kittens: 'She made friends with a whole box of kittens.',
+  glove: 'She found somebody’s lost glove.',
+  pigeon: 'A white pigeon rode along on her back.',
+  friend: 'Kuro from down the street trotted along with you.',
+  butterfly: 'A butterfly sat on her nose.',
+  ball: 'She found a tennis ball and carried it like treasure.',
+  biscuits: 'She sniffed out a whole bag of biscuits.',
+};
 
 /** What the walk came to, in words, for the end card. */
 export interface WalkStory {
@@ -227,6 +258,15 @@ export function writeStory(d: WalkDiary, f: WalkFacts): WalkStory {
 
   const lines: { w: number; text: string }[] = [];
   const add = (w: number, text: string) => lines.push({ w, text });
+  // The best of what she turned up (one: the rest of the walk deserves a mention too).
+  const best = FIND_ORDER.find((k) => d.finds.includes(k));
+  if (best)
+    add(
+      9,
+      best === 'glove' && d.gloveBack
+        ? 'She found a lost glove and took it back to its owner. Hero!'
+        : FIND_STORIES[best],
+    );
   if (d.fedAt.length) {
     const where = SHOP_ITEMS[d.fedAt[0]!].shop;
     add(

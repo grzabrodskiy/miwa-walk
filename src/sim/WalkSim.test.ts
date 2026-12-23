@@ -362,7 +362,14 @@ describe('WalkSim', () => {
       sim.weather.start = Infinity;
       const at = sim.shiba.x + ahead;
       for (const s of sim.scentSpots) s.fresh = false;
-      sim.scentSpots.push({ x: at, kind: 'hydrant', fresh: true, read: false });
+      sim.scentSpots.push({
+        x: at,
+        kind: 'hydrant',
+        fresh: true,
+        read: false,
+        find: null,
+        found: false,
+      });
       sim.shiba.phaseDuration = 999; // (no other whims in the way)
       return { sim, at };
     };

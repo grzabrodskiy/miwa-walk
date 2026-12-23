@@ -1,4 +1,4 @@
-import { Container, Graphics } from 'pixi.js';
+import { Container, Graphics, type Point as Pixel } from 'pixi.js';
 import { clamp, clamp01, damp, lerp, smoothstep } from '@/core/math';
 import { Spring } from '@/core/Spring';
 import { HEAD_Y, type Reach } from '../OwnerFacing';
@@ -96,6 +96,12 @@ export class StandingView {
     if (this.greetT >= 0 || (this.umbrella > 0.3 && this.person.look.greet === 'snap')) return;
     this.greetT = 0;
     this.hops = 0;
+  }
+
+  /** The hand they wave with (global). */
+  handGlobal(out: Pixel): Pixel {
+    const { x, y } = this.figure.palm(this.person.side);
+    return this.body.toGlobal({ x, y }, out);
   }
 
   /** A fright (the shiba scream): shoulders up, feathers everywhere; children jump for joy. */

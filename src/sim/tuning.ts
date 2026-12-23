@@ -302,6 +302,44 @@ export const TUNING = {
     screamBackChance: 0.6,
   },
 
+  /**
+   * Surprises (sim/Finds.ts): what saying yes to Miwa can turn up. At most one of each a
+   * walk, so an open-minded walk meets two or three.
+   */
+  finds: {
+    /** Chance a fresh scent has something lying at the foot of its post. */
+    atPostChance: 0.4,
+    /** Chance one of the walk's first `among` cats, friendly dogs or flocks is special. */
+    kittensChance: 0.5,
+    friendChance: 0.55,
+    pigeonChance: 0.6,
+    among: 4,
+    /** Nose to the ground this long (s) before she turns it up; kittens take their time. */
+    noseFor: 1.3,
+    kittensAfter: 1.1,
+    /** Every find cheers her up and brings you closer; kittens most of all. */
+    mood: 0.12,
+    bond: 1.5,
+    kittensMood: 0.2,
+    /** After the kittens she walks at heel, still thinking about them, for this long (s). */
+    kittensHeel: 12,
+    /**
+     * What she carries, or who's with her, stays this long (s): meanwhile no whims, no
+     * distractions, no refusing doors. (The glove: until it's handed back.)
+     */
+    stay: { ball: 15, butterfly: 14, pigeon: 14, friend: 20, glove: 60 },
+    /** Whoever lost the glove waits this far on (m), and gets it back within `reach`. */
+    gloveOwnerAhead: [11, 17] as const,
+    gloveOwnerRoom: 1.6,
+    reach: 1.35,
+    /** Biscuits in the bag; a thank-you for the glove (treats, up to shops.treatsMax). */
+    treats: 1,
+    /** She stands this far from the cat's box (m from its middle). */
+    boxGap: 0.9,
+    /** Kuro trots this far ahead of her (m), and goes home at `homeSpeed` (m/s). */
+    friend: { ahead: 1.25, gain: 1.8, accel: 5, maxSpeed: 2.8, homeSpeed: 1.7, faceSpeed: 0.25 },
+  },
+
   /** Rain: at most one shower a walk. Miwa hates getting wet and runs for an awning. */
   rain: {
     /** Chance a walk gets a shower, when it starts (s) and how long it lasts (s). */
@@ -445,15 +483,16 @@ export const TUNING = {
 
   /**
    * The time limit: "25 minutes till your nap". Each walk's limit is fitted to its own
-   * list: walking to the furthest shop on it at `pace` m/s plus `perShop` s a visit,
-   * times `slack`, so a decent walk finishes close to the limit (most make it, some
-   * don't). It's shown in story minutes rounded to `roundTo` (the clock runs at
+   * list: walking to the furthest shop on it at `pace` m/s plus `perShop` s a visit, and
+   * `spare` s for Miwa. (A set amount, not a share: a door she refuses costs as much on a
+   * short walk as on a long one, and that's what keeps the three lengths equally hard.)
+   * A decent walk finishes close to the limit (most make it, some don't). It's shown in story minutes rounded to `roundTo` (the clock runs at
    * whatever speed makes that fit). Warnings at these many story minutes left.
    */
   deadline: {
-    pace: 1.35,
-    slack: 1.4,
-    perShop: 20,
+    pace: 1.5,
+    perShop: 18,
+    spare: 130,
     roundTo: 5,
     secondsPerMinute: 7,
     warnAt: [10, 5],
@@ -473,7 +512,7 @@ export const TUNING = {
   /**
    * Walk durations (picked on the options screen): only how long the list is. The
    * difficulty is the same on all three: the deadline is fitted to the list with the
-   * same slack (TUNING.deadline.slack), animals turn up just as often per metre, and
+   * same time to spare (TUNING.deadline.spare), animals turn up just as often per metre, and
    * Miwa is the same dog. Normal is tuned so most walks finish close to the limit.
    */
   durations: {

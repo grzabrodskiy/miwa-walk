@@ -68,7 +68,17 @@ describe('the people on the street', () => {
   });
 
   it('always have something short to say', () => {
-    const moments: PeopleMoment[] = ['hello', 'happy', 'grumpy', 'scream', 'flop', 'held', 'rain'];
+    const moments: PeopleMoment[] = [
+      'hello',
+      'happy',
+      'grumpy',
+      'scream',
+      'flop',
+      'held',
+      'rain',
+      'lost',
+      'thanks',
+    ];
     for (const m of moments)
       for (const role of [...STANDING_ROLES, ...WALKER_ROLES])
         for (const kind of SHOP_KINDS) {

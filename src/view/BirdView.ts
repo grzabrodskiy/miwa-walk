@@ -5,12 +5,23 @@ import { TUNING } from '@/sim/tuning';
 import { PX_PER_M } from './projection';
 
 /** Feral pigeon greys, a green-violet sheen on the neck, amber eyes (no red: see palette). */
-const BODY = 0x8e93a0;
-const WING = 0x737886;
-const BAR = 0x43464f;
-const HEAD = 0x7c8190;
-const NECK = 0x5f8b80;
-const NECK_SHEEN = 0x7d6f99;
+const GREY = {
+  body: 0x8e93a0,
+  wing: 0x737886,
+  bar: 0x43464f,
+  head: 0x7c8190,
+  neck: 0x5f8b80,
+  sheen: 0x7d6f99,
+};
+/** The white one: she has ideas about Miwa. */
+export const WHITE_PIGEON: typeof GREY = {
+  body: 0xf4f1ea,
+  wing: 0xdfdbd2,
+  bar: 0xb9b6b0,
+  head: 0xf7f4ee,
+  neck: 0xe9e6e2,
+  sheen: 0xcfc6dd,
+};
 const LEGS = 0xa57f78;
 const BEAK = 0x3b3c42;
 const EYE = 0xe6a23c;
@@ -29,6 +40,7 @@ interface Pigeon {
   delay: number;
   /** Side-to-side spread once airborne (px/s). */
   drift: number;
+  coat: typeof GREY;
 }
 
 const PIGEON_SCALE = 1.4;
@@ -54,7 +66,8 @@ export class BirdView {
   private readonly pigeons: Pigeon[] = [];
   private alert = 0;
 
-  constructor(id: number, count: number) {
+  /** `white`: one of them isn't grey (she'll be back). */
+  constructor(id: number, count: number, white = false) {
     this.flock.scale.set(PIGEON_SCALE);
     this.root.addChild(this.flock);
     for (let i = 0; i < count; i++) {
@@ -71,6 +84,7 @@ export class BirdView {
         hop: -1,
         delay: i === 0 ? 0 : 0.04 + r(5) * 0.14,
         drift: (r(6) - 0.5) * 120,
+        coat: white && i === 1 ? WHITE_PIGEON : GREY,
       });
     }
   }
@@ -109,7 +123,7 @@ export class BirdView {
     p.g.position.set(p.dx, -lift);
     p.g.scale.set(p.face, 1);
     p.g.rotation = 0;
-    drawPigeon(p.g.clear(), down * (1 - this.alert), null);
+    drawPigeon(p.g.clear(), down * (1 - this.alert), null, p.coat);
   }
 
   private fly(p: Pigeon, birds: Birds, dt: number): void {
@@ -127,7 +141,7 @@ export class BirdView {
     // Nose up at take-off, levelling out as it climbs away.
     p.g.rotation = -p.face * lerp(0.55, 0.2, clamp01(t * 1.5)) * (t > 0 ? 1 : 0);
     const flap = t > 0 ? Math.sin(t * 46) : 0.9;
-    drawPigeon(p.g.clear(), 0, flap);
+    drawPigeon(p.g.clear(), 0, flap, p.coat);
   }
 }
 
@@ -135,11 +149,16 @@ export class BirdView {
  * One pigeon facing right, feet at the origin. `peck` 0..1 dips the head to the
  * ground; `flap` (−1..1, null standing) spreads the wings and tucks the feet.
  */
-function drawPigeon(g: Graphics, peck: number, flap: number | null): void {
+export function drawPigeon(
+  g: Graphics,
+  peck: number,
+  flap: number | null,
+  C: typeof GREY = GREY,
+): void {
   const flying = flap !== null;
   const by = flying ? -18 : -17;
   // Far wing behind the body when flying.
-  if (flying) wing(g, flap, -1);
+  if (flying) wing(g, flap, -1, C);
   if (!flying) {
     g.moveTo(-3, -8).lineTo(-4, 0).stroke({ width: 2.5, color: LEGS, cap: 'round' });
     g.moveTo(4, -8).lineTo(5, 0).stroke({ width: 2.5, color: LEGS, cap: 'round' });
@@ -147,39 +166,39 @@ function drawPigeon(g: Graphics, peck: number, flap: number | null): void {
     g.moveTo(1, 0).lineTo(9, 0).stroke({ width: 2, color: LEGS, cap: 'round' });
   }
   // Tail fan, body, folded wing with its two dark bars.
-  g.poly([-12, by - 3, -31, by + 1, -30, by + 6, -11, by + 4]).fill(WING);
-  g.ellipse(0, by, 17, 10).fill(BODY);
+  g.poly([-12, by - 3, -31, by + 1, -30, by + 6, -11, by + 4]).fill(C.wing);
+  g.ellipse(0, by, 17, 10).fill(C.body);
   if (!flying) {
-    g.ellipse(-4, by - 1, 12, 6.5).fill(WING);
+    g.ellipse(-4, by - 1, 12, 6.5).fill(C.wing);
     g.moveTo(-9, by - 2)
       .lineTo(-1, by + 1)
-      .stroke({ width: 1.8, color: BAR });
+      .stroke({ width: 1.8, color: C.bar });
     g.moveTo(-12, by + 1)
       .lineTo(-4, by + 4)
-      .stroke({ width: 1.8, color: BAR });
+      .stroke({ width: 1.8, color: C.bar });
   }
   // Neck and head: pecking swings them down and forward to the pavement.
   const hx = lerp(14, 21, peck);
   const hy = lerp(by - 15, -6, peck);
   g.moveTo(6, by - 6)
     .quadraticCurveTo(lerp(12, 18, peck), lerp(by - 12, by - 4, peck), hx, hy)
-    .stroke({ width: 11, color: NECK, cap: 'round' });
+    .stroke({ width: 11, color: C.neck, cap: 'round' });
   g.moveTo(8, by - 7)
     .lineTo(lerp(11, 16, peck), lerp(by - 10, by - 4, peck))
-    .stroke({ width: 4, color: NECK_SHEEN, alpha: 0.7, cap: 'round' });
-  g.circle(hx, hy, 6).fill(HEAD);
+    .stroke({ width: 4, color: C.sheen, alpha: 0.7, cap: 'round' });
+  g.circle(hx, hy, 6).fill(C.head);
   g.poly([hx + 5, hy - 1, hx + 11, hy + 1.5, hx + 5, hy + 2.5]).fill(BEAK);
   g.circle(hx + 1.5, hy - 1.5, 1.6).fill(EYE);
-  if (flying) wing(g, flap, 1);
+  if (flying) wing(g, flap, 1, C);
 }
 
 /** A spread wing from the shoulder: up on the downstroke's start, down at its end. */
-function wing(g: Graphics, flap: number, near: 1 | -1): void {
+function wing(g: Graphics, flap: number, near: 1 | -1, C: typeof GREY): void {
   const sx = 2;
   const sy = -22;
   const tipY = sy - 26 * flap * (near > 0 ? 1 : 0.8);
   const tipX = sx - 14;
   g.poly([sx + 6, sy, tipX + 4, tipY, tipX - 10, tipY + 4, sx - 10, sy + 3]).fill(
-    near > 0 ? WING : BAR,
+    near > 0 ? C.wing : C.bar,
   );
 }

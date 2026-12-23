@@ -1,5 +1,7 @@
 import type { GameAudio } from '@/audio/GameAudio';
 import type { LineMemory } from '@/view/LineMemory';
+import { FindsView } from '@/view/finds/FindsView';
+import type { NpcDog } from '@/sim/NpcDog';
 import { Container, Graphics, Point, Rectangle, Sprite, type Texture } from 'pixi.js';
 import { clamp, clamp01, damp, lerp, smoothstep } from '@/core/math';
 import type { InputManager } from '@/input/InputManager';
@@ -222,6 +224,8 @@ export class WalkScene implements Scene {
   private readonly dogViews = new Map<number, NpcDogView>();
   /** Whoever's out on the street (scenery). */
   private readonly people: StreetPeople;
+  /** What saying yes to Miwa turns up. */
+  private readonly finds: FindsView;
   private readonly noseA = new Point();
   private readonly noseB = new Point();
   private readonly sniffPoint = new Point();
@@ -252,6 +256,8 @@ export class WalkScene implements Scene {
   private nextLine: { text: string; wait: number } | null = null;
   /** A friendly dog was just spotted: her line follows Miwa's reaction. */
   private dogPending = false;
+  /** When she last turned something up (sim seconds). */
+  private foundAt = -Infinity;
   /** The latest thing she'd have said in the shop, for when they're out. */
   private heldLine: string | null = null;
   private readonly onNewWalk: (() => void) | null;
@@ -351,6 +357,7 @@ export class WalkScene implements Scene {
       this.leash.graphics,
     );
     this.people = new StreetPeople(this.sim, this.actors, this.memory);
+    this.finds = new FindsView(this.sim, this.actors, this.shiba, this.people.gloveHand);
     this.world.addChild(
       this.door.root,
       this.rain.ground,
@@ -492,6 +499,8 @@ export class WalkScene implements Scene {
       this.hud.onEvent(e);
       this.shiba.onEvent(e);
       this.people.onEvent(e);
+      this.finds.onEvent(e);
+      this.findLine(e);
       this.spotter.onEvent(e);
       if (e.type === 'dogBark') this.dogViews.get(e.id)?.onBark();
       if (e.type === 'heldFirm') this.owner.holdFirm(this.sim.shiba.x > this.sim.owner.x);
@@ -504,7 +513,8 @@ export class WalkScene implements Scene {
       if (e.type === 'shakeOff') this.rain.shakeSpray(this.sim.shiba.x, this.shiba.root.y - 70);
       if (e.type === 'scentSpotted') this.speak(this.line(this.voice.scent), 2);
       if (e.type === 'heldFirm') this.speak(this.line(this.voice.held), 1.8);
-      if (e.type === 'moodShift' && e.state !== 'okay')
+      // (A find that lifts her mood is news enough.)
+      if (e.type === 'moodShift' && e.state !== 'okay' && this.sim.time - this.foundAt > 3)
         this.speak(
           e.state === 'happy' ? this.line(this.voice.moodHappy) : this.line(this.voice.moodGrumpy),
           2,
@@ -583,6 +593,16 @@ export class WalkScene implements Scene {
       });
       this.owner.handPosition(this.actors, this.hand);
       this.updateTreatToss(frameDt);
+      this.finds.update({
+        anchorX,
+        cameraPx,
+        viewW: this.viewW,
+        alpha,
+        tint: this.actorTint,
+        hand: this.hand,
+        indoors: this.inShop,
+        dt: frameDt,
+      });
       // Visual rope length follows the gameplay leash: when the sim says taut, the
       // rope is exactly as long as the hand-collar gap, so it's perfectly straight.
       const restPx = TUNING.leash.length * PX_PER_M * laneScale(ownerLane) + 4;
@@ -1125,10 +1145,12 @@ export class WalkScene implements Scene {
    */
   private animalLine(e: SimEvent): void {
     const say = (key: AnimalLine) => this.speak(this.line(this.voice.animals[key]), 2);
+    if (e.type === 'kittensSpotted') say('kittens');
     if (e.type === 'catSpotted') say(e.ignored ? 'catIgnored' : 'cat');
     if (e.type === 'birdsSpotted') say(e.ignored ? 'birdsIgnored' : 'birds');
     if (e.type === 'dogSpotted') {
       if (e.temperament === 'yappy') say('yappy');
+      else if (this.sim.dogs.some((d) => d.id === e.id && d.friend)) say('kuro');
       else this.dogPending = true;
     } else if (e.type === 'reaction' && this.dogPending) {
       this.dogPending = false;
@@ -1136,6 +1158,19 @@ export class WalkScene implements Scene {
       else if (e.feeling === 'wary') say('bigDog');
       else say('dogIgnored');
     }
+  }
+
+  /** …and about what she's turned up. */
+  private findLine(e: SimEvent): void {
+    if (e.type === 'find') {
+      this.foundAt = this.sim.time;
+      this.speak(this.line(this.voice.finds[e.kind]), 2.4);
+    }
+    if (e.type !== 'findEnd') return;
+    if (e.how === 'returned')
+      this.nextLine = { text: this.line(this.voice.gloveBack), wait: 2.4 }; // (thanks first)
+    else if (e.kind === 'friend' && e.how === 'done')
+      this.speak(this.line(this.voice.kuroHome), 2.2);
   }
 
   /** In a shop (going in, inside, or still in the doorway coming out). */
@@ -1194,7 +1229,7 @@ export class WalkScene implements Scene {
         continue;
       }
       if (!view) {
-        view = new CatView(cat.id);
+        view = new CatView(cat.id, cat.kittens);
         const v = view;
         view.onMeow = () => this.audio?.meow(this.panX(v.root.x));
         this.catViews.set(cat.id, view);
@@ -1203,7 +1238,8 @@ export class WalkScene implements Scene {
       place(view.root, sx, CAT_LANE);
       view.root.tint = this.actorTint;
       view.root.zIndex = 10 + CAT_LANE * 10;
-      if (frameDt > 0) view.update(cat, Math.abs(cat.x - this.sim.shiba.x), frameDt);
+      const toMiwa = this.sim.shiba.x - cat.x;
+      if (frameDt > 0) view.update(cat, Math.abs(toMiwa), frameDt, toMiwa);
     }
   }
 
@@ -1220,7 +1256,7 @@ export class WalkScene implements Scene {
         continue;
       }
       if (!view) {
-        view = new BirdView(birds.id, birds.traits.count);
+        view = new BirdView(birds.id, birds.traits.count, birds.rider);
         this.birdViews.set(birds.id, view);
         this.actors.addChild(view.root);
       }
@@ -1282,6 +1318,10 @@ export class WalkScene implements Scene {
     const { shiba } = this.sim;
     let sniffing = false;
     for (const dog of this.sim.dogs) {
+      if (dog.friend) {
+        sniffing ||= this.meetKuro(dog);
+        continue;
+      }
       let view = this.dogViews.get(dog.id);
       const sx = anchorX + dog.x * PX_PER_M - cameraPx;
       if (sx < -300 || sx > this.viewW + 300) {
@@ -1312,6 +1352,16 @@ export class WalkScene implements Scene {
       view.sniffAt(close ? this.sniffPoint : null);
       if (frameDt > 0) view.update(shibaX - dog.x, greeting, frameDt);
     }
+    // Kittens: nose to (very small) nose, once they're up.
+    if (!sniffing && shiba.behavior === 'greet' && shiba.phase === 'active') {
+      const cat = this.sim.cats.find((c) => c.kittensOut && c.x === shiba.lookX);
+      const box = cat && this.catViews.get(cat.id)?.box;
+      if (box) {
+        box.noseGlobal(Math.sign(shiba.x - cat.x) || -1, this.noseA);
+        this.sniffPoint.copyFrom(this.noseA);
+        sniffing = true;
+      }
+    }
     // Reading a scent spot: nose down at the foot of the post (just ahead, at the ground).
     if (
       !sniffing &&
@@ -1326,6 +1376,25 @@ export class WalkScene implements Scene {
       sniffing = true;
     }
     this.shiba.sniffAt(sniffing ? this.sniffPoint : null);
+  }
+
+  /** Miwa and Kuro, nose to nose. True while they are. */
+  private meetKuro(dog: NpcDog): boolean {
+    const { shiba } = this.sim;
+    const { kuro } = this.finds;
+    const close =
+      kuro !== null &&
+      shiba.behavior === 'greet' &&
+      shiba.phase === 'active' &&
+      shiba.lookX === dog.x &&
+      Math.abs(shiba.x - dog.noseSpot(shiba.x)) < 0.3;
+    if (close) {
+      kuro.noseGlobal(this.noseA);
+      this.shiba.noseGlobal(this.noseB);
+      this.sniffPoint.set((this.noseA.x + this.noseB.x) / 2, (this.noseA.y + this.noseB.y) / 2);
+    }
+    kuro?.sniffAt(close ? this.sniffPoint : null);
+    return close;
   }
 
   private updateDust(dt: number): void {

@@ -2,9 +2,35 @@ import type { ShopKind } from '@/sim/street';
 import type { StandingRole, WalkerRole } from './cast';
 
 /** What people say as Miwa goes by: short, and always a compliment, each in their own way. */
-export type PeopleMoment = 'hello' | 'happy' | 'grumpy' | 'scream' | 'flop' | 'held' | 'rain';
+export type PeopleMoment =
+  | 'hello'
+  | 'happy'
+  | 'grumpy'
+  | 'scream'
+  | 'flop'
+  | 'held'
+  | 'rain'
+  /** Looking for a glove; and Miwa's just brought it back. */
+  | 'lost'
+  | 'thanks';
 
 const EVERYONE: Record<PeopleMoment, readonly string[]> = {
+  lost: [
+    'Anyone seen a yellow glove?',
+    'My glove! It was here…',
+    'One hand’s ever so cold.',
+    'Oh dear, just the one glove…',
+    'It must be here somewhere!',
+    'A clever dog could find it…',
+  ],
+  thanks: [
+    'My glove! You clever girl!',
+    'You found it! What a star!',
+    'Miwa, you’re a hero!',
+    'Best detective in town!',
+    'Oh, you wonderful dog!',
+    'Not even chewed! Thank you!',
+  ],
   hello: [
     'That tail deserves a medal!',
     'Is she famous? She should be!',

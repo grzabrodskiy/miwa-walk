@@ -366,6 +366,37 @@ export function praise(e: AudioEngine): void {
   );
 }
 
+/** Look what she's found: a sparkle, running up. */
+export function find(e: AudioEngine): void {
+  [784, 988, 1175, 1568, 1976].forEach((f, i) =>
+    e.tone({ type: 'triangle', f0: f, dur: 0.45, gain: 0.055, at: i * 0.06 }),
+  );
+}
+
+/** A rubber ball between the teeth. */
+export function squeak(e: AudioEngine, pan: number): void {
+  e.tone({ f0: 1500, f1: 2300, dur: 0.09, gain: 0.07, pan, at: 0.25 });
+  e.tone({ f0: 2300, f1: 1500, dur: 0.1, gain: 0.06, pan, at: 0.36 });
+}
+
+/** Three very small cats. */
+export function mews(e: AudioEngine, pan: number): void {
+  for (let i = 0; i < 3; i++) {
+    const p = 1.7 + 0.18 * i;
+    e.voice({
+      f: [760 * p, 980 * p, 820 * p],
+      dur: 0.22,
+      gain: 0.1,
+      formants: [
+        [2100, 5],
+        [3600, 6],
+      ],
+      pan,
+      at: 0.2 + i * 0.27,
+    });
+  }
+}
+
 /** Out of breath: two heavy breaths. */
 export function puff(e: AudioEngine, pan: number): void {
   for (let i = 0; i < 2; i++)

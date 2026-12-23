@@ -2,6 +2,7 @@ import { Container, Graphics, Point, Text, type PointData } from 'pixi.js';
 import { clamp, clamp01, lerp, smoothstep } from '@/core/math';
 import { Spring } from '@/core/Spring';
 import { TUNING } from '@/sim/tuning';
+import type { FindKind } from '@/sim/Finds';
 import type { Shiba } from '@/sim/Shiba';
 import type { BehaviorId, Feeling, MoodState, RecoverKind, SimEvent } from '@/sim/types';
 import { PX_PER_M } from './projection';
@@ -16,8 +17,48 @@ import {
   type Vec,
 } from './rig/shibaLegs';
 
-const C = PALETTE.shiba;
+/** What a shiba's wearing. */
+export interface ShibaCoat {
+  fur: number;
+  furShade: number;
+  cream: number;
+  nose: number;
+  collar: number;
+  tag: number;
+  /** A paler ring round the eyes, so they show on dark fur. */
+  rim?: number;
+}
+/** Kuro, the black-and-cream one from down the street. */
+export const KURO: ShibaCoat = {
+  fur: 0x3a383d,
+  furShade: 0x29282c,
+  cream: 0xeadcc4,
+  nose: 0x141316,
+  collar: 0xd9b84f,
+  tag: 0xe9edf0,
+  rim: 0x9c8a74,
+};
 
+/** What the rig reads of a shiba: Miwa's sim, or somebody driving another one. */
+export type ShibaState = Pick<
+  Shiba,
+  | 'behavior'
+  | 'phase'
+  | 'x'
+  | 'targetX'
+  | 'actualVelocity'
+  | 'facing'
+  | 'mood'
+  | 'moodState'
+  | 'heelLeft'
+  | 'focused'
+  | 'misbehaving'
+  | 'screaming'
+  | 'recoverKind'
+>;
+
+/** Where she holds things: the front of her muzzle, from the neck pivot (px). */
+const MOUTH = { u: 57, y: 3 } as const;
 /** Half the leg track (px): how far left/right the legs sit when she faces the camera. */
 const LEG_V = 16;
 /** Fastest body turn (rad/s) standing still and at a run (a 180° turn: ~0.7 s … ~0.3 s). */
@@ -228,6 +269,17 @@ const REACTIONS: Record<Exclude<Feeling, 'ignore'>, { glyph: string; color: numb
 /** Her face when the rain starts (she hates it) and when it stops (all smiles). */
 const RAIN_FACES = { start: '😖', stop: '😄' } as const;
 
+/** What she makes of each surprise. */
+const FIND_GLYPHS: Record<FindKind, { glyph: string; color: number }> = {
+  glove: { glyph: '✨!', color: 0xf2c46b },
+  biscuits: { glyph: '😋', color: 0xf2c46b },
+  ball: { glyph: '✨!!', color: 0xc9da5c },
+  butterfly: { glyph: '✨?', color: 0x9fd0ee },
+  kittens: { glyph: '♡ ♡', color: 0xe9a3c3 },
+  pigeon: { glyph: '…?!', color: 0xc9c1b6 },
+  friend: { glyph: '♡♪', color: 0xe9a3c3 },
+};
+
 /** Accessibility "assist tells": a glyph per intent, so tells never rely on animation alone. */
 const TELL_GLYPHS: Partial<Record<BehaviorId, { glyph: string; color: number }>> = {
   pullAhead: { glyph: '!', color: 0xf2b544 },
@@ -280,6 +332,9 @@ export class ShibaView {
   private pendingAnswer: { glyph: string; color: number; seconds: number; delay: number } | null =
     null;
   private sniffTarget: PointData | null = null;
+  private carrying: HeadPart | null = null;
+  /** The scent ahead comes with something lying there: a brighter tell. */
+  private onto = false;
   /** A treat in the air: her eyes and nose follow it in (global point). */
   private treatTarget: PointData | null = null;
   /** ...and her jaw opens for it as it comes in (0..1). */
@@ -320,7 +375,7 @@ export class ShibaView {
   private emoteKey = '';
   private readonly scratch = new Point();
 
-  constructor() {
+  constructor(private readonly coat: ShibaCoat = PALETTE.shiba) {
     this.shadow.ellipse(0, 0, 72, 11).fill({ color: 0x000000, alpha: 0.18 });
 
     // Legs: near pair (camera side when facing right) then far pair; jointed, see shibaLegs.
@@ -341,15 +396,19 @@ export class ShibaView {
     this.tail.addChild(
       new Graphics()
         .arc(6, -20, 20, Math.PI * 0.35, Math.PI * 2.05)
-        .stroke({ width: 18, color: C.fur, cap: 'round' })
+        .stroke({ width: 18, color: this.coat.fur, cap: 'round' })
         // (The pale underside of the curl: a soft blend, not a crisp cream stripe.)
         .arc(6, -20, 20, Math.PI * 1.15, Math.PI * 1.7)
-        .stroke({ width: 5, color: mixColor(C.fur, C.cream, 0.42), cap: 'round' }),
+        .stroke({ width: 5, color: mixColor(this.coat.fur, this.coat.cream, 0.42), cap: 'round' }),
     );
 
     // Torso: an ellipsoid, so it narrows to its real width (not to zero) when seen head-on.
-    this.bodyG.ellipse(0, -74, 72, 32).fill(C.fur).ellipse(6, -54, 54, 14).fill(C.cream);
-    this.bib.ellipse(0, 0, 22, 26).fill(C.cream);
+    this.bodyG
+      .ellipse(0, -74, 72, 32)
+      .fill(this.coat.fur)
+      .ellipse(6, -54, 54, 14)
+      .fill(this.coat.cream);
+    this.bib.ellipse(0, 0, 22, 26).fill(this.coat.cream);
     this.bib.y = -70;
     // (Torso ellipse: centre (0, −74), radii 72 × 32. In bibSide's frame, origin (48, −70).)
     const edge = (deg: number) => {
@@ -363,12 +422,16 @@ export class ShibaView {
     side
       .bezierCurveTo(-26, 18, 4, 10, 2, -8) // back up the inside of the chest…
       .bezierCurveTo(0, -20, -10, -30, -20, -34) // …to the throat under the jaw
-      .fill(C.cream);
+      .fill(this.coat.cream);
     side.y = -70;
 
     this.collar.position.set(48, -96);
     this.collar.addChild(
-      new Graphics().roundRect(-7, -18, 14, 36, 7).fill(C.collar).circle(4, 20, 6).fill(C.tag),
+      new Graphics()
+        .roundRect(-7, -18, 14, 36, 7)
+        .fill(this.coat.collar)
+        .circle(4, 20, 6)
+        .fill(this.coat.tag),
     );
 
     this.head.position.set(46, -92);
@@ -418,7 +481,7 @@ export class ShibaView {
     this.wetness = w;
   }
 
-  update(shiba: Shiba, movedPx: number, frameDt: number): void {
+  update(shiba: ShibaState, movedPx: number, frameDt: number): void {
     const dt = frameDt;
     this.time += dt;
     // Braced behaviors skid instead of stepping: legs hold the pose, dust sells the slide.
@@ -711,7 +774,8 @@ export class ShibaView {
       this.pendingAnswer = null;
     }
     const tell = shiba.phase === 'tell' ? TELL_GLYPHS[shiba.behavior] : undefined;
-    if (tell) this.showEmote(tell.glyph, tell.color, 0.1);
+    if (tell && this.onto && shiba.behavior === 'scent') this.showEmote('👃 ✨', 0xf2c46b, 0.1);
+    else if (tell) this.showEmote(tell.glyph, tell.color, 0.1);
     this.emote.scale.set(s.emote.pop(this.emoteTimer > 0 ? 1 : 0, dt));
     this.emote.y = EMOTE_Y + Math.sin(this.time * 6) * 3;
   }
@@ -783,6 +847,18 @@ export class ShibaView {
       case 'reaction':
         this.react(e.feeling);
         break;
+      case 'scentSpotted':
+        this.onto = e.find !== null;
+        break;
+      case 'find': {
+        const r = FIND_GLYPHS[e.kind];
+        this.showEmote(r.glyph, r.color, 1.6);
+        this.springs.ears.impulse(4);
+        break;
+      }
+      case 'findEnd':
+        if (e.how === 'returned') this.answer('♥', PALETTE.ui.treat, 1.4);
+        break;
       case 'greetSniff':
         this.showEmote('♡', 0xe9a3c3, 1.4);
         this.springs.ears.impulse(3);
@@ -815,6 +891,37 @@ export class ShibaView {
   /** Nose position in global (screen) space, for lining up a nose-to-nose sniff. */
   noseGlobal(out: Point): Point {
     return this.noseG.getGlobalPosition(out);
+  }
+
+  /** Just in front of her teeth (global), and the middle of her back. */
+  mouthGlobal(out: Point): Point {
+    const c = Math.sign(Math.cos(this.springs.headYaw.value)) || 1;
+    return this.head.toGlobal(this.scratch.set(MOUTH.u * c, MOUTH.y), out);
+  }
+
+  backGlobal(out: Point): Point {
+    return this.pose.toGlobal(this.scratch.set(-16 * Math.cos(this.springs.yaw.value), -102), out);
+  }
+
+  /** Something in her mouth (null: nothing): it turns and nods with her head. */
+  carry(item: Container | null): void {
+    if (this.carrying) {
+      this.head.removeChild(this.carrying.g);
+      this.headParts.splice(this.headParts.indexOf(this.carrying), 1);
+      this.carrying = null;
+    }
+    if (!item) return;
+    this.carrying = {
+      g: this.head.addChild(item),
+      u: MOUTH.u,
+      v: 0,
+      y: MOUTH.y,
+      nu: 1,
+      nv: 0,
+      z: 4.5,
+      stretch: 0.8,
+    };
+    this.headParts.push(this.carrying);
   }
 
   /** Aim her nose at this global point (null = stop). */
@@ -856,8 +963,8 @@ export class ShibaView {
 
   /** One leg, from its solved joints, projected through the body's yaw. */
   private drawLeg(leg: Leg, j: LegJoints, cy: number, sy: number, lit: boolean): void {
-    const fur = lit ? C.fur : C.furShade;
-    const cream = lit ? C.cream : 0xe6d3b6;
+    const fur = lit ? this.coat.fur : this.coat.furShade;
+    const cream = lit ? this.coat.cream : 0xe6d3b6;
     const x = (p: Vec) => p.u * cy - leg.v * sy;
     const g = leg.g.clear();
     const bone = (a: Vec, b: Vec, ra: number, rb: number, color: number) => {
@@ -910,13 +1017,13 @@ export class ShibaView {
     g.ellipse(px, j.paw.y + 0.5, pawW, 5.2).fill(cream);
   }
 
-  private scentPlanted(shiba: Shiba): boolean {
+  private scentPlanted(shiba: ShibaState): boolean {
     const to = shiba.targetX! - shiba.x;
     const v = shiba.actualVelocity;
     return Math.abs(to) < 0.03 || (Math.abs(v) > 0.05 && Math.sign(v) !== Math.sign(to));
   }
 
-  isSkidding(shiba: Shiba): boolean {
+  isSkidding(shiba: ShibaState): boolean {
     return (
       shiba.phase === 'active' &&
       (shiba.behavior === 'plant' ||
@@ -929,7 +1036,7 @@ export class ShibaView {
   }
 
   /** Where dust comes from while skidding (local x, facing right): her bottom when sitting, paws otherwise. */
-  skidPoints(shiba: Shiba): readonly number[] {
+  skidPoints(shiba: ShibaState): readonly number[] {
     return shiba.behavior === 'plant' ? SIT_SKID : PAW_SKID;
   }
 
@@ -977,8 +1084,8 @@ export class ShibaView {
           .quadraticCurveTo(5, -10, 6.5, -1.5)
           .closePath()
           .fill(cream);
-      const lit = ear(new Graphics(), C.fur, C.cream);
-      const shade = ear(new Graphics(), C.furShade, 0xe6d3b6);
+      const lit = ear(new Graphics(), this.coat.fur, this.coat.cream);
+      const shade = ear(new Graphics(), this.coat.furShade, 0xe6d3b6);
       g.addChild(shade, lit);
       const p = part(g, 19, v, -42, 0, 0, 0);
       p.lit = lit;
@@ -986,10 +1093,10 @@ export class ShibaView {
       this.ears.push(p);
     }
     // Skull: a sphere keeps its width from any angle.
-    part(new Graphics().circle(0, 0, 31).fill(C.fur), 20, 0, -20, 0, 0, 0);
+    part(new Graphics().circle(0, 0, 31).fill(this.coat.fur), 20, 0, -20, 0, 0, 0);
     for (const side of [1, -1]) {
       part(
-        new Graphics().ellipse(0, 0, 16, 12).fill(C.cream),
+        new Graphics().ellipse(0, 0, 16, 12).fill(this.coat.cream),
         22,
         14 * side,
         -6,
@@ -998,7 +1105,7 @@ export class ShibaView {
         1,
       ); // cheek (urajiro)
       part(
-        new Graphics().ellipse(0, 0, 5, 3).fill(C.cream),
+        new Graphics().ellipse(0, 0, 5, 3).fill(this.coat.cream),
         31,
         12 * side,
         -36,
@@ -1007,15 +1114,13 @@ export class ShibaView {
         3,
       ); // brow
       // The eye, open (a bright dot) or shut (a soft curve: asleep).
-      const open = new Graphics()
-        .circle(0, 0, 4.2)
-        .fill(C.nose)
-        .circle(1.5, -1.5, 1.4)
-        .fill(0xffffff);
+      const open = new Graphics();
+      if (this.coat.rim !== undefined) open.circle(0, 0, 5.8).fill(this.coat.rim);
+      open.circle(0, 0, 4.2).fill(this.coat.nose).circle(1.5, -1.5, 1.4).fill(0xffffff);
       const shut = new Graphics()
         .moveTo(-4.6, -0.6)
         .quadraticCurveTo(0, 3.2, 4.6, -0.6)
-        .stroke({ width: 2.4, color: C.nose, cap: 'round' });
+        .stroke({ width: 2.4, color: this.coat.nose, cap: 'round' });
       shut.visible = false;
       this.eyesOpen.push(open);
       this.eyesShut.push(shut);
@@ -1033,12 +1138,12 @@ export class ShibaView {
       0.7,
     );
     // Muzzle: an ellipsoid pointing forward; foreshortens as she faces the camera.
-    part(new Graphics().ellipse(0, 0, 22, 14).fill(C.cream), 42, 0, -6, 1, 0, 2, 13 / 22);
+    part(new Graphics().ellipse(0, 0, 22, 14).fill(this.coat.cream), 42, 0, -6, 1, 0, 2, 13 / 22);
     part(
       new Graphics()
         .moveTo(-6, -2)
         .quadraticCurveTo(0, 2, 6, -2)
-        .stroke({ width: 2, color: C.nose, cap: 'round' }),
+        .stroke({ width: 2, color: this.coat.nose, cap: 'round' }),
       50,
       0,
       4,
@@ -1047,7 +1152,16 @@ export class ShibaView {
       4,
       0.45,
     );
-    this.noseG = part(new Graphics().ellipse(0, 0, 6.5, 5).fill(C.nose), 61, 0, -13, 1, 0, 5, 1).g;
+    this.noseG = part(
+      new Graphics().ellipse(0, 0, 6.5, 5).fill(this.coat.nose),
+      61,
+      0,
+      -13,
+      1,
+      0,
+      5,
+      1,
+    ).g;
   }
 
   /** Project head parts for head yaw ψ (plus a slight 3/4 cheat toward the camera in profile). */

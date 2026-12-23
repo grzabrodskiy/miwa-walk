@@ -152,6 +152,17 @@ export class GameAudio {
       case 'greetSniff':
         S.sniff(e, shiba);
         break;
+      case 'find':
+        S.find(e);
+        if (ev.kind === 'kittens') S.mews(e, shiba);
+        else if (ev.kind === 'pigeon' || ev.kind === 'butterfly') S.flutter(e, shiba);
+        else if (ev.kind === 'ball') S.squeak(e, shiba);
+        else if (ev.kind === 'biscuits') S.treat(e, shiba);
+        break;
+      case 'findEnd':
+        if (ev.how === 'returned') S.praise(e);
+        else if (ev.kind === 'pigeon') S.flutter(e, shiba);
+        break;
       case 'doorRefused':
       case 'shopBalk':
         S.grumble(e, shiba);

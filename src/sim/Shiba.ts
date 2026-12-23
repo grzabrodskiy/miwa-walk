@@ -53,6 +53,8 @@ export class Shiba {
   heelLeft = 0;
   /** After a treat: eyes on your pocket, ignoring every distraction, for this long (s). */
   focusLeft = 0;
+  /** She has something in her mouth, or somebody with her: nothing else matters. */
+  absorbed = false;
   /** 0..100, persistent across walks (saved in the meta layer). */
   bond: number;
 
@@ -85,7 +87,7 @@ export class Shiba {
 
   /** Too taken with your pocket to notice anything else. */
   get focused(): boolean {
-    return this.focusLeft > 0;
+    return this.focusLeft > 0 || this.absorbed;
   }
 
   get def(): BehaviorDef {
@@ -149,7 +151,7 @@ export class Shiba {
       if (this.phaseTime >= this.def.tell) this.activate();
     } else if (this.phaseTime >= this.phaseDuration) {
       if (this.behavior !== 'trot') this.end('finished', time);
-      else if (this.heelLeft > 0)
+      else if (this.heelLeft > 0 || this.absorbed)
         this.setTrot(); // (at heel: no whims)
       else this.chooseNext();
     }
@@ -218,6 +220,17 @@ export class Shiba {
   ): void {
     this.targetX = targetX;
     this.force(behavior, 'tell');
+  }
+
+  /** She's found something: that's the scent read, there and then. */
+  satisfied(time: number): void {
+    this.end('finished', time);
+  }
+
+  /** Something lovely: happier, and closer to you. */
+  delight(mood: number, bond: number): void {
+    this.mood = clamp01(this.mood + mood);
+    this.bond = clamp(this.bond + bond, 0, 100);
   }
 
   /** Her target vanished (the cat ran off screen): the chase fizzles out. */

@@ -3,6 +3,7 @@ import { clamp01 } from '@/core/math';
 import { Spring } from '@/core/Spring';
 import type { Cat } from '@/sim/Cat';
 import { TUNING } from '@/sim/tuning';
+import { KittenBox } from './finds/KittenBox';
 import { BUBBLE, PALETTE, UI_FONT, UI_FONT_SCALE } from './palette';
 
 interface Coat {
@@ -96,6 +97,9 @@ const TAU = Math.PI * 2;
 /** What a sitting cat says (rotates; each cat starts at a different line). */
 const MEOWS = ['Meow', 'Mew', 'Mrrp?', 'Meow~', 'Mrow'] as const;
 
+/** …and her kittens, once they're up. */
+const MEWS = ['Mew!', 'Mew mew!', 'Mee!', 'Purrr…'] as const;
+
 export class CatView {
   readonly root = new Container();
   private readonly flip = new Container();
@@ -124,8 +128,10 @@ export class CatView {
   /** She just meowed (for the sound). */
   onMeow: (() => void) | null = null;
   private meowCount: number;
+  /** Her kittens, in their box in front of her. */
+  box: KittenBox | null = null;
 
-  constructor(seed: number) {
+  constructor(seed: number, kittens = false) {
     // Consecutive cats on a route never share a coat.
     const C = COATS[seed % COATS.length]!;
     this.time = seed * 1.7; // desync idle loops between cats
@@ -216,18 +222,27 @@ export class CatView {
     this.bubble.addChild(this.bubbleBg, this.bubbleText);
     this.bubble.scale.set(0);
     this.root.addChild(sizer, this.bubble);
+    if (kittens) {
+      // (She sits behind and to the far side, keeping an eye on them.)
+      sizer.x = 46;
+      this.box = new KittenBox();
+      this.box.root.x = -26;
+      this.root.addChildAt(this.box.root, 1);
+    }
   }
 
   /** `dogDistance`: metres to Miwa (drives the cat's own alarm tell). */
-  update(cat: Cat, dogDistance: number, dt: number): void {
+  update(cat: Cat, dogDistance: number, dt: number, toMiwa = 0): void {
     this.time += dt;
+    this.box?.update(toMiwa, cat.kittensOut, cat.kittensHid, dt);
     const fleeing = cat.state !== 'sitting';
     if (fleeing && !this.wasFleeing) {
       this.squash.impulse(-6); // spring off the mark
       this.say('MEOW!', 0.9); // indignant, on the way out
     }
     if (!fleeing && this.time >= this.nextMeow) {
-      this.say(MEOWS[this.meowCount++ % MEOWS.length]!, 1.1);
+      const says = cat.kittensOut ? MEWS : MEOWS;
+      this.say(says[this.meowCount++ % says.length]!, 1.1);
       this.onMeow?.();
       this.nextMeow = this.time + 3.2 + ((this.meowCount * 7919) % 100) / 40; // every ~3–6 s
     }
@@ -239,7 +254,7 @@ export class CatView {
     if (!fleeing) {
       // Sitting: facing the walkway, tail-tip swish; alarm builds as a dog nears.
       this.flip.scale.x = 1;
-      const near = clamp01(1 - (dogDistance - TUNING.cats.fleeRadius) / 3);
+      const near = this.box ? 0 : clamp01(1 - (dogDistance - TUNING.cats.fleeRadius) / 3);
       const alarm = this.alarm.update(near, dt);
       this.tail.rotation = Math.sin(this.time * (2 + 6 * alarm)) * (0.05 + 0.12 * alarm);
       for (const [i, ear] of this.ears.entries()) ear.rotation = (i === 0 ? -1 : 1) * 0.6 * alarm;

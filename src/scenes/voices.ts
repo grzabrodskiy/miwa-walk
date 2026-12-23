@@ -1,3 +1,4 @@
+import type { FindKind } from '@/sim/Finds';
 import type { ShopKind } from '@/sim/street';
 
 /**
@@ -46,10 +47,23 @@ export interface Voice {
   fed: Readonly<Partial<Record<ShopKind, readonly string[]>>>;
   fedAny: readonly string[];
   animals: Readonly<Record<AnimalLine, readonly string[]>>;
+  /** What she turned up, when you let her; the glove's back; Kuro's off home. */
+  finds: Readonly<Record<FindKind, readonly string[]>>;
+  gloveBack: readonly string[];
+  kuroHome: readonly string[];
 }
 
 export type AnimalLine =
-  'cat' | 'catIgnored' | 'birds' | 'birdsIgnored' | 'greet' | 'bigDog' | 'dogIgnored' | 'yappy';
+  | 'kittens'
+  | 'kuro'
+  | 'cat'
+  | 'catIgnored'
+  | 'birds'
+  | 'birdsIgnored'
+  | 'greet'
+  | 'bigDog'
+  | 'dogIgnored'
+  | 'yappy';
 
 export type OwnerId = 'woman' | 'samurai';
 export const OWNER_IDS: readonly OwnerId[] = ['woman', 'samurai'];
@@ -261,7 +275,48 @@ const WOMAN: Voice = {
     ],
   },
   fedAny: ['Somebody spoiled you in there!'],
+  finds: {
+    glove: [
+      'Somebody lost a glove! Let’s find them.',
+      'A glove! Clever nose, Miwa!',
+      'Whose glove is that? You carry it!',
+    ],
+    biscuits: [
+      'A whole bag of biscuits! Well sniffed!',
+      'Jackpot! I’ll carry the rest.',
+      'Biscuits! That nose is magic.',
+    ],
+    ball: [
+      'You found a ball! Look at you!',
+      'Finders keepers, Miwa!',
+      'Best day ever, isn’t it? A ball!',
+    ],
+    butterfly: [
+      'Hold still… it’s on your nose!',
+      'Oh, Miwa! You’ve made a friend!',
+      'It thinks you’re a flower!',
+    ],
+    kittens: [
+      'Kittens! Oh, look at them!',
+      'Three of them! Gently, Miwa.',
+      'I can’t. They’re too small. I can’t.',
+    ],
+    pigeon: [
+      'Miwa. There’s a pigeon on you.',
+      'You’ve got a passenger!',
+      'Don’t look now, but… pigeon.',
+    ],
+    friend: [
+      'Coming with us, Kuro? Lovely!',
+      'Two shibas! I’m so lucky!',
+      'Kuro’s walking us today!',
+    ],
+  },
+  gloveBack: ['You’re a hero, Miwa!', 'Case closed, detective!', 'You made somebody’s day!'],
+  kuroHome: ['Bye, Kuro! See you soon!', 'Home you go, Kuro. Thank you!'],
   animals: {
+    kittens: ['What’s in the box, Miwa? Gently!', 'Shh… I think there are kittens.'],
+    kuro: ['It’s Kuro! Say hello!', 'Look who’s here! Morning, Kuro!', 'Your friend Kuro, Miwa!'],
     cat: [
       'Here, kitty kitty!',
       'Miwa, leave the kitty alone!',
@@ -513,7 +568,48 @@ const SAMURAI: Voice = {
     pet: ['A free sample. Say thank you.', 'A chew for you. Well earned.'],
   },
   fedAny: ['Somebody spoiled you in there.'],
+  finds: {
+    glove: [
+      'A lost gauntlet. We shall return it.',
+      'Honour demands we find the owner.',
+      'Carry it with care, Miwa.',
+    ],
+    biscuits: [
+      'Spoils of war! Well scouted.',
+      'Supplies! The army marches on.',
+      'A fine nose wins the campaign.',
+    ],
+    ball: ['A trophy! Bear it proudly.', 'The orb is yours, Miwa.', 'To the victor, the ball.'],
+    butterfly: [
+      'Be still. The butterfly has chosen.',
+      'Even the wind bows to you.',
+      'A haiku sits upon your nose.',
+    ],
+    kittens: [
+      'Three small warriors. I am undone.',
+      'Kittens. I… have dust in my eye.',
+      'Guard them well, mother cat.',
+    ],
+    pigeon: [
+      'A general must have a mount.',
+      'Walk softly. You carry a rider.',
+      'The enemy has changed sides!',
+    ],
+    friend: [
+      'Kuro! March with us, old friend.',
+      'An ally joins the column.',
+      'Two shibas. We cannot be defeated.',
+    ],
+  },
+  gloveBack: [
+    'A debt of honour, repaid.',
+    'Well done. The hand is warm again.',
+    'Kindness is the greater victory.',
+  ],
+  kuroHome: ['Farewell, Kuro. Until next time.', 'Go well, brave Kuro.'],
   animals: {
+    kittens: ['A fortress of cardboard. Approach softly.', 'Something stirs in the box.'],
+    kuro: ['Kuro. A shiba of honour.', 'We are well met, Kuro.', 'Greet your old comrade, Miwa.'],
     cat: [
       'Know your enemy. It is a cat.',
       'Steady. Do not take the bait.',

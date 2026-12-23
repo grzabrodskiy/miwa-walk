@@ -1,0 +1,122 @@
+import { Rng } from '@/core/Rng';
+import type { Birds } from './Birds';
+import type { Cat } from './Cat';
+import type { NpcDog } from './NpcDog';
+import { clearOfDoors } from './street';
+import { TUNING } from './tuning';
+
+const F = TUNING.finds;
+
+/**
+ * The surprises: what saying yes to Miwa can turn up. Four are at the foot of a lamp post
+ * or hydrant she wants to read, one's with a cat, one's among the pigeons, one's a dog.
+ */
+export const FIND_KINDS = [
+  'glove',
+  'biscuits',
+  'ball',
+  'butterfly',
+  'kittens',
+  'pigeon',
+  'friend',
+] as const;
+export type FindKind = (typeof FIND_KINDS)[number];
+const AT_A_POST = ['glove', 'biscuits', 'ball', 'butterfly'] as const;
+/** In her mouth: she can't eat or scream without letting go. */
+export const inMouth = (kind: FindKind | undefined): boolean => kind === 'glove' || kind === 'ball';
+
+export interface ScentSpot {
+  x: number;
+  kind: 'lamp' | 'hydrant';
+  /** Carries a new scent she'll want to read (once: then `read`). */
+  fresh: boolean;
+  read: boolean;
+  /** Something's lying at the foot of it, for whoever lets her look. */
+  find: FindKind | null;
+  /** …and she's found it. */
+  found: boolean;
+}
+
+/** What she has with her after a find: nothing else interests her while it lasts. */
+export interface Company {
+  readonly kind: FindKind;
+  /** Seconds so far, and how long it stays (a glove: till it's handed back, at most). */
+  t: number;
+  readonly stay: number;
+}
+
+/**
+ * Hides the walk's surprises, at most one of each, from their own random stream (so
+ * nothing else the seed decides moves). Returns where whoever lost the glove is waiting,
+ * further along (null: no glove today).
+ */
+export function hideFinds(
+  seed: number,
+  end: number,
+  street: {
+    scentSpots: ScentSpot[];
+    cats: Cat[];
+    dogs: NpcDog[];
+    birds: Birds[];
+  },
+): number | null {
+  const rng = new Rng(seed ^ 0xf17d5);
+  const { scentSpots, cats, dogs, birds } = street;
+
+  // A cat with a box of kittens, a dog who knows her, a pigeon with ideas.
+  if (rng.chance(F.kittensChance) && cats.length)
+    cats[rng.int(0, Math.min(F.among, cats.length) - 1)]!.kittens = true;
+  const friendly = dogs.filter((d) => d.temperament === 'friendly');
+  if (rng.chance(F.friendChance) && friendly.length)
+    friendly[rng.int(0, Math.min(F.among, friendly.length) - 1)]!.friend = true;
+  const tempting = birds.filter((b) => b.traits.tempting);
+  if (rng.chance(F.pigeonChance) && tempting.length)
+    tempting[rng.int(0, Math.min(F.among, tempting.length) - 1)]!.rider = true;
+
+  // At the posts: some of the fresh ones, in the walk's own order.
+  const bag = shuffled(rng, AT_A_POST);
+  let gloveOwner: number | null = null;
+  for (const spot of scentSpots) {
+    if (!spot.fresh || !rng.chance(F.atPostChance)) continue;
+    const kind = bag[0];
+    if (!kind) break;
+    if (kind === 'glove') {
+      const busy = [...cats, ...dogs, ...birds].map((o) => o.x);
+      gloveOwner = clearSpot(seed, spot.x, end, busy, scentSpots);
+      if (gloveOwner === null) {
+        bag.push(bag.shift()!); // (nowhere for them to stand: something else, here)
+        if (bag[0] === 'glove') break;
+      }
+    }
+    spot.find = bag.shift()!;
+  }
+  return gloveOwner;
+}
+
+/** Room to stand, off screen from the glove but not far, or null. */
+function clearSpot(
+  seed: number,
+  from: number,
+  end: number,
+  busy: readonly number[],
+  posts: readonly ScentSpot[],
+): number | null {
+  const [near, far] = F.gloveOwnerAhead;
+  for (let d = near; d <= far; d += 0.5) {
+    const x = clearOfDoors(seed, from + d, 0.3);
+    if (x === null || x > end || x < from + near) continue;
+    if (busy.some((b) => Math.abs(b - x) < F.gloveOwnerRoom)) continue;
+    if (posts.some((p) => Math.abs(p.x - x) < 0.6)) continue;
+    return x;
+  }
+  return null;
+}
+
+function shuffled<T>(rng: Rng, items: readonly T[]): T[] {
+  const out = [...items];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = rng.int(0, i);
+    [out[i], out[j]] = [out[j]!, out[i]!];
+  }
+  return out;
+}

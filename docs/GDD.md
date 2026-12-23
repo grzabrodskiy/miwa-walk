@@ -78,9 +78,10 @@ till your nap, Miwa. Let's go!", the reason and lines vary). A pill
 counts down in story minutes in the bottom-left corner, turning amber in the last 5 and red in the last 2. She nudges at 10 and 5
 minutes left. Each walk's limit is fitted to its own list (the walk to the furthest
 shop it needs, the next one along where one is sold out, plus a visit per shop,
-times the slack, rounded to 5 story minutes), so a decent walk finishes close
-to the limit. Target on Normal: 60–70% of walks make it. Bots (100 walks each,
-passive / basic / skilled): Short 71 / 93 / 100%, Normal 49 / 67 / 98%, Long 27 / 41 / 95%. In time: "Great
+plus the same time to spare on every walk, rounded to 5 story minutes), so a decent
+walk finishes close to the limit. Target on Normal: 60–70% of walks make it. Bots (150 walks each,
+passive / basic / skilled): Short 43 / 69 / 99%, Normal 43 / 71 / 98%, Long 36 / 71 / 100%.
+(Basic calls her off but has no answer to a door she refuses; skilled gives a treat there.) In time: "Great
 job, Miwa! Right on time for your nap." Out of time: "It's time to go home. We'll
 finish the shopping another day." Either way the **end card** fills most of the
 screen (the play HUD steps aside):
@@ -188,7 +189,7 @@ tremble.
 
 Picked on the options screen: Short (4 errands), Normal (6) or Long (8). Only the
 length of the list changes; the difficulty is the same on all three. The deadline
-is fitted to the list with the same slack, animals turn up just as often along the
+is fitted to the list with the same time to spare, animals turn up just as often along the
 street, and Miwa is the same dog. A duration changed mid-walk starts with the next
 walk, or straight away with "New walk now".
 
@@ -329,6 +330,24 @@ that the director fills based on day, weather and time of day.
   (beneath her), grr wary (big dog), ?! startled (a yappy dog's bark).
 - **Wildlife**: pigeons (café, post office) and squirrels (park).
 - **Food**: crumbs, a dropped ice cream.
+- **Surprises**: what saying yes to Miwa can turn up. At most one of each a walk; let her
+  have her way every time and you'll meet about two. Calling her off is a little quicker,
+  but then you never find out. Each can be seen coming, and at a post her tell sparkles
+  (👃 ✨).
+  - At the foot of a post she wants to read: a **lost glove** (she carries it to whoever
+    lost it, further along, who thanks her with a biscuit), a **bag of biscuits** (one more
+    treat for your pocket), a **tennis ball** (carried like treasure, then handed to you),
+    or a **butterfly** (it sits on her nose, then dances along ahead of her).
+  - A cat that doesn't run has a **box of kittens**: let her go and look, and up they pop.
+    She walks at heel after, still thinking about them.
+  - Let her lunge at the pigeons with the **white one** among them, and it comes back to
+    ride on her back.
+  - **Kuro**, the street's own black shiba, isn't tied up: let her say hello and he trots
+    along a length ahead for a while (and waits outside the shops), then goes home.
+  - While she's carrying something or has company nothing else tempts her, she has no whims
+    and refuses no doors: as good as a treat. A treat or the scream makes her drop what's
+    in her mouth; the scream or the rain sends the butterfly and the pigeon off (Kuro
+    screams along).
 - **Scent spots**: lamp posts, hydrants, bushes. These are already placed in
   the graybox street.
 - **Weather**: light and heavy rain (cover seeking, puddles, shaking off; when it starts the owner takes it cheerfully ("Ooh, rain! Umbrella time.") and Miwa pulls a 😖 face, and when it stops she says something bright and Miwa answers 😄),

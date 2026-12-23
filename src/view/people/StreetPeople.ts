@@ -1,11 +1,11 @@
-import type { Container } from 'pixi.js';
+import type { Container, Point } from 'pixi.js';
 import { hash2, Rng } from '@/core/Rng';
 import { FACADE_CHUNK_M } from '@/sim/street';
 import type { SimEvent } from '@/sim/types';
 import type { WalkSim } from '@/sim/WalkSim';
 import type { LineMemory } from '../LineMemory';
 import { laneScale, laneY, PX_PER_M } from '../projection';
-import { standingAt, walkerAt, type WalkerRole } from './cast';
+import { gloveOwnerAt, standingAt, type StandingPerson, walkerAt, type WalkerRole } from './cast';
 import { linesFor, type PeopleMoment } from './lines';
 import type { SpeechBubble } from './SpeechBubble';
 import { StandingView } from './StandingView';
@@ -25,6 +25,9 @@ const NEAR_M = 3;
 const HUSH_S = 5;
 /** Lines wait this long for the owner to finish talking, then go unsaid (s). */
 const PATIENCE_S = 1.6;
+
+/** Whoever lost the glove, among the buildings' people. */
+const GLOVE_OWNER = -999;
 
 export interface PeopleFrame {
   anchorX: number;
@@ -70,7 +73,8 @@ export class StreetPeople {
     private readonly memory: LineMemory,
   ) {
     this.rng = new Rng(hash2(sim.seed, 0x9e091e));
-    this.busy = [...sim.cats, ...sim.dogs].map((a) => a.x);
+    const lost = sim.gloveOwner ? [sim.gloveOwner] : [];
+    this.busy = [...sim.cats, ...sim.dogs, ...lost].map((a) => a.x);
     this.nextWalker = this.rng.range(5, 10);
   }
 
@@ -85,7 +89,18 @@ export class StreetPeople {
       this.nearestSays('scream', 7);
     } else if (e.type === 'behaviorStart' && e.behavior === 'flop') this.nearestSays('flop', 4.5);
     else if (e.type === 'heldFirm') this.nearestSays('held', 5);
+    else if (e.type === 'findEnd' && e.how === 'returned') {
+      const s = this.standing.get(GLOVE_OWNER);
+      if (!s) return;
+      s.view.wave();
+      this.quiet = Math.min(this.quiet, 0.7); // (it has to reach them first)
+      this.say(s, 'thanks');
+    }
   }
+
+  /** Where whoever lost the glove has a hand out (global), if they're about. */
+  gloveHand = (out: Point): Point | null =>
+    this.standing.get(GLOVE_OWNER)?.view.handGlobal(out) ?? null;
 
   update(f: PeopleFrame): void {
     const left = (f.cameraPx - f.anchorX) / PX_PER_M;
@@ -109,26 +124,35 @@ export class StreetPeople {
     const last = Math.floor((right + OFF_M) / FACADE_CHUNK_M);
     for (let i = Math.floor((left - OFF_M) / FACADE_CHUNK_M); i <= last; i++) {
       if (this.standing.has(i)) continue;
-      const p = standingAt(this.sim.seed, i, this.busy);
-      if (!p || p.x < left - OFF_M || p.x > right + OFF_M) continue;
-      const view = new StandingView(p, this.sim.seed);
-      this.parent.addChild(view.root);
-      this.standing.set(i, {
-        x: p.x,
-        greeted: false,
-        role: p.role,
-        kind: p.kind,
-        view,
-        bubble: view.bubble,
-      });
+      this.stand(i, standingAt(this.sim.seed, i, this.busy), left, right);
     }
+    const { gloveOwner } = this.sim;
+    if (gloveOwner && !this.standing.has(GLOVE_OWNER))
+      this.stand(GLOVE_OWNER, gloveOwnerAt(this.sim.seed, gloveOwner.x), left, right);
     const raining = this.sim.weather.intensity > 0.2;
     for (const s of this.standing.values()) {
       put(s.view.root, f, s.x, STAND_LANE);
       const d = f.miwaX === null ? null : f.miwaX - s.x;
       if (f.dt > 0) s.view.update(d, raining, f.textScale, f.dt);
-      if (d !== null && !s.greeted && Math.abs(d) < HELLO_M) this.greet(s);
+      // (Somebody looking for a glove speaks up sooner: Miwa may well have it.)
+      const within = s === this.standing.get(GLOVE_OWNER) ? HELLO_M + 1 : HELLO_M;
+      if (d !== null && !s.greeted && Math.abs(d) < within) this.greet(s);
     }
+  }
+
+  /** Out they come, if they're on (or nearly on) screen. */
+  private stand(key: number, p: StandingPerson | null, left: number, right: number): void {
+    if (!p || p.x < left - OFF_M || p.x > right + OFF_M) return;
+    const view = new StandingView(p, this.sim.seed);
+    this.parent.addChild(view.root);
+    this.standing.set(key, {
+      x: p.x,
+      greeted: false,
+      role: p.role,
+      kind: p.kind,
+      view,
+      bubble: view.bubble,
+    });
   }
 
   private placeWalker(f: PeopleFrame, left: number, right: number): void {
@@ -172,6 +196,10 @@ export class StreetPeople {
 
   private greet(s: Someone): void {
     s.greeted = true;
+    if (s === this.standing.get(GLOVE_OWNER) && !this.sim.gloveOwner!.happy) {
+      this.say(s, 'lost');
+      return;
+    }
     const mood = this.sim.shiba.moodState;
     if (mood !== 'grumpy') s.view.wave();
     const raining = this.sim.weather.intensity > 0.2;
