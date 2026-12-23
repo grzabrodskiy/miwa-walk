@@ -5,16 +5,14 @@ import type { SimEvent } from '@/sim/types';
 import type { WalkSim } from '@/sim/WalkSim';
 import { drawPigeon, WHITE_PIGEON } from '../BirdView';
 import { laneScale, laneY, PX_PER_M } from '../projection';
-import { KURO, ShibaView } from '../ShibaView';
+import type { ShibaView } from '../ShibaView';
 import { drawTreat } from '../treatArt';
+import { FriendView } from './FriendView';
 import { BALL_R, GLOVE_TIP, drawBag, drawBall, drawButterfly, drawGlove } from './findArt';
 
 /** Things lie at the foot of the post, just out from the wall. */
 const LIE_LANE = 0.25;
 const PAST_POST_M = 0.31;
-/** Kuro sits by the wall like the other dogs, and trots along just inside Miwa's line. */
-const KURO_SITS = 0.15;
-const KURO_TROTS = 0.6;
 const GRAVITY = 2600;
 
 export interface FindsFrame {
@@ -63,7 +61,7 @@ interface Loose {
 /**
  * Everything you see of Miwa's surprises (sim/Finds.ts) but the kittens (with their cat)
  * and whoever lost the glove (with the people): the things lying at the posts, what's in
- * her mouth, the butterfly, the pigeon on her back, and Kuro.
+ * her mouth, the butterfly, the pigeon on her back, and her shiba friends.
  */
 export class FindsView {
   private readonly lying = new Map<number, { g: Graphics; kind: FindKind; x: number }>();
@@ -80,12 +78,8 @@ export class FindsView {
     face: number;
     hop: number;
   } | null = null;
-  /** Kuro's own view (he's a shiba too), while he's on screen. */
-  kuro: ShibaView | null = null;
-  private kuroLane = KURO_SITS;
-  private kuroX = NaN;
-  private kuroStill = 0;
-  private kuroScream = 0;
+  /** Her friends' own views (they're shibas too), by dog, while they're on screen. */
+  readonly friends = new Map<number, FriendView>();
   private readonly tmp = new Point();
   private f!: FindsFrame;
 
@@ -104,21 +98,17 @@ export class FindsView {
   onEvent(e: SimEvent): void {
     if (e.type === 'find') this.found(e.kind);
     else if (e.type === 'findEnd') this.gone(e.kind, e.how);
-    else if (this.kuro && this.sim.friend) {
-      if (e.type === 'greetSniff' && this.sim.dogs.find((d) => d.id === e.id)?.friend)
-        this.kuro.onEvent(e);
-      // (He knows this one. Everybody!)
-      if (e.type === 'scream' && this.sim.company?.kind === 'friend') {
-        this.kuroScream = e.duration;
-        this.kuro.onEvent(e);
-      }
+    else if (e.type === 'greetSniff') this.friends.get(e.id)?.shiba.onEvent(e);
+    else if (e.type === 'scream') {
+      const along = this.sim.company?.friend;
+      if (along) this.friends.get(along.dog.id)?.scream(e);
     }
   }
 
   update(f: FindsFrame): void {
     this.f = f;
     this.placeLying();
-    this.placeKuro();
+    this.placeFriends();
     if (f.dt <= 0) return;
     this.stepButterfly();
     this.stepPigeon();
@@ -476,63 +466,24 @@ export class FindsView {
     }
   }
 
-  // ---------------------------------------------------------------- Kuro
+  // ---------------------------------------------------------------- her friends
 
-  private placeKuro(): void {
-    const { friend, shiba, company } = this.sim;
+  private placeFriends(): void {
+    const { friends, shiba, company, visit } = this.sim;
     const { f } = this;
-    if (!friend) return;
-    const x = lerp(friend.prevX, friend.x, f.alpha) * PX_PER_M;
-    if (this.off(x, 300)) {
-      this.kuro?.root.destroy({ children: true });
-      this.kuro = null;
-      this.kuroX = NaN;
-      return;
+    for (const friend of friends) {
+      const { id } = friend.dog;
+      let v = this.friends.get(id);
+      if (this.off(lerp(friend.prevX, friend.x, f.alpha) * PX_PER_M, 300)) {
+        v?.destroy();
+        this.friends.delete(id);
+        continue;
+      }
+      if (!v) this.friends.set(id, (v = new FriendView(friend, this.parent)));
+      v.update(f, shiba.x, company?.friend === friend, visit !== null, (root, x, y, z, size) =>
+        this.put(root, x, y, z, size),
+      );
     }
-    if (!this.kuro) {
-      this.kuro = new ShibaView(KURO);
-      this.parent.addChild(this.kuro.root);
-      this.kuroLane = friend.state === 'sitting' ? KURO_SITS : KURO_TROTS;
-    }
-    const v = this.kuro;
-    // Out from the wall to trot along; back to it as he gets home.
-    const nearHome = Math.abs(friend.x - friend.dog.x) < 1.3;
-    const lane =
-      friend.state === 'sitting' || (friend.state === 'home' && nearHome) ? KURO_SITS : KURO_TROTS;
-    const speed = Math.abs(friend.velocity);
-    if (f.dt > 0) this.kuroLane = damp(this.kuroLane, lane, 2.2 * clamp01(speed), f.dt);
-    this.put(v.root, x, laneY(this.kuroLane), 10 + this.kuroLane * 10, laneScale(this.kuroLane));
-    if (f.dt <= 0) return;
-    this.kuroStill = speed < 0.05 ? this.kuroStill + f.dt : 0;
-    this.kuroScream = Math.max(0, this.kuroScream - f.dt);
-    // Sitting till she comes close; along with her, he sits if they stop for long.
-    const near = Math.abs(shiba.x - friend.x) < 2.2;
-    const sit = friend.state === 'sitting' ? !near : this.kuroStill > (this.sim.visit ? 0.7 : 1.6);
-    v.setScript({
-      ...(sit ? { sit: 1 } : {}),
-      wag: near || company?.kind === 'friend' ? 0.9 : 0.4,
-    });
-    const moved = Number.isNaN(this.kuroX) ? 0 : x - this.kuroX;
-    this.kuroX = x;
-    v.update(
-      {
-        behavior: 'trot',
-        phase: 'active',
-        x: friend.x,
-        targetX: null,
-        actualVelocity: friend.velocity,
-        facing: friend.facing,
-        mood: 0.9,
-        moodState: 'happy',
-        heelLeft: 0,
-        focused: false,
-        misbehaving: false,
-        screaming: this.kuroScream > 0,
-        recoverKind: null,
-      },
-      moved,
-      f.dt,
-    );
   }
 }
 

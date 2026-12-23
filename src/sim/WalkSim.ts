@@ -4,7 +4,7 @@ import { Rng } from '@/core/Rng';
 import { Birds } from './Birds';
 import { Cat, type CatTraits } from './Cat';
 import { hideFinds, inMouth, type Company, type FindKind, type ScentSpot } from './Finds';
-import { Friend } from './Friend';
+import { Friend, type FriendId } from './Friend';
 import { NpcDog, type Breed, type Temperament } from './NpcDog';
 import { Owner } from './Owner';
 import { Shiba } from './Shiba';
@@ -112,8 +112,8 @@ export class WalkSim {
   company: Company | null = null;
   /** Where whoever lost a glove is waiting, and whether they have it back. */
   readonly gloveOwner: { x: number; happy: boolean } | null;
-  /** Kuro, if he's about today. */
-  friend: Friend | null = null;
+  /** Her shiba friends who are about today. */
+  readonly friends: Friend[] = [];
   /**
    * Lamp posts and hydrants along the route (the view draws the same ones).
    */
@@ -270,8 +270,7 @@ export class WalkSim {
     }
     const lost = (opts.finds ?? true) ? hideFinds(opts.seed, this.routeLength, this) : null;
     this.gloveOwner = lost === null ? null : { x: lost, happy: false };
-    const kuro = this.dogs.find((d) => d.friend);
-    if (kuro) this.friend = new Friend(kuro);
+    for (const d of this.dogs) if (d.friend) this.friends.push(new Friend(d, d.friend));
   }
 
   /** Debug hook: a few pigeons `ahead` m in front of Miwa. */
@@ -304,13 +303,13 @@ export class WalkSim {
    * Debug hook: this surprise, just ahead (at the next lamp post or hydrant, for those that
    * lie at one). Returns false if there's no such post.
    */
-  spawnFind(kind: FindKind): boolean {
+  spawnFind(kind: FindKind, who: FriendId = 'kuro'): boolean {
     if (kind === 'kittens') this.spawnCat(2.9).kittens = true;
     else if (kind === 'pigeon') this.spawnBirds(2.9).rider = true;
     else if (kind === 'friend') {
       const dog = this.spawnDog(2.9, 'friendly', 'collie');
-      dog.friend = true;
-      this.friend = new Friend(dog);
+      dog.friend = who;
+      this.friends.push(new Friend(dog, who));
     } else {
       const h = this.owner.heading;
       const spot = this.scentSpots
@@ -572,7 +571,7 @@ export class WalkSim {
     if (forgiven) this.forgivenDoor = null;
     // (With company, or something in her mouth, she'd follow you anywhere.)
     const cheerful = this.company !== null;
-    // (Kuro sits and waits outside; a butterfly or a pigeon won't come in.)
+    // (A shiba friend sits and waits outside; a butterfly or a pigeon won't come in.)
     if (cheerful && !inMouth(this.company!.kind) && this.company!.kind !== 'friend')
       this.partWith('left');
     const balk =
@@ -1048,8 +1047,8 @@ export class WalkSim {
     if (!dog) return;
     if (shiba.behavior !== 'greet') {
       this.greeting = null; // finished, called off, lured or pulled away
-      // (Said hello properly? Then he's coming too.)
-      if (dog.friend && shiba.recoverKind === 'content' && !this.company) this.found('friend');
+      // (Said hello properly? Then they're coming too.)
+      if (dog.friend && shiba.recoverKind === 'content' && !this.company) this.found('friend', dog);
       return;
     }
     shiba.targetX = dog.noseSpot(shiba.x);
@@ -1103,7 +1102,7 @@ export class WalkSim {
         this.found('kittens');
       }
     }
-    this.friend?.step(dt, shiba.x, shiba.actualVelocity, shiba.heading);
+    for (const f of this.friends) f.step(dt, shiba.x, shiba.actualVelocity, shiba.heading);
     if (!company || this.visit) return;
     company.t += dt;
     const { kind } = company;
@@ -1117,17 +1116,18 @@ export class WalkSim {
     else if (company.t >= company.stay) this.partWith('done');
   }
 
-  private found(kind: FindKind): void {
+  private found(kind: FindKind, dog?: NpcDog): void {
     const { shiba } = this;
     const F = TUNING.finds;
     shiba.delight(kind === 'kittens' ? F.kittensMood : F.mood, F.bond);
-    this.events.push({ type: 'find', kind, x: shiba.x });
+    const friend = dog && this.friends.find((f) => f.dog === dog);
+    this.events.push({ type: 'find', kind, x: shiba.x, friend: friend?.id });
     if (kind === 'biscuits') this.pocketTreats();
     else if (kind === 'kittens') shiba.heelLeft = Math.max(shiba.heelLeft, F.kittensHeel);
     else {
-      this.company = { kind, t: 0, stay: F.stay[kind] };
+      this.company = { kind, t: 0, stay: F.stay[kind], friend };
       shiba.absorbed = true;
-      if (kind === 'friend' && this.friend) this.friend.state = 'along';
+      if (friend) friend.state = 'along';
     }
   }
 
@@ -1136,8 +1136,8 @@ export class WalkSim {
     if (!c) return;
     this.company = null;
     this.shiba.absorbed = false;
-    if (c.kind === 'friend' && this.friend) this.friend.state = 'home';
-    this.events.push({ type: 'findEnd', kind: c.kind, how });
+    if (c.friend) c.friend.state = 'home';
+    this.events.push({ type: 'findEnd', kind: c.kind, how, friend: c.friend?.id });
   }
 
   private pocketTreats(): void {

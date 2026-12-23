@@ -1,3 +1,4 @@
+import type { FriendId } from '@/sim/Friend';
 import type { FindKind } from '@/sim/Finds';
 import type { GagId } from '@/sim/gags';
 import type { ShopKind } from '@/sim/street';
@@ -49,15 +50,17 @@ export interface Voice {
   fed: Readonly<Partial<Record<ShopKind, readonly string[]>>>;
   fedAny: readonly string[];
   animals: Readonly<Record<AnimalLine, readonly string[]>>;
-  /** What she turned up, when you let her; the glove's back; Kuro's off home. */
-  finds: Readonly<Record<FindKind, readonly string[]>>;
+  /** What she turned up, when you let her; the glove's back. */
+  finds: Readonly<Record<Exclude<FindKind, 'friend'>, readonly string[]>>;
   gloveBack: readonly string[];
-  kuroHome: readonly string[];
+  /** Her shiba friends: spotted, coming along, off home again. */
+  friends: Readonly<
+    Record<FriendId, Readonly<Record<'hello' | 'along' | 'bye', readonly string[]>>>
+  >;
 }
 
 export type AnimalLine =
   | 'kittens'
-  | 'kuro'
   | 'cat'
   | 'catIgnored'
   | 'birds'
@@ -405,17 +408,64 @@ const WOMAN: Voice = {
       'You’ve got a passenger!',
       'Don’t look now, but… pigeon.',
     ],
-    friend: [
-      'Coming with us, Kuro? Lovely!',
-      'Two shibas! I’m so lucky!',
-      'Kuro’s walking us today!',
-    ],
   },
   gloveBack: ['You’re a hero, Miwa!', 'Case closed, detective!', 'You made somebody’s day!'],
-  kuroHome: ['Bye, Kuro! See you soon!', 'Home you go, Kuro. Thank you!'],
+  friends: {
+    kuro: {
+      hello: [
+        'It’s Kuro! Say hello!',
+        'Look who’s here! Morning, Kuro!',
+        'Your friend Kuro, Miwa!',
+      ],
+      along: [
+        'Coming with us, Kuro? Lovely!',
+        'Two shibas! I’m so lucky!',
+        'Kuro’s walking us today!',
+      ],
+      bye: ['Bye, Kuro! See you soon!', 'Home you go, Kuro. Thank you!'],
+    },
+    goma: {
+      hello: [
+        'Goma! Love the bandana!',
+        'It’s Goma, toasted just right!',
+        'There’s Goma! Go on, Miwa!',
+      ],
+      along: [
+        'Lead on, Goma! You know the way.',
+        'Goma’s showing us the good corners!',
+        'Sesame and orange. What a pair!',
+      ],
+      bye: ['Bye, Goma! Stay dapper!', 'Thanks for the tour, Goma!'],
+    },
+    mochi: {
+      hello: [
+        'Mochi! You fluffy little rice cake!',
+        'I hear a bell… it’s Mochi!',
+        'Look, Miwa, it’s Mochi!',
+      ],
+      along: [
+        'Jingle along with us, Mochi!',
+        'Mochi’s coming! Listen to that bell!',
+        'A shiba and a snowball. Perfect.',
+      ],
+      bye: ['Bye-bye, Mochi! Jingle safely!', 'Off you roll, Mochi!'],
+    },
+    kinako: {
+      hello: [
+        'Kinako! Oh, look at that bow!',
+        'It’s baby Kinako! Gently, Miwa.',
+        'Hello, tiny Kinako!',
+      ],
+      along: [
+        'Keep up, little Kinako! Good girl!',
+        'Miwa, you’re a big sister today!',
+        'Those tiny legs! Go, Kinako!',
+      ],
+      bye: ['Nap time, Kinako! Bye!', 'Run home, little one!'],
+    },
+  },
   animals: {
     kittens: ['What’s in the box, Miwa? Gently!', 'Shh… I think there are kittens.'],
-    kuro: ['It’s Kuro! Say hello!', 'Look who’s here! Morning, Kuro!', 'Your friend Kuro, Miwa!'],
     cat: [
       'Here, kitty kitty!',
       'Miwa, leave the kitty alone!',
@@ -775,21 +825,68 @@ const SAMURAI: Voice = {
       'Walk softly. You carry a rider.',
       'The enemy has changed sides!',
     ],
-    friend: [
-      'Kuro! March with us, old friend.',
-      'An ally joins the column.',
-      'Two shibas. We cannot be defeated.',
-    ],
   },
   gloveBack: [
     'A debt of honour, repaid.',
     'Well done. The hand is warm again.',
     'Kindness is the greater victory.',
   ],
-  kuroHome: ['Farewell, Kuro. Until next time.', 'Go well, brave Kuro.'],
+  friends: {
+    kuro: {
+      hello: [
+        'Kuro. A shiba of honour.',
+        'We are well met, Kuro.',
+        'Greet your old comrade, Miwa.',
+      ],
+      along: [
+        'Kuro! March with us, old friend.',
+        'An ally joins the column.',
+        'Two shibas. We cannot be defeated.',
+      ],
+      bye: ['Farewell, Kuro. Until next time.', 'Go well, brave Kuro.'],
+    },
+    goma: {
+      hello: [
+        'Goma. The scout in indigo.',
+        'A fine bandana, Goma.',
+        'Goma knows every road, Miwa.',
+      ],
+      along: [
+        'Scout ahead, Goma.',
+        'Goma takes the vanguard. Good.',
+        'With Goma, no ambush can surprise us.',
+      ],
+      bye: ['Your scouting is done, Goma.', 'Rest well, Goma. The road is safe.'],
+    },
+    mochi: {
+      hello: [
+        'The bell announces Lady Mochi.',
+        'Mochi. White as the first snow.',
+        'Bow politely, Miwa. It is Mochi.',
+      ],
+      along: [
+        'We march to the sound of the bell.',
+        'Mochi honours us with her company.',
+        'Snow walks beside fire. Beautiful.',
+      ],
+      bye: ['Farewell, Mochi. The bell fades.', 'Until the next snow, Mochi.'],
+    },
+    kinako: {
+      hello: [
+        'Kinako. Small, and afraid of nothing.',
+        'Young Kinako. A great bow, a greater heart.',
+        'Be gentle, Miwa. She is an apprentice.',
+      ],
+      along: [
+        'Short legs. Great spirit.',
+        'Watch and learn, young Kinako.',
+        'Miwa, you have a pupil today.',
+      ],
+      bye: ['Well marched, little Kinako.', 'Home, apprentice. You have earned a nap.'],
+    },
+  },
   animals: {
     kittens: ['A fortress of cardboard. Approach softly.', 'Something stirs in the box.'],
-    kuro: ['Kuro. A shiba of honour.', 'We are well met, Kuro.', 'Greet your old comrade, Miwa.'],
     cat: [
       'Know your enemy. It is a cat.',
       'Steady. Do not take the bait.',

@@ -1,6 +1,7 @@
 import { Rng } from '@/core/Rng';
 import type { Birds } from './Birds';
 import type { Cat } from './Cat';
+import { FRIEND_IDS, type Friend } from './Friend';
 import type { NpcDog } from './NpcDog';
 import { clearOfDoors } from './street';
 import { TUNING } from './tuning';
@@ -43,10 +44,12 @@ export interface Company {
   /** Seconds so far, and how long it stays (a glove: till it's handed back, at most). */
   t: number;
   readonly stay: number;
+  /** Which friend, for a friend. */
+  readonly friend?: Friend;
 }
 
 /**
- * Hides the walk's surprises, at most one of each, from their own random stream (so
+ * Hides the walk's surprises, at most one of each (but two friends), from their own random stream (so
  * nothing else the seed decides moves). Returns where whoever lost the glove is waiting,
  * further along (null: no glove today).
  */
@@ -67,8 +70,14 @@ export function hideFinds(
   if (rng.chance(F.kittensChance) && cats.length)
     cats[rng.int(0, Math.min(F.among, cats.length) - 1)]!.kittens = true;
   const friendly = dogs.filter((d) => d.temperament === 'friendly');
-  if (rng.chance(F.friendChance) && friendly.length)
-    friendly[rng.int(0, Math.min(F.among, friendly.length) - 1)]!.friend = true;
+  // (Who's about today, and whether there's a second one: a stream of their own.)
+  const who = new Rng(seed ^ 0x5b1ba);
+  const ids = shuffled(who, FRIEND_IDS);
+  if (rng.chance(F.friendChance) && friendly.length) {
+    const near = friendly.slice(0, F.among);
+    near.splice(rng.int(0, near.length - 1), 1)[0]!.friend = ids[0]!;
+    if (near.length && who.chance(F.secondFriendChance)) who.pick(near).friend = ids[1]!;
+  }
   const tempting = birds.filter((b) => b.traits.tempting);
   if (rng.chance(F.pigeonChance) && tempting.length)
     tempting[rng.int(0, Math.min(F.among, tempting.length) - 1)]!.rider = true;

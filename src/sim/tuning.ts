@@ -311,7 +311,9 @@ export const TUNING = {
     atPostChance: 0.4,
     /** Chance one of the walk's first `among` cats, friendly dogs or flocks is special. */
     kittensChance: 0.5,
-    friendChance: 0.55,
+    friendChance: 0.75,
+    /** …and a second friend further on. */
+    secondFriendChance: 0.4,
     pigeonChance: 0.6,
     among: 4,
     /** Nose to the ground this long (s) before she turns it up; kittens take their time. */
@@ -336,8 +338,15 @@ export const TUNING = {
     treats: 1,
     /** She stands this far from the cat's box (m from its middle). */
     boxGap: 0.9,
-    /** Kuro trots this far ahead of her (m), and goes home at `homeSpeed` (m/s). */
-    friend: { ahead: 1.25, gain: 1.8, accel: 5, maxSpeed: 2.8, homeSpeed: 1.7, faceSpeed: 0.25 },
+    /** A shiba friend keeping her company, and going home after at `homeSpeed` (m/s). */
+    friend: { gain: 1.8, accel: 5, maxSpeed: 2.8, homeSpeed: 1.7, faceSpeed: 0.25 },
+    /** Who they are: how big next to her, and how far ahead of her they trot (m). */
+    friends: {
+      kuro: { size: 1, ahead: 1.25 },
+      goma: { size: 1.05, ahead: 1.35 },
+      mochi: { size: 0.95, ahead: 1.2 },
+      kinako: { size: 0.76, ahead: 1.1 },
+    },
   },
 
   /** Rain: at most one shower a walk. Miwa hates getting wet and runs for an awning. */

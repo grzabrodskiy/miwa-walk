@@ -1,5 +1,6 @@
 import type { GagId } from './gags';
 import type { FindKind } from './Finds';
+import type { FriendId } from './Friend';
 import type { ShopKind } from './street';
 
 /** One fixed tick of player intent. Produced by the input layer, consumed by the sim. */
@@ -92,7 +93,7 @@ export type SimEvent =
   /** A fresh scent on a lamp post or hydrant ahead: she's going to go and read it. */
   | { type: 'scentSpotted'; x: number; find: FindKind | null }
   /** You let her, and look what she's found. */
-  | { type: 'find'; kind: FindKind; x: number }
+  | { type: 'find'; kind: FindKind; x: number; friend?: FriendId }
   /** A cat ahead with a box of kittens. */
   | { type: 'kittensSpotted'; id: number }
   /**
@@ -100,7 +101,7 @@ export type SimEvent =
    * whoever lost it (`returned`), she let go of it for a treat or a scream (`dropped`), or
    * it took fright, or they went indoors (`left`).
    */
-  | { type: 'findEnd'; kind: FindKind; how: FindEnd }
+  | { type: 'findEnd'; kind: FindKind; how: FindEnd; friend?: FriendId }
   /** She bolted and hit the end of the leash with your feet planted: stopped dead. */
   | { type: 'heldFirm' }
   /** A strike's over: how she takes it, for a beat (see RecoverKind). */

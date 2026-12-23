@@ -23,6 +23,7 @@ import { OptionsMenu, type MenuAction, type MenuChoice } from '@/view/OptionsMen
 import { PALETTE } from '@/view/palette';
 import { AlbumPanel } from '@/view/AlbumPanel';
 import { Album, deviceStorage } from './album';
+import { FRIEND_IDS } from '@/sim/Friend';
 import { FIND_KINDS } from '@/sim/Finds';
 import { GAG_IDS } from '@/sim/gags';
 import { LineMemory } from '@/view/LineMemory';
@@ -79,6 +80,8 @@ export class Game {
   private readonly menu = new OptionsMenu();
   private readonly album = new Album(deviceStorage());
   private readonly memory = new LineMemory(deviceStorage());
+  /** Debug: which friend that is, when it's one of those. */
+  private nextFriend = 0;
   /** Debug: which surprise F puts down next. */
   private nextFind = 0;
   private nextGag = 0;
@@ -392,6 +395,13 @@ export class Game {
   }
 
   /** Debug: start a shower now, or wind the current one down. */
+  private debugFind(): void {
+    const kind = FIND_KINDS[this.nextFind++ % FIND_KINDS.length]!;
+    const who = FRIEND_IDS[this.nextFriend % FRIEND_IDS.length]!;
+    if (kind === 'friend') this.nextFriend++;
+    this.walk.sim.spawnFind(kind, who);
+  }
+
   private toggleRain(): void {
     const { weather, time } = this.walk.sim;
     if (weather.intensity > 0.05 && time < weather.end) weather.stop(time);
@@ -429,7 +439,7 @@ export class Game {
         this.toggleRain();
         return;
       case 'KeyF':
-        this.walk.sim.spawnFind(FIND_KINDS[this.nextFind++ % FIND_KINDS.length]!);
+        this.debugFind();
         return;
       case 'KeyG':
         this.walk.sim.nextGag = GAG_IDS[this.nextGag++ % GAG_IDS.length]!;

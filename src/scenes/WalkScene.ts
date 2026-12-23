@@ -1187,8 +1187,11 @@ export class WalkScene implements Scene {
     if (e.type === 'birdsSpotted') say(e.ignored ? 'birdsIgnored' : 'birds');
     if (e.type === 'dogSpotted') {
       if (e.temperament === 'yappy') say('yappy');
-      else if (this.sim.dogs.some((d) => d.id === e.id && d.friend)) say('kuro');
-      else this.dogPending = true;
+      else {
+        const friend = this.sim.dogs.find((d) => d.id === e.id)?.friend;
+        if (friend) this.speak(this.line(this.voice.friends[friend].hello), 2);
+        else this.dogPending = true;
+      }
     } else if (e.type === 'reaction' && this.dogPending) {
       this.dogPending = false;
       if (e.feeling === 'love' || e.feeling === 'curious') say('greet');
@@ -1201,13 +1204,17 @@ export class WalkScene implements Scene {
   private findLine(e: SimEvent): void {
     if (e.type === 'find') {
       this.foundAt = this.sim.time;
-      this.speak(this.line(this.voice.finds[e.kind]), 2.4);
+      const lines =
+        e.kind === 'friend'
+          ? this.voice.friends[e.friend ?? 'kuro'].along
+          : this.voice.finds[e.kind];
+      this.speak(this.line(lines), 2.4);
     }
     if (e.type !== 'findEnd') return;
     if (e.how === 'returned')
       this.nextLine = { text: this.line(this.voice.gloveBack), wait: 2.4 }; // (thanks first)
-    else if (e.kind === 'friend' && e.how === 'done')
-      this.speak(this.line(this.voice.kuroHome), 2.2);
+    else if (e.friend && e.how === 'done')
+      this.speak(this.line(this.voice.friends[e.friend].bye), 2.2);
   }
 
   /** In a shop (going in, inside, or still in the doorway coming out). */
@@ -1356,7 +1363,7 @@ export class WalkScene implements Scene {
     let sniffing = false;
     for (const dog of this.sim.dogs) {
       if (dog.friend) {
-        sniffing ||= this.meetKuro(dog);
+        if (this.meetFriend(dog)) sniffing = true;
         continue;
       }
       let view = this.dogViews.get(dog.id);
@@ -1415,22 +1422,22 @@ export class WalkScene implements Scene {
     this.shiba.sniffAt(sniffing ? this.sniffPoint : null);
   }
 
-  /** Miwa and Kuro, nose to nose. True while they are. */
-  private meetKuro(dog: NpcDog): boolean {
+  /** Miwa and a shiba friend, nose to nose. True while they are. */
+  private meetFriend(dog: NpcDog): boolean {
     const { shiba } = this.sim;
-    const { kuro } = this.finds;
+    const friend = this.finds.friends.get(dog.id)?.shiba ?? null;
     const close =
-      kuro !== null &&
+      friend !== null &&
       shiba.behavior === 'greet' &&
       shiba.phase === 'active' &&
       shiba.lookX === dog.x &&
       Math.abs(shiba.x - dog.noseSpot(shiba.x)) < 0.3;
     if (close) {
-      kuro.noseGlobal(this.noseA);
+      friend.noseGlobal(this.noseA);
       this.shiba.noseGlobal(this.noseB);
       this.sniffPoint.set((this.noseA.x + this.noseB.x) / 2, (this.noseA.y + this.noseB.y) / 2);
     }
-    kuro?.sniffAt(close ? this.sniffPoint : null);
+    friend?.sniffAt(close ? this.sniffPoint : null);
     return close;
   }
 

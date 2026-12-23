@@ -360,12 +360,15 @@ that the director fills based on day, weather and time of day.
     She walks at heel after, still thinking about them.
   - Let her lunge at the pigeons with the **white one** among them, and it comes back to
     ride on her back.
-  - **Kuro**, the street's own black shiba, isn't tied up: let her say hello and he trots
-    along a length ahead for a while (and waits outside the shops), then goes home.
+  - **Miwa's shiba friends**, one of each coat and none of them tied up: **Kuro** (black),
+    **Goma** (sesame, indigo bandana), **Mochi** (cream, a gold bell) and **Kinako** (pale
+    gold, a puppy with a plum bow). One or two are about on most walks, sitting outside a
+    shop: let Miwa say hello and that one trots along a length ahead for a while (and waits
+    outside the shops), then goes home. The owners know them all by name.
   - While she's carrying something or has company nothing else tempts her, she has no whims
     and refuses no doors: as good as a treat. A treat or the scream makes her drop what's
-    in her mouth; the scream or the rain sends the butterfly and the pigeon off (Kuro
-    screams along).
+    in her mouth; the scream or the rain sends the butterfly and the pigeon off (a
+    shiba friend screams along).
 - **Scent spots**: lamp posts, hydrants, bushes. These are already placed in
   the graybox street.
 - **Weather**: light and heavy rain (cover seeking, puddles, shaking off; when it starts the owner takes it cheerfully ("Ooh, rain! Umbrella time.") and Miwa pulls a 😖 face, and when it stops she says something bright and Miwa answers 😄),

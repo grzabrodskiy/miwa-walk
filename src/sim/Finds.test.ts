@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FIND_KINDS, type FindKind } from './Finds';
+import { FRIEND_IDS, type FriendId } from './Friend';
 import { streetProp, GROUND_CHUNK_M } from './street';
 import { TUNING } from './tuning';
 import { EMPTY_INPUT, type InputFrame, type SimEvent } from './types';
@@ -9,7 +10,7 @@ const DT = 1 / TUNING.sim.hz;
 const F = TUNING.finds;
 
 /** A quiet street (nothing about but what we put there), Miwa just short of a post. */
-function street(kind: FindKind): WalkSim {
+function street(kind: FindKind, who?: FriendId): WalkSim {
   for (let seed = 1; ; seed++) {
     const sim = new WalkSim({
       seed,
@@ -26,7 +27,7 @@ function street(kind: FindKind): WalkSim {
     sim.owner.x = sim.owner.prevX = at - TUNING.shiba.trotOffset;
     sim.shiba.x = sim.shiba.prevX = at;
     sim.shiba.phaseDuration = 1e6; // (no whims of her own while we're looking)
-    expect(sim.spawnFind(kind)).toBe(true);
+    expect(sim.spawnFind(kind, who)).toBe(true);
     return sim;
   }
 }
@@ -128,23 +129,40 @@ describe('surprises', () => {
     expect(cat.kittensOut).toBe(false);
   });
 
-  it('Kuro trots just ahead of her, never through her, and then goes home to sit', () => {
-    const sim = street('friend');
+  it.each(FRIEND_IDS)('%s trots just ahead of her, never through her, then goes home', (who) => {
+    const sim = street('friend', who);
     sim.weather.step = () => {};
+    const friend = sim.friends[0]!;
+    expect(friend.id).toBe(who);
     const home = sim.dogs[0]!.x;
-    walk(sim, has('find'));
+    const seen = walk(sim, has('find'));
+    expect(seen.find((e) => e.type === 'find')).toMatchObject({ kind: 'friend', friend: who });
     let far = 0;
     for (let t = 0; t < 12; t += DT) {
       sim.step(DT, { ...EMPTY_INPUT, move: 1 });
-      const step = Math.abs(sim.friend!.x - sim.friend!.prevX);
+      const step = Math.abs(friend.x - friend.prevX);
       expect(step).toBeLessThanOrEqual(F.friend.maxSpeed * DT + 1e-9); // (no jumps)
-      if (t > 4) expect(sim.friend!.x - sim.shiba.x).toBeGreaterThan(0.8);
-      far = Math.max(far, sim.friend!.x - home);
+      if (t > 4) expect(friend.x - sim.shiba.x).toBeGreaterThan(0.8);
+      far = Math.max(far, friend.x - home);
     }
     expect(far).toBeGreaterThan(8);
     for (let t = 0; t < 40; t += DT) sim.step(DT, EMPTY_INPUT);
-    expect(sim.friend!.state).toBe('sitting');
-    expect(sim.friend!.x).toBe(home);
+    expect(friend.state).toBe('sitting');
+    expect(friend.x).toBe(home);
+  });
+
+  it('every friend is about as often as the others; two at once are never the same one', () => {
+    const met = new Map<FriendId, number>();
+    let pairs = 0;
+    for (let seed = 1; seed <= 400; seed++) {
+      const ids = new WalkSim({ seed }).friends.map((f) => f.id);
+      expect(ids.length).toBeLessThanOrEqual(2);
+      expect(new Set(ids).size).toBe(ids.length);
+      if (ids.length === 2) pairs++;
+      for (const id of ids) met.set(id, (met.get(id) ?? 0) + 1);
+    }
+    for (const id of FRIEND_IDS) expect(met.get(id)).toBeGreaterThan(60);
+    expect(pairs).toBeGreaterThan(40);
   });
 
   it('the glove goes back to whoever lost it, for a thank-you', () => {
@@ -163,7 +181,7 @@ describe('surprises', () => {
       expect(ahead).toBeLessThan(F.gloveOwnerAhead[1] + 3);
       sim.weather.step = () => {};
       sim.cats.length = sim.dogs.length = sim.birds.length = 0;
-      sim.friend = null;
+      sim.friends.length = 0;
       sim.shiba.x = sim.shiba.prevX = post.x - 2.6;
       sim.owner.x = sim.owner.prevX = sim.shiba.x - 1.3;
       walk(sim, has('find'));
@@ -185,7 +203,7 @@ describe('surprises', () => {
         ...sim.scentSpots.flatMap((s) => (s.find ? [s.find] : [])),
         ...sim.cats.filter((c) => c.kittens).map(() => 'kittens'),
         ...sim.birds.filter((b) => b.rider).map(() => 'pigeon'),
-        ...sim.dogs.filter((d) => d.friend).map(() => 'friend'),
+        ...sim.dogs.flatMap((d) => (d.friend ? [d.friend] : [])),
       ];
       expect(new Set(kinds).size).toBe(kinds.length);
       total += kinds.length;

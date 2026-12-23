@@ -1,3 +1,4 @@
+import type { FriendId } from '@/sim/Friend';
 import type { OwnerId } from '@/scenes/voices';
 import type { FindKind } from '@/sim/Finds';
 import type { GagId } from '@/sim/gags';
@@ -50,6 +51,8 @@ export class WalkDiary {
   smiles = 0;
   /** Surprises she was allowed to turn up; and the glove got home. */
   finds: FindKind[] = [];
+  /** The shiba friends who came along. */
+  friends: FriendId[] = [];
   gloveBack = false;
   private lastX: number;
   private sampleT = 0;
@@ -145,6 +148,7 @@ export class WalkDiary {
         break;
       case 'find':
         this.finds.push(e.kind);
+        if (e.friend) this.friends.push(e.friend);
         break;
       case 'findEnd':
         if (e.how === 'returned') this.gloveBack = true;
@@ -198,11 +202,20 @@ const FIND_ORDER: readonly FindKind[] = [
   'ball',
   'biscuits',
 ];
+const FRIEND_STORIES: Record<FriendId, string> = {
+  kuro: 'Kuro from down the street trotted along with you.',
+  goma: 'Goma, bandana and all, showed you the way for a while.',
+  mochi: 'Mochi jingled along beside you for a while.',
+  kinako: 'Little Kinako trotted along on her tiny legs.',
+};
+const friendStory = ([a, b]: readonly FriendId[]): string =>
+  b ? `${friendName(a!)} and ${friendName(b)} both came along for a while.` : FRIEND_STORIES[a!];
+const friendName = (id: FriendId): string => id[0]!.toUpperCase() + id.slice(1);
 const FIND_STORIES: Record<FindKind, string> = {
   kittens: 'She made friends with a whole box of kittens.',
   glove: 'She found somebody’s lost glove.',
   pigeon: 'A white pigeon rode along on her back.',
-  friend: 'Kuro from down the street trotted along with you.',
+  friend: 'A shiba friend trotted along with you.', // (or by name: friendStory)
   butterfly: 'A butterfly sat on her nose.',
   ball: 'She found a tennis ball and carried it like treasure.',
   biscuits: 'She sniffed out a whole bag of biscuits.',
@@ -291,7 +304,9 @@ export function writeStory(d: WalkDiary, f: WalkFacts): WalkStory {
       9,
       best === 'glove' && d.gloveBack
         ? 'She found a lost glove and took it back to its owner. Hero!'
-        : FIND_STORIES[best],
+        : best === 'friend' && d.friends.length
+          ? friendStory(d.friends)
+          : FIND_STORIES[best],
     );
   if (d.gags.length) add(7, GAG_STORIES[d.gags[d.gags.length - 1]!]);
   if (d.fedAt.length) {

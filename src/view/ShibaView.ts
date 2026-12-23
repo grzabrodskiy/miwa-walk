@@ -27,6 +27,10 @@ export interface ShibaCoat {
   tag: number;
   /** A paler ring round the eyes, so they show on dark fur. */
   rim?: number;
+  /** Dark-tipped fur over the back, crown and tail (sesame). */
+  tips?: number;
+  /** Head this much bigger for the body (a puppy's). */
+  head?: number;
 }
 /** Kuro, the black-and-cream one from down the street. */
 export const KURO: ShibaCoat = {
@@ -37,6 +41,35 @@ export const KURO: ShibaCoat = {
   collar: 0xd9b84f,
   tag: 0xe9edf0,
   rim: 0x9c8a74,
+};
+/** Goma, sesame: tawny with black tips. */
+export const GOMA: ShibaCoat = {
+  fur: 0xb28c69,
+  furShade: 0x8a6a4e,
+  cream: 0xf0e2cb,
+  nose: 0x1c1817,
+  collar: 0x3f5686,
+  tag: 0xe9edf0,
+  tips: 0x4b413c,
+};
+/** Mochi, cream all over. */
+export const MOCHI: ShibaCoat = {
+  fur: 0xf0e3cd,
+  furShade: 0xd6c5a9,
+  cream: 0xfffaf0,
+  nose: 0x2b2220,
+  collar: 0x6f9a7e,
+  tag: 0xe8b64a,
+};
+/** Kinako, toasted gold (well short of Miwa's orange), and still a puppy. */
+export const KINAKO: ShibaCoat = {
+  fur: 0xdcb878,
+  furShade: 0xb99459,
+  cream: 0xfbf1dd,
+  nose: 0x2a1f1a,
+  collar: 0x7a5a92,
+  tag: 0xe9edf0,
+  head: 1.2,
 };
 
 /** What the rig reads of a shiba: Miwa's sim, or somebody driving another one. */
@@ -396,6 +429,7 @@ export class ShibaView {
   };
   private emoteTimer = 0;
   private emoteKey = '';
+  private throat: Container | null = null;
   private readonly scratch = new Point();
 
   constructor(private readonly coat: ShibaCoat = PALETTE.shiba) {
@@ -431,6 +465,15 @@ export class ShibaView {
       .fill(this.coat.fur)
       .ellipse(6, -54, 54, 14)
       .fill(this.coat.cream);
+    const { tips } = this.coat;
+    if (tips !== undefined) {
+      drawSaddle(this.bodyG, this.coat.fur, tips);
+      this.tail.addChild(
+        new Graphics()
+          .arc(6, -20, 25, Math.PI * 1.05, Math.PI * 1.95)
+          .stroke({ width: 7, color: mixColor(this.coat.fur, tips, 0.6), cap: 'round' }),
+      );
+    }
     this.bib.ellipse(0, 0, 22, 26).fill(this.coat.cream);
     this.bib.y = -70;
     // (Torso ellipse: centre (0, −74), radii 72 × 32. In bibSide's frame, origin (48, −70).)
@@ -459,6 +502,7 @@ export class ShibaView {
 
     this.head.position.set(46, -92);
     this.buildHead();
+    this.head.scale.set(this.coat.head ?? 1);
 
     this.pose.addChild(this.tail, this.bodyG, this.bibSide, this.bib, this.collar, this.head);
     this.pose.pivot.set(HIP.x, HIP.y);
@@ -698,7 +742,9 @@ export class ShibaView {
     this.tail.zIndex = -60 * sy - 6;
     this.collar.x = 48 * cy;
     this.collar.rotation = -0.35 * cy;
-    this.collar.scale.x = flipSign * Math.max(Math.abs(cy), 0.35);
+    const wide = Math.max(Math.abs(cy), 0.35);
+    this.collar.scale.x = flipSign * wide;
+    if (this.throat) this.throat.scale.x = 1 / wide;
     this.head.x = 46 * cy;
     this.head.rotation = nod * cy;
     this.head.zIndex = 46 * sy + 20;
@@ -1122,6 +1168,13 @@ export class ShibaView {
     this.collar.addChild(item);
   }
 
+  /** …at the throat, `forward` px from the collar's middle: it keeps its width as she turns. */
+  wearAtThroat(item: Container, forward: number): void {
+    item.x = forward;
+    this.throat = item;
+    this.collar.addChild(item);
+  }
+
   collarPosition(space: Container, out: Point): Point {
     return space.toLocal(this.scratch.set(0, -14), this.collar, out);
   }
@@ -1170,6 +1223,21 @@ export class ShibaView {
     }
     // Skull: a sphere keeps its width from any angle.
     part(new Graphics().circle(0, 0, 31).fill(this.coat.fur), 20, 0, -20, 0, 0, 0);
+    // (Sesame: a dark crown, down to just above the brows, in two soft steps.)
+    if (this.coat.tips !== undefined)
+      for (const [from, dip, t] of [
+        [22, -31, 0.3],
+        [38, -41, 0.62],
+      ] as const) {
+        const a = (from * Math.PI) / 180;
+        const [x, y] = [31 * Math.cos(a), -31 * Math.sin(a)];
+        const cap = new Graphics()
+          .arc(0, 0, 31, Math.PI + a, 2 * Math.PI - a)
+          .quadraticCurveTo(x * 0.45, dip + 12, 0, dip + 11)
+          .quadraticCurveTo(-x * 0.45, dip + 12, -x, y)
+          .fill(mixColor(this.coat.fur, this.coat.tips, t));
+        part(cap, 20, 0, -20, 0, 0, 0.5);
+      }
     for (const side of [1, -1]) {
       part(
         new Graphics().ellipse(0, 0, 16, 12).fill(this.coat.cream),
@@ -1309,6 +1377,37 @@ const SIT_SKID = [HIP.x - 6, 40] as const; // seat and front paws
 const PAW_SKID = [-40, 40] as const;
 
 /** A colour `t` of the way from `a` to `b` (0xRRGGBB). */
+/** Sesame: dark-tipped fur over the back, in soft steps, flecked at its lower edge. */
+function drawSaddle(g: Graphics, fur: number, tips: number): void {
+  // (Following the torso's top edge: centre (0, −74), radii 72 × 32.)
+  const band = (low: number, t: number) => {
+    for (let d = 196; d <= 322; d += 6) {
+      const a = (d * Math.PI) / 180;
+      const [x, y] = [71 * Math.cos(a), -74 + 31.5 * Math.sin(a)];
+      if (d === 196) g.moveTo(x, y);
+      else g.lineTo(x, y);
+    }
+    g.bezierCurveTo(34, low - 6, -30, low + 6, 71 * Math.cos((196 * Math.PI) / 180), -82.7);
+    g.fill(mixColor(fur, tips, t));
+  };
+  band(-72, 0.3);
+  band(-84, 0.62);
+  for (const [x, y] of [
+    [-48, -76],
+    [-34, -72],
+    [-20, -73],
+    [-6, -75],
+    [8, -78],
+    [22, -82],
+    [-41, -68],
+    [-13, -67],
+    [15, -72],
+  ] as const)
+    g.moveTo(x, y)
+      .lineTo(x - 6, y + 2.5)
+      .stroke({ width: 2.4, color: mixColor(fur, tips, 0.45), cap: 'round' });
+}
+
 function mixColor(a: number, b: number, t: number): number {
   const ch = (shift: number) =>
     Math.round(lerp((a >> shift) & 0xff, (b >> shift) & 0xff, t)) << shift;

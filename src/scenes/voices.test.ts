@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { FRIEND_IDS } from '@/sim/Friend';
 import { GAG_IDS } from '@/sim/gags';
 import { SHOP_KINDS } from '@/sim/street';
 import { OWNER_IDS, VOICES } from './voices';
@@ -16,6 +17,13 @@ describe('owner voices', () => {
       for (const kind of SHOP_KINDS) {
         expect(v.bought[kind].length).toBeGreaterThan(0);
         expect(v.exit[kind].length).toBeGreaterThan(1); // (a bag of one would repeat)
+      }
+      for (const who of FRIEND_IDS) {
+        const said = Object.values(v.friends[who]);
+        for (const lines of said) expect(lines.length).toBeGreaterThan(1);
+        // (By name, or you'd never learn who's who.)
+        const name = new RegExp(who, 'i');
+        expect(v.friends[who].hello.filter((l) => name.test(l)).length).toBeGreaterThan(1);
       }
       for (const gag of GAG_IDS) expect(v.gags[gag].length).toBeGreaterThan(2);
       for (const [key, value] of Object.entries(v)) {
