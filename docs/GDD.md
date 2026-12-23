@@ -303,10 +303,16 @@ that the director fills based on day, weather and time of day.
   (or at a scream), each a beat after the last, and climb away off the top of
   the screen; she gives up half a second after they're airborne, so the cost
   is the yank, not a long detour.
-- **People** (built): a shopkeeper, granny, grandpa or child outside about one
-  building in four, and one passer-by at a time (office worker, student,
-  shopper, an older lady with a cane). They watch Miwa, wave, and say one short
-  line to suit the moment: her mood, a scream, a flop, a well-held leash, rain
+- **People** (built): someone stands outside about one building in four, and one
+  passer-by walks along at a time. Each is a character you can tell by their
+  outline: every kind of shop has its own keeper with their wares (the baker hugging
+  baguettes, the pet shop's parrot on a shoulder…), and among the rest are a dandy in a
+  three-piece suit, a lady in a kimono with a paper parasol, a sumo wrestler, a busker,
+  a photographer, an agent in a black suit, a graduate in hakama, a cellist and a
+  courier behind too many parcels. Some greet her their own way: the dandy lifts his
+  bowler, the kimono lady and the wrestler bow, the photographer takes her picture,
+  the agent whispers into a sleeve; the others wave. They brighten as she comes near
+  and say one short line to suit the moment: her mood, a scream, a flop, a well-held leash, rain
   (when their umbrellas go up). Pure scenery: they stand clear of doors, posts,
   cats and dogs, keep behind the walkers, never talk over the owner, and don't
   affect the walk.

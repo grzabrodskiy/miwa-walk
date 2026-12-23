@@ -2,6 +2,7 @@ import type { Graphics } from 'pixi.js';
 import { clamp01, lerp } from '@/core/math';
 import { COLLAR_Y, HEAD_Y, HEM_Y, OwnerFacing, SHOULDER_Y, orientedEllipse } from './OwnerFacing';
 import { PALETTE } from './palette';
+import { drawHand } from './rig/hands';
 
 const S = PALETTE.samurai;
 /** His landmarks (px above the ground) where they differ from hers. */
@@ -151,14 +152,19 @@ export class SamuraiFacing extends OwnerFacing {
       this.flatHand(g, hx, hy, this.restDir.x, this.restDir.y, sx, skin, crease);
       return;
     }
-    // A fist, carrying on from the forearm; knuckles across its far end.
     const fl = Math.hypot(hx - ex, hy - ey) || 1;
     const ux = (hx - ex) / fl;
     const uy = (hy - ey) / fl;
-    orientedEllipse(g, hx + ux * 9, hy + uy * 9, ux, uy, 9.5, 12, skin);
-    g.moveTo(hx + ux * 13 - uy * 6.5, hy + uy * 13 + ux * 6.5)
-      .lineTo(hx + ux * 13 + uy * 6.5, hy + uy * 13 - ux * 6.5)
-      .stroke({ width: 1.2, color: crease, cap: 'round' });
+    drawHand(g, this.handOpen ? 'open' : this.handGrips ? 'grip' : 'relaxed', {
+      x: hx,
+      y: hy,
+      ux,
+      uy,
+      thumb: -uy * (Math.sign(sx) || 1) > 0 ? -1 : 1,
+      skin,
+      line: S.handLine,
+      scale: 1.2,
+    });
   }
 
   /**
@@ -240,12 +246,16 @@ export class SamuraiFacing extends OwnerFacing {
   }
 
   override drawFist(g: Graphics, x: number, y: number, isFar = false): void {
-    const skin = isFar ? S.skinFar : S.skin;
-    g.ellipse(x, y + 9, 9.5, 12).fill(skin);
-    // Knuckle creases, as on the arm's own fist.
-    g.moveTo(x - 6.5, y + 13)
-      .lineTo(x + 6.5, y + 13)
-      .stroke({ width: 1.2, color: isFar ? S.skinFarCrease : S.skinShade, cap: 'round' });
+    drawHand(g, 'grip', {
+      x,
+      y: y + 1,
+      ux: 0,
+      uy: 1,
+      thumb: isFar ? -1 : 1,
+      skin: isFar ? S.skinFar : S.skin,
+      line: S.handLine,
+      scale: 1.2,
+    });
   }
 
   protected override drawProps(g: Graphics, front: boolean, y0: number, over: boolean): void {

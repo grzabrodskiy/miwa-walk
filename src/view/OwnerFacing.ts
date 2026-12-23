@@ -3,6 +3,7 @@ import { createTwoBoneSolution, solveTwoBone } from '@/core/ik';
 import { clamp01, lerp, smoothstep } from '@/core/math';
 import type { ShopKind } from '@/sim/street';
 import { PALETTE } from './palette';
+import { drawHand } from './rig/hands';
 import { drawBasket, drawItem } from './shopItems';
 
 /** Most she'll lean (rad, from the ankles) toward a door she's holding. */
@@ -17,6 +18,8 @@ const SCARF_SHADE = 0xdccdb0;
 const GLOVE = 0xeee0c6;
 const GLOVE_SHADE = 0xd8c8a9;
 const GLOVE_RIB = 0xc9b893;
+/** Outline of her gloves, and the gaps between the fingers. */
+const GLOVE_LINE = 0xa38f68;
 const TOGGLE = 0x1c3a3d;
 const PANTS_SHADE = 0x31344a; // the far leg: a touch darker, not black
 
@@ -91,13 +94,26 @@ const FACE_PROFILE: readonly (readonly [number, number])[] = [
 
 export type FacingView = 'front' | 'back';
 
+/** An arm sent somewhere: the wrist's target, and optionally just how it gets there. */
+export interface Reach {
+  side: -1 | 1;
+  x: number;
+  y: number;
+  amount: number;
+  /**
+   * Where the elbow is and which way the hand points, `k` of the way from what the arm
+   * would do by itself (holding something is a particular shape, not just a place).
+   */
+  bend?: { ex: number; ey: number; dx: number; dy: number; k: number };
+}
+
 export interface FacingPose {
   view: FacingView;
   /** Walk cycle phase (0..1 per two steps) and how much she's walking (0..1). */
   phase: number;
   walk: number;
   /** A hand reaching for something (the door handle / holding the door), or null. */
-  reach: { side: -1 | 1; x: number; y: number; amount: number } | null;
+  reach: Reach | null;
   /** Which hand holds the leash (screen side: -1 left, 1 right). */
   leashSide: -1 | 1;
   /** Eyes shut this frame (blink). */
@@ -117,10 +133,10 @@ export interface FacingPose {
   holding?: ShopKind | null;
   /** The reaching hand is open, palm out (a wave), rather than a relaxed mitten. */
   openHand?: boolean;
-  /** The reaching arm bends across the picture (a wave), not back away from us. */
-  elbowFlat?: boolean;
+  /** How much the reaching arm bends across the picture (a wave), not back away from us. */
+  elbowFlat?: boolean | number;
   /** The other hand's target, when both are busy (a two-handed grip, a guard). */
-  reachOther?: { side: -1 | 1; x: number; y: number; amount: number } | null;
+  reachOther?: Reach | null;
   /**
    * The reaching hand works in front of her body (looking at something held up, putting
    * it in the basket): seen from behind, her body hides that arm, all but the shoulder.
@@ -148,6 +164,8 @@ export class OwnerFacing {
   basketSeed = 0;
   /** The basket on her arm (off for a picture at home: it's been put down). */
   showBasket = true;
+  /** Both arms over the body, however it's turned (hands busy in front, or on a hip). */
+  protected armsInFront = false;
   /** Seated this frame (see FacingPose.seat). */
   protected seat: { height: number; kneel?: boolean } | null = null;
 
@@ -220,7 +238,7 @@ export class OwnerFacing {
     const far = -near as -1 | 1;
 
     this.drawLeg(g, far, true, front, ph, pc, w, y0, sway);
-    this.drawArm(g, far, true, p, ph, w, y0);
+    if (!this.armsInFront) this.drawArm(g, far, true, p, ph, w, y0);
     this.drawLeg(g, near, false, front, ph, pc, w, y0, sway);
     this.drawProps(g, front, y0, false);
     // Seen from behind, a near hand busy in front of her goes behind the torso; its
@@ -230,6 +248,7 @@ export class OwnerFacing {
     this.drawTorso(g, front, y0, turn);
     this.drawProps(g, front, y0, true);
     if (this.seat) this.drawLap(g, near, front, y0);
+    if (this.armsInFront) this.drawArm(g, far, true, p, ph, w, y0);
     if (tucked) {
       const a = this.armJoints;
       this.paintShoulder(g, a.sx, a.sy, a.ex, a.ey);
@@ -366,6 +385,10 @@ export class OwnerFacing {
 
   /** paintArm's hand is open (a wave). */
   protected handOpen = false;
+  /** …or closed round the leash, or whatever it's reaching for. */
+  protected handGrips = false;
+  /** Which way the hand points, when not straight on from the forearm (Reach.bend). */
+  protected handAim: { x: number; y: number } | null = null;
   /** Seated, the resting hand lies flat along the thigh (fingers toward the knee). */
   protected restDir: { x: number; y: number } | null = null;
 
@@ -494,9 +517,20 @@ export class OwnerFacing {
     // sits much nearer the shoulder–hand line than a flat 2D bend would put it.
     const mx = (sx + hx) / 2;
     const my = (sy + hy) / 2;
-    const k = reach && reach === p.reach && p.elbowFlat ? 1 : ELBOW_SCREEN;
-    const ex = mx + ((first ? ax : this.ik.jointX) - mx) * k;
-    const ey = my + ((first ? ay : this.ik.jointY) - my) * k;
+    const k = lerp(ELBOW_SCREEN, 1, reach && reach === p.reach ? Number(p.elbowFlat ?? 0) : 0);
+    let ex = mx + ((first ? ax : this.ik.jointX) - mx) * k;
+    let ey = my + ((first ? ay : this.ik.jointY) - my) * k;
+    this.handAim = null;
+    if (reach?.bend) {
+      const { bend } = reach;
+      ex = lerp(ex, bend.ex, bend.k);
+      ey = lerp(ey, bend.ey, bend.k);
+      const fl = Math.hypot(hx - ex, hy - ey) || 1;
+      this.handAim = {
+        x: lerp((hx - ex) / fl, bend.dx, bend.k),
+        y: lerp((hy - ey) / fl, bend.dy, bend.k),
+      };
+    }
     // The shopping basket hangs from the leash hand (as in profile): its handle in the
     // fist, which is drawn over it. Seen from the front it's end-on, so narrower.
     if (side === p.leashSide && this.showBasket) {
@@ -505,6 +539,7 @@ export class OwnerFacing {
       g.restore();
     }
     this.handOpen = !!(reach && reach === p.reach && p.openHand);
+    this.handGrips = side === p.leashSide || (reach !== null && reach.amount > 0.3);
     this.armJoints = { sx, sy, ex, ey };
     this.paintArm(g, sx, sy, ex, ey, hx, hy, isFar);
     this.handOpen = false;
@@ -555,48 +590,27 @@ export class OwnerFacing {
     const fl = Math.hypot(hx - ex, hy - ey) || 1;
     const ux = (hx - ex) / fl;
     const uy = (hy - ey) / fl;
-    const glove = isFar ? GLOVE_SHADE : GLOVE;
-    if (this.handOpen) {
-      // Open, palm to us: a broader mitten, the thumb out toward her head, finger
-      // seams at the tip.
-      const cx = hx + ux * 11;
-      const cy = hy + uy * 11;
-      let nx = -uy;
-      let ny = ux;
-      if (nx * Math.sign(sx || 1) > 0) {
-        nx = -nx;
-        ny = -ny;
-      }
-      orientedEllipse(
-        g,
-        hx + ux * 7 + nx * 8,
-        hy + uy * 7 + ny * 8,
-        ux + nx * 0.9,
-        uy + ny * 0.9,
-        3.6,
-        7.5,
-        glove,
-      ); // thumb
-      orientedEllipse(g, cx, cy, ux, uy, 8.5, 12, glove);
-      for (const o of [-3.2, 0, 3.2])
-        g.moveTo(cx + ux * 5 + nx * o, cy + uy * 5 + ny * o)
-          .lineTo(cx + ux * 11 + nx * o, cy + uy * 11 + ny * o)
-          .stroke({ width: 1.2, color: GLOVE_SHADE, cap: 'round' });
-    } else if (this.restDir) {
-      // Lying on the thigh: a flat mitten along it, the thumb along its inner side.
-      const { x: ax, y: ay } = this.restDir;
-      let nx = -ay;
-      let ny = ax;
-      if (nx * Math.sign(sx || 1) > 0) {
-        nx = -nx;
-        ny = -ny;
-      }
-      orientedEllipse(g, hx + ax * 4 + nx * 6, hy + ay * 4 + ny * 6, ax, ay, 3.4, 7, GLOVE_SHADE);
-      orientedEllipse(g, hx + ax * 10, hy + ay * 10, ax, ay, 7.5, 11, glove);
-    } else {
-      orientedEllipse(g, hx + ux * 9, hy + uy * 9, ux, uy, 7.5, 10, glove); // gloved hand
-    }
-    this.limb(g, hx - ux * 4, hy - uy * 4, hx + ux * 3, hy + uy * 3, 6, 6, GLOVE_RIB); // ribbed cuff
+    // The glove's ribbed cuff, coming out of the sleeve; the hand over it.
+    for (const [w, thick, col] of [
+      [7.6, 9.5, GLOVE_LINE],
+      [6.8, 8, isFar ? GLOVE_RIB : GLOVE_SHADE],
+    ] as const)
+      g.moveTo(hx - ux * 3 - uy * w, hy - uy * 3 + ux * w)
+        .lineTo(hx - ux * 3 + uy * w, hy - uy * 3 - ux * w)
+        .stroke({ width: thick, color: col });
+    const at = this.restDir ?? { x: ux, y: uy };
+    const side = Math.sign(sx) || 1;
+    drawHand(g, this.handOpen ? 'open' : this.handGrips ? 'grip' : 'relaxed', {
+      x: hx,
+      y: hy,
+      ux: at.x,
+      uy: at.y,
+      thumb: -at.y * side > 0 ? -1 : 1, // (on the inside, toward her)
+      skin: isFar ? GLOVE_SHADE : GLOVE,
+      line: GLOVE_LINE,
+      scale: 0.98,
+      cuffed: true,
+    });
   }
 
   /**
@@ -604,7 +618,17 @@ export class OwnerFacing {
    * hand point (x, y) in `g`'s space, as paintArm draws it.
    */
   drawFist(g: Graphics, x: number, y: number, isFar = false): void {
-    g.ellipse(x, y + 9, 7.5, 10).fill(isFar ? GLOVE_SHADE : GLOVE);
+    drawHand(g, 'grip', {
+      x,
+      y: y + 1,
+      ux: 0,
+      uy: 1,
+      thumb: isFar ? -1 : 1,
+      skin: isFar ? GLOVE_SHADE : GLOVE,
+      line: GLOVE_LINE,
+      scale: 0.98,
+      cuffed: true,
+    });
   }
 
   protected drawTorso(g: Graphics, front: boolean, y0: number, turn: number): void {

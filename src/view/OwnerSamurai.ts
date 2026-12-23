@@ -1,5 +1,6 @@
 import { Container, Graphics } from 'pixi.js';
 import type { FootGeometry } from './rig/gait';
+import { drawHand, type HandPose } from './rig/hands';
 import type { Limb, LimbShape } from './rig/limb';
 import type { SideLayers } from './OwnerView';
 import { PALETTE } from './palette';
@@ -102,33 +103,23 @@ export function buildSamuraiSide(p: SideParts): SideLayers {
 
   // Bare fists, drawn alike: the near one round the leash loop, thumb on top; the far
   // one (it tosses Miwa her treats) the same hand, in the far arm's shade.
-  const fist = (gfx: Graphics, skin: number, shade: number) =>
-    gfx
-      .roundRect(2, -10, 18, 20, 8)
-      .fill(skin)
-      .ellipse(11, -9, 7.5, 4.2)
-      .fill(skin) // thumb
-      .moveTo(9, 1)
-      .lineTo(18, 1)
-      .moveTo(9, 5)
-      .lineTo(17, 5)
-      .stroke({ width: 1.3, color: shade, cap: 'round' }); // fingers
-  p.nearArm.end.addChild(fist(new Graphics(), S.skin, S.skinShade));
-  p.farArm.end.addChild(fist(new Graphics(), S.skinFar, S.skinFarCrease));
-  p.umbrellaFist.addChild(
-    new Graphics()
-      .roundRect(-6, -10.5, 24, 21, 8)
-      .fill(S.skinFar) // closed hand
-      .circle(18.5, -5, 3.9)
-      .circle(19, 0, 3.9)
-      .circle(18.5, 5, 3.7)
-      .fill(S.skinFar) // knuckles
-      .ellipse(10, -9, 7, 3.8)
-      .fill(S.skin) // thumb over the handle
-      .moveTo(14, -6.5)
-      .lineTo(14, 7)
-      .stroke({ width: 1.2, color: S.skinFarCrease, cap: 'round' }),
-  );
+  const hand = (pose: HandPose, skin: number) => {
+    const g = new Graphics();
+    drawHand(g, pose, {
+      x: 1,
+      y: 0,
+      ux: 1,
+      uy: 0,
+      thumb: -1,
+      skin,
+      line: S.handLine,
+      scale: 1.15,
+    });
+    return g;
+  };
+  p.nearArm.end.addChild(hand('grip', S.skin));
+  p.farArm.end.addChild(hand('relaxed', S.skinFar));
+  p.umbrellaFist.addChild(hand('grip', S.skinFar));
   // Sleeves tied back: a full, puffed sleeve over the shoulder and upper arm (it makes
   // the deltoid's bulk), open just above the elbow, held up by the tasuki cord.
   for (const [arm, cloth, shade] of [

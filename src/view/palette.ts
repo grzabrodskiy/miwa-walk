@@ -54,6 +54,8 @@ export const PALETTE = {
     skinFar: 0xca936e,
     skinFarRim: 0xb17b5b,
     skinFarCrease: 0xad7958,
+    /** Outline of his hands, and the gaps between the fingers. */
+    handLine: 0x8f5f41,
     brow: 0x2a221e,
     kimono: 0x2e3c66,
     kimonoShade: 0x232e50,

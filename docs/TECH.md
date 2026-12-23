@@ -64,7 +64,11 @@ the sim is unaware of them.
 - **People** (`view/people`) are presentation only. `cast.ts` decides who stands
   where from the seed, `StreetPeople` places them and has them react to
   snapshots and sim events. Standing figures extend `OwnerFacing`; passers-by
-  use the owner's measured gait (`view/rig`).
+  use the owner's measured gait (`view/rig`). A character is a `Look` (data) in
+  `cast.ts`. Whatever they hold has an arm shape (elbow, wrist, hand angle) in `wares.ts`;
+  arms move between shapes by turning at the joints, and the holding arm is painted
+  again over the thing, in the same place, so a hand is never loose or doubled. All
+  hands, the owners' too, come from `rig/hands.ts`.
 - _(M3)_ Authored **street segments**: data listing length, building kit,
   props, scent spots, cover spots (awnings, trees) and event slots. The chunk
   builders then read segment data instead of pure randomness.

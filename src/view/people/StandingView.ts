@@ -1,21 +1,36 @@
 import { Container, Graphics } from 'pixi.js';
 import { clamp, clamp01, damp, lerp, smoothstep } from '@/core/math';
 import { Spring } from '@/core/Spring';
-import { drawItem } from '../shopItems';
+import { HEAD_Y, type Reach } from '../OwnerFacing';
 import type { StandingPerson } from './cast';
-import { drawBalloon, drawBroom, drawCane, drawUmbrella } from './props';
+import { headRoom } from './face';
+import { drawUmbrella } from './props';
 import { SpeechBubble } from './SpeechBubble';
 import { StandingFigure } from './StandingFigure';
+import {
+  type ArmShape,
+  CARRY,
+  drawCamera,
+  drawParrot,
+  drawWare,
+  IDLE,
+  UMBRELLA_ARM,
+} from './wares';
 
-/** A wave: hand up, a few sweeps, down again (s). */
-const WAVE_S = 2;
-const WAVE_RISE_S = 0.35;
-/** How far off (m) they turn their heads to watch her. */
+/** Saying hello: hand up, a few sweeps, down again (s). */
+const GREET_S = 2;
+const GREET_RISE_S = 0.35;
+/** The photographer's shutter, this far into it (s), and how long the flash fades. */
+const SNAP_AT_S = 0.75;
+const FLASH_S = 0.35;
+/** How far off (m) they turn their heads to watch her, and light up as she passes. */
 const WATCH_M = 3.6;
+const DELIGHT_M = 2.2;
 
 /**
- * Somebody standing outside a shop, facing the street: they glance about, follow Miwa
- * with their eyes as she passes, and wave.
+ * Somebody standing outside a shop, facing the street: they get on with what they're
+ * doing, follow Miwa with their eyes as she comes by, light up and greet her their own
+ * way (a wave, a tipped hat, a bow, a photograph).
  */
 export class StandingView {
   readonly root = new Container();
@@ -23,143 +38,318 @@ export class StandingView {
   private readonly body = new Container();
   private readonly figure: StandingFigure;
   private readonly back = new Graphics();
-  private readonly props = new Graphics();
+  private readonly wareBack = new Graphics();
+  private readonly ware = new Graphics();
+  private readonly hands = new Graphics();
   private time: number;
   private look = 0;
   private glance = 0;
   private glanceLeft = 0;
   private blinkClock = 1;
-  private waveT = -1;
-  private waves = 0;
+  private greetT = -1;
+  private stale = 1;
+  private hops = 0;
+  private joy = 0;
   private umbrella = 0;
-  /** Where the bubble's tail points (px up): over their head, or their open umbrella. */
-  private readonly headTop: number;
+  /** Top of their hat or hair, then of their open umbrella (figure px, up from the ground). */
+  private readonly crown: number;
+  private readonly canopy: number;
+  private readonly brim: number;
+  /** How much further out a wave goes, to show past big hair or a child's big head (px). */
+  private readonly clear: number;
   private readonly hop = new Spring(0, 320, 15);
   private readonly start = new Spring(0, 160, 13);
-  private readonly sway = new Spring(0, 14, 1.6);
+  private readonly flutter = new Spring(0, 60, 9);
 
   constructor(
     readonly person: StandingPerson,
-    private readonly seed: number,
+    /** (Everyone's clock starts somewhere else, so nobody moves in step.) */
+    seed: number,
   ) {
-    this.time = person.x * 1.7;
-    this.figure = new StandingFigure(person.look);
-    const { size } = person.look;
+    const { look } = person;
+    this.time = person.x * 1.7 + (seed % 7);
+    this.figure = new StandingFigure(look);
+    const sx = look.size * (look.wide ?? 1);
+    const sy = look.size * (look.tall ?? 1);
+    const spread = 46 * look.build + 12 * (look.belly ?? 0);
     const shadow = new Graphics()
-      .ellipse(0, 1, 50 * size, 8 * size)
+      .ellipse(0, 1, spread * sx, 8 * sx)
       .fill({ color: 0x000000, alpha: 0.17 });
-    this.body.scale.set(size);
-    this.body.addChild(this.back, this.figure.root, this.props);
+    this.body.scale.set(sx, sy);
+    this.body.addChild(this.back, this.wareBack, this.figure.root, this.ware, this.hands);
     this.root.addChild(shadow, this.body, this.bubble.root);
-    this.headTop = (person.look.hat === 'baker' ? 470 : 446) * size + (size < 0.8 ? 22 : 0);
+    const chin = -HEAD_Y - 31 - (look.stoop ?? 0);
+    this.crown = chin + ((31 + headRoom(look)) * (look.head ?? 1.1)) / (look.tall ?? 1);
+    this.brim = -(chin + (58 * (look.head ?? 1.1)) / (look.tall ?? 1)) + 8;
+    const mane = { afro: 26, pigtails: 26, tufts: 8, wavy: 8 } as Record<string, number>;
+    this.clear = (mane[look.hairStyle] ?? 0) + 30 * Math.max(0, (look.head ?? 1.1) - 1.2);
+    // (Paper parasols are for sun and rain alike.)
+    this.canopy = look.held === 'parasol' ? this.crown + 60 : Math.max(522, this.crown + 50);
   }
 
   private get child(): boolean {
     return this.person.role === 'girl' || this.person.role === 'boy';
   }
 
+  /** Greet her, their own way. */
   wave(): void {
-    if (this.waveT >= 0 || this.umbrella > 0.3) return;
-    this.waveT = 0;
-    this.waves = 0;
+    if (this.greetT >= 0 || (this.umbrella > 0.3 && this.person.look.greet === 'snap')) return;
+    this.greetT = 0;
+    this.hops = 0;
   }
 
-  /** A fright (the shiba scream): shoulders up, and children jump for joy. */
+  /** A fright (the shiba scream): shoulders up, feathers everywhere; children jump for joy. */
   startle(): void {
     this.start.impulse(9);
     this.hop.impulse(this.child ? 420 : 130);
+    this.flutter.impulse(12);
   }
 
   /** `toMiwa`: metres from here to her (+ = to the right), or null when she's out of sight. */
   update(toMiwa: number | null, raining: boolean, bubbleScale: number, dt: number): void {
     this.time += dt;
-    const { look, side, kind } = this.person;
+    const t = this.time;
+    const { look, side } = this.person;
     // Eyes: on Miwa when she's near, else a slow glance up or down the street.
     this.glanceLeft -= dt;
     if (this.glanceLeft <= 0) {
-      this.glanceLeft = 2 + 2.5 * fract(Math.sin(this.time * 12.9898) * 43758.5);
-      this.glance = 0.5 * (fract(Math.sin(this.time * 78.233) * 9631.7) - 0.5);
+      this.glanceLeft = 2 + 2.5 * fract(Math.sin(t * 12.9898) * 43758.5);
+      this.glance = 0.5 * (fract(Math.sin(t * 78.233) * 9631.7) - 0.5);
     }
     const near = toMiwa !== null && Math.abs(toMiwa) < WATCH_M;
     const want = near ? clamp(toMiwa / 1.6, -1, 1) * 0.36 : this.glance;
     this.look = damp(this.look, want, near ? 6 : 2.5, dt);
+    const delighted = toMiwa !== null && Math.abs(toMiwa) < DELIGHT_M;
+    this.joy = damp(this.joy, delighted ? 1 : 0, delighted ? 5 : 1.6, dt);
     this.blinkClock -= dt;
-    if (this.blinkClock < -0.12)
-      this.blinkClock = 2 + 3 * fract(Math.sin(this.time * 39.425) * 24634.6);
+    if (this.blinkClock < -0.12) this.blinkClock = 2 + 3 * fract(Math.sin(t * 39.425) * 24634.6);
 
-    this.umbrella = damp(this.umbrella, raining ? 1 : 0, 4, dt);
+    const parasol = look.held === 'parasol';
+    this.umbrella = damp(this.umbrella, raining && !parasol ? 1 : 0, 4, dt);
     const u = smoothstep(clamp01(this.umbrella * 1.04 - 0.02));
 
-    // The wave.
+    // Saying hello.
     let up = 0;
-    if (this.waveT >= 0) {
-      this.waveT += dt;
+    if (this.greetT >= 0) {
+      this.greetT += dt;
       up =
-        smoothstep(clamp01(this.waveT / WAVE_RISE_S)) *
-        smoothstep(clamp01((WAVE_S - this.waveT) / WAVE_RISE_S));
-      if (this.child && this.waveT > 0.3 + this.waves * 0.42 && this.waves < 3) {
-        this.waves++;
+        smoothstep(clamp01(this.greetT / GREET_RISE_S)) *
+        smoothstep(clamp01((GREET_S - this.greetT) / GREET_RISE_S));
+      if (this.child && this.greetT > 0.3 + this.hops * 0.42 && this.hops < 3) {
+        this.hops++;
         this.hop.impulse(330); // (jumping up and down)
       }
-      if (this.waveT >= WAVE_S) this.waveT = -1;
     }
-    const sweep = Math.sin(this.waveT * 11) * 13;
+    const tip = look.greet === 'tip' ? up : 0;
+    const bow = look.greet === 'bow' ? up : 0;
+    const snap = look.greet === 'snap' ? up : 0;
+    const wave = look.greet ? 0 : up;
+    const flash = snap > 0 ? clamp01(1 - (this.greetT - SNAP_AT_S) / FLASH_S) : 0;
+    const flashing = this.greetT > SNAP_AT_S ? flash : 0;
+    if (this.greetT >= GREET_S) this.greetT = -1;
 
-    // The other hand: their stick, their wares, the balloon; an umbrella in the rain.
-    const held = look.held;
+    // The hand with something in it: a stick, their wares, a balloon; an umbrella in the rain.
+    const { held } = look;
     const os = -side as -1 | 1;
-    const rest =
-      held === 'cane'
-        ? { x: os * 45, y: -188 }
-        : held === 'broom'
-          ? { x: os * 46, y: -262 }
-          : held === 'balloon'
-            ? { x: os * 46, y: -238 }
-            : { x: os * 30, y: -240 };
-    const hand = { x: lerp(rest.x, os * 45, u), y: lerp(rest.y, -290, u) };
-    const breathe = Math.sin(this.time * 1.7) * 0.8;
+    const carry = held ? CARRY[held] : null;
+    const breathe = Math.sin(t * 1.7);
     const shrug = clamp01(this.start.update(0, dt));
-    this.figure.draw({
-      view: 'front',
-      phase: 0,
-      walk: 0,
-      turn: this.look * 0.4,
-      look: this.look * 0.6,
-      nod: near ? 0.35 * (1 - Math.min(1, Math.abs(toMiwa) / WATCH_M)) : 0,
-      reach: { side, x: side * 74 + sweep, y: -398 + Math.abs(sweep) * 0.3, amount: up },
-      openHand: up > 0.25,
-      elbowFlat: true,
-      leashSide: side,
-      blink: this.blinkClock < 0,
-      shrug: shrug + breathe * 0.02,
-      reachOther: { side: os, x: hand.x, y: hand.y, amount: held ? 1 : u },
-    });
+    const w = Math.min(1.25, look.build) + 0.12 * (look.belly ?? 0);
+    const face = HEAD_Y + 8 + (look.stoop ?? 0);
+    /** One arm's shape for their build (things held at both ends don't stretch). */
+    const shape = (a: ArmShape, wide = w): Arm => {
+      const lift = held === 'camera' && a !== UMBRELLA_ARM ? snap * (face + 268) : 0;
+      const wrist = { x: a.wrist[0] * wide, y: a.wrist[1] + breathe * 0.8 + lift };
+      const elbow = a.elbow
+        ? {
+            x: a.elbow[0] * Math.max(1, w * 0.96),
+            y: a.elbow[1] + breathe * 0.5 + lift * 0.72,
+          }
+        : { x: lerp(shoulder.x, wrist.x, 0.5) + 6, y: lerp(shoulder.y, wrist.y, 0.52) };
+      const [ax, ay] = a.aim ?? [0, 1];
+      return { elbow, wrist, aim: Math.atan2(ay, ax) };
+    };
+    const shoulder = { x: 28.5 * look.build, y: -315 };
+    const wide = carry?.other ? 1 : w;
+    const hang: ArmShape = {
+      wrist: [36 * look.build + 4 + 7 * (look.belly ?? 0) + 8 * shrug, -183 - 22 * shrug],
+      pose: 'relaxed',
+    };
+    const down = shape(hang, 1);
+    const shelter = shape(UMBRELLA_ARM);
+    const holding = swing(shoulder, carry ? shape(carry, wide) : down, shelter, u);
 
-    const h = this.figure.otherHand;
-    const g = this.props.clear();
-    const b = this.back.clear();
-    const away = 1 - u; // (whatever they had is put by while the umbrella's up)
-    this.sway.impulse(Math.sin(this.time * 0.9) * 14 * dt + this.hop.velocity * 0.002 * dt);
-    if (held === 'balloon')
-      drawBalloon(
-        b,
-        h.x,
-        h.y + 8,
-        os * 30 + clamp(this.sway.update(0, dt), -14, 14),
-        0x5fa39c,
-        away,
-      );
-    else if (held === 'cane' && u < 0.5) drawCane(g, h.x, h.y + 4, os * 52);
-    else if (held === 'broom' && u < 0.5) drawBroom(b, h.x, h.y + 8, os);
-    else if (held === 'item' && away > 0.05)
-      drawItem(g, kind, h.x, h.y + 14, 0.82 * away, 0, this.seed);
-    if (u > 0.02) drawUmbrella(b, h.x, h.y + 6, { x: os * 16, y: -522 }, look.umbrella, u);
+    // The other: helping with it, on a hip, or by their side, till there's a dog to wave at.
+    const spare = carry?.other ?? (look.idle && look.idle !== 'hang' ? IDLE[look.idle] : null);
+    let rest = down;
+    if (spare) {
+      rest = shape(spare, carry?.other ? 1 : w);
+      if (held === 'guitar') rest.wrist.y += Math.sin(t * (5 + 4 * this.joy)) * 8;
+      // (Nothing to help with once it's been put by for the umbrella.)
+      if (carry?.other) rest = swing(shoulder, rest, down, u);
+    }
+    const out = 12 * (w - 1) + this.clear;
+    const sweep = Math.sin(this.greetT * 11);
+    const hello: Arm =
+      tip > 0
+        ? {
+            // By the brim, finger and thumb.
+            elbow: { x: 74, y: this.brim + 40 - 14 * liftOff(this.greetT) },
+            wrist: { x: 56, y: this.brim - 20 * liftOff(this.greetT) },
+            aim: Math.atan2(-0.5, -0.86),
+          }
+        : {
+            elbow: { x: 76 + out * 0.8, y: -322 },
+            wrist: { x: 80 + out + 13 * sweep, y: -384 + 4 * Math.abs(sweep) },
+            aim: -Math.PI / 2 + 0.12 + 0.34 * sweep,
+          };
+    const raise = Math.max(wave, tip);
+    const free = swing(shoulder, rest, hello, raise);
 
+    const fig = this.figure;
+    fig.hold[os] = u > 0.5 ? 'grip' : (carry?.pose ?? 'relaxed');
+    fig.hold[side] = spare && raise < 0.3 && u < 0.5 ? spare.pose : tip > 0.7 ? 'grip' : 'relaxed';
+    fig.expression.joy = Math.max(this.joy * 0.9, up * 0.9) * (snap > 0 ? 0.5 : 1);
+    fig.expression.hatLift = tip * 20 * liftOff(this.greetT);
+    const flap = clamp01(Math.abs(this.flutter.update(0, dt)) * 2);
+    fig.expression.petHop = 16 * flap + 3 * Math.max(0, Math.sin(t * 2.2)) ** 6;
+    const beat = look.headphones !== undefined ? 0.22 * Math.max(0, Math.sin(t * 5.6)) : 0;
+    const nod = near ? 0.35 * (1 - Math.min(1, Math.abs(toMiwa) / WATCH_M)) : 0;
+    // Idling, every other frame is plenty (they're the most detailed things on the street);
+    // greeting, frightened or opening an umbrella, every one.
+    this.stale += dt;
+    const busy = up > 0 || flap > 0.02 || shrug > 0.02 || (u > 0 && u < 1);
+    const due = busy || this.stale > 1 / 45;
+    if (due) this.stale = 0;
+    if (due)
+      fig.draw({
+        view: 'front',
+        phase: 0,
+        walk: 0,
+        turn: this.look * 0.4 * (1 - snap),
+        look: this.look * 0.6 * (1 - snap),
+        nod: nod + beat + bow * 1.9,
+        reach: reachFor(side, free),
+        openHand: wave > 0.25,
+        elbowFlat: 1,
+        leashSide: side,
+        blink: this.blinkClock < 0 || bow > 0.7,
+        shrug: shrug + breathe * 0.016,
+        reachOther: reachFor(os, holding),
+      });
+
+    if (due) this.drawProps(u, os, wide, snap, flashing, flap, tip);
+
+    // A bow folds them forward: from the front, everything above the waist comes down.
     const hop = Math.max(0, this.hop.update(0, dt));
     this.body.y = -hop;
-    this.bubble.root.y = -lerp(this.headTop, 542 * look.size, u);
+    const sy = look.size * (look.tall ?? 1);
+    this.body.scale.y = sy * (1 - 0.055 * bow);
+    // They shift their weight a little; nobody stands like a post.
+    this.body.rotation =
+      0.007 * Math.sin(t * 0.7) + (held === 'guitar' ? 0.012 * Math.sin(t * 2.5) : 0);
+    this.bubble.root.y = -lerp(this.crown + 8, this.canopy + 16, u) * sy;
     this.bubble.update(bubbleScale, dt);
   }
+
+  private drawProps(
+    u: number,
+    os: -1 | 1,
+    wide: number,
+    snap: number,
+    flash: number,
+    flap: number,
+    tip: number,
+  ): void {
+    const { look, side } = this.person;
+    const { held } = look;
+    const fig = this.figure;
+    const back = this.back.clear();
+    const ware = this.ware.clear();
+    this.wareBack.clear();
+    this.hands.clear();
+    const palm = fig.palm(os);
+    if (held) {
+      const carry = CARRY[held];
+      const p = carry.at ? { x: os * carry.at[0] * wide, y: carry.at[1] } : palm;
+      if (held === 'camera')
+        drawCamera(ware, lerp(p.y, HEAD_Y + 8 + (look.stoop ?? 0), snap), flash);
+      else drawWare(this.wareBack, ware, held, { ...p, side: os, t: this.time, joy: this.joy });
+      if (carry.over) fig.drawArmOver(this.hands, os);
+      if (carry.other && u < 0.9) fig.drawArmOver(this.hands, side);
+    }
+    if (tip > 0.6) fig.drawArmOver(this.hands, side);
+    // Whatever they had is put by while the umbrella's up.
+    this.ware.alpha = this.wareBack.alpha = clamp01(1 - 1.6 * u);
+    if (look.pet === 'parrot') drawParrot(back, -os * 31 * look.build, -332, os, this.time, flap);
+    if (u > 0.02)
+      drawUmbrella(back, palm.x, palm.y, { x: os * 14, y: -this.canopy }, look.umbrella, u);
+  }
 }
+
+interface Point {
+  x: number;
+  y: number;
+}
+
+/** An arm, in figure px with +x outward (so left and right are the same). */
+interface Arm {
+  elbow: Point;
+  wrist: Point;
+  /** Which way the hand points (rad; 0 = outward, down is positive). */
+  aim: number;
+}
+
+/**
+ * From one shape to another the way arms move: turning at the shoulder and the elbow, not
+ * sliding the hand along a line and letting the elbow catch up.
+ */
+function swing(shoulder: Point, a: Arm, b: Arm, t: number): Arm {
+  if (t <= 0) return a;
+  if (t >= 1) return b;
+  const bone = (a0: Point, a1: Point, b0: Point, b1: Point) => {
+    const angle = turn(
+      Math.atan2(a1.y - a0.y, a1.x - a0.x),
+      Math.atan2(b1.y - b0.y, b1.x - b0.x),
+      t,
+    );
+    const length = lerp(
+      Math.hypot(a1.x - a0.x, a1.y - a0.y),
+      Math.hypot(b1.x - b0.x, b1.y - b0.y),
+      t,
+    );
+    return { x: Math.cos(angle) * length, y: Math.sin(angle) * length };
+  };
+  const upper = bone(shoulder, a.elbow, shoulder, b.elbow);
+  const fore = bone(a.elbow, a.wrist, b.elbow, b.wrist);
+  const elbow = { x: shoulder.x + upper.x, y: shoulder.y + upper.y };
+  return {
+    elbow,
+    wrist: { x: elbow.x + fore.x, y: elbow.y + fore.y },
+    aim: turn(a.aim, b.aim, t),
+  };
+}
+
+/** Between two angles, always by way of outward (0), never back through the body. */
+const turn = (a: number, b: number, t: number) => lerp(wrap(a), wrap(b), t);
+const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+
+const reachFor = (side: -1 | 1, a: Arm): Reach => ({
+  side,
+  x: side * a.wrist.x,
+  y: a.wrist.y,
+  amount: 1,
+  bend: {
+    ex: side * a.elbow.x,
+    ey: a.elbow.y,
+    dx: side * Math.cos(a.aim),
+    dy: Math.sin(a.aim),
+    k: 1,
+  },
+});
+
+/** The hat's off between a beat after the hand reaches it and a beat before it goes back. */
+const liftOff = (t: number) =>
+  smoothstep(clamp01((t - 0.4) / 0.25)) * smoothstep(clamp01((GREET_S - 0.45 - t) / 0.25));
 
 const fract = (v: number) => v - Math.floor(v);

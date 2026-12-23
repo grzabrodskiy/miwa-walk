@@ -18,6 +18,7 @@ import { SamuraiFacing } from './SamuraiFacing';
 import { BUBBLE, PALETTE, SPEECH_FONT, UI_FONT_SCALE } from './palette';
 import { drawBasket } from './shopItems';
 import { drawTreat } from './treatArt';
+import { drawHand } from './rig/hands';
 import { Limb, type LimbShape } from './rig/limb';
 import { buildSamuraiSide, SAMURAI_LIMBS } from './OwnerSamurai';
 import type { OwnerId } from '@/scenes/voices';
@@ -37,6 +38,8 @@ const GLOVE_RIB = 0xc9b893;
 const COAT_RIM = 0x1b373a;
 /** The far glove's ribbing and seams (the near glove's, a step darker). */
 const GLOVE_RIB_SHADE = 0xb3a27e;
+/** Outline of the gloves, and the gaps between the fingers. */
+const GLOVE_LINE = 0xa38f68;
 /** The far sleeve's cuff (the far arm's coat is in shade). */
 const FAR_SLEEVE_CUFF = 0x1e3e42;
 const SPEECH_BG = 0xfbf4e6;
@@ -1105,26 +1108,23 @@ export class OwnerView {
   private drawWomanUmbrellaFist(): void {
     // Fist in forearm space (x toward the fingers), like the hands in the rig. The handle
     // runs through the palm at (GRIP_PALM, 0); fingers wrap over its front.
-    this.umbrellaFist.addChild(
-      new Graphics()
-        .roundRect(-8, -8, 7, 16, 4)
-        .fill(0x1e3e42) // sleeve end
-        .roundRect(-2, -7.5, 7, 15, 3)
-        .fill(GLOVE_RIB) // ribbed cuff
-        .roundRect(3, -8.5, 17, 17, 7.5)
-        .fill(GLOVE_SHADE) // closed hand
-        .circle(18.5, -4.5, 3.6)
-        .circle(19, 0, 3.6)
-        .circle(18.5, 4.5, 3.4)
-        .fill(GLOVE_SHADE) // knuckles
-        .ellipse(10, -8.5, 6.5, 3.4)
-        .fill(GLOVE) // thumb wrapped over the top
-        .moveTo(14, -6)
-        .lineTo(14, 6.5)
-        .moveTo(17.5, -5)
-        .lineTo(17.5, 6)
-        .stroke({ width: 1.1, color: GLOVE_RIB, cap: 'round' }), // finger seams
-    );
+    const g = new Graphics();
+    drawHand(g, 'grip', {
+      x: 3,
+      y: 0,
+      ux: 1,
+      uy: 0,
+      thumb: -1,
+      skin: GLOVE_SHADE,
+      line: GLOVE_LINE,
+      scale: 0.98,
+      cuffed: true,
+    });
+    g.roundRect(-8, -8, 7, 16, 4)
+      .fill(0x1e3e42) // sleeve end
+      .roundRect(-2, -7.5, 7, 15, 3)
+      .fill(GLOVE_RIB); // ribbed cuff
+    this.umbrellaFist.addChild(g);
   }
 
   /** Canopy at `open` (0 = furled, 1 = fully open), drawn around the shaft top (0,0). */
@@ -1549,7 +1549,7 @@ function glovedHand(far: boolean): Graphics {
   const glove = far ? GLOVE_SHADE : GLOVE;
   const knit = far ? GLOVE_RIB : GLOVE_SHADE;
   const rib = far ? GLOVE_RIB_SHADE : GLOVE_RIB;
-  return new Graphics()
+  const g = new Graphics()
     .roundRect(-2, -8.5, 8, 17, 3)
     .fill(knit) // glove cuff peeking out of the sleeve
     .moveTo(0.5, -7)
@@ -1560,14 +1560,17 @@ function glovedHand(far: boolean): Graphics {
     .roundRect(-9, -9.5, 9, 19, 5)
     .fill(COAT_RIM)
     .roundRect(-8, -8.5, 7, 17, 4)
-    .fill(far ? FAR_SLEEVE_CUFF : C.coatShade) // sleeve cuff
-    .roundRect(4, -8.5, 16, 17, 7.5)
-    .fill(glove)
-    .ellipse(12, -8, 7, 4)
-    .fill(glove) // thumb over the fist
-    .moveTo(8, 1)
-    .lineTo(17, 1)
-    .moveTo(8, 4.5)
-    .lineTo(16, 4.5)
-    .stroke({ width: 1.2, color: rib, cap: 'round' }); // finger seams
+    .fill(far ? FAR_SLEEVE_CUFF : C.coatShade); // sleeve cuff;
+  drawHand(g, far ? 'relaxed' : 'grip', {
+    x: 4,
+    y: 0,
+    ux: 1,
+    uy: 0,
+    thumb: -1,
+    skin: glove,
+    line: GLOVE_LINE,
+    scale: 0.98,
+    cuffed: true,
+  });
+  return g;
 }

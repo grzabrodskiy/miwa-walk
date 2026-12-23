@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { doorAt, DOOR_W, GROUND_CHUNK_M, SHOP_KINDS, streetProp } from '@/sim/street';
 import { WalkSim } from '@/sim/WalkSim';
-import { type Look, standingAt, walkerAt } from './cast';
+import { type Look, STANDING_ROLES, standingAt, WALKER_ROLES, walkerAt } from './cast';
 import { linesFor, type PeopleMoment } from './lines';
 
 const SEEDS = Array.from({ length: 40 }, (_, i) => i + 1);
@@ -46,9 +46,20 @@ describe('the people on the street', () => {
       return r - Math.max(g, b) > 45 && r > 110;
     };
     const clothes = (l: Look) =>
-      [l.top, l.legs, l.shoe, l.hair, l.apron, l.hatColor, l.backpack, l.umbrella].filter(
-        (c) => c !== undefined,
-      );
+      [
+        l.top,
+        l.over?.color,
+        l.over?.trim,
+        l.neckColor,
+        l.patternColor,
+        l.shoe,
+        l.hair,
+        l.hatColor,
+        l.tuckedColor,
+        l.headphones,
+        l.backpack,
+        l.umbrella,
+      ].filter((c) => c !== undefined);
     for (const seed of SEEDS) {
       for (let i = 1; i < 20; i++)
         for (const c of clothes(standingAt(seed, i)?.look ?? walkerAt(seed, i).look))
@@ -59,11 +70,11 @@ describe('the people on the street', () => {
   it('always have something short to say', () => {
     const moments: PeopleMoment[] = ['hello', 'happy', 'grumpy', 'scream', 'flop', 'held', 'rain'];
     for (const m of moments)
-      for (const role of ['keeper', 'granny', 'girl', 'boy', 'office', 'elder'] as const)
+      for (const role of [...STANDING_ROLES, ...WALKER_ROLES])
         for (const kind of SHOP_KINDS) {
           const lines = linesFor(m, role, kind);
           expect(lines.length).toBeGreaterThan(0);
-          for (const l of lines) expect(l.length).toBeLessThanOrEqual(28);
+          for (const l of lines) expect(l.length, l).toBeLessThanOrEqual(28);
         }
   });
 });
