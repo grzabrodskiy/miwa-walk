@@ -34,19 +34,18 @@ export interface TouchLayout {
 }
 
 /**
- * The buttons, from the bottom-right corner in to their centres (px). Treat and Call are
- * under the resting thumb; Enter (only there at a door) a short reach up; Scream, for fun,
- * is smaller and out of the way.
+ * The buttons, from the bottom-right corner in to their centres (px): an even square, all
+ * one size. Treat and Call are under the resting thumb; Enter (only there at a door) and
+ * Scream a short reach up.
  */
 const BUTTONS: Record<TouchButton, Circle> = {
-  treat: { x: 32, y: 32, r: 31 },
-  call: { x: 107, y: 32, r: 31 },
-  enter: { x: 95, y: 106, r: 31 },
-  scream: { x: 27, y: 103, r: 24 },
+  treat: { x: 31, y: 31, r: 31 },
+  call: { x: 106, y: 31, r: 31 },
+  enter: { x: 106, y: 106, r: 31 },
+  scream: { x: 31, y: 106, r: 31 },
 };
-const PAD = { w: 156, h: 64 };
-/** Forward gets the bigger share of the pad: it's where the thumb spends the walk. */
-const BACK_SHARE = 0.42;
+/** The pad's as tall as a button is wide; back and forward get half each. */
+const PAD = { w: 156, h: 62 };
 const MARGIN = 14;
 /** A near miss still counts, this far outside a control (px). */
 export const SLOP = 9;
@@ -80,7 +79,7 @@ export function touchLayout(
   const h = u(PAD.h);
   const padTop = bottom - h - u(SLOP * 2);
   return {
-    pad: { x: left + w / 2, y: bottom - h / 2, w, h, split: left + w * BACK_SHARE },
+    pad: { x: left + w / 2, y: bottom - h / 2, w, h, split: left + w / 2 },
     padZone: { x: 0, y: padTop, w: left + w + u(SLOP * 1.5), h: height - padTop },
     buttons,
     buttonZone: { x: zoneX, y: top - u(SLOP), w: width - zoneX, h: height - top + u(SLOP) },

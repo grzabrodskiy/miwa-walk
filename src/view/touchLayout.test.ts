@@ -25,8 +25,12 @@ describe('touch controls', () => {
   it.each(SCREENS)('are big enough for a thumb, and apart: %s', (_, w, h, insets) => {
     const { px, l } = setup(w, h, insets);
     const all = Object.entries(l.buttons);
-    for (const [name, b] of all)
-      expect(b.r * 2 * px).toBeGreaterThanOrEqual(name === 'scream' ? 44 : 58);
+    for (const [, b] of all) {
+      expect(b.r * 2 * px).toBeGreaterThanOrEqual(58);
+      expect(b.r).toBe(l.buttons.treat.r); // (all one size)
+    }
+    expect(l.pad.h).toBeCloseTo(l.buttons.treat.r * 2);
+    expect(l.pad.split).toBeCloseTo(l.pad.x);
     expect(l.pad.h * px).toBeGreaterThanOrEqual(58);
     expect((l.pad.split - (l.pad.x - l.pad.w / 2)) * px).toBeGreaterThanOrEqual(58);
     for (const [a, p] of all)
@@ -48,12 +52,11 @@ describe('touch controls', () => {
     expect(l.top / height).toBeGreaterThan(0.5);
   });
 
-  it('put Treat and Call nearest the resting thumb, and Scream out of the way', () => {
+  it('put Treat and Call nearest the resting thumb, and Scream further off', () => {
     const { l, width, height } = setup(844, 390, NOTCH);
     const { treat, call, scream, enter } = l.buttons;
     expect(treat.x + treat.y).toBe(Math.max(...[treat, call, scream, enter].map((b) => b.x + b.y)));
     expect(call.y).toBe(treat.y);
-    expect(scream.r).toBeLessThan(call.r);
     expect(scream.y).toBeLessThan(call.y);
     expect(width).toBeGreaterThan(height);
   });

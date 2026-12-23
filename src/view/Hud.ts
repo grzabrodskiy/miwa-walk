@@ -149,12 +149,13 @@ export class Hud {
   /** Called when the player asks for a new walk from the win card. */
   onNewWalk: (() => void) | null = null;
   private readonly toastText = label('', 40, U.text, '600');
-  private readonly enterButton: { c: Container; ring: Graphics };
+  private readonly enterButton: { c: Container; ring: Graphics; title: Text };
   private readonly buttons: {
     c: Container;
     spec: ButtonSpec;
     ring: Graphics;
     cooldown: Graphics;
+    title: Text;
   }[] = [];
 
   private shownStrength: number = TUNING.owner.maxStrength;
@@ -946,6 +947,10 @@ export class Hud {
   }
 
   private placeTouch(t: TouchLayout): void {
+    // One size of lettering too: whatever the longest name ("Scream") fits at.
+    const titles = [...this.buttons, this.enterButton].map((b) => b.title);
+    const fit = Math.min(...titles.map((l) => l.scale.x));
+    for (const l of titles) l.scale.set(fit);
     const { padZone: p, buttonZone: z } = t;
     this.pad.hitArea = new Rectangle(p.x, p.y, p.w, p.h);
     this.buttonZone.hitArea = new Rectangle(z.x, z.y, z.w, z.h);
@@ -1004,8 +1009,8 @@ export class Hud {
         .fill(color)
         .stroke({ width: size * 0.35, color, join: 'round' });
     };
-    arrow((split + r) / 2 - h * 0.04, 1, h * 0.19, on);
-    arrow((l + split) / 2 + h * 0.04, -1, h * 0.14, back);
+    arrow((split + r) / 2 - h * 0.04, 1, h * 0.18, on);
+    arrow((l + split) / 2 + h * 0.04, -1, h * 0.18, back);
   }
 
   private makeButton(spec: ButtonSpec, isTouch: boolean) {
@@ -1045,7 +1050,7 @@ export class Hud {
     c.on('pointerupoutside', up);
     c.on('pointercancel', up);
     this.root.addChild(c);
-    return { c, spec, ring, cooldown };
+    return { c, spec, ring, cooldown, title };
   }
 }
 

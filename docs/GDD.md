@@ -151,8 +151,8 @@ One action layer; keyboard and touch from day one, gamepad later.
 
 **On phones** information goes along the top and the bottom corners belong to the
 thumbs. Left: a back/forward pad (slide across to change direction; straying off it is fine).
-Right: Treat and Call under the thumb, Enter above them (only there at a door), and Scream,
-smaller, out of the way. Buttons are about 60 real pixels across on every phone, a near miss
+Right: Treat and Call under the thumb, Enter (only there at a door) and Scream above them, all
+the same size. Buttons are about 60 real pixels across on every phone, a near miss
 never sets her walking, and everything keeps clear of the notch, corners and home bar.
 Holding the street walks forward too.
 
