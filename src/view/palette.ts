@@ -86,7 +86,7 @@ export const PALETTE = {
     furShade: 0xb45f1f,
     cream: 0xf7e8d0,
     nose: 0x1f1a18,
-    collar: 0x2f5d62,
+    collar: 0x7d4cc2,
     tag: 0xe8b64a,
   },
   leash: 0x2a4a4e,
