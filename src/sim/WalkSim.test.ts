@@ -32,7 +32,6 @@ describe('WalkSim', () => {
     const script = (t: number) =>
       input({
         move: t % 7 < 5 ? 1 : 0,
-        tugPressed: Math.abs((t % 3) - 1) < DT / 2,
         callPressed: Math.abs((t % 4) - 2) < DT / 2,
         treatPressed: Math.abs(t - 10) < DT / 2,
       });
@@ -244,9 +243,9 @@ describe('WalkSim', () => {
     });
   });
 
-  describe('perfect brace', () => {
-    /** A cat ahead, a tempting one; `brace`: Tug held from the start (braced as she bolts). */
-    const chaseWalk = (brace: boolean) => {
+  describe('holding firm', () => {
+    /** A cat ahead, a tempting one; `still`: standing from the start, else walking on. */
+    const chaseWalk = (still: boolean) => {
       const sim = walk({ seed: 21, shopWhims: false });
       sim.cats.length = 0;
       sim.dogs.length = 0;
@@ -257,18 +256,18 @@ describe('WalkSim', () => {
       const bondBefore = sim.shiba.bond;
       const events: string[] = [];
       for (let t = 0; t < 3; t += DT) {
-        sim.step(DT, input({ tugHeld: brace }));
+        sim.step(DT, input({ move: still ? 0 : 1 }));
         for (const e of sim.drainEvents())
-          if (e.type === 'perfectBrace' || e.type === 'behaviorEnd' || e.type === 'leashSnap')
+          if (e.type === 'heldFirm' || e.type === 'behaviorEnd' || e.type === 'leashSnap')
             events.push(e.type === 'behaviorEnd' ? `end:${e.reason}` : e.type);
       }
       return { sim, events, moodBefore, bondBefore };
     };
 
-    it('braced before she bolts: stopped dead at the end of the leash, no hard feelings', () => {
+    it('standing still as she bolts: stopped dead at the end of the leash, no hard feelings', () => {
       const { sim, events, moodBefore, bondBefore } = chaseWalk(true);
-      expect(events).toContain('perfectBrace');
-      expect(events).toContain('end:braced');
+      expect(events).toContain('heldFirm');
+      expect(events).toContain('end:held');
       expect(sim.shiba.behavior).not.toBe('chase');
       // (Only her slow drift toward her baseline moves it.)
       expect(sim.shiba.mood).toBeGreaterThanOrEqual(moodBefore - 0.02 - 3 * TUNING.shiba.moodDrift);
@@ -276,9 +275,9 @@ describe('WalkSim', () => {
       expect(sim.shiba.recoverKind ?? 'over').not.toBe('huff');
     });
 
-    it('not braced: the same lunge carries on into a chase', () => {
+    it('still walking: the same lunge carries on into a chase', () => {
       const { events } = chaseWalk(false);
-      expect(events).not.toContain('perfectBrace');
+      expect(events).not.toContain('heldFirm');
       expect(events).toContain('leashSnap');
     });
   });
@@ -297,7 +296,7 @@ describe('WalkSim', () => {
       return { sim, kind: null };
     };
 
-    it('called back: proud; tugged out of it: a huff; a flop she gets up from: a shake', () => {
+    it('called back: proud; pulled out of it: a huff; a flop she gets up from: a shake', () => {
       const called = kindAfter(
         (sim) => {
           sim.shiba.bond = 100;
@@ -316,15 +315,15 @@ describe('WalkSim', () => {
         () => input(),
       );
       expect(flop.kind).toBe('shake');
-      let k = 0;
-      const tugged = kindAfter(
+      const pulled = kindAfter(
         (sim) => {
           sim.shiba.force('sniff', 'active');
           sim.shiba.phaseDuration = 999;
         },
-        () => input({ move: 1, tugPressed: k++ % 30 === 0 }),
+        () => input({ move: 1 }),
+        15,
       );
-      expect(tugged.kind).toBe('huff');
+      expect(pulled.kind).toBe('huff');
     });
 
     it('a treat needs no beat; nor does the end of a good trot', () => {
@@ -455,22 +454,21 @@ describe('WalkSim', () => {
       expect(ownerAfterDrag('flop')).toBeLessThan(ownerAfterDrag('plant'));
     });
 
-    it('takes far more tugs to break than a plant', () => {
-      const tugsToBreak = (id: 'plant' | 'flop') => {
+    it('walking on wears her down, a flop far slower than a plant; waiting never does', () => {
+      const secondsToGiveIn = (id: 'plant' | 'flop', move: 0 | 1) => {
         const sim = walk({ seed: 5 });
         sim.shiba.force(id, 'active');
         sim.shiba.phaseDuration = 999;
-        run(sim, 3, () => input({ move: 1 })); // (leash taut)
-        let tugs = 0;
-        while (sim.shiba.behavior === id && tugs < 60) {
-          tugs++;
-          sim.step(DT, input({ move: 1, tugPressed: true }));
-          run(sim, TUNING.owner.tugCooldown + 0.05, () => input({ move: 1 }));
-          sim.owner.strength = sim.owner.endurance; // (a fresh arm every time)
+        let t = 0;
+        for (; t < 40 && sim.shiba.behavior === id; t += DT) {
+          sim.step(DT, input({ move }));
+          sim.owner.strength = sim.owner.endurance; // (a fresh arm throughout)
         }
-        return tugs;
+        return t;
       };
-      expect(tugsToBreak('flop')).toBeGreaterThan(tugsToBreak('plant'));
+      expect(secondsToGiveIn('plant', 1)).toBeLessThan(15);
+      expect(secondsToGiveIn('flop', 1)).toBeGreaterThan(secondsToGiveIn('plant', 1) * 1.3);
+      expect(secondsToGiveIn('plant', 0)).toBeGreaterThanOrEqual(40);
     });
 
     it('a treat gets her up (she follows it)', () => {
@@ -524,15 +522,24 @@ describe('WalkSim', () => {
     expect(sim.drainEvents()).toContainEqual({ type: 'treatEmpty' });
   });
 
-  it('never teleports: per-tick motion stays within physical limits, even when tugging', () => {
+  it("a double tap doesn't waste a treat; a moment later another can be given", () => {
+    const sim = walk({ seed: 4, treats: 3 });
+    for (let i = 0; i < 10; i++) sim.step(DT, input({ treatPressed: i % 3 === 0 }));
+    expect(sim.treats).toBe(2);
+    run(sim, TUNING.treats.cooldown, () => input());
+    sim.step(DT, input({ treatPressed: true }));
+    expect(sim.treats).toBe(1);
+  });
+
+  it('never teleports: per-tick motion stays within physical limits, even pulled about', () => {
     const sim = walk({ seed: 6 });
     sim.shiba.force('pullAhead', 'active');
     sim.shiba.phaseDuration = 999;
-    const limit = (TUNING.shiba.maxSpeed + TUNING.owner.tugKick) * DT * 1.5;
+    const limit = TUNING.shiba.maxSpeed * DT * 1.5;
     let worst = 0;
     run(sim, 8, (t) => {
       worst = Math.max(worst, Math.abs(sim.shiba.x - sim.shiba.prevX));
-      return input({ move: 1, tugPressed: t % 0.5 < DT });
+      return input({ move: t % 2 < 1 ? 1 : -1 });
     });
     expect(worst).toBeLessThanOrEqual(limit);
   });
@@ -616,6 +623,10 @@ describe('WalkSim', () => {
       return { sim, cat };
     }
 
+    /** Walking on till she's off after it (standing still would stop her dead). */
+    const letHerRun = (sim: WalkSim) =>
+      input({ move: sim.shiba.behavior === 'chase' && sim.shiba.phaseTime > 0.9 ? 0 : 1 });
+
     it('places route cats deterministically', () => {
       const a = walk({ seed: 77 }).cats.map((c) => c.x);
       const b = walk({ seed: 77 }).cats.map((c) => c.x);
@@ -629,13 +640,13 @@ describe('WalkSim', () => {
       let maxSpeed = 0;
       let chasedWhileFleeing = 0;
       let goneGap = 0;
-      run(sim, 12, (t) => {
+      run(sim, 12, () => {
         if (cat.state === 'gone' && !goneGap) goneGap = Math.abs(cat.x - sim.owner.x);
         if (cat.state === 'fleeing' && sim.shiba.behavior === 'chase') chasedWhileFleeing += DT;
         for (const e of sim.drainEvents())
           events.push(e.type === 'behaviorStart' ? `start:${e.behavior}` : e.type);
         maxSpeed = Math.max(maxSpeed, sim.shiba.actualVelocity);
-        return input({ move: t < 1 ? 1 : 0 }); // walking up to it, then stopping
+        return letHerRun(sim);
       });
       expect(events.indexOf('catSpotted')).toBeGreaterThanOrEqual(0);
       expect(events.indexOf('behaviorTell')).toBeLessThan(events.indexOf('start:chase'));
@@ -657,7 +668,7 @@ describe('WalkSim', () => {
       run(sim, 14, (t) => {
         if (cat.state === 'gone' && goneAt < 0) goneAt = t;
         if (goneAt >= 0 && chaseEnd < 0 && sim.shiba.behavior !== 'chase') chaseEnd = t;
-        return input();
+        return goneAt < 0 ? letHerRun(sim) : input();
       });
       expect(goneAt).toBeGreaterThan(0);
       expect(chaseEnd - goneAt).toBeGreaterThan(TUNING.cats.lingerAfter * 0.8);
@@ -732,7 +743,7 @@ describe('WalkSim', () => {
 
     it('counterplay: a treat during the chase lures her off it', () => {
       const { sim } = withCat(4, 2.8);
-      run(sim, 1.0, () => input());
+      run(sim, 1.0, () => input({ move: 1 }));
       expect(sim.shiba.behavior).toBe('chase');
       sim.step(DT, input({ treatPressed: true }));
       expect(sim.shiba.behavior).toBe('lured');
@@ -1304,7 +1315,7 @@ describe('WalkSim', () => {
       expect(pulled).toBeGreaterThanOrEqual(4); // ~70% of the time at a pet shop
     });
 
-    it('pulling for a door can be tugged out of, and she lets that door go', () => {
+    it('pulling for a door can be walked out of, and she lets that door go', () => {
       for (let seed = 1; seed <= 30; seed++) {
         const sim = walk({ seed });
         sim.cats.length = 0;
@@ -1320,10 +1331,9 @@ describe('WalkSim', () => {
         sim.shiba.phaseDuration = 999;
         run(sim, 6, () => input({ move: sim.shiba.behavior === 'shopPull' ? 0 : 1 }));
         if (sim.shiba.behavior !== 'shopPull') continue;
-        // Walk on past the door (the leash comes taut) and tug.
-        let k = 0;
+        // Walk on past the door (the leash comes taut).
         for (let t = 0; t < 10 && sim.shiba.behavior === 'shopPull'; t += DT)
-          sim.step(DT, input({ move: 1, tugPressed: k++ % 30 === 0, tugHeld: true }));
+          sim.step(DT, input({ move: 1 }));
         expect(sim.shiba.behavior).not.toBe('shopPull');
         // Walking on past the door, she doesn't lock onto it again.
         let again = false;
@@ -1875,7 +1885,7 @@ describe('WalkSim', () => {
       run(sim, TUNING.treats.focusTime, () => input());
       sim.shiba.phaseDuration = 999; // (no whim in the way)
       const next = sim.spawnCat(TUNING.cats.perceive - 0.5, { tempting: true });
-      run(sim, 1, () => input());
+      run(sim, 1, () => input({ move: 1 }));
       expect(next.noticed).toBe(true);
       expect(sim.shiba.behavior).toBe('chase');
     });

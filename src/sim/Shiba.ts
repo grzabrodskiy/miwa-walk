@@ -14,7 +14,7 @@ import type {
 
 const S = TUNING.shiba;
 const V = TUNING.voice;
-const T = TUNING.tug;
+const P = TUNING.pull;
 const TR = TUNING.treats;
 const SC = TUNING.scream;
 const M = TUNING.mood;
@@ -30,8 +30,6 @@ export class Shiba {
   x: number;
   prevX: number;
   velocity = 0;
-  /** External velocity (tugs, bumps) that decays on its own; added to velocity. */
-  kick = 0;
   actualVelocity = 0;
   facing: 1 | -1 = 1;
   /** Mirrors the owner's heading; set by the sim each tick. */
@@ -122,8 +120,11 @@ export class Shiba {
 
   // ---------------------------------------------------------------- brain
 
-  /** `strain`: how hard she's being dragged (0 unless the owner is walking her on). */
-  think(dt: number, strain: number, time: number): void {
+  /**
+   * `strain`: how hard she's being dragged (0 unless the owner is walking her on);
+   * `against`: the owner's walking away from her, pulling her out of it.
+   */
+  think(dt: number, strain: number, against: boolean, time: number): void {
     this.voiceCooldown = Math.max(0, this.voiceCooldown - dt);
     this.screamTime = Math.max(0, this.screamTime - dt);
     this.screamCooldown = Math.max(0, this.screamCooldown - dt);
@@ -141,6 +142,7 @@ export class Shiba {
     }
     this.mood = clamp01(this.mood);
     this.updateMoodState();
+    if (against) this.pulled(strain * dt, time);
 
     this.phaseTime += dt;
     if (this.phase === 'tell') {
@@ -314,35 +316,22 @@ export class Shiba {
   }
 
   /**
-   * You were braced when she hit the end of the leash mid-bolt: stopped dead. No mood
+   * Your feet were planted when she hit the end of the leash mid-bolt: stopped dead. No mood
    * lost (you didn't yank her), and a little trust gained for staying calm and firm.
    */
-  braceStop(time: number): void {
-    this.bond = clamp(this.bond + TUNING.owner.perfectBraceBond, 0, 100);
-    this.end('braced', time);
+  heldFirm(time: number): void {
+    this.bond = clamp(this.bond + TUNING.owner.holdBond, 0, 100);
+    this.end('held', time);
   }
 
-  /** Returns whether the tug had any effect on her behavior. */
-  tugged(strengthRatio: number, taut: boolean, time: number): boolean {
-    if (!taut) {
-      this.mood = clamp01(this.mood - T.slackMoodCost);
-      this.bond = clamp(this.bond - T.slackBondCost, 0, 100);
-      return false;
-    }
-    if (!this.misbehaving) return true;
-
-    this.mood = clamp01(this.mood - T.moodCost);
-    if (this.phase === 'tell') {
-      if (this.rng.chance(T.tellCancelChance * strengthRatio)) this.end('tugged', time);
-      return true;
-    }
-    this.resolve -= T.resolveDamage * strengthRatio;
-    if (this.resolve <= 0) {
-      this.mood = clamp01(this.mood - T.breakMoodCost);
-      this.bond = clamp(this.bond - T.breakBondCost, 0, 100);
-      this.end('tugged', time);
-    }
-    return true;
+  /** Walked on against: her resolve wears down until she gives in, none too pleased. */
+  private pulled(effort: number, time: number): void {
+    if (!this.misbehaving || this.phase !== 'active' || effort <= 0) return;
+    this.resolve -= P.wear * effort;
+    if (this.resolve > 0) return;
+    this.mood = clamp01(this.mood - P.breakMoodCost);
+    this.bond = clamp(this.bond - P.breakBondCost, 0, 100);
+    this.end('pulled', time);
   }
 
   // -------------------------------------------------------------- internals
@@ -413,8 +402,8 @@ export class Shiba {
 function recoverKind(ended: BehaviorId, reason: EndReason, gotThere: boolean): RecoverKind | null {
   if (reason === 'treat') return null;
   if (reason === 'called') return 'proud';
-  if (reason === 'tugged') return 'huff';
-  if (reason === 'braced') return 'deflated'; // (it got away, and she knows it)
+  if (reason === 'pulled') return 'huff';
+  if (reason === 'held') return 'deflated'; // (it got away, and she knows it)
   switch (ended) {
     case 'sniff':
     case 'greet':

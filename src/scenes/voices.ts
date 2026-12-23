@@ -34,8 +34,8 @@ export interface Voice {
   refused: readonly string[];
   /** A treat at that door, and she's changed her mind. */
   reconsider: readonly string[];
-  /** Braced as she bolted: stopped dead at the end of the leash. */
-  brace: readonly string[];
+  /** Stood firm as she bolted: stopped dead at the end of the leash. */
+  held: readonly string[];
   /** She's off to read a lamp post or hydrant. */
   scent: readonly string[];
   soldOut: readonly string[];
@@ -112,7 +112,7 @@ const WOMAN: Voice = {
   giveUp: ['Fine, next time.', "Okay, we'll skip it.", 'You win this one.'],
   refused: ['Still no? Okay, okay.', 'Another shop first, then?', 'Right. Not this one yet.'],
   reconsider: ['There we go!', 'Bribery works!', 'Good girl, in we go.'],
-  brace: ['Not today, kitty!', 'Nope! Got you, Miwa.', 'Saw that coming!', 'Nice try, missy.'],
+  held: ['Not today, kitty!', 'Nope! Got you, Miwa.', 'Saw that coming!', 'Nice try, missy.'],
   scent: [
     'Catching up on the local news?',
     'Every lamp post, Miwa?',
@@ -379,7 +379,7 @@ const SAMURAI: Voice = {
     'Persuasion, not force.',
     'The wise general pays his troops.',
   ],
-  brace: [
+  held: [
     'The mountain does not move.',
     'Anticipate. Then hold.',
     'Firm ground wins, Miwa.',

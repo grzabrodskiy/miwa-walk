@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { InputManager } from './InputManager';
+import { ACTIONS, DEFAULT_BINDINGS, InputManager } from './InputManager';
 
 describe('InputManager', () => {
   it('latches a tap until the next sample', () => {
@@ -26,5 +26,10 @@ describe('InputManager', () => {
     expect(input.sample().move).toBe(-1);
     input.press('walk', 'key:KeyD');
     expect(input.sample().move).toBe(0);
+  });
+
+  it('the space bar gives a treat', () => {
+    expect(DEFAULT_BINDINGS.treat[0]).toBe('Space');
+    for (const a of ACTIONS) if (a !== 'treat') expect(DEFAULT_BINDINGS[a]).not.toContain('Space');
   });
 });

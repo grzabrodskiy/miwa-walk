@@ -3,8 +3,6 @@ import type { ShopKind } from './street';
 export interface InputFrame {
   /** Walk direction: 1 = on along the street, -1 = back toward home, 0 = stand. */
   move: -1 | 0 | 1;
-  tugHeld: boolean;
-  tugPressed: boolean;
   callPressed: boolean;
   treatPressed: boolean;
   screamPressed: boolean;
@@ -14,8 +12,6 @@ export interface InputFrame {
 
 export const EMPTY_INPUT: Readonly<InputFrame> = Object.freeze({
   move: 0,
-  tugHeld: false,
-  tugPressed: false,
   callPressed: false,
   treatPressed: false,
   screamPressed: false,
@@ -40,11 +36,11 @@ export type BehaviorId =
 /** Every non-trivial behavior has a readable wind-up ("tell") before it takes effect. */
 export type BehaviorPhase = 'tell' | 'active';
 
-export type EndReason = 'finished' | 'called' | 'treat' | 'tugged' | 'braced';
+export type EndReason = 'finished' | 'called' | 'treat' | 'pulled' | 'held';
 
 /**
  * The recover beat after a misbehaviour, by how it ended: called back (`proud`: a
- * glance up, a wag), tugged out of it (`huff`), let her finish something she enjoys
+ * glance up, a wag), pulled out of it (`huff`), let her finish something she enjoys
  * (`content`), the thing got away (`deflated`), or getting up from a strike (`shake`).
  */
 export type RecoverKind = 'proud' | 'huff' | 'content' | 'deflated' | 'shake';
@@ -88,8 +84,8 @@ export type SimEvent =
   | { type: 'behaviorStart'; behavior: BehaviorId }
   /** A fresh scent on a lamp post or hydrant ahead: she's going to go and read it. */
   | { type: 'scentSpotted'; x: number }
-  /** She bolted and hit the end of the leash with you already braced: stopped dead. */
-  | { type: 'perfectBrace' }
+  /** She bolted and hit the end of the leash with your feet planted: stopped dead. */
+  | { type: 'heldFirm' }
   /** A strike's over: how she takes it, for a beat (see RecoverKind). */
   | { type: 'recover'; kind: RecoverKind; behavior: BehaviorId }
   | { type: 'behaviorEnd'; behavior: BehaviorId; reason: EndReason }
@@ -97,7 +93,6 @@ export type SimEvent =
   | { type: 'praise'; bondGain: number }
   /** Her mood crossed into a new state. */
   | { type: 'moodShift'; state: MoodState; from: MoodState }
-  | { type: 'tug'; effective: boolean; strengthRatio: number }
   /** Slack leash went taut at speed. `intensity` 0..1 drives jolt, shake, twang. */
   | { type: 'leashSnap'; intensity: number; shibaAhead: boolean }
   | { type: 'treat'; kind: TreatKind; left: number }

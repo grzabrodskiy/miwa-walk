@@ -1,15 +1,14 @@
 import type { InputFrame } from '@/sim/types';
 
-export const ACTIONS = ['walk', 'walkBack', 'tug', 'call', 'treat', 'scream', 'enter'] as const;
+export const ACTIONS = ['walk', 'walkBack', 'call', 'treat', 'scream', 'enter'] as const;
 export type Action = (typeof ACTIONS)[number];
 
 /** Physical key codes (KeyboardEvent.code), so bindings survive non-QWERTY layouts. */
 export const DEFAULT_BINDINGS: Record<Action, readonly string[]> = {
   walk: ['ArrowRight', 'KeyD'],
   walkBack: ['ArrowLeft', 'KeyA'],
-  tug: ['Space', 'KeyJ'],
   call: ['KeyC', 'KeyK'],
-  treat: ['KeyT', 'KeyL'],
+  treat: ['Space', 'KeyT', 'KeyL'],
   scream: ['KeyS', 'KeyI'],
   enter: ['ArrowUp', 'KeyW', 'KeyE'],
 };
@@ -90,8 +89,6 @@ export class InputManager {
   sample(): InputFrame {
     const frame: InputFrame = {
       move: move(this.isDown('walk'), this.isDown('walkBack')),
-      tugHeld: this.isDown('tug'),
-      tugPressed: this.pressed.has('tug'),
       callPressed: this.pressed.has('call'),
       treatPressed: this.pressed.has('treat'),
       screamPressed: this.pressed.has('scream'),

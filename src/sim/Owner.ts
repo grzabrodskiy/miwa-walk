@@ -24,9 +24,7 @@ export class Owner {
   private exhaustTimer = 0;
   private regenDelay = 0;
 
-  bracing = false;
-  private tugHeldTime = 0;
-  tugCooldown = 0;
+  private standTime = 0;
 
   get strengthRatio(): number {
     return this.strength / O.maxStrength;
@@ -36,7 +34,6 @@ export class Owner {
   anchor(): number {
     let a = this.walking ? O.anchorWalking : O.anchorStanding;
     a *= 0.35 + 0.65 * this.strengthRatio;
-    if (this.bracing) a *= O.braceAnchorMul;
     if (this.exhausted) a *= O.exhaustedAnchorMul;
     return a;
   }
@@ -61,18 +58,12 @@ export class Owner {
       this.velocity = approach(this.velocity, speed, O.accel * dt);
     }
 
-    this.tugCooldown = Math.max(0, this.tugCooldown - dt);
-    this.tugHeldTime = input.tugHeld ? this.tugHeldTime + dt : 0;
-    this.bracing = !this.exhausted && this.tugHeldTime >= O.braceAfter && this.strength > 0;
+    this.standTime = this.walking ? 0 : this.standTime + dt;
   }
 
-  canTug(): boolean {
-    return !this.exhausted && this.tugCooldown <= 0 && this.strength > 0;
-  }
-
-  spendTug(): void {
-    this.tugCooldown = O.tugCooldown;
-    this.drain(O.tugCost);
+  /** Feet planted: standing still, with the strength to stop her if she bolts. */
+  get firm(): boolean {
+    return !this.exhausted && this.strength > 0 && this.standTime >= O.holdAfter;
   }
 
   /**
@@ -81,9 +72,7 @@ export class Owner {
    */
   applyEffort(dt: number, strain: number): 'exhausted' | 'recovered' | null {
     // (Out of breath, she isn't resisting, just going along with Miwa: no drain.)
-    const drain = this.exhausted
-      ? 0
-      : strain * O.strainDrain * (this.bracing ? O.braceDrainMul : 1) * dt;
+    const drain = this.exhausted ? 0 : strain * O.strainDrain * dt;
     if (drain > 0.0001) {
       this.drain(drain);
     } else {
@@ -104,7 +93,6 @@ export class Owner {
     if (!this.exhausted && this.strength <= 0) {
       this.exhausted = true;
       this.exhaustTimer = O.exhaustDuration;
-      this.bracing = false;
       return 'exhausted';
     }
     if (this.exhausted) {

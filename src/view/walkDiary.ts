@@ -16,7 +16,8 @@ export class WalkDiary {
   readonly rain: boolean[] = [];
   distance = 0;
   chases = 0;
-  braces = 0;
+  /** Chases she was stopped dead in. */
+  held = 0;
   catsIgnored = 0;
   birdsFlushed = 0;
   /** Friendly dogs she met (by breed), and the ones she actually sniffed hello. */
@@ -27,7 +28,6 @@ export class WalkDiary {
   calls = 0;
   callsAnswered = 0;
   praise = 0;
-  tugs = 0;
   treats = 0;
   sniffs = 0;
   posts = 0;
@@ -73,8 +73,8 @@ export class WalkDiary {
         else if (e.behavior === 'plant') this.plants++;
         else if (e.behavior === 'flop') this.flops++;
         break;
-      case 'perfectBrace':
-        this.braces++;
+      case 'heldFirm':
+        this.held++;
         break;
       case 'catSpotted':
         if (e.ignored) this.catsIgnored++;
@@ -101,9 +101,6 @@ export class WalkDiary {
         this.calls++;
         this.callsAnswered++;
         this.praise++;
-        break;
-      case 'tug':
-        this.tugs++;
         break;
       case 'treat':
         this.treats++;
@@ -240,15 +237,15 @@ export function writeStory(d: WalkDiary, f: WalkFacts): WalkStory {
     );
   }
   if (d.chases) {
-    const braced =
-      d.braces > 0
-        ? `, and you stopped ${d.braces === 1 ? 'one' : count(d.braces)} dead with a perfect brace`
+    const held =
+      d.held > 0
+        ? d.chases === 1
+          ? ', and you held her'
+          : `, and you held her ${times(d.held)}`
         : '';
     add(
       5 + d.chases,
-      d.chases === 1
-        ? `She went after a cat${braced}.`
-        : `She gave chase ${times(d.chases)}${braced}.`,
+      d.chases === 1 ? `She went after a cat${held}.` : `She gave chase ${times(d.chases)}${held}.`,
     );
   } else if (d.catsIgnored) {
     add(3, 'She looked straight through a cat, as only a shiba can.');

@@ -34,7 +34,7 @@ export class Spring {
     return 0;
   }
 
-  /** Adds an instantaneous kick (e.g. a tug jolt). */
+  /** Adds an instantaneous kick (e.g. a leash snap). */
   impulse(v: number): void {
     this.velocity += v;
   }

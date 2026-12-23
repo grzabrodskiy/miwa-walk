@@ -21,14 +21,14 @@ export interface MotionContext {
 
 export interface BehaviorDef {
   id: BehaviorId;
-  /** Cooperative behaviors don't fight the owner; the rest can be called off, lured or tugged out of. */
+  /** Cooperative behaviors don't fight the owner; the rest can be called off, lured or pulled out of. */
   cooperative: boolean;
   /** Seconds of readable anticipation before the behavior takes effect. */
   tell: number;
   duration: readonly [number, number];
   /** Leash resistance weight: how hard this behavior is to move. */
   anchor: number;
-  /** How much tugging it takes to break (0..1). */
+  /** How much pulling it takes to break (0..1). */
   resolve: number;
   /** Facing relative to the owner's heading (-1 = turned around), or toward her target. */
   facing: 1 | -1 | 'target';
@@ -107,7 +107,7 @@ export const BEHAVIORS: Record<BehaviorId, BehaviorDef> = {
     id: 'flop',
     cooperative: false,
     // The shiba flop: she sinks down and lies flat on the pavement, chin down, ears
-    // pinned. The heaviest refusal of all, and hard to tug out of; a tired, fed-up
+    // pinned. The heaviest refusal of all, and hard to pull out of; a tired, fed-up
     // Miwa's move, so it comes late in a walk. A treat gets her up; so does waiting.
     tell: 1.0,
     duration: [8, 12],
@@ -124,7 +124,7 @@ export const BEHAVIORS: Record<BehaviorId, BehaviorDef> = {
     tell: 0.8,
     // A cap only: she keeps after the cat while it's on screen (ends when it's gone).
     duration: [7, 9],
-    // All in: she throws her weight into it and takes a lot of tugging to break.
+    // All in: she throws her weight into it and takes a lot to stop.
     anchor: 2.3,
     resolve: 1.1,
     facing: 'target',
@@ -188,7 +188,7 @@ export const BEHAVIORS: Record<BehaviorId, BehaviorDef> = {
     id: 'shopPull',
     cooperative: false,
     // Tell: ears up, nose to the door, tail going. Then she pulls for it and waits there,
-    // tail wagging, until you go in (Enter), call or tug her on, or she gives up.
+    // tail wagging, until you go in (Enter), call or walk her on, or she gives up.
     tell: 0.5,
     duration: [5, 5],
     anchor: 1.6,

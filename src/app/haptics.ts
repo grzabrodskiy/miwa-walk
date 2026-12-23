@@ -1,8 +1,8 @@
 import type { SimEvent } from '@/sim/types';
 
 /**
- * Phone vibration on the moments you feel through the leash: it snapping taut, a
- * tug, a perfect brace, her scream. Short and sparse (a buzz every few seconds
+ * Phone vibration on the moments you feel through the leash: it snapping taut,
+ * stopping her dead, her giving in, her scream. Short and sparse (a buzz every few seconds
  * at most, never a hum), and off with one switch in the options screen.
  * Android browsers only: iPhone Safari has no vibration for web pages.
  */
@@ -15,7 +15,7 @@ export class Haptics {
     if (!this.enabled || !this.supported) return;
     const p = pattern(e);
     if (p === null) return;
-    // (Back-to-back snaps and tugs blur into a hum: one buzz per beat is plenty.)
+    // (Back-to-back snaps blur into a hum: one buzz per beat is plenty.)
     const now = performance.now();
     if (now - this.lastAt < MIN_GAP_MS && !Array.isArray(p)) return;
     this.lastAt = now;
@@ -34,9 +34,9 @@ function pattern(e: SimEvent): number | number[] | null {
   switch (e.type) {
     case 'leashSnap':
       return e.intensity < 0.15 ? null : Math.round(14 + 30 * e.intensity);
-    case 'tug':
-      return e.effective ? 22 : 12;
-    case 'perfectBrace':
+    case 'behaviorEnd':
+      return e.reason === 'pulled' ? 22 : null;
+    case 'heldFirm':
       return [30, 50, 40];
     case 'scream':
       return [12, 40, 12, 40, 12];

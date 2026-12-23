@@ -6,7 +6,7 @@ Fix flaws in this area before adding new scope.
 
 ## Physics rules
 
-1. **Nothing teleports.** Any gameplay force (tug, snap, chase burst) changes
+1. **Nothing teleports.** Any gameplay force (pull, snap, chase burst) changes
    velocity, and position follows. Check: no actor moves more than
    `maxSpeed × dt × 1.5` in a single tick (covered by a test).
 2. **No moonwalking or foot sliding.** The gait phase comes from distance
@@ -22,7 +22,7 @@ Fix flaws in this area before adding new scope.
    with intensity that drives the arm jolt, leash twang, camera shake and
    (later) audio and haptics.
 4. **Weight is legible.** Heavier behaviors (plant, flop) visibly resist:
-   lean, braced legs, slow displacement. A tug moves a light dog more than a
+   lean, braced legs, slow displacement. Walking on moves a light dog more than a
    planted one.
 5. **Same result every run.** Physics lives in the fixed-step sim. Visual-only
    secondary motion (springs, Verlet) may run per frame but stays stable at
@@ -56,6 +56,6 @@ Fix flaws in this area before adding new scope.
 - Look at it in the browser (`/?debug&seed=42`), not just in code. Use
   `[` / `]` slow motion and `.` single-step to catch pops and one-frame
   glitches.
-- Exercise the extremes: force each behavior (`1`–`4`), tug during plant,
+- Exercise the extremes: force each behavior (`1`–`4`), walk on during a plant,
   stop and start suddenly, change lanes while taut.
 - Take before/after screenshots for any visual change.

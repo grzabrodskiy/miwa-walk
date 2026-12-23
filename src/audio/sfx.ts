@@ -44,11 +44,11 @@ export function leashSnap(e: AudioEngine, pan: number, k: number): void {
   collarJingle(e, pan, 0.25 + 0.5 * k, 0.02);
 }
 
-/** A tug: a quick creak and swish of the lead. */
-export function tug(e: AudioEngine, pan: number, effective: boolean): void {
+/** Pulled out of a strike, she gives in: a quick creak and swish of the lead. */
+export function giveIn(e: AudioEngine, pan: number): void {
   e.noise({ dur: 0.16, gain: 0.24, filter: 'bandpass', freq: 700, freq1: 1800, q: 1.2, pan });
   e.tone({ type: 'triangle', f0: 240, f1: 150, dur: 0.1, gain: 0.105, pan, at: 0.02 });
-  if (effective) collarJingle(e, pan, 0.45, 0.06);
+  collarJingle(e, pan, 0.45, 0.06);
 }
 
 /** Her collar tag: two little bright pings. */
@@ -59,8 +59,8 @@ export function collarJingle(e: AudioEngine, pan: number, k: number, at = 0): vo
   }
 }
 
-/** A perfect brace: a solid thunk, then a little sparkle. */
-export function perfectBrace(e: AudioEngine, pan: number): void {
+/** Held firm as she bolted: a solid thunk, then a little sparkle. */
+export function heldFirm(e: AudioEngine, pan: number): void {
   e.tone({ f0: 140, f1: 55, dur: 0.22, gain: 0.32, pan });
   e.noise({ dur: 0.08, gain: 0.18, filter: 'lowpass', freq: 600, pan });
   [1046, 1318, 1568].forEach((f, i) =>

@@ -20,12 +20,12 @@ describe('the walk diary and its story', () => {
     const sim = new WalkSim({ seed: 3 });
     const d = new WalkDiary(sim);
     d.record({ type: 'behaviorStart', behavior: 'chase' }, sim);
-    d.record({ type: 'perfectBrace' }, sim);
+    d.record({ type: 'heldFirm' }, sim);
     d.record({ type: 'call', success: false, chance: 0.4 }, sim);
     d.record({ type: 'praise', bondGain: 2 }, sim);
     d.record({ type: 'shopExit', kind: 'cafe', gift: 'coffee', fed: true }, sim);
     d.record({ type: 'soldOut', kind: 'books' }, sim);
-    expect([d.chases, d.braces, d.calls, d.callsAnswered]).toEqual([1, 1, 2, 1]);
+    expect([d.chases, d.held, d.calls, d.callsAnswered]).toEqual([1, 1, 2, 1]);
     expect(d.fedAt).toEqual(['cafe']);
     expect(d.soldOut).toEqual(['books']);
   });
@@ -50,7 +50,7 @@ describe('the walk diary and its story', () => {
   it('a wild walk tells its three biggest moments, in words not digits', () => {
     const d = fresh();
     d.chases = 3;
-    d.braces = 1;
+    d.held = 1;
     d.flops = 2;
     d.fedAt = ['cafe'];
     d.showers = 1;
@@ -58,7 +58,7 @@ describe('the walk diary and its story', () => {
     d.calls = 4;
     d.callsAnswered = 2;
     const s = writeStory(d, facts({ spare: 0 }));
-    expect(s.story).toMatch(/gave chase three times, and you stopped one dead/);
+    expect(s.story).toMatch(/gave chase three times, and you held her once/);
     expect(s.story).toMatch(/flopped flat on the pavement twice/);
     expect(s.story).toMatch(/slipped Miwa a little something/);
     expect(s.story).not.toMatch(/shower|called/); // (only the top three)

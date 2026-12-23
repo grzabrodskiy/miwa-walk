@@ -138,8 +138,10 @@ export class WalkSim {
    * shop's door (asking again right away gets the same "nope"; a treat still works).
    */
   private refusedDoor: number | null = null;
+  /** When she last got a treat. */
+  private treatAt = -Infinity;
   /** Buffered presses (s left): they act as soon as they can (TUNING.inputBuffer). */
-  private readonly buffered = { call: 0, tug: 0, enter: 0 };
+  private readonly buffered = { call: 0, enter: 0 };
   /** The door she refused, after you've been to another shop: she'll go in this time. */
   private forgivenDoor: number | null = null;
   /** The door she's pulling for (shopPull), if any. */
@@ -292,6 +294,8 @@ export class WalkSim {
     const { owner, shiba, leash } = this;
     this.time += dt;
     this.tick++;
+    if (input.treatPressed && this.treatCooldown > 0 && this.treats > 0)
+      input = { ...input, treatPressed: false }; // (a double tap doesn't waste one)
     owner.prevX = owner.x;
     shiba.prevX = shiba.x;
 
@@ -346,7 +350,6 @@ export class WalkSim {
     const buf = this.buffered;
     const win = TUNING.inputBuffer;
     buf.call = input.callPressed ? win : Math.max(0, buf.call - dt);
-    buf.tug = input.tugPressed ? win : Math.max(0, buf.tug - dt);
     buf.enter = input.enterPressed ? win : Math.max(0, buf.enter - dt);
     if (buf.call > 0 && shiba.canVoice) {
       buf.call = 0;
@@ -358,10 +361,6 @@ export class WalkSim {
       else this.giveTreat();
     }
     if (input.screamPressed) shiba.scream();
-    if (buf.tug > 0 && (owner.canTug() || owner.exhausted)) {
-      buf.tug = 0;
-      this.tug(); // (out of breath: nothing happens, and it isn't saved for later)
-    }
     // Walking up to another shop's door: come back to the one she refused, and she'll go.
     if (this.refusedDoor !== null) {
       const near = this.doorNearby;
@@ -385,7 +384,8 @@ export class WalkSim {
     this.perceiveScents();
     if (this.pullDoor && shiba.behavior !== 'shopPull') this.pullDoor = null; // she let it go
     // (Dragged: the owner walking her through it. Pulling against you standing isn't.)
-    shiba.think(dt, owner.walking ? leash.strain : 0, this.time);
+    const against = owner.heading * (shiba.x - owner.x) < 0; // (she's behind, holding out)
+    shiba.think(dt, owner.walking ? leash.strain : 0, against, this.time);
 
     // 3. Free motion.
     let desired = shiba.desiredVelocity({
@@ -401,15 +401,14 @@ export class WalkSim {
     const maxV = TUNING.shiba.maxSpeed;
     const accel = shiba.screaming ? TUNING.scream.brake : TUNING.shiba.accel;
     shiba.velocity = approach(shiba.velocity, clamp(desired, -maxV, maxV), accel * dt);
-    shiba.kick *= Math.exp(-TUNING.shiba.kickDecay * dt);
     this.waitForGreeting();
     owner.x += owner.velocity * dt;
-    shiba.x += (shiba.velocity + shiba.kick) * dt;
+    shiba.x += shiba.velocity * dt;
 
     // 4. Leash: inextensible rope, resolved as a weighted tug-of-war.
     this.snapped = false;
     this.solveLeash(dt);
-    this.checkBrace();
+    this.checkHold();
 
     // 5. Facing, once this tick's motion is settled: she never walks backward. (Dug in or
     // dragged on the leash she skids backward, which is the point.)
@@ -510,7 +509,7 @@ export class WalkSim {
     const { owner, shiba, leash } = this;
     const S = TUNING.shops;
     v.t += dt;
-    this.buffered.call = this.buffered.tug = this.buffered.enter = 0; // (not saved for after)
+    this.buffered.call = this.buffered.enter = 0; // (not saved for after)
     shiba.phaseDuration = Math.max(shiba.phaseDuration, shiba.phaseTime + 1); // no new whims
     // Owner: to the door, walking like a person: a normal pace, then a firm stop over the
     // last step, landing on the door exactly. Miwa: just behind her, then in after her.
@@ -530,7 +529,6 @@ export class WalkSim {
     owner.velocity = v.phase === 'approach' ? ownerV : 0;
     owner.walking = Math.abs(owner.velocity) > 0.05;
     if (owner.walking) owner.heading = owner.velocity > 0 ? 1 : -1;
-    owner.bracing = false;
     // Miwa waits just behind her, then lines up on the door to follow her in.
     const atDoor =
       v.phase === 'inside' || v.phase === 'out' || (v.phase === 'in' && v.t >= S.followAt);
@@ -543,7 +541,6 @@ export class WalkSim {
     const shibaTarget = atDoor ? v.doorX + owner.heading * outSide : v.doorX + v.side * S.doorGap;
     const wantV = clamp((shibaTarget - shiba.x) * 3, -S.followSpeed, S.followSpeed);
     shiba.velocity = approach(shiba.velocity, wantV, TUNING.shiba.accel * dt);
-    shiba.kick = 0;
     owner.x += owner.velocity * dt;
     shiba.x += shiba.velocity * dt;
     shiba.faceWhereGoing(owner.heading);
@@ -593,12 +590,7 @@ export class WalkSim {
           this.events.push({ type: 'shopEnter', kind: v.kind });
         } else if (treat) {
           // (Ate it, still no.)
-        } else if (
-          input.move !== 0 ||
-          input.enterPressed ||
-          input.tugPressed ||
-          v.t >= S.balkTime
-        ) {
+        } else if (input.move !== 0 || input.enterPressed || v.t >= S.balkTime) {
           // Walk on (or wait her out): the errand's off. You can come back later.
           if (input.treatPressed) this.giveTreat(); // (no treats left: say so)
           shiba.force('trot');
@@ -864,7 +856,7 @@ export class WalkSim {
 
   /**
    * Rain: she runs for the nearest awning and sits tight until it stops. Pulled
-   * out (call, treat, tug), she tries again after a beat while it's still pouring.
+   * out (call, treat, walked on), she tries again after a beat while it's still pouring.
    */
   private stepRain(dt: number): void {
     const { weather, shiba } = this;
@@ -939,7 +931,7 @@ export class WalkSim {
     const dog = this.greeting;
     if (!dog) return;
     if (shiba.behavior !== 'greet') {
-      this.greeting = null; // finished, called off, lured or tugged away
+      this.greeting = null; // finished, called off, lured or pulled away
       return;
     }
     shiba.targetX = dog.noseSpot(shiba.x);
@@ -952,8 +944,7 @@ export class WalkSim {
 
   /**
    * Miwa's saying hello to a dog ahead: walking on, the owner comes up behind her and
-   * waits there, as people do, instead of walking in between the two dogs. (A tug
-   * still breaks it up.)
+   * waits there, as people do, instead of walking in between the two dogs.
    */
   private waitForGreeting(): void {
     const { owner, shiba } = this;
@@ -984,7 +975,7 @@ export class WalkSim {
     const cat = this.chasing;
     if (!cat) return;
     if (shiba.behavior !== 'chase') {
-      this.chasing = null; // called off, lured or tugged out of it
+      this.chasing = null; // called off, lured or pulled out of it
     } else if (cat.state === 'gone') {
       // Gone, but not forgotten: she keeps straining after it for a while.
       shiba.strainAfter(Math.sign(cat.x - shiba.x) || shiba.facing, TUNING.cats.lingerAfter);
@@ -1007,7 +998,7 @@ export class WalkSim {
     const birds = this.chasingBirds;
     if (!birds) return;
     if (shiba.behavior !== 'chase') {
-      this.chasingBirds = null; // called off, lured or tugged out of it
+      this.chasingBirds = null; // called off, lured or pulled out of it
     } else if (
       birds.state === 'gone' ||
       (birds.state === 'flying' && birds.flyTime > B.giveUpAfter)
@@ -1020,18 +1011,19 @@ export class WalkSim {
   }
 
   /**
-   * The skill shot against a chase: braced before she bolts, the lunge ends at the end
-   * of the leash. (Bracing late still holds her, at the usual fast drain.)
+   * The answer to a chase: stop before she bolts, and the lunge ends at the end of the
+   * leash. (Still walking, or stopping late, she drags you along after it.)
    */
-  private checkBrace(): void {
+  private checkHold(): void {
     const { shiba, owner, leash } = this;
-    if (shiba.behavior !== 'chase' || shiba.phase !== 'active' || !owner.bracing) return;
+    const O = TUNING.owner;
+    if (shiba.behavior !== 'chase' || shiba.phase !== 'active' || !owner.firm) return;
     const away = (shiba.x - owner.x) * Math.sign(shiba.velocity) > 0; // (bolting off, not back)
-    const hit = this.snapped || (leash.taut && shiba.phaseTime <= TUNING.owner.perfectBraceWindow);
-    if (!hit || !away || shiba.phaseTime > TUNING.owner.perfectBraceWindow + 1.2) return;
-    owner.strength = Math.max(0, owner.strength - TUNING.owner.perfectBraceCost);
-    shiba.braceStop(this.time);
-    this.events.push({ type: 'perfectBrace' });
+    const hit = this.snapped || (leash.taut && shiba.phaseTime <= O.holdWindow);
+    if (!hit || !away || shiba.phaseTime > O.holdWindow + 1.2) return;
+    owner.strength = Math.max(0, owner.strength - O.holdCost);
+    shiba.heldFirm(this.time);
+    this.events.push({ type: 'heldFirm' });
   }
 
   private solveLeash(dt: number): void {
@@ -1046,7 +1038,7 @@ export class WalkSim {
       const dir = sign(dx);
       if (!this.wasTaut) {
         this.snapped = true;
-        const closing = (shiba.velocity + shiba.kick - owner.velocity) * dir;
+        const closing = (shiba.velocity - owner.velocity) * dir;
         const { snapMinSpeed, snapFullSpeed } = TUNING.leash;
         if (closing > snapMinSpeed) {
           this.events.push({
@@ -1097,29 +1089,20 @@ export class WalkSim {
     return true;
   }
 
+  /** Seconds until another treat can be given (she's still on the last one). */
+  get treatCooldown(): number {
+    return Math.max(0, this.treatAt + TUNING.treats.cooldown - this.time);
+  }
+
   private giveTreat(): void {
     if (this.treats <= 0) {
       this.events.push({ type: 'treatEmpty' });
       return;
     }
     this.treats--;
+    this.treatAt = this.time;
     const kind = this.shiba.giveTreat(this.time);
     this.events.push({ type: 'treat', kind, left: this.treats });
-  }
-
-  private tug(): void {
-    const { owner, shiba, leash } = this;
-    if (!owner.canTug()) return;
-    const ratio = owner.strengthRatio;
-    owner.spendTug();
-    const taut = leash.distance >= TUNING.leash.length * 0.9;
-    if (taut) {
-      // Yank as a velocity kick: heavier (more resistant) behaviors move less.
-      const kick = (TUNING.owner.tugKick * ratio) / (1 + shiba.anchor * 0.5);
-      shiba.kick -= sign(shiba.x - owner.x) * kick;
-    }
-    const effective = shiba.tugged(ratio, taut, this.time);
-    this.events.push({ type: 'tug', effective, strengthRatio: ratio });
   }
 }
 

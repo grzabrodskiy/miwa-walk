@@ -23,6 +23,6 @@ pnpm build
 ```
 
 **Controls:** hold → / D (or hold the screen) to walk · W / ↑ go into a shop ·
-Space tug, hold to brace · C call / praise · T treat · S scream.
+C call / praise · Space treat · S scream. Stand still to hold her when she bolts.
 
 Docs: [Game design](docs/GDD.md) · [Technical design](docs/TECH.md) · [Roadmap](docs/ROADMAP.md)

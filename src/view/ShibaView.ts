@@ -762,8 +762,8 @@ export class ShibaView {
         // Ears up at the rustle of the pocket; the "♥" comes with the catch (catchTreat).
         this.springs.ears.impulse(3);
         break;
-      case 'tug':
-        if (e.effective) this.springs.body.impulse(-1.5);
+      case 'heldFirm':
+        this.springs.body.impulse(-1.5);
         break;
       case 'doorRefused':
         // Still no: a look away from the door, and she says so.

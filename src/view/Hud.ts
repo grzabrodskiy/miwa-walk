@@ -54,9 +54,8 @@ interface ButtonSpec {
 }
 
 const BUTTONS: ButtonSpec[] = [
-  { action: 'tug', title: 'Tug', key: 'Space', color: 0xe08a3d },
   { action: 'call', title: 'Call', key: 'C', color: 0x8fc6a8 },
-  { action: 'treat', title: 'Treat', key: 'T', color: U.treat },
+  { action: 'treat', title: 'Treat', key: 'Space', color: U.treat },
   { action: 'scream', title: 'Scream', key: 'S', color: 0xa77bc8 },
 ];
 /** Contextual: lit only while she's standing at a shop door. */
@@ -138,7 +137,7 @@ export class Hud {
   private catHintShown = false;
   private flopHintShown = false;
   private scentHintShown = false;
-  private braceHintShown = false;
+  private holdHintShown = false;
   private doorHintShown = false;
   private greetHintShown = false;
   private rainHintShown = false;
@@ -492,15 +491,13 @@ export class Hud {
       const down = this.input.isDown(b.spec.action);
       b.ring.scale.set(down ? 0.92 : 1);
       const cd =
-        b.spec.action === 'tug'
-          ? owner.exhausted
+        b.spec.action === 'treat'
+          ? sim.treats === 0
             ? 1
-            : owner.tugCooldown / TUNING.owner.tugCooldown
-          : b.spec.action === 'treat' && sim.treats === 0
-            ? 1
-            : b.spec.action === 'scream'
-              ? sim.shiba.screamCooldown / TUNING.scream.cooldown
-              : 0;
+            : sim.treatCooldown / TUNING.treats.cooldown
+          : b.spec.action === 'scream'
+            ? sim.shiba.screamCooldown / TUNING.scream.cooldown
+            : 0;
       b.cooldown.clear();
       if (cd > 0) {
         b.cooldown
@@ -518,19 +515,16 @@ export class Hud {
         if (e.behavior === 'flop' && !this.flopHintShown) {
           this.flopHintShown = true;
           this.toast(
-            `The flop! Tugging won't shift her: a ${this.key('Treat', 'T')}, or wait her out`,
+            `The flop! She's too heavy to pull: a ${this.key('Treat', 'Space')}, or wait her out`,
             3,
           );
         }
         break;
-      case 'perfectBrace':
-        if (!this.braceHintShown) {
-          this.braceHintShown = true;
-          this.toast(
-            'Perfect brace! Braced before she bolted: stopped dead, no hard feelings',
-            2.8,
-          );
-        } else this.toast('Perfect brace!', 1.2);
+      case 'heldFirm':
+        if (!this.holdHintShown) {
+          this.holdHintShown = true;
+          this.toast("Held her! Stand still before she bolts and she can't run off", 2.8);
+        } else this.toast('Held her!', 1.2);
         break;
       case 'scentSpotted':
         if (!this.scentHintShown) {
@@ -545,7 +539,7 @@ export class Hud {
         if (!e.ignored && !this.catHintShown) {
           this.catHintShown = true;
           this.toast(
-            `A cat! ${this.key('Call', 'C')} while she stalks, or brace: hold ${this.isTouch ? 'Tug' : 'Space'} before she bolts`,
+            `A cat! ${this.key('Call', 'C')} while she stalks, or stand still before she bolts to hold her`,
             3.2,
           );
         }

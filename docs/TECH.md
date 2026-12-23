@@ -38,7 +38,7 @@ clock; ESLint enforces this. The sim advances in fixed 60 Hz ticks driven by
 
 Each frame, `WalkScene.render` interpolates between the last two sim
 snapshots (`alpha` from the accumulator) and drains **sim events**
-(`behaviorTell`, `tug`, `treat`, `ownerExhausted`, …). Views, the HUD and
+(`behaviorTell`, `heldFirm`, `treat`, `ownerExhausted`, …). Views, the HUD and
 (later) audio, VFX, haptics and analytics react to those events. The sim knows
 nothing about them.
 
@@ -72,7 +72,7 @@ between the owner and the collar, measured along x. When it's
 over-extended, the excess is split by **anchor weights**:
 
 - Owner anchor = walking or standing base × (0.35 + 0.65 × strength ratio),
-  × brace multiplier, × exhaustion penalty.
+  × exhaustion penalty.
 - Shiba anchor = per behavior (trot 0.35 … plant 3.2).
 - **Strain** = excess this tick / (dt × reference speed), roughly the relative
   speed the rope had to cancel. It drives strength drain. Smoothed **tension**

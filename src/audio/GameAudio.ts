@@ -107,11 +107,11 @@ export class GameAudio {
       case 'leashSnap':
         if (ev.intensity > 0.08) S.leashSnap(e, (owner + shiba) / 2, ev.intensity);
         break;
-      case 'tug':
-        S.tug(e, (owner + shiba) / 2, ev.effective);
+      case 'behaviorEnd':
+        if (ev.reason === 'pulled') S.giveIn(e, (owner + shiba) / 2);
         break;
-      case 'perfectBrace':
-        S.perfectBrace(e, shiba);
+      case 'heldFirm':
+        S.heldFirm(e, shiba);
         break;
       case 'scream':
         S.scream(e, shiba, ev.duration);

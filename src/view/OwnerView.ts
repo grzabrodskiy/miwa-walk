@@ -854,7 +854,6 @@ export class OwnerView {
     // Upright posture: only a hint of forward lean while walking.
     let leanTarget = meansToWalk ? 0.012 + 0.006 * Math.cos(this.cycle * Math.PI * 4) : 0;
     leanTarget -= pullDir * p.tension * 0.2;
-    if (owner.bracing) leanTarget -= pullDir * 0.12;
     if (owner.exhausted) leanTarget += 0.12;
     // A small bow from the hips (the springs ease him down and back up), less on the move.
     this.bowRest = Math.max(0, this.bowRest - dt);
@@ -1415,8 +1414,8 @@ export class OwnerView {
     this.bowRest = BOW_COOLDOWN;
   }
 
-  /** Brief jolt when tugging: hand snaps back toward the body. */
-  tugKick(dogOnRight: boolean): void {
+  /** Holding firm as she bolts: the hand snaps back toward the body, and she leans back. */
+  holdFirm(dogOnRight: boolean): void {
     const ahead = (dogOnRight ? 1 : -1) * this.facing > 0;
     this.armAngle.impulse(ahead ? 6 : -6);
     this.lean.impulse(ahead ? -1.2 : 1.2);

@@ -400,7 +400,7 @@ export class WalkScene implements Scene {
       this.hud.onEvent(e);
       this.shiba.onEvent(e);
       if (e.type === 'dogBark') this.dogViews.get(e.id)?.onBark();
-      if (e.type === 'tug') this.owner.tugKick(this.sim.shiba.x > this.sim.owner.x);
+      if (e.type === 'heldFirm') this.owner.holdFirm(this.sim.shiba.x > this.sim.owner.x);
       this.ownerSpeech(e);
       this.shopEvent(e);
       this.clockEvent(e);
@@ -409,7 +409,7 @@ export class WalkScene implements Scene {
       if (e.type === 'rainStop') this.speak(this.line('rainStop', this.voice.rainStop), 2.2);
       if (e.type === 'shakeOff') this.rain.shakeSpray(this.sim.shiba.x, this.shiba.root.y - 70);
       if (e.type === 'scentSpotted') this.speak(this.line('scent', this.voice.scent), 2);
-      if (e.type === 'perfectBrace') this.speak(this.line('brace', this.voice.brace), 1.8);
+      if (e.type === 'heldFirm') this.speak(this.line('held', this.voice.held), 1.8);
       if (e.type === 'moodShift' && e.state !== 'okay')
         this.speak(
           e.state === 'happy'
@@ -958,7 +958,7 @@ export class WalkScene implements Scene {
     if (e.type === 'shopPull') {
       this.speak(this.line('pull', this.voice.pull));
       this.hud.toast(
-        `Miwa wants into ${shopFor(this.sim.seed, e.chunk).name}! ▲ go in, or tug her on`,
+        `Miwa wants into ${shopFor(this.sim.seed, e.chunk).name}! ▲ go in, or call her on`,
         2.6,
       );
     }
@@ -1366,10 +1366,10 @@ export class WalkScene implements Scene {
       strength: `${owner.strength.toFixed(1)} / ${owner.endurance.toFixed(1)}`,
       state: owner.exhausted
         ? 'EXHAUSTED'
-        : owner.bracing
-          ? 'bracing'
-          : owner.walking
-            ? 'walking'
+        : owner.walking
+          ? 'walking'
+          : owner.firm
+            ? 'standing firm'
             : 'standing',
       behavior: `${shiba.behavior} (${shiba.phase}) ${shiba.phaseTime.toFixed(1)}s`,
       resolve: shiba.resolve.toFixed(2),

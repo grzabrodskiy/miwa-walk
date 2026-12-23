@@ -36,25 +36,15 @@ export const TUNING = {
     regenDelay: 1.5,
     regenWalkingMul: 0.6,
     exhaustedRegenMul: 1.2,
-    tugCost: 9,
-    tugCooldown: 0.35,
     /**
-     * Perfect brace: braced (holding Tug) as she bolts on a chase and hits the end of
-     * the leash (or within `perfectBraceWindow` s of bolting, if it's already taut): she's
-     * stopped dead. It costs this much strength, gains a little bond, and costs no mood.
+     * Holding firm: standing still for `holdAfter` s when she bolts on a chase and hits
+     * the end of the leash (or within `holdWindow` s of bolting, if it's already taut),
+     * you stop her dead. It costs this much strength, gains a little bond, no mood lost.
      */
-    perfectBraceWindow: 0.45,
-    perfectBraceCost: 6,
-    perfectBraceBond: 1,
-    /**
-     * Velocity kick (m/s) a full-strength tug gives a light shiba. It decays at
-     * shiba.kickDecay, so total displacement is about kick / decay (≈ 0.35 m).
-     * A velocity, never a position change, so nothing pops.
-     */
-    tugKick: 3.5,
-    braceAfter: 0.2,
-    braceAnchorMul: 2.2,
-    braceDrainMul: 2.2,
+    holdAfter: 0.2,
+    holdWindow: 0.45,
+    holdCost: 6,
+    holdBond: 1,
     anchorWalking: 1.0,
     anchorStanding: 1.6,
     exhaustedAnchorMul: 0.45,
@@ -81,8 +71,6 @@ export const TUNING = {
   shiba: {
     accel: 7,
     maxSpeed: 3.2,
-    /** Exponential decay rate (1/s) of external kicks such as tugs. */
-    kickDecay: 10,
     trotOffset: 1.3,
     followGain: 1.6,
     startMood: 0.55,
@@ -107,8 +95,8 @@ export const TUNING = {
   },
 
   /**
-   * Input buffer (s): a press that can't act yet (call on cooldown, tug a moment
-   * early, Enter just before the door's in range) is held this long and acts as soon
+   * Input buffer (s): a press that can't act yet (call on cooldown,
+   * Enter just before the door's in range) is held this long and acts as soon
    * as it can, so a slightly early tap is never lost.
    */
   inputBuffer: 0.18,
@@ -117,7 +105,7 @@ export const TUNING = {
    * Her mood, read as three states (Happy from happyAt, Grumpy below grumpyAt; leaving a
    * state takes `hysteresis` more, so she doesn't flicker between them). By state:
    * `odds` scales how often a whim takes her, `length` how long a strike lasts, `resolve`
-   * how much tugging it takes to break one, and `call` is added to the call chance.
+   * how much pulling it takes to break one, and `call` is added to the call chance.
    */
   mood: {
     happyAt: 0.7,
@@ -144,14 +132,14 @@ export const TUNING = {
     praiseMood: 0.04,
   },
 
-  tug: {
-    resolveDamage: 0.45,
-    moodCost: 0.03,
+  /**
+   * Walking on against her with the leash tight pulls her along and wears down her
+   * resolve (this much /s at full strain) until she gives in, at a cost in mood and bond.
+   */
+  pull: {
+    wear: 0.25,
     breakMoodCost: 0.04,
     breakBondCost: 1,
-    slackMoodCost: 0.03,
-    slackBondCost: 0.3,
-    tellCancelChance: 0.5,
   },
 
   /** Street cats: the chase distraction. Distances in m, speeds in m/s. */
@@ -437,6 +425,8 @@ export const TUNING = {
   },
 
   treats: {
+    /** A second treat this soon (s) after the last is a double tap, and isn't given. */
+    cooldown: 1,
     start: 3,
     rewardWindow: 2.0,
     rewardBond: 3,

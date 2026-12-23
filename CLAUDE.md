@@ -46,5 +46,5 @@ Run the dev server and check in the browser at /?debug&seed=42. Debug keys:
   legs), then show the pictures for review.
 - Difficulty: Normal should be won 60–70% by a basic player. Short and Long walks
   are the same difficulty, only fewer or more errands. Re-check after tuning.
-- The player's verbs (call, treat, tug) and Miwa's mood must visibly change outcomes.
+- The player's verbs (call, treat, and stopping or walking on) and Miwa's mood must visibly change outcomes.
 - Keep the HUD minimal. The owners' lines are upbeat and specific.

@@ -138,7 +138,7 @@ export function buildEndCard(o: EndCardOptions): EndCard {
     ['Shops', `${diary.shopVisits}`],
     ['Came back', diary.calls ? `${diary.callsAnswered} of ${diary.calls}` : '–'],
     ['Treats', `${diary.treats}`],
-    ['Tugs', `${diary.tugs}`],
+    ['Held firm', `${diary.held}`],
     ['Cats chased', `${diary.chases}`],
     ['Dogs met', `${diary.dogsMet.length + diary.yappy.length}`],
   ];

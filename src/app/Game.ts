@@ -262,7 +262,7 @@ export class Game {
   }
 
   private onMenu(choice: MenuChoice, action: MenuAction): void {
-    // (Keys and taps that went to the menu mustn't reach the walk as a tug or a step.)
+    // (Keys and taps that went to the menu mustn't reach the walk as a treat or a step.)
     this.input.releaseAll();
     this.input.sample();
     this.duration = choice.duration;
