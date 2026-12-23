@@ -36,4 +36,13 @@ describe('InputManager', () => {
     expect(DEFAULT_BINDINGS.treat[0]).toBe('Space');
     for (const a of ACTIONS) if (a !== 'treat') expect(DEFAULT_BINDINGS[a]).not.toContain('Space');
   });
+
+  it('passes on which door was pressed, once', () => {
+    const input = new InputManager();
+    input.pressDoor(7, 'pointer:1');
+    expect(input.sample()).toMatchObject({ enterPressed: true, enterDoor: 7 });
+    input.release('enter', 'pointer:1');
+    input.press('enter', 'key:KeyW');
+    expect(input.sample().enterDoor).toBeUndefined();
+  });
 });

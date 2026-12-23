@@ -126,13 +126,15 @@ export class DoorView {
 
   /**
    * Whether a screen point is on the door (with a finger's worth of margin) or its
-   * "Enter" sign. Only meaningful while the sign is up (a door you can enter).
+   * "Enter" sign. Only meaningful while the sign is up (a door you can enter). `shift`:
+   * ask about the door this far along the street instead (px).
    */
-  hit(global: PointData): boolean {
+  hit(global: PointData, shift = 0): boolean {
     const p = this.root.toLocal(global);
+    p.x -= shift;
     const m = DOOR_TAP_MARGIN_PX;
     if (p.x >= -m && p.x <= DOOR_W_PX + m && p.y >= -DOOR_H_PX - m && p.y <= m) return true;
-    return this.prompt.getBounds().containsPoint(global.x, global.y);
+    return shift === 0 && this.prompt.getBounds().containsPoint(global.x, global.y);
   }
 
   /** Match the storefront it stands in: its tint and its glass (from the street). */

@@ -22,6 +22,7 @@ import { RainView } from '@/view/RainView';
 import { Dust } from '@/view/Dust';
 import { NpcDogView } from '@/view/NpcDogView';
 import { Hud } from '@/view/Hud';
+import { streetDirection } from '@/view/touchLayout';
 import { LeashView } from '@/view/LeashView';
 import { OwnerView, TREAT_SCALE } from '@/view/OwnerView';
 import { type Daylight, daylightFor, lerpColor, lightAt } from '@/view/light';
@@ -404,7 +405,24 @@ export class WalkScene implements Scene {
         : null,
     );
     // Tap the door you're at (the one with the "Enter" sign) to go in.
-    this.hud.hitDoor = (g) => !this.sim.visit && this.sim.doorNearby !== null && this.door.hit(g);
+    this.hud.hitDoor = (g) => {
+      const { visit, doorNearby: near, seed } = this.sim;
+      if (visit) return this.door.hit(g) ? 'busy' : null;
+      if (!near) return null;
+      if (this.door.hit(g)) return near.chunk;
+      // (Two doors can be in reach: the one that's pressed is the one they go to.)
+      const x0 = (chunk: number) => doorAt(seed, chunk).x0;
+      const other = [near.chunk - 1, near.chunk + 1].find(
+        (c) => this.sim.doorInReach(c) && this.door.hit(g, (x0(c) - x0(near.chunk)) * PX_PER_M),
+      );
+      return other ?? null;
+    };
+    // Press the street and they walk toward your finger.
+    this.hud.streetSide = (g) => {
+      const { root } = this.owner;
+      const at = root.getGlobalPosition();
+      return streetDirection(g.x, at.x, this.sim.owner.heading, 45 * root.worldTransform.d);
+    };
     this.onNewWalk = opts.onNewWalk ?? null;
     this.onSimEvent = opts.onSimEvent ?? null;
     this.root.addChild(

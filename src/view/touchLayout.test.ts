@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type Insets, NO_INSETS, padDirection, touchLayout } from './touchLayout';
+import { type Insets, NO_INSETS, padDirection, streetDirection, touchLayout } from './touchLayout';
 
 const NOTCH: Insets = { left: 59, right: 59, top: 0, bottom: 21 };
 /** Real phones and tablets held sideways, with and without the browser's own bars (px). */
@@ -59,6 +59,14 @@ describe('touch controls', () => {
     expect(call.y).toBe(treat.y);
     expect(scream.y).toBeLessThan(call.y);
     expect(width).toBeGreaterThan(height);
+  });
+
+  it('walk toward a finger on the street: back on the left of the owner, on to the right', () => {
+    expect(streetDirection(100, 700, 1, 40)).toBe(-1);
+    expect(streetDirection(1500, 700, 1, 40)).toBe(1);
+    expect(streetDirection(1500, 700, -1, 40)).toBe(1);
+    expect(streetDirection(710, 700, 1, 40)).toBe(1); // (on the owner: as they were going)
+    expect(streetDirection(710, 700, -1, 40)).toBe(-1);
   });
 
   it('change direction as the thumb slides across, without flickering at the seam', () => {

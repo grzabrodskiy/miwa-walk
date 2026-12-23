@@ -161,6 +161,8 @@ export class WalkSim {
   private treatAt = -Infinity;
   /** Buffered presses (s left): they act as soon as they can (TUNING.inputBuffer). */
   private readonly buffered = { call: 0, enter: 0 };
+  /** The door that was pressed, for a buffered Enter (null: the nearest). */
+  private wantedDoor: number | null = null;
   /** The door she refused, after you've been to another shop: she'll go in this time. */
   private forgivenDoor: number | null = null;
   /** The door she's pulling for (shopPull), if any. */
@@ -343,6 +345,17 @@ export class WalkSim {
     return this.list.some((e) => e.kind === kind && !e.got);
   }
 
+  /**
+   * Whether this would do anything right now. On a shop errand they're busy; at a door
+   * Miwa balks at it's a treat or walk on, and coming out you can pick which way.
+   */
+  allows(verb: 'walk' | 'call' | 'treat' | 'scream'): boolean {
+    const phase = this.visit?.phase;
+    if (!phase) return true;
+    if (phase === 'balk') return verb === 'treat' || verb === 'walk';
+    return phase === 'out' && verb === 'walk';
+  }
+
   step(dt: number, input: InputFrame): void {
     const { owner, shiba, leash } = this;
     this.time += dt;
@@ -405,6 +418,7 @@ export class WalkSim {
     const win = TUNING.inputBuffer;
     buf.call = input.callPressed ? win : Math.max(0, buf.call - dt);
     buf.enter = input.enterPressed ? win : Math.max(0, buf.enter - dt);
+    if (input.enterPressed) this.wantedDoor = input.enterDoor ?? null;
     if (buf.call > 0 && shiba.canVoice) {
       buf.call = 0;
       shiba.voice(this.time);
@@ -425,9 +439,11 @@ export class WalkSim {
       }
     }
     // Enter: at once if you're at a door (even if she says no), else the moment you are.
-    if (buf.enter > 0 && this.doorNearby) {
+    const wanted = this.wantedDoor === null ? null : this.doorInReach(this.wantedDoor);
+    const enter = buf.enter > 0 ? (wanted ?? this.doorNearby) : null;
+    if (enter) {
       buf.enter = 0;
-      this.tryEnter();
+      this.tryEnter(enter);
     }
 
     // 2. Shiba perceives and decides. (Out of breath, you follow her: her way, not yours.)
@@ -473,6 +489,14 @@ export class WalkSim {
     );
   }
 
+  /** This building's door, if she could go in from where she is (it needn't be the nearest). */
+  doorInReach(chunk: number): { chunk: number; x: number; kind: ShopKind } | null {
+    if (this.visit) return null;
+    const { x } = doorAt(this.seed, chunk);
+    if (Math.abs(x - this.owner.x) > TUNING.shops.enterRange) return null;
+    return { chunk, x, kind: shopAt(this.seed, chunk).kind };
+  }
+
   /** The shop door she's standing at (she can go in), or null. */
   get doorNearby(): { chunk: number; x: number; kind: ShopKind } | null {
     if (this.visit) return null;
@@ -505,10 +529,8 @@ export class WalkSim {
     return this.shiba.behavior === 'shopPull' && this.pullDoor !== null;
   }
 
-  private tryEnter(): void {
-    const door = this.doorNearby;
+  private tryEnter(door: { chunk: number; x: number; kind: ShopKind }): void {
     const { shiba } = this;
-    if (!door) return;
     // The door she's refused: you can try again (walk up, try the door), but it's no,
     // until you've been to another shop or a treat changes her mind.
     const again = door.chunk === this.refusedDoor;
@@ -1230,7 +1252,7 @@ export class WalkSim {
   private reconsider(door: { chunk: number; x: number; kind: ShopKind }): void {
     if (!this.treatPersuades(door)) return;
     this.forgivenDoor = door.chunk; // (changed her mind: no balking now)
-    this.tryEnter();
+    this.tryEnter(door);
   }
 
   /**

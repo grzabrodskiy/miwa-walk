@@ -1354,6 +1354,64 @@ describe('WalkSim', () => {
       throw new Error('no seed pulled for the pet shop');
     });
 
+    it('goes in at the door that was pressed, when two are in reach', () => {
+      let pairs = 0;
+      for (let seed = 1; seed <= 20 && pairs < 6; seed++)
+        for (let i = 2; i < 20; i++) {
+          const [a, b] = [doorAt(seed, i).x, doorAt(seed, i + 1).x];
+          if (b - a > 2 * S.enterRange - 0.4) continue;
+          pairs++;
+          for (const [press, goes] of [
+            [i, i],
+            [i + 1, i + 1],
+            [undefined, i], // (Enter by itself: the nearest)
+            [i + 5, i], // (not in reach: the nearest)
+          ] as const) {
+            const sim = walk({ seed, shopWhims: false });
+            sim.owner.x = sim.owner.prevX = (a + b) / 2 - 0.1;
+            sim.shiba.x = sim.shiba.prevX = sim.owner.x + 0.8;
+            sim.shiba.force('trot', 'active');
+            sim.shiba.phaseDuration = 999;
+            sim.step(DT, input({ enterPressed: true, enterDoor: press }));
+            expect(sim.visit?.chunk).toBe(goes);
+          }
+        }
+      expect(pairs).toBeGreaterThan(3);
+    });
+
+    it('says what can be done at each stage of a visit, and nothing else does anything', () => {
+      const seen = new Set<string>();
+      for (let seed = 1; seed <= 40 && seen.size < 5; seed++) {
+        const { sim } = atShop(seed, 'books', true);
+        for (const verb of ['walk', 'call', 'treat', 'scream'] as const)
+          expect(sim.allows(verb)).toBe(true);
+        sim.step(DT, input({ enterPressed: true }));
+        for (let t = 0; t < 30 && sim.visit; t += DT) {
+          const { phase } = sim.visit;
+          seen.add(phase);
+          expect(sim.allows('treat')).toBe(phase === 'balk');
+          expect(sim.allows('walk')).toBe(phase === 'balk' || phase === 'out');
+          expect(sim.allows('call') || sim.allows('scream')).toBe(false);
+          // Mash everything that isn't allowed: no treat goes, nobody calls or screams.
+          const treats = sim.treats;
+          sim.drainEvents();
+          const coax = phase === 'balk' && sim.visit.t > 1;
+          sim.step(
+            DT,
+            input({
+              callPressed: true,
+              screamPressed: true,
+              treatPressed: phase !== 'balk' || coax,
+            }),
+          );
+          if (phase !== 'balk') expect(sim.treats).toBe(treats);
+          for (const e of sim.drainEvents()) expect(['call', 'scream']).not.toContain(e.type);
+        }
+        expect(sim.visit).toBeNull();
+      }
+      expect([...seen].sort()).toEqual(['approach', 'balk', 'in', 'inside', 'out']);
+    });
+
     it('balks at a door: a treat coaxes her in; walking on gives up the errand', () => {
       let balked = 0;
       for (let seed = 1; seed <= 40 && balked < 3; seed++) {

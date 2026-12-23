@@ -87,6 +87,15 @@ export function touchLayout(
   };
 }
 
+/**
+ * Pressing the street walks toward the finger: back if it's left of the owner, on if it's
+ * right. On the owner (within `body`), they carry on the way they're facing.
+ */
+export function streetDirection(x: number, ownerX: number, facing: -1 | 1, body: number): -1 | 1 {
+  if (Math.abs(x - ownerX) <= body) return facing;
+  return x < ownerX ? -1 : 1;
+}
+
 /** Which way the pad goes with a thumb at `x` (`now`: it takes a real move to change). */
 export function padDirection(l: TouchLayout, x: number, now: -1 | 0 | 1 = 0): -1 | 1 {
   return x > l.pad.split - now * l.pad.w * 0.05 ? 1 : -1;

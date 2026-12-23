@@ -91,6 +91,8 @@ export class Hud {
   private padShown = '';
   private readonly buttonZone = new Container();
   private touch: TouchLayout | null = null;
+  /** Buttons that do nothing just now (in a shop). */
+  private readonly off: Partial<Record<Action, boolean>> = {};
   /** Edges to keep out of (HUD units). */
   private insets: Insets = NO_INSETS;
   private readonly panel = new Graphics();
@@ -149,12 +151,16 @@ export class Hud {
   /** Called when the player asks for a new walk from the win card. */
   onNewWalk: (() => void) | null = null;
   private readonly toastText = label('', 40, U.text, '600');
-  private readonly enterButton: { c: Container; ring: Graphics; title: Text };
+  private readonly enterButton: { c: Container; ring: Graphics; glow: Graphics; title: Text };
+  /** Enter stays lit a moment as they go in, however it was pressed (s). */
+  private enterLit = 0;
+  private visiting = false;
   private readonly buttons: {
     c: Container;
     spec: ButtonSpec;
     ring: Graphics;
     cooldown: Graphics;
+    glow: Graphics;
     title: Text;
   }[] = [];
 
@@ -181,21 +187,16 @@ export class Hud {
     private readonly input: InputManager,
     private readonly isTouch: boolean,
   ) {
-    // Hold anywhere (except buttons) to walk. With a mouse, the left quarter walks back
-    // toward home; on a phone the pad does that, and the street is always forward (a left
-    // thumb rests on that side).
+    // Hold the street (anywhere but the buttons) to walk toward your finger; press the shop
+    // door you're at to go in.
     this.walkArea.eventMode = 'static';
     // Swipe up (from anywhere you'd hold to walk) goes in: the "▲" on a door's sign.
     const swipes = new Map<number, { x: number; y: number; at: number; done: boolean }>();
     const holdStart = (e: FederatedPointerEvent) => {
-      // A tap on the shop door you're at (or its "Enter" sign) goes in.
-      if (this.hitDoor?.(e.global)) {
-        input.press('enter', `pointer:${e.pointerId}`);
-        return;
-      }
+      if (this.pressDoor(e)) return;
       const local = this.root.toLocal(e.global);
       swipes.set(e.pointerId, { x: local.x, y: local.y, at: e.timeStamp, done: false });
-      const action = !isTouch && local.x < this.width * 0.25 ? 'walkBack' : 'walk';
+      const action = (this.streetSide?.(e.global) ?? 1) < 0 ? 'walkBack' : 'walk';
       input.press(action, `pointer:${e.pointerId}`);
     };
     const holdMove = (e: FederatedPointerEvent) => {
@@ -328,8 +329,20 @@ export class Hud {
 
   private print: { c: Container; t: number; drop: Spring } | null = null;
 
-  /** Set by the scene: whether a screen point is on the door you can enter right now. */
-  hitDoor: ((global: PointData) => boolean) | null = null;
+  /**
+   * Set by the scene: the door (its building) you can enter right now at a screen point, or
+   * 'busy' for the one they're already going in or out of.
+   */
+  hitDoor: ((global: PointData) => number | 'busy' | null) | null = null;
+  /** Set by the scene: which way walks toward a point on the street. */
+  streetSide: ((global: PointData) => -1 | 1) | null = null;
+
+  /** A press on the shop door they're at is Enter. True if the door took the press. */
+  private pressDoor(e: FederatedPointerEvent): boolean {
+    const door = this.hitDoor?.(e.global) ?? null;
+    if (typeof door === 'number') this.input.pressDoor(door, `pointer:${e.pointerId}`);
+    return door !== null;
+  }
 
   /** Give the HUD a full screen button (call before the first layout). */
   setFullscreen(fs: { toggle: () => void; isOn: () => boolean } | null): void {
@@ -552,20 +565,34 @@ export class Hud {
     const atDoor = sim.doorNearby !== null;
     if (atDoor && this.isTouch && !this.doorHintShown && this.toastTime <= 0) {
       this.doorHintShown = true; // (once: the first door you reach on a phone)
-      this.toast('At a door: tap Enter to go in', 2.6);
+      this.toast('At a door: tap it, or Enter, to go in', 2.6);
     }
     // Dimmed while she won't come in, or won't go in this one (still pressable: you can
     // try), as the door's label says.
     const doorOpen = atDoor && sim.willComeIn && sim.doorNearby?.chunk !== sim.refusedDoorChunk;
     // (On a phone it's only there at a door.)
-    const enterAlpha = !atDoor ? (this.isTouch ? 0 : 0.35) : doorOpen ? 1 : 0.6;
-    this.enterButton.c.alpha = damp(this.enterButton.c.alpha, enterAlpha, 10, frameDt);
+    const enterAlpha = !atDoor ? (this.isTouch ? 0 : OFF_ALPHA) : doorOpen ? 1 : 0.6;
+    const visiting = sim.visit !== null;
+    if (visiting && !this.visiting) this.enterLit = ENTER_LIT_S;
+    this.visiting = visiting;
+    this.enterLit = Math.max(0, this.enterLit - frameDt);
+    const enterDown = this.enterLit > 0 || (atDoor && this.input.isDown('enter'));
+    this.enterButton.c.alpha = enterDown
+      ? 1
+      : damp(this.enterButton.c.alpha, enterAlpha, 10, frameDt);
     this.enterButton.c.eventMode = atDoor ? 'static' : 'none';
-    this.enterButton.ring.scale.set(this.input.isDown('enter') ? 0.92 : 1);
-    this.drawPad();
+    light(this.enterButton, enterDown, frameDt);
+    const walks = sim.allows('walk');
+    this.drawPad(walks);
+    this.pad.alpha = damp(this.pad.alpha, walks ? 1 : OFF_ALPHA, 10, frameDt);
     for (const b of this.buttons) {
-      const down = this.input.isDown(b.spec.action);
-      b.ring.scale.set(down ? 0.92 : 1);
+      // (In a shop there's nothing to call or toss: dimmed, and presses do nothing.)
+      const on = sim.allows(b.spec.action as 'call' | 'treat' | 'scream');
+      b.c.alpha = damp(b.c.alpha, on ? 1 : OFF_ALPHA, 10, frameDt);
+      b.c.cursor = on ? 'pointer' : 'default';
+      this.off[b.spec.action] = !on;
+      const down = on && this.input.isDown(b.spec.action);
+      light(b, down, frameDt);
       const cd =
         b.spec.action === 'treat'
           ? sim.treats === 0
@@ -927,22 +954,33 @@ export class Hud {
       input.press(dir > 0 ? 'walk' : 'walkBack', source(e.pointerId));
       thumbs.set(e.pointerId, dir);
     };
+    // (A door that shows above the pad or behind the buttons still takes its press.)
+    const onDoor = (e: FederatedPointerEvent) => {
+      const { y, h } = this.touch!.pad;
+      return this.root.toLocal(e.global).y < y - h / 2 && this.pressDoor(e);
+    };
     pad.on('pointerdown', (e: FederatedPointerEvent) => {
       e.stopPropagation();
-      steer(e);
+      if (!onDoor(e)) steer(e);
     });
     pad.on('globalpointermove', (e: FederatedPointerEvent) => {
       if (thumbs.has(e.pointerId)) steer(e);
     });
     const up = (e: FederatedPointerEvent) => {
-      if (thumbs.delete(e.pointerId)) input.releaseSource(source(e.pointerId));
+      thumbs.delete(e.pointerId);
+      input.releaseSource(source(e.pointerId));
     };
     pad.on('pointerup', up);
     pad.on('pointerupoutside', up);
     pad.on('pointercancel', up);
     // Between and round the buttons: a near miss mustn't set her walking.
     buttonZone.eventMode = 'static';
-    buttonZone.on('pointerdown', (e: FederatedPointerEvent) => e.stopPropagation());
+    buttonZone.on('pointerdown', (e: FederatedPointerEvent) => {
+      e.stopPropagation();
+      this.pressDoor(e);
+    });
+    for (const end of ['pointerup', 'pointerupoutside', 'pointercancel'] as const)
+      buttonZone.on(end, up);
     this.root.addChild(buttonZone, pad);
   }
 
@@ -968,10 +1006,11 @@ export class Hud {
   }
 
   /** The pad: a pill in two halves, an arrow in each; the one under the thumb lights up. */
-  private drawPad(): void {
+  private drawPad(enabled: boolean): void {
     if (!this.touch) return;
-    const on = this.input.isDown('walk');
-    const back = this.input.isDown('walkBack');
+    // (Off, it still feels the thumb: hold it as they come out and they walk straight on.)
+    const on = enabled && this.input.isDown('walk');
+    const back = enabled && this.input.isDown('walkBack');
     const key = `${on}${back}`;
     if (key === this.padShown) return;
     this.padShown = key;
@@ -1002,12 +1041,17 @@ export class Hud {
       .lineTo(split, top + h * 0.8)
       .stroke({ width: h * 0.03, color: U.text, alpha: 0.25 });
     g.roundRect(l, top, w, h, R).stroke({ width: 3 * (R / BUTTON_R), color: PAD_LIT });
-    // (Solid, not see-through: the rounded edge would show over the fill.)
+    // (One rounded shape: an outline over the fill would show when the pad's dimmed.)
     const arrow = (cx: number, dir: 1 | -1, size: number, lit: boolean) => {
-      const color = lit ? U.text : PAD_LIT;
-      g.poly([cx + dir * size, y, cx - dir * size * 0.7, y - size, cx - dir * size * 0.7, y + size])
-        .fill(color)
-        .stroke({ width: size * 0.35, color, join: 'round' });
+      const back = cx - dir * size * 0.95;
+      g.roundShape(
+        [
+          { x: cx + dir * size * 1.35, y },
+          { x: back, y: y - size * 1.3 },
+          { x: back, y: y + size * 1.3 },
+        ],
+        size * 0.22,
+      ).fill(lit ? U.text : PAD_LIT);
     };
     arrow((split + r) / 2 - h * 0.04, 1, h * 0.18, on);
     arrow((l + split) / 2 + h * 0.04, -1, h * 0.18, back);
@@ -1031,7 +1075,10 @@ export class Hud {
     const room = BUTTON_R * 2 - 14;
     if (title.width > room) title.scale.set(room / title.width);
     title.y = isTouch ? 0 : -6;
-    c.addChild(ring, cooldown, title);
+    // Lit in its own colour while it's pressed.
+    const glow = new Graphics().circle(0, 0, BUTTON_R - 1).fill({ color: spec.color, alpha: 0.6 });
+    glow.alpha = 0;
+    c.addChild(ring, glow, cooldown, title);
     if (!isTouch) {
       const key = label(spec.key, 12, U.textDim, '600');
       key.style.fontFamily = KEY_FONT;
@@ -1043,14 +1090,14 @@ export class Hud {
     const source = (e: FederatedPointerEvent) => `pointer:${e.pointerId}:${spec.action}`;
     c.on('pointerdown', (e) => {
       e.stopPropagation();
-      this.input.press(spec.action, source(e));
+      if (!this.off[spec.action]) this.input.press(spec.action, source(e));
     });
     const up = (e: FederatedPointerEvent) => this.input.release(spec.action, source(e));
     c.on('pointerup', up);
     c.on('pointerupoutside', up);
     c.on('pointercancel', up);
     this.root.addChild(c);
-    return { c, spec, ring, cooldown, title };
+    return { c, spec, ring, glow, cooldown, title };
   }
 }
 
@@ -1074,6 +1121,16 @@ const LIST_ROW = 46;
 const LIST_H =
   LIST_TOP + Math.max(...Object.values(TUNING.durations).map((l) => l.count)) * LIST_ROW + 12;
 const LIST_FOLDED_H = 42;
+/** How long Enter stays lit as they go in (s). */
+const ENTER_LIT_S = 0.45;
+/** A button's pressed look: in a little, and lit (at once; it fades as it's let go). */
+const light = (b: { ring: Graphics; glow: Graphics }, down: boolean, dt: number): void => {
+  b.ring.scale.set(down ? 0.92 : 1);
+  b.glow.scale.set(down ? 0.92 : 1);
+  b.glow.alpha = down ? 1 : damp(b.glow.alpha, 0, 12, dt);
+};
+/** How faint a control is while it does nothing. */
+const OFF_ALPHA = 0.35;
 /** Room to leave for the clock pill ("Home in time for Miwa's playdate"). */
 const CLOCK_ROOM = 400;
 /** The walking pad's outline, and its lit half: a soft cream, like the street. */

@@ -11,6 +11,8 @@ export interface InputFrame {
   screamPressed: boolean;
   /** Go into the shop whose door she's standing at. */
   enterPressed: boolean;
+  /** …or this one (its building), if it's in reach: the door that was pressed. */
+  enterDoor?: number;
 }
 
 export const EMPTY_INPUT: Readonly<InputFrame> = Object.freeze({

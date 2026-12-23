@@ -24,6 +24,8 @@ export const DEFAULT_BINDINGS: Record<Action, readonly string[]> = {
 export class InputManager {
   private readonly holders = new Map<Action, Set<string>>();
   private readonly pressed = new Set<Action>();
+  /** The door that was pressed, until the tick that takes it. */
+  private door: number | null = null;
   private readonly keyToAction = new Map<string, Action>();
   private detachFns: (() => void)[] = [];
 
@@ -62,6 +64,12 @@ export class InputManager {
     this.detachFns = [];
   }
 
+  /** Enter, by pressing this building's door. */
+  pressDoor(chunk: number, source: string): void {
+    this.door = chunk;
+    this.press('enter', source);
+  }
+
   press(action: Action, source: string): void {
     const set = this.holders.get(action)!;
     if (set.size === 0) this.pressed.add(action);
@@ -94,6 +102,8 @@ export class InputManager {
       screamPressed: this.pressed.has('scream'),
       enterPressed: this.pressed.has('enter'),
     };
+    if (frame.enterPressed && this.door !== null) frame.enterDoor = this.door;
+    this.door = null;
     this.pressed.clear();
     return frame;
   }
