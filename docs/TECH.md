@@ -169,7 +169,9 @@ reflection (mirrored render texture) during rain.
 **latches edges until the next sim tick** (so taps are never lost at 144 Hz),
 tracks which sources hold each action (so two devices never fight), and
 releases everything when the window loses focus. HUD buttons and the
-hold-to-walk area are just more sources.
+hold-to-walk area are just more sources. Where the touch controls go is a pure function of
+the screen (`view/touchLayout.ts`, tested on a range of phones), in real pixels, inside the
+device's safe area (`view/safeArea.ts`).
 
 ## Photos
 

@@ -175,6 +175,8 @@ export class Game {
       });
     }
     this.input.attach(window);
+    // (Turned the other way up, the size is the same but the notch has changed sides.)
+    screen.orientation?.addEventListener?.('change', () => (this.screenW = 0));
     this.scenes = new SceneManager(this.designRoot);
     this.layout();
 

@@ -22,11 +22,11 @@ const STORY = [
 const howTo = (touch: boolean): string[] =>
   touch
     ? [
-        'Hold anywhere to walk; the left edge walks back. Let go to stop and wait: often the right call.',
+        'Hold ▶ to walk, ◀ to walk back (or hold the street to walk). Let go to stop and wait: often the right call.',
         'Call when she winds up to something (ears up, a "!"), and when she’s good, to praise her.',
         'Stand still before she bolts at a cat and you hold her. Walk on to pull her along: slow, tiring, and she’ll sulk.',
         'Treats lure her, reward her, or talk her into a shop.',
-        'At a shop door: tap the door, or swipe up, to go in.',
+        'At a shop door: tap Enter or the door, or swipe up, to go in.',
       ]
     : [
         'Hold → or D to walk; ← or A walks back. Let go to stop and wait: often the right call.',

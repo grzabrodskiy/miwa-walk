@@ -22,7 +22,7 @@ pnpm check        # typecheck + lint + tests
 pnpm build
 ```
 
-**Controls:** hold → / D (or hold the screen) to walk · W / ↑ go into a shop ·
+**Controls:** hold → / D (on a phone: the arrows bottom left) to walk · W / ↑ go into a shop ·
 C call / praise · Space treat · S scream. Stand still to hold her when she bolts.
 
 Docs: [Game design](docs/GDD.md) · [Technical design](docs/TECH.md) · [Roadmap](docs/ROADMAP.md)

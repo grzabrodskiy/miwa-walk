@@ -1,4 +1,5 @@
 import {
+  Circle,
   Container,
   Graphics,
   Rectangle,
@@ -18,6 +19,16 @@ import { drawItem, itemName } from './shopItems';
 import type { Activity } from './homePicture';
 import type { Daylight } from './light';
 import { Spring } from '@/core/Spring';
+import { safeInsets } from './safeArea';
+import {
+  type Insets,
+  NO_INSETS,
+  padDirection,
+  SLOP,
+  type TouchButton,
+  touchLayout,
+  type TouchLayout,
+} from './touchLayout';
 import { polaroid, polaroidHeight } from './photos/polaroid';
 import type { WalkDiary } from './walkDiary';
 import type { OwnerId } from '@/scenes/voices';
@@ -74,6 +85,14 @@ const ENTER_BUTTON: ButtonSpec = { action: 'enter', title: 'Enter', key: 'W / �
 export class Hud {
   readonly root = new Container();
   private readonly walkArea = new Container();
+  /** Touch: the left thumb's back/forward pad, and the no-walk zone round the buttons. */
+  private readonly pad = new Container();
+  private readonly padArt = new Graphics();
+  private padShown = '';
+  private readonly buttonZone = new Container();
+  private touch: TouchLayout | null = null;
+  /** Edges to keep out of (HUD units). */
+  private insets: Insets = NO_INSETS;
   private readonly panel = new Graphics();
   private readonly faces = new Graphics();
   /** The owner's portrait doubles as the button that hands the leash to the other one. */
@@ -161,7 +180,9 @@ export class Hud {
     private readonly input: InputManager,
     private readonly isTouch: boolean,
   ) {
-    // Hold anywhere (except buttons) to walk; the left quarter walks back toward home.
+    // Hold anywhere (except buttons) to walk. With a mouse, the left quarter walks back
+    // toward home; on a phone the pad does that, and the street is always forward (a left
+    // thumb rests on that side).
     this.walkArea.eventMode = 'static';
     // Swipe up (from anywhere you'd hold to walk) goes in: the "▲" on a door's sign.
     const swipes = new Map<number, { x: number; y: number; at: number; done: boolean }>();
@@ -173,7 +194,7 @@ export class Hud {
       }
       const local = this.root.toLocal(e.global);
       swipes.set(e.pointerId, { x: local.x, y: local.y, at: e.timeStamp, done: false });
-      const action = local.x < this.width * 0.25 ? 'walkBack' : 'walk';
+      const action = !isTouch && local.x < this.width * 0.25 ? 'walkBack' : 'walk';
       input.press(action, `pointer:${e.pointerId}`);
     };
     const holdMove = (e: FederatedPointerEvent) => {
@@ -230,7 +251,7 @@ export class Hud {
     this.optionsButton.addChild(gear);
     this.optionsButton.eventMode = 'static';
     this.optionsButton.cursor = 'pointer';
-    const hit = this.gearR + (isTouch ? 14 : 6);
+    const hit = this.gearR + (isTouch ? 18 : 6);
     this.optionsButton.hitArea = new Rectangle(-hit, -hit, hit * 2, hit * 2);
     this.optionsButton.on('pointerdown', (ev) => {
       ev.stopPropagation(); // (not a walk tap)
@@ -265,7 +286,9 @@ export class Hud {
       angle: Math.PI / 2,
     };
 
-    this.root.addChild(this.walkArea, this.stats);
+    this.root.addChild(this.walkArea);
+    if (isTouch) this.addPad();
+    this.root.addChild(this.stats);
     this.stats.addChild(this.panel, this.faces, this.ownerButton, title, this.bar, this.treatText);
     const moodTitle = label("Miwa's mood", 18, U.textDim, '600');
     moodTitle.position.set(70, CARD2_Y + 16);
@@ -355,8 +378,21 @@ export class Hud {
     this.width = width;
     this.height = height;
     this.walkArea.hitArea = new Rectangle(0, 0, width, height);
+    const px = window.innerWidth / width; // (real pixels per HUD unit)
+    if (this.isTouch) {
+      const safe = safeInsets();
+      this.touch = touchLayout(width, height, px, safe);
+      this.insets = {
+        left: safe.left / px,
+        right: safe.right / px,
+        top: safe.top / px,
+        bottom: safe.bottom / px,
+      };
+    }
+    const { insets } = this;
     this.ui = this.uiScale(width, height);
     const ui = this.ui;
+    this.stats.position.set(insets.left, insets.top);
     this.panel
       .clear()
       .roundRect(16, CARD1_Y, BAR_W + 40, CARD_H, 18)
@@ -376,25 +412,51 @@ export class Hud {
     this.fsButton.position.set((16 + r * 3 + 12) * ui, rowY);
     const buttonsW = this.fsButton.visible ? r * 4 + 12 : r * 2;
     this.clockPill.position.set((16 + buttonsW + 12) * ui, rowY);
+    if (this.touch) {
+      // On a phone the bottom corners are for thumbs: these go along the top, between the
+      // two cards (or under hers, if there isn't the room).
+      const between = insets.left + (16 + BAR_W + 40 + 14) * ui;
+      const need = (buttonsW + 12 + CLOCK_ROOM) * ui;
+      const fits = between + need < width - insets.right - (LIST_W + 40) * ui;
+      const x0 = fits ? between : insets.left + 16 * ui;
+      const y0 = insets.top + (fits ? CARD1_Y + r : CARD2_Y + CARD_H + 12 + r) * ui;
+      this.optionsButton.position.set(x0 + r * ui, y0);
+      // (Far enough apart for a fingertip each.)
+      const more = this.fsButton.visible ? 12 : 0;
+      this.fsButton.position.set(x0 + (r * 3 + 12 + more) * ui, y0);
+      this.clockPill.position.set(x0 + (buttonsW + 12 + more) * ui, y0);
+    }
     // Toasts grow less (they're long), and wrap rather than run off a narrow screen.
     const toastUi = Math.min(ui, 1.25);
     this.toastScale = toastUi;
     this.toastText.style.align = 'center';
     // Between the two top cards when there's room (wide screens), else below them.
-    const gap = width - (BAR_W + 40 + 16 + LIST_W + 16) * ui;
+    const inner = width - insets.left - insets.right;
+    const gap = inner - (BAR_W + 40 + 16 + LIST_W + 16) * ui;
     if (gap > width * 0.3) {
       // Up high, clear of her, centred in the gap (wrapping to fit it).
-      this.toastMaxW = Math.min(width * 0.62, gap - 40);
-      const x = (BAR_W + 56) * ui + gap / 2; // (centred in the gap, clear of both cards)
+      this.toastMaxW = Math.min(width * 0.62, gap - 100);
+      const x = insets.left + (BAR_W + 56) * ui + gap / 2; // (centred in the gap, clear of both cards)
       this.toastText.position.set(x, 100 * ui + 30 * toastUi);
+      this.toastText.anchor.y = 0.5;
+      if (this.touch) {
+        // (On a phone it hangs from under the clock's row, however many lines it takes.)
+        this.toastText.anchor.y = 0;
+        this.toastText.y = insets.top + (CARD1_Y + this.gearR * 2 + 6) * ui;
+      }
     } else {
       this.toastMaxW = width * 0.9;
       const cards = (Math.max(CARD2_Y + CARD_H - 16, LIST_H) + 16) * ui;
       this.toastText.position.set(width / 2, cards + 60 * toastUi);
+      this.toastText.anchor.y = 0.5;
     }
     this.fitToast();
     this.listKey = ''; // re-lay out the list
     if (this.winShown) this.placeWin();
+    if (this.touch) {
+      this.placeTouch(this.touch);
+      return;
+    }
     const step = 104 * ui;
     const right = width - 64 * ui;
     const y = height - 70 * ui;
@@ -409,20 +471,21 @@ export class Hud {
 
   /**
    * On touch screens the whole game is scaled down to fit, which leaves the HUD tiny
-   * on a phone. Size it in real screen pixels instead: buttons about 60px across (above
-   * the ~44pt touch minimum), everything else in proportion, as far as the screen allows.
+   * on a phone. Size the cards in real screen pixels instead, as far as there's room
+   * (the thumbs' controls have their own sizes: touchLayout.ts).
    */
   private uiScale(width: number, height: number): number {
-    if (!this.isTouch) return 1;
+    if (!this.touch) return 1;
     const cssPerUnit = window.innerWidth / width; // design units → CSS px
     const want = 30 / (BUTTON_R * cssPerUnit);
-    // Room: the panel and the list side by side across the top, the six buttons in a
-    // row, and the top cards plus the buttons down the height.
-    const across = (width - 48) / (BAR_W + 40 + LIST_W + 16);
-    const row = (width - 32) / ((BUTTONS.length + 1) * 104 + 24);
-    // (keeping a clear band of street, ~330 units, between them for the walk itself).
-    const down = (height - 330) / (16 + LIST_H + 70 + BUTTON_R);
-    return Math.max(1, Math.min(want, across, row, down, 2.4));
+    // Room: the panel and the list side by side across the top, and the list plus the
+    // buttons under it down the height.
+    const { insets } = this;
+    const across = (width - insets.left - insets.right - 48) / (BAR_W + 40 + LIST_W + 16);
+    // (keeping a clear band of street between them for the walk itself).
+    const street = (height - 330) / (16 + LIST_H + 70 + BUTTON_R);
+    const down = (this.touch.top - insets.top - 8) / (16 + LIST_H);
+    return Math.max(1, Math.min(want, across, street, down, 2.4));
   }
 
   get scaleForTouch(): number {
@@ -431,7 +494,8 @@ export class Hud {
 
   private placeWin(): void {
     // Most of the screen, centred: as big as fits with a margin all round.
-    const s = Math.min((this.width * 0.94) / END_W, (this.height * 0.92) / END_H);
+    const side = Math.max(this.insets.left, this.insets.right) * 2;
+    const s = Math.min((this.width * 0.94 - side) / END_W, (this.height * 0.92) / END_H);
     this.win.scale.set(s);
     this.win.position.set(this.width / 2, this.height / 2);
     // The dim covers the whole screen (in the card's scaled space).
@@ -487,15 +551,17 @@ export class Hud {
     const atDoor = sim.doorNearby !== null;
     if (atDoor && this.isTouch && !this.doorHintShown && this.toastTime <= 0) {
       this.doorHintShown = true; // (once: the first door you reach on a phone)
-      this.toast('At a door: tap it, or swipe up, to go in', 2.6);
+      this.toast('At a door: tap Enter to go in', 2.6);
     }
     // Dimmed while she won't come in, or won't go in this one (still pressable: you can
     // try), as the door's label says.
     const doorOpen = atDoor && sim.willComeIn && sim.doorNearby?.chunk !== sim.refusedDoorChunk;
-    const enterAlpha = !atDoor ? 0.35 : doorOpen ? 1 : 0.6;
+    // (On a phone it's only there at a door.)
+    const enterAlpha = !atDoor ? (this.isTouch ? 0 : 0.35) : doorOpen ? 1 : 0.6;
     this.enterButton.c.alpha = damp(this.enterButton.c.alpha, enterAlpha, 10, frameDt);
     this.enterButton.c.eventMode = atDoor ? 'static' : 'none';
     this.enterButton.ring.scale.set(this.input.isDown('enter') ? 0.92 : 1);
+    this.drawPad();
     for (const b of this.buttons) {
       const down = this.input.isDown(b.spec.action);
       b.ring.scale.set(down ? 0.92 : 1);
@@ -737,7 +803,10 @@ export class Hud {
     const hurry = level === 'late' || level === 'low';
     const beat = hurry && !sim.timeUp ? Math.max(0, 1 - (Math.ceil(left) - left) * 4) : 0;
     this.clockPill.scale.set(this.ui * (1 + (level === 'late' ? 0.1 : 0.05) * beat));
-    this.list.position.set(this.width - (this.listW + 16) * this.ui, 16 * this.ui);
+    this.list.position.set(
+      this.width - this.insets.right - (this.listW + 16) * this.ui,
+      this.insets.top + 16 * this.ui,
+    );
     // A ring that pops out from the item just ticked off.
     this.tickPop = Math.max(0, this.tickPop - dt / 0.6);
     this.listPulse.clear();
@@ -804,8 +873,8 @@ export class Hud {
     p.c.alpha = Math.min(clamp01(p.t * 5), clamp01((PRINT_S - p.t) * 2.5));
     p.c.scale.set(s);
     p.c.position.set(
-      (16 + PRINT_W / 2 + 6) * this.ui,
-      (CARD2_Y + CARD_H + 26 + polaroidHeight(PRINT_W) / 2 + drop * 70) * this.ui,
+      this.insets.left + (16 + PRINT_W / 2 + 6) * this.ui,
+      this.insets.top + (CARD2_Y + CARD_H + 26 + polaroidHeight(PRINT_W) / 2 + drop * 70) * this.ui,
     );
     p.c.rotation = -0.05 - drop * 0.12;
     if (p.t < PRINT_S) return;
@@ -837,6 +906,106 @@ export class Hud {
       t.style.wordWrap = true;
       t.style.wordWrapWidth = this.toastMaxW / floor;
     }
+  }
+
+  /**
+   * The left thumb's pad: hold the right half to walk on, the left half to walk back.
+   * The thumb can slide across to change its mind, and stray off the pad without letting go.
+   */
+  private addPad(): void {
+    const { pad, input, buttonZone } = this;
+    pad.addChild(this.padArt);
+    pad.eventMode = 'static';
+    const thumbs = new Map<number, -1 | 1>();
+    const source = (id: number) => `pointer:${id}`;
+    const steer = (e: FederatedPointerEvent) => {
+      const now = thumbs.get(e.pointerId) ?? 0;
+      const dir = padDirection(this.touch!, this.root.toLocal(e.global).x, now);
+      if (dir === now) return;
+      input.releaseSource(source(e.pointerId));
+      input.press(dir > 0 ? 'walk' : 'walkBack', source(e.pointerId));
+      thumbs.set(e.pointerId, dir);
+    };
+    pad.on('pointerdown', (e: FederatedPointerEvent) => {
+      e.stopPropagation();
+      steer(e);
+    });
+    pad.on('globalpointermove', (e: FederatedPointerEvent) => {
+      if (thumbs.has(e.pointerId)) steer(e);
+    });
+    const up = (e: FederatedPointerEvent) => {
+      if (thumbs.delete(e.pointerId)) input.releaseSource(source(e.pointerId));
+    };
+    pad.on('pointerup', up);
+    pad.on('pointerupoutside', up);
+    pad.on('pointercancel', up);
+    // Between and round the buttons: a near miss mustn't set her walking.
+    buttonZone.eventMode = 'static';
+    buttonZone.on('pointerdown', (e: FederatedPointerEvent) => e.stopPropagation());
+    this.root.addChild(buttonZone, pad);
+  }
+
+  private placeTouch(t: TouchLayout): void {
+    const { padZone: p, buttonZone: z } = t;
+    this.pad.hitArea = new Rectangle(p.x, p.y, p.w, p.h);
+    this.buttonZone.hitArea = new Rectangle(z.x, z.y, z.w, z.h);
+    this.padShown = '';
+    const place = (c: Container, action: TouchButton) => {
+      const b = t.buttons[action];
+      const s = b.r / BUTTON_R;
+      const px = window.innerWidth / this.width;
+      c.scale.set(s);
+      c.position.set(b.x, b.y);
+      c.hitArea = new Circle(0, 0, BUTTON_R + SLOP / px / s / 2);
+    };
+    for (const b of this.buttons) place(b.c, b.spec.action as TouchButton);
+    place(this.enterButton.c, 'enter');
+  }
+
+  /** The pad: a pill in two halves, an arrow in each; the one under the thumb lights up. */
+  private drawPad(): void {
+    if (!this.touch) return;
+    const on = this.input.isDown('walk');
+    const back = this.input.isDown('walkBack');
+    const key = `${on}${back}`;
+    if (key === this.padShown) return;
+    this.padShown = key;
+    const { x, y, w, h, split } = this.touch.pad;
+    const l = x - w / 2;
+    const r = x + w / 2;
+    const top = y - h / 2;
+    const R = h / 2;
+    const g = this.padArt.clear();
+    g.roundRect(l, top, w, h, R).fill({ color: U.button, alpha: 0.7 });
+    // Each half keeps the pill's round end.
+    const half = (forward: boolean) =>
+      forward
+        ? g
+            .moveTo(split, top)
+            .lineTo(r - R, top)
+            .arc(r - R, y, R, -Math.PI / 2, Math.PI / 2)
+            .lineTo(split, top + h)
+            .closePath()
+        : g
+            .moveTo(split, top + h)
+            .lineTo(l + R, top + h)
+            .arc(l + R, y, R, Math.PI / 2, Math.PI * 1.5)
+            .lineTo(split, top)
+            .closePath();
+    if (on !== back) half(on).fill({ color: PAD_LIT, alpha: 0.5 });
+    g.moveTo(split, top + h * 0.2)
+      .lineTo(split, top + h * 0.8)
+      .stroke({ width: h * 0.03, color: U.text, alpha: 0.25 });
+    g.roundRect(l, top, w, h, R).stroke({ width: 3 * (R / BUTTON_R), color: PAD_LIT });
+    // (Solid, not see-through: the rounded edge would show over the fill.)
+    const arrow = (cx: number, dir: 1 | -1, size: number, lit: boolean) => {
+      const color = lit ? U.text : PAD_LIT;
+      g.poly([cx + dir * size, y, cx - dir * size * 0.7, y - size, cx - dir * size * 0.7, y + size])
+        .fill(color)
+        .stroke({ width: size * 0.35, color, join: 'round' });
+    };
+    arrow((split + r) / 2 - h * 0.04, 1, h * 0.19, on);
+    arrow((l + split) / 2 + h * 0.04, -1, h * 0.14, back);
   }
 
   private makeButton(spec: ButtonSpec, isTouch: boolean) {
@@ -900,6 +1069,10 @@ const LIST_ROW = 46;
 const LIST_H =
   LIST_TOP + Math.max(...Object.values(TUNING.durations).map((l) => l.count)) * LIST_ROW + 12;
 const LIST_FOLDED_H = 42;
+/** Room to leave for the clock pill ("Home in time for Miwa's playdate"). */
+const CLOCK_ROOM = 400;
+/** The walking pad's outline, and its lit half: a soft cream, like the street. */
+const PAD_LIT = 0xd9cdb8;
 /** The clock pill's height. */
 const CLOCK_H = 46;
 const MOOD_GRUMPY = 0x7d8fa6;

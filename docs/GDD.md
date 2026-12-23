@@ -34,7 +34,7 @@ patience, while your own strength drains as the walk goes on.
   is the same. Same body, gait and strength as hers; only the look, the voice
   and the bow differ. The options screen
   picks who walks Miwa (and how long a walk): it comes up before the first walk, and
-  over a paused walk from the gear button (bottom left, beside the clock) or
+  over a paused walk from the gear button (bottom left, beside the clock; on phones, along the top) or
   O / Esc. Picking the other owner mid-walk hands over the leash: a puff
   of dust covers the swap and the newcomer says hello. Both choices are
   remembered for the next walks; `?owner=samurai` and `?duration=long` force them,
@@ -75,7 +75,7 @@ when the walk starts, so the time limit can allow for it).
 
 **The clock.** There's a time limit: she has to be home for something ("25 minutes
 till your nap, Miwa. Let's go!", the reason and lines vary). A pill
-counts down in story minutes in the bottom-left corner, turning amber in the last 5 and red in the last 2. She nudges at 10 and 5
+counts down in story minutes in the bottom-left corner (on phones, along the top), turning amber in the last 5 and red in the last 2. She nudges at 10 and 5
 minutes left. Each walk's limit is fitted to its own list (the walk to the furthest
 shop it needs, the next one along where one is sold out, plus a visit per shop,
 plus the same time to spare on every walk, rounded to 5 story minutes), so a decent
@@ -142,12 +142,19 @@ One action layer; keyboard and touch from day one, gamepad later.
 
 | Verb    | Keyboard   | Touch         | Notes                                                                                |
 | ------- | ---------- | ------------- | ------------------------------------------------------------------------------------ |
-| Walk    | hold → / D | hold anywhere | Releasing = stop and wait. Waiting is often the right call, and it holds her when she bolts. Walking on against her pulls her along (§6). |
+| Walk    | hold → / D | hold ▶ (◀ back) or the street | Releasing = stop and wait. Waiting is often the right call, and it holds her when she bolts. Walking on against her pulls her along (§6). |
 | Scream  | S          | Scream button | Miwa stops dead and does the shiba scream. Pure expression; 4 s cooldown.            |
 | Voice   | C          | Call button   | Context-sensitive: "Come on!" when she misbehaves, praise when she's good.           |
 | Treat   | Space / T  | Treat button  | Effect depends on timing (see §6). A second press within 1 s is a double tap and isn't given. |
-| Enter   | W / ↑ / E / Enter | tap the door | At a shop door: pop in (also swipe up, the Enter button, or click the door). See §8. |
+| Enter   | W / ↑ / E / Enter | Enter button | At a shop door: pop in (also swipe up, or tap / click the door). See §8. |
 | Options | O / Esc    | gear button   | Options screen (pauses): who walks Miwa, and the walk duration.                              |
+
+**On phones** information goes along the top and the bottom corners belong to the
+thumbs. Left: a back/forward pad (slide across to change direction; straying off it is fine).
+Right: Treat and Call under the thumb, Enter above them (only there at a door), and Scream,
+smaller, out of the way. Buttons are about 60 real pixels across on every phone, a near miss
+never sets her walking, and everything keeps clear of the notch, corners and home bar.
+Holding the street walks forward too.
 
 Every input is buffered so taps are never lost: a press that can't act yet
 (a call still on cooldown, Enter just before you reach the door) waits up to 0.18 s and acts as soon as it can. Keys are bound by
