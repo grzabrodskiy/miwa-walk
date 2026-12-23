@@ -102,6 +102,7 @@ screen (the play HUD steps aside):
   umbrella, a flop…). A quiet walk says so.
 - The basket: each item on the list, either in the basket, sold out, or left for
   another day.
+- **Photos** (built): the walk's three best, as prints; a tap opens one in the album.
 - Miwa: her mood across the whole walk as a line through the Smiley, Aloof and
   Stubborn bands, with showers shaded.
 
@@ -110,6 +111,16 @@ resets each walk and only moves a little, so a score would mean nothing; it work
 quietly through her mood and how often she comes when called.
 - The walk in numbers: metres walked, minutes taken, shops visited, came when called,
   treats, times you held firm, cats chased, dogs met.
+
+**Photos and Miwa's album** (built): twelve kinds of moment are photographed by
+themselves (in step, a smile, a new friend, street news, a cat, held firm, pigeons,
+the scream, a strike, a flop, a shared umbrella, golden hour), at most one of each
+per walk, waiting for the pose and without the HUD or bubbles. The camera eases in a
+little (not with reduced motion) and a shutter clicks; a print drops in by Miwa's
+card only when it fills an empty slot. A walk takes about 4–7. The album (from the
+options screen or the end card) keeps the latest of each on the device, says how to
+get the missing ones, and shares or saves a print. Letting her have her way fills it
+faster than keeping her in line.
 
 The tallies come from the sim's events (a presentation-side diary; the sim keeps no
 history).
@@ -122,7 +133,7 @@ walk the streets → return home → day summary (rating, bond change, coins,
 unlocks).
 
 **Meta (weeks):** bond grows, new locations and weather unlock, gear and
-cosmetics, a photo album.
+cosmetics.
 
 ## 4. Controls
 
@@ -134,7 +145,7 @@ One action layer; keyboard and touch from day one, gamepad later.
 | Scream  | S          | Scream button | Miwa stops dead and does the shiba scream. Pure expression; 4 s cooldown.            |
 | Voice   | C          | Call button   | Context-sensitive: "Come on!" when she misbehaves, praise when she's good.           |
 | Treat   | Space / T  | Treat button  | Effect depends on timing (see §6). A second press within 1 s is a double tap and isn't given. |
-| Enter   | W / ↑ / E  | tap the door  | At a shop door: pop in (also swipe up, the Enter button, or click the door). See §8. |
+| Enter   | W / ↑ / E / Enter | tap the door | At a shop door: pop in (also swipe up, the Enter button, or click the door). See §8. |
 | Options | O / Esc    | gear button   | Options screen (pauses): who walks Miwa, and the walk duration.                              |
 
 Every input is buffered so taps are never lost: a press that can't act yet
@@ -386,7 +397,7 @@ about shops too: see "Wants in" and "Won't go in" above.
   should be funny rather than feel like a failure.
 - **Unlocks**: new streets, weather, bond milestones that make commands more
   reliable ("Leave it", a short heel), cosmetics (bandanas, collars, leash
-  colors, owner outfits), a **photo mode** and an album.
+  colors, owner outfits), a **photo mode**.
 
 ## 10. UI and feedback
 

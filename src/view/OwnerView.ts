@@ -15,7 +15,7 @@ import {
 import { legFK, sampleGait, type GaitAngles, type LegFK } from './rig/humanGait';
 import { OwnerFacing, type FacingPose, type FacingView } from './OwnerFacing';
 import { SamuraiFacing } from './SamuraiFacing';
-import { PALETTE, SPEECH_FONT, UI_FONT_SCALE } from './palette';
+import { BUBBLE, PALETTE, SPEECH_FONT, UI_FONT_SCALE } from './palette';
 import { drawBasket } from './shopItems';
 import { drawTreat } from './treatArt';
 import { Limb, type LimbShape } from './rig/limb';
@@ -334,7 +334,7 @@ export class OwnerView {
   private readonly eyes = new Container();
   private blinkClock = 0;
   /** Speech bubble (light, so her words read apart from Miwa's dark feeling bubbles). */
-  private readonly speech = new Container();
+  private readonly speech = new Container({ label: BUBBLE });
   private readonly speechBg = new Graphics();
   private readonly speechText = new Text({
     text: '',

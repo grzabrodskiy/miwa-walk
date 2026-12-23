@@ -53,7 +53,7 @@ export function drawShopRoom(g: Graphics, seed: number, chunk: number): void {
 }
 
 /** Renders `target` once into a texture covering `frame` (the app owns the renderer). */
-export type Bake = (target: Container, frame: Rectangle) => Texture;
+export type Bake = (target: Container, frame: Rectangle, resolution?: number) => Texture;
 
 /**
  * What's in each shop, behind its window and door glass. A room is hundreds of shapes, so

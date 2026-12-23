@@ -539,6 +539,12 @@ export function uiTick(e: AudioEngine): void {
   e.tone({ type: 'triangle', f0: 1400, f1: 1100, dur: 0.05, gain: 0.05 });
 }
 
+/** A camera shutter: two soft clicks. */
+export function shutter(e: AudioEngine): void {
+  e.noise({ dur: 0.03, gain: 0.12, filter: 'highpass', freq: 2600 });
+  e.noise({ dur: 0.045, gain: 0.1, filter: 'bandpass', freq: 1700, q: 1.4, at: 0.07 });
+}
+
 /** The "!" of a wind-up: a tiny rising blip, so the tell is heard as well as seen. */
 export function tellBlip(e: AudioEngine, pan: number): void {
   e.tone({ type: 'triangle', f0: 880, f1: 1320, dur: 0.09, gain: 0.06, pan });

@@ -1,4 +1,4 @@
-import { Container, Graphics, Text, type TextStyleFontWeight } from 'pixi.js';
+import { Container, Graphics, Text, type TextStyleFontWeight, type Texture } from 'pixi.js';
 import type { OwnerId } from '@/scenes/voices';
 import type { MoodState } from '@/sim/types';
 import { TUNING } from '@/sim/tuning';
@@ -7,6 +7,8 @@ import { PALETTE, shade, UI_FONT } from './palette';
 import { drawItem, itemName } from './shopItems';
 import { type Activity, buildHomePicture, PICTURE_ASPECT } from './homePicture';
 import type { Daylight } from './light';
+import { MOMENTS, type PhotoKind } from './photos/moments';
+import { polaroid, polaroidHeight } from './photos/polaroid';
 import { type WalkDiary, writeStory } from './walkDiary';
 
 const U = PALETTE.ui;
@@ -54,6 +56,17 @@ export interface EndCardOptions {
   owner: OwnerId;
   isTouch: boolean;
   onNewWalk: () => void;
+  /** The walk's best photos, in the order they happened. */
+  photos: readonly CardPhoto[];
+  /** Miwa's album: how full it is, and opening it (at a photo, or all of it). */
+  album: { count: number; of: number; open: (kind: PhotoKind | null) => void } | null;
+}
+
+export interface CardPhoto {
+  kind: PhotoKind;
+  texture: Texture;
+  /** It's filled an empty slot in the album. */
+  fresh: boolean;
 }
 
 export interface EndCard {
@@ -67,7 +80,7 @@ export interface EndCard {
  * the owner and Miwa at home doing what they hurried back for, then Miwa (her mood over
  * the whole walk, showers marked) and the walk in numbers. On the right, a title and a
  * stamp, how it went against the clock, a few sentences of what happened, the basket
- * (what got bought, what didn't and why), and a new walk.
+ * (what got bought, what didn't and why), the walk's best photos, and a new walk.
  */
 export function buildEndCard(o: EndCardOptions): EndCard {
   const { sim, diary } = o;
@@ -185,61 +198,112 @@ export function buildEndCard(o: EndCardOptions): EndCard {
   // ---- Right, below: the basket.
   const basketTop = tale.y + tale.height + 34;
   card.addChild(section('The basket', RX, basketTop));
-  const tileW = (RW - 16) / 2;
-  const tileH = 80;
+  const cols = 3;
+  const tileW = (RW - 12 * (cols - 1)) / cols;
+  const tileH = 62;
   sim.list.forEach((e, i) => {
-    const x = RX + (i % 2) * (tileW + 16);
-    const y = basketTop + 44 + Math.floor(i / 2) * (tileH + 10);
+    const x = RX + (i % cols) * (tileW + 12);
+    const y = basketTop + 42 + Math.floor(i / cols) * (tileH + 9);
     const soldOut = diary.soldOut.includes(e.kind);
     const tile = new Graphics()
-      .roundRect(x, y, tileW, tileH, 16)
+      .roundRect(x, y, tileW, tileH, 14)
       .fill({ color: e.got ? 0x2c3d36 : 0x262c2f, alpha: 1 })
-      .roundRect(x + 9, y + 9, tileH - 18, tileH - 18, 12)
+      .roundRect(x + 7, y + 7, tileH - 14, tileH - 14, 10)
       .fill({ color: e.got ? 0x3d5a4a : 0x2f3639 });
-    drawItem(tile, e.kind, x + tileH / 2, y + tileH - 15, 1.0, 0, sim.seed);
+    drawItem(tile, e.kind, x + tileH / 2, y + tileH - 12, 0.8, 0, sim.seed);
     if (!e.got)
       tile
-        .roundRect(x + 9, y + 9, tileH - 18, tileH - 18, 12)
+        .roundRect(x + 7, y + 7, tileH - 14, tileH - 14, 10)
         .fill({ color: U.panel, alpha: 0.55 });
     // Got it: a green outline; didn't: a red one (read at a glance down the list).
     tile
-      .roundRect(x + 1.5, y + 1.5, tileW - 3, tileH - 3, 15)
+      .roundRect(x + 1.5, y + 1.5, tileW - 3, tileH - 3, 13)
       .stroke({ width: 3, color: e.got ? U.got : U.missed });
     const name = text(itemName(e.kind, sim.seed, o.owner), 23, e.got ? U.text : U.textDim);
-    name.position.set(x + tileH + 6, y + 11);
-    if (name.width > tileW - tileH - 18) name.scale.set((tileW - tileH - 18) / name.width);
+    name.anchor.set(0, 0.5);
+    name.position.set(x + tileH + 3, y + 21);
+    const room = tileW - tileH - 14;
+    if (name.width > room) name.scale.set(room / name.width);
     const status = text(
       e.got
         ? soldOut
-          ? 'Bought, at the second try'
+          ? 'At the second try'
           : 'In the basket'
         : soldOut
           ? 'Sold out'
           : 'Another day',
-      20,
+      17,
       e.got ? DONE : U.textDim,
       '500',
     );
-    status.position.set(x + tileH + 6, y + 45);
+    status.anchor.set(0, 0.5);
+    status.position.set(x + tileH + 3, y + 44);
     card.addChild(tile, name, status);
   });
 
-  // ---- New walk (bottom of the right column).
-  const button = new Container();
-  button.eventMode = 'static';
-  button.cursor = 'pointer';
-  const bw = 360;
-  button.addChild(new Graphics().roundRect(-bw / 2, -32, bw, 64, 32).fill(DONE));
-  const bl = text(o.isTouch ? 'New walk' : 'New walk  (Enter)', 28, U.panel, '600');
-  bl.anchor.set(0.5);
-  button.addChild(bl);
-  button.position.set(RX + RW / 2, H / 2 - 64);
-  button.on('pointerdown', (ev) => {
-    ev.stopPropagation();
-    o.onNewWalk();
-  });
-  card.addChild(button);
+  // ---- The walk's best photos, in what's left above the buttons.
+  const buttonY = H / 2 - 64;
+  const rows = Math.ceil(sim.list.length / cols);
+  const bandTop = basketTop + 42 + rows * (tileH + 9) + 14;
+  const bandH = buttonY - 32 - 16 - bandTop;
+  const { photos, album } = o;
+  if (photos.length) {
+    const gap = 26;
+    const slot = (RW - gap * 2) / 3;
+    const pw = Math.min(slot, (bandH / polaroidHeight(slot)) * slot);
+    photos.forEach((p, i) => {
+      const print = polaroid({ w: pw, texture: p.texture, caption: MOMENTS[p.kind].title });
+      const across = RX + slot / 2 + i * (slot + gap);
+      // (One or two: centred.)
+      const x = across + ((3 - photos.length) * (slot + gap)) / 2;
+      print.position.set(x, bandTop + bandH / 2);
+      print.rotation = [-0.03, 0.02, -0.015][i % 3]!;
+      if (p.fresh) print.addChild(newSticker(pw / 2 - 16, -polaroidHeight(pw) / 2 + 8));
+      if (album) tappable(print, () => album.open(p.kind));
+      card.addChild(print);
+    });
+  }
+
+  // ---- Miwa's album and a new walk (bottom of the right column).
+  const bw = 330;
+  const newWalk = pill(o.isTouch ? 'New walk' : 'New walk  (Enter)', bw, true, o.onNewWalk);
+  if (album) {
+    const book = pill(`Miwa’s album  ${album.count}/${album.of}`, bw, false, () =>
+      album.open(null),
+    );
+    book.position.set(RX + RW / 2 - bw / 2 - 12, buttonY);
+    newWalk.position.set(RX + RW / 2 + bw / 2 + 12, buttonY);
+    card.addChild(book);
+  } else newWalk.position.set(RX + RW / 2, buttonY);
+  card.addChild(newWalk);
   return { root: card, tick: picture.tick };
+}
+
+function tappable(c: Container, run: () => void): void {
+  c.eventMode = 'static';
+  c.cursor = 'pointer';
+  c.on('pointerdown', (e) => e.stopPropagation());
+  c.on('pointertap', run);
+}
+
+function pill(name: string, w: number, main: boolean, run: () => void): Container {
+  const c = new Container();
+  const t = text(name, 27, main ? U.panel : U.text, '600');
+  t.anchor.set(0.5);
+  c.addChild(new Graphics().roundRect(-w / 2, -32, w, 64, 32).fill(main ? DONE : U.buttonHi), t);
+  tappable(c, run);
+  return c;
+}
+
+/** A round sticker on a photo that's new to the album. */
+function newSticker(x: number, y: number): Container {
+  const c = new Container();
+  const t = text('New!', 19, U.panel, '700');
+  t.anchor.set(0.5);
+  c.addChild(new Graphics().circle(0, 0, 29).fill(HURRY), t);
+  c.position.set(x, y);
+  c.rotation = 0.2;
+  return c;
 }
 
 /** A small caps-style section heading with a short rule under it. */

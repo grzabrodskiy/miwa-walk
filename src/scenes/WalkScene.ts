@@ -1,5 +1,5 @@
 import type { GameAudio } from '@/audio/GameAudio';
-import { Container, Graphics, Point, Sprite } from 'pixi.js';
+import { Container, Graphics, Point, Rectangle, Sprite, type Texture } from 'pixi.js';
 import { clamp, clamp01, damp, lerp, smoothstep } from '@/core/math';
 import type { InputManager } from '@/input/InputManager';
 import { TUNING, type Duration } from '@/sim/tuning';
@@ -21,9 +21,10 @@ import { Hud } from '@/view/Hud';
 import { LeashView } from '@/view/LeashView';
 import { OwnerView, TREAT_SCALE } from '@/view/OwnerView';
 import { type Daylight, daylightFor, lerpColor, lightAt } from '@/view/light';
-import { PALETTE } from '@/view/palette';
+import { BUBBLE, PALETTE } from '@/view/palette';
 import { ParallaxLayer } from '@/view/ParallaxLayer';
 import { StreetPeople } from '@/view/people/StreetPeople';
+import { bestOf, MOMENTS, PHOTO_KINDS, type PhotoKind, PhotoSpotter } from '@/view/photos/moments';
 import { GROUND_Y, laneScale, laneY, OWNER_ANCHOR, PX_PER_M } from '@/view/projection';
 import { SCENT_AT, ShibaView } from '@/view/ShibaView';
 import {
@@ -75,7 +76,30 @@ export interface WalkSceneOptions {
   fullscreen?: { toggle: () => string | null; isOn: () => boolean };
   /** The player's system asks for reduced motion: no camera shake. */
   reducedMotion?: () => boolean;
+  /** Miwa's album (the app keeps it): what's in it, putting a photo in, opening it. */
+  album?: {
+    has: (kind: PhotoKind) => boolean;
+    count: () => number;
+    put: (kind: PhotoKind, photo: Texture, owner: OwnerId) => void;
+    open: (kind: PhotoKind | null) => void;
+  };
 }
+
+/** A photo taken on this walk. */
+interface Photo {
+  kind: PhotoKind;
+  texture: Texture;
+  owner: OwnerId;
+  /** The first of its kind for the album. */
+  fresh: boolean;
+  kept: boolean;
+}
+
+/** Photos are 4:3, this many pixels wide, and stand on the pavement (this far below it). */
+const PHOTO_W = 800;
+const PHOTO_BASE_Y = 990;
+/** The camera eases in this much for a photo, and back out. */
+const PUSH_IN = 0.05;
 
 /**
  * One walk: owns the deterministic sim and its presentation.
@@ -231,6 +255,13 @@ export class WalkScene implements Scene {
   private reason: DeadlineReason;
   /** What happened on this walk, for the end card. */
   private readonly diary: WalkDiary;
+  private readonly spotter: PhotoSpotter;
+  private readonly photos: Photo[] = [];
+  private readonly bake: Bake;
+  private readonly album: WalkSceneOptions['album'];
+  private push = 0;
+  /** Holds the push-in a moment after the shutter (s). */
+  private pushHold = 0;
   private readonly cover = { x0: 0, x1: 0, y: 0 };
 
   constructor(opts: WalkSceneOptions) {
@@ -246,6 +277,9 @@ export class WalkScene implements Scene {
     this.shiba.onFootfall = () => this.audio?.footfall('shiba');
     this.audio?.setOwner(this.ownerId === 'samurai');
     this.daylight = opts.light ?? daylightFor(opts.seed);
+    this.spotter = new PhotoSpotter(this.daylight);
+    this.bake = opts.bake;
+    this.album = opts.album;
     this.reason = deadlineReason(this.ownerId, opts.seed, this.daylight);
     this.sim.snapshotInto(this.prev);
     this.sim.snapshotInto(this.curr);
@@ -365,7 +399,56 @@ export class WalkScene implements Scene {
     this.speak(this.fill(pick(this.voice.start)), 2.6);
   }
 
-  exit(): void {}
+  exit(): void {
+    this.keepPhotos();
+    // (Once the scene's gone: the end card is still showing them now.)
+    const textures = this.photos.map((p) => p.texture);
+    queueMicrotask(() => textures.forEach((t) => t.destroy(true)));
+  }
+
+  /** Puts the walk's photos in the album (when it ends, or the page is on its way out). */
+  keepPhotos(): void {
+    for (const p of this.photos) {
+      if (p.kept) continue;
+      p.kept = true;
+      this.album?.put(p.kind, p.texture, p.owner);
+    }
+  }
+
+  /** Snaps the street as it is this instant: no HUD, no bubbles, no camera shake. */
+  private takePhoto(kind: PhotoKind): void {
+    const { width: w, of, lead } = MOMENTS[kind];
+    const h = w * 0.75;
+    const hidden = [
+      this.hud.root,
+      this.vignette,
+      this.door.prompt,
+      ...this.actors.getChildrenByLabel(BUBBLE, true),
+    ].filter((c) => c.visible);
+    const { x, y } = this.world.position;
+    const scale = this.world.scale.x;
+    this.world.scale.set(1);
+    this.world.position.set(0, this.viewH - 1080);
+    for (const c of hidden) c.visible = false;
+    const miwa = this.shiba.root.x;
+    const cx =
+      (of === 'miwa' ? miwa : (this.owner.root.x + miwa) / 2) + this.sim.shiba.facing * w * lead;
+    const frame = new Rectangle(
+      clamp(cx - w / 2, 0, Math.max(0, this.viewW - w)),
+      this.viewH - 1080 + PHOTO_BASE_Y - h,
+      w,
+      h,
+    );
+    const texture = this.bake(this.root, frame, PHOTO_W / w);
+    for (const c of hidden) c.visible = true;
+    this.world.scale.set(scale);
+    this.world.position.set(x, y);
+    const fresh = this.album ? !this.album.has(kind) : false;
+    this.photos.push({ kind, texture, owner: this.ownerId, fresh, kept: false });
+    this.pushHold = 0.35;
+    this.audio?.shutter();
+    if (fresh) this.hud.showPrint(texture, MOMENTS[kind].title);
+  }
 
   fixedUpdate(dt: number, input: InputFrame): void {
     if (this.hud.winVisible && input.enterPressed && this.onNewWalk) {
@@ -404,6 +487,7 @@ export class WalkScene implements Scene {
       this.hud.onEvent(e);
       this.shiba.onEvent(e);
       this.people.onEvent(e);
+      this.spotter.onEvent(e);
       if (e.type === 'dogBark') this.dogViews.get(e.id)?.onBark();
       if (e.type === 'heldFirm') this.owner.holdFirm(this.sim.shiba.x > this.sim.owner.x);
       this.ownerSpeech(e);
@@ -525,9 +609,10 @@ export class WalkScene implements Scene {
       const umbrella = this.owner.umbrellaCover(this.cover) ? this.cover : null;
       if (umbrella) {
         // Global → world-container coordinates (the world shakes and is bottom-aligned).
-        umbrella.x0 -= this.world.x;
-        umbrella.x1 -= this.world.x;
-        umbrella.y -= this.world.y;
+        const z = this.world.scale.x;
+        umbrella.x0 = (umbrella.x0 - this.world.x) / z;
+        umbrella.x1 = (umbrella.x1 - this.world.x) / z;
+        umbrella.y = (umbrella.y - this.world.y) / z;
       }
       this.rain.update({
         umbrella,
@@ -542,6 +627,8 @@ export class WalkScene implements Scene {
       this.updateDust(frameDt);
       this.updateShake(frameDt);
       this.hud.update(this.sim, frameDt);
+      const snap = this.album ? this.spotter.update(this.sim, frameDt) : null;
+      if (snap) this.takePhoto(snap);
       // Through the door nobody can see her talk: any bubble still up pops away, and
       // anything she wanted to say in the shop waits until they're back out.
       if (this.inShop) this.owner.hush();
@@ -551,14 +638,23 @@ export class WalkScene implements Scene {
       }
       if (this.winDelay > 0 && !this.inShop && !this.heldLine) {
         this.winDelay -= frameDt;
-        if (this.winDelay <= 0)
+        if (this.winDelay <= 0) {
+          this.keepPhotos();
+          const { album } = this;
           this.hud.showWin(
             this.sim,
             this.reason.shown,
             this.diary,
             this.reason.activity,
             this.daylight,
+            {
+              photos: bestOf(this.photos, 3),
+              album: album
+                ? { count: album.count(), of: PHOTO_KINDS.length, open: album.open }
+                : null,
+            },
           );
+        }
       }
       // (A queued line waits while they're in a shop: nobody can see her say it.)
       if (this.nextLine && !this.inShop && (this.nextLine.wait -= frameDt) <= 0) {
@@ -1271,6 +1367,15 @@ export class WalkScene implements Scene {
     this.world.x = 14 * k * (Math.sin(t * 47) * 0.6 + Math.sin(t * 83 + 1.3) * 0.4);
     this.world.y =
       this.viewH - 1080 + 10 * k * (Math.sin(t * 59 + 2.1) * 0.6 + Math.sin(t * 97) * 0.4);
+    // For a photo, the camera eases in on the two of them (about a point at their feet,
+    // so nothing at the edges comes loose), and out again.
+    this.pushHold = Math.max(0, this.pushHold - dt);
+    const aim = !this.reducedMotion() && (this.spotter.aiming || this.pushHold > 0);
+    this.push = damp(this.push, aim && !this.sim.visit ? 1 : 0, aim ? 5 : 3, dt);
+    const z = 1 + PUSH_IN * this.push;
+    this.world.scale.set(z);
+    this.world.x += (1 - z) * ((this.owner.root.x + this.shiba.root.x) / 2);
+    this.world.y += (1 - z) * GROUND_Y;
   }
 
   /** Stereo position of a world x on screen (-0.7 left … 0.7 right). */

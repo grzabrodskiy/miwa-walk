@@ -5,7 +5,7 @@ import { TUNING } from '@/sim/tuning';
 import type { Shiba } from '@/sim/Shiba';
 import type { BehaviorId, Feeling, MoodState, RecoverKind, SimEvent } from '@/sim/types';
 import { PX_PER_M } from './projection';
-import { PALETTE, UI_FONT, UI_FONT_SCALE } from './palette';
+import { BUBBLE, PALETTE, UI_FONT, UI_FONT_SCALE } from './palette';
 import {
   Gait,
   makeLegs,
@@ -293,7 +293,7 @@ export class ShibaView {
   private readonly legVs: number[] = [];
   private lastScale = 1;
   private readonly collar = new Container();
-  private readonly emote = new Container();
+  private readonly emote = new Container({ label: BUBBLE });
   private readonly emoteText: Text;
   private readonly emoteBubble = new Graphics();
 

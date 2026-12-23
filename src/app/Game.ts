@@ -7,7 +7,8 @@ import {
   isStandalone,
   toggleFullscreen,
 } from './fullscreen';
-import { Application, Container } from 'pixi.js';
+import { Application, Container, type Texture } from 'pixi.js';
+import type { PhotoKind } from '@/view/photos/moments';
 import { clamp } from '@/core/math';
 import { FixedStepLoop } from '@/core/FixedStepLoop';
 import { DebugOverlay } from '@/debug/DebugOverlay';
@@ -20,6 +21,9 @@ import { DURATIONS, TUNING, type Duration } from '@/sim/tuning';
 import { RotateHint } from '@/view/RotateHint';
 import { OptionsMenu, type MenuAction, type MenuChoice } from '@/view/OptionsMenu';
 import { PALETTE } from '@/view/palette';
+import { AlbumPanel } from '@/view/AlbumPanel';
+import { Album, deviceStorage } from './album';
+import { photoSharer } from './sharePhoto';
 import { DESIGN_HEIGHT, MIN_DESIGN_WIDTH, type LaunchFlags } from './config';
 
 const DEBUG_BEHAVIOR_KEYS: Record<string, BehaviorId> = {
@@ -70,6 +74,8 @@ export class Game {
   /** Over the scenes, same design space: the options screen. */
   private readonly overlayRoot = new Container();
   private readonly menu = new OptionsMenu();
+  private readonly album = new Album(deviceStorage());
+  private readonly albumPanel = new AlbumPanel(this.album);
   private readonly haptics = new Haptics();
   private readonly audio = new GameAudio();
   private scenes!: SceneManager;
@@ -106,7 +112,15 @@ export class Game {
     this.app.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
     this.app.stage.addChild(this.designRoot, this.overlayRoot, this.rotateHint.root);
-    this.overlayRoot.addChild(this.menu.root);
+    this.overlayRoot.addChild(this.menu.root, this.albumPanel.root);
+    this.menu.onAlbum = () => this.albumPanel.open();
+    this.menu.covered = () => this.albumPanel.isOpen;
+    this.albumPanel.onTick = () => this.audio.ui();
+    this.albumPanel.onClosed = () => {
+      // (The key or tap that closed it mustn't reach the walk.)
+      this.input.releaseAll();
+      this.input.sample();
+    };
     this.menu.onChoose = (choice, action) => this.onMenu(choice, action);
     // Sound: the browser only starts audio from a tap or a key. On touch screens
     // pointerdown doesn't count (iOS needs the finger lifted), so listen to all
@@ -114,7 +128,10 @@ export class Game {
     const unlock = () => this.audio.engine.unlock();
     for (const type of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'])
       window.addEventListener(type, unlock, true);
-    document.addEventListener('visibilitychange', () => this.audio.engine.suspend(document.hidden));
+    document.addEventListener('visibilitychange', () => {
+      this.audio.engine.suspend(document.hidden);
+      if (document.hidden && this.scenes?.active) this.walk.keepPhotos(); // (the page may never come back)
+    });
     const engine = this.audio.engine;
     engine.setSound(saved(SOUND_KEY, ['on', 'off'] as const) !== 'off');
     engine.setMusic(saved(MUSIC_KEY, ['on', 'off'] as const) !== 'off');
@@ -211,6 +228,8 @@ export class Game {
   private setTouch(touch: boolean): void {
     this.isTouch = touch;
     this.menu.setTouch(touch);
+    this.albumPanel.setTouch(touch);
+    this.albumPanel.sharer = photoSharer(this.app.renderer, touch);
     this.screenW = 0; // (lay out again: the menu picks its touch layout)
     this.layout();
   }
@@ -227,11 +246,12 @@ export class Game {
       duration: this.duration,
       light: this.flags.light ?? undefined,
       // (At the size it's shown: sharp on a big screen, small in a phone's memory.)
-      bake: (target, frame) =>
+      bake: (target, frame, resolution) =>
         this.app.renderer.generateTexture({
           target,
           frame,
-          resolution: clamp(this.designRoot.scale.x * this.app.renderer.resolution, 0.75, 2),
+          resolution:
+            resolution ?? clamp(this.designRoot.scale.x * this.app.renderer.resolution, 0.75, 2),
           antialias: true,
         }),
       onOwnerChange: (id) => {
@@ -243,6 +263,15 @@ export class Game {
       },
       onSimEvent: (e) => this.haptics.onEvent(e),
       reducedMotion: () => this.reducedMotion.matches,
+      album: {
+        has: (kind) => this.album.has(kind),
+        count: () => this.album.count,
+        put: (kind, photo, owner) => this.keepPhoto(kind, photo, owner),
+        open: (kind) => {
+          this.input.releaseAll();
+          this.albumPanel.open(kind);
+        },
+      },
       audio: this.audio,
       // (No button once it's launched from the home screen: it's full screen already.)
       fullscreen: isStandalone() ? undefined : { toggle: toggleFullscreen, isOn: isFullscreen },
@@ -292,6 +321,21 @@ export class Game {
     }
   }
 
+  /** Develops a photo (reads it back from the graphics card) and sticks it in the album. */
+  private keepPhoto(kind: PhotoKind, photo: Texture, owner: OwnerId): void {
+    try {
+      const canvas = this.app.renderer.extract.canvas(photo);
+      const img = canvas.toDataURL?.('image/jpeg', 0.85);
+      if (!img) return;
+      const d = new Date();
+      const two = (n: number) => String(n).padStart(2, '0');
+      const day = `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
+      this.album.put(kind, { img, owner, day });
+    } catch {
+      // (The graphics card's gone away: no photo, no harm.)
+    }
+  }
+
   private frame(realDt: number): void {
     if (this.newWalkPending) {
       this.newWalkPending = false;
@@ -301,10 +345,12 @@ export class Game {
     this.layout();
     const scale = TIME_SCALES[this.timeScaleIndex] ?? 1;
     this.menu.update(realDt);
+    this.albumPanel.update(realDt);
     // A phone held upright: ask for landscape, and hold the walk until then.
     const upright = this.isTouch && this.screenH > this.screenW * 1.05;
     this.rotateHint.update(realDt, upright);
-    let simDt = this.paused || this.menu.isOpen || upright ? 0 : realDt * scale;
+    let simDt =
+      this.paused || this.menu.isOpen || this.albumPanel.isOpen || upright ? 0 : realDt * scale;
     if (this.paused && this.stepRequested) {
       simDt = this.loop.step;
       this.stepRequested = false;
@@ -331,6 +377,7 @@ export class Game {
     this.overlayRoot.scale.set(scale);
     this.scenes.resize(width / scale, height / scale);
     this.menu.resize(width / scale, height / scale);
+    this.albumPanel.resize(width / scale, height / scale);
     this.rotateHint.resize(width, height);
   }
 

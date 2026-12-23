@@ -90,7 +90,7 @@ const COLUMN: Layout = {
   ],
   hint: { x: 0, y: 842 },
   vib: { x: -150, y: 830, w: 300, h: 50, size: 22 },
-  about: { x: 1060 / 2 - 36 - 150, y: 36, w: 150, h: 54, size: 22 },
+  about: { x: 1060 / 2 - 36 - 126, y: 36, w: 126, h: 54, size: 22 },
   sound: { x: -1060 / 2 + 36 + 27, y: 36 + 27, r: 27, gap: 66 },
 };
 
@@ -186,6 +186,11 @@ export class OptionsMenu {
   private vibration: { get: () => boolean; set: (on: boolean) => void } | null = null;
   private readonly vib = { c: new Container(), bg: new Graphics(), text: label('', 22) };
   private readonly aboutBtn = { c: new Container(), bg: new Graphics(), text: label('About', 22) };
+  /** The album button (when the app has one to open). */
+  private readonly albumBtn = { c: new Container(), bg: new Graphics(), text: label('Album', 22) };
+  onAlbum: (() => void) | null = null;
+  /** Something's open over this screen and has the keyboard. */
+  covered: () => boolean = () => false;
   private readonly about = new AboutPanel();
   /** Sound and music on/off (set by the app). */
   private audio: { sound: Switch; music: Switch } | null = null;
@@ -303,6 +308,15 @@ export class OptionsMenu {
       this.showAbout(true);
     });
     this.panel.addChild(this.aboutBtn.c);
+    this.albumBtn.text.anchor.set(0.5);
+    this.albumBtn.c.addChild(this.albumBtn.bg, this.albumBtn.text);
+    this.albumBtn.c.eventMode = 'static';
+    this.albumBtn.c.cursor = 'pointer';
+    this.albumBtn.c.on('pointertap', () => {
+      this.onTick?.();
+      this.onAlbum?.();
+    });
+    this.panel.addChild(this.albumBtn.c);
     this.about.onClose = () => {
       this.onTick?.();
       this.showAbout(false);
@@ -394,16 +408,22 @@ export class OptionsMenu {
     this.hint.visible = L.hint !== null && !this.touch;
     if (L.hint) this.hint.position.set(L.hint.x, L.hint.y);
     const A = L.about;
-    this.aboutBtn.c.position.set(A.x, A.y);
-    this.aboutBtn.c.hitArea = new Rectangle(0, 0, A.w, A.h);
-    this.aboutBtn.text.style.fontSize = A.size * UI_FONT_SCALE;
-    this.aboutBtn.text.position.set(A.w / 2, A.h / 2);
-    this.aboutBtn.bg
-      .clear()
-      .roundRect(0, 0, A.w, A.h, A.h / 2)
-      .fill({ color: U.button, alpha: 1 })
-      .roundRect(0, 0, A.w, A.h, A.h / 2)
-      .stroke({ width: 2, color: U.textDim, alpha: 0.25 });
+    // (The album beside it.)
+    for (const [b, x] of [
+      [this.aboutBtn, A.x],
+      [this.albumBtn, A.x - A.w - A.h * 0.22],
+    ] as const) {
+      b.c.position.set(x, A.y);
+      b.c.hitArea = new Rectangle(0, 0, A.w, A.h);
+      b.text.style.fontSize = A.size * UI_FONT_SCALE;
+      b.text.position.set(A.w / 2, A.h / 2);
+      b.bg
+        .clear()
+        .roundRect(0, 0, A.w, A.h, A.h / 2)
+        .fill({ color: U.button, alpha: 1 })
+        .roundRect(0, 0, A.w, A.h, A.h / 2)
+        .stroke({ width: 2, color: U.textDim, alpha: 0.25 });
+    }
     this.about.setMode(this.touch, L === WIDE, { w: L.panelW, h: L.panelH });
     const So = L.sound;
     this.soundBtn.position.set(So.x, So.y);
@@ -573,6 +593,7 @@ export class OptionsMenu {
   }
 
   private onKey(e: KeyboardEvent): void {
+    if (this.covered()) return;
     // The menu has the keyboard while it's open (nothing reaches the walk).
     e.stopPropagation();
     e.preventDefault();

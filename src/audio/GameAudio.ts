@@ -79,6 +79,11 @@ export class GameAudio {
     if (this.engine.ready) S.uiTick(this.engine);
   }
 
+  /** A photo was taken. */
+  shutter(): void {
+    if (this.engine.ready) S.shutter(this.engine);
+  }
+
   update(f: AudioFrame): void {
     const e = this.engine;
     if (!e.ready) return;

@@ -10,7 +10,7 @@ export const DEFAULT_BINDINGS: Record<Action, readonly string[]> = {
   call: ['KeyC', 'KeyK'],
   treat: ['Space', 'KeyT', 'KeyL'],
   scream: ['KeyS', 'KeyI'],
-  enter: ['ArrowUp', 'KeyW', 'KeyE'],
+  enter: ['ArrowUp', 'KeyW', 'KeyE', 'Enter'],
 };
 
 /**

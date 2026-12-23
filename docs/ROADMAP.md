@@ -62,7 +62,7 @@ harness.
 ## M5 — Content
 
 More streets and locations (vet, bakery, station, shrine), NPC dog roster,
-wind/snow/evening/night, cosmetics, photo mode and album.
+wind/snow/evening/night, cosmetics, photo mode (the album is built).
 
 ## M6 — Ship
 

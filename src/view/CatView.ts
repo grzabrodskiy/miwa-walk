@@ -3,7 +3,7 @@ import { clamp01 } from '@/core/math';
 import { Spring } from '@/core/Spring';
 import type { Cat } from '@/sim/Cat';
 import { TUNING } from '@/sim/tuning';
-import { PALETTE, UI_FONT, UI_FONT_SCALE } from './palette';
+import { BUBBLE, PALETTE, UI_FONT, UI_FONT_SCALE } from './palette';
 
 interface Coat {
   fur: number;
@@ -112,7 +112,7 @@ export class CatView {
   private readonly squash = new Spring(1, 300, 14);
   private wasFleeing = false;
   /** "Meow" speech bubble (unscaled, so it reads at the same size as everyone else's). */
-  private readonly bubble = new Container();
+  private readonly bubble = new Container({ label: BUBBLE });
   private readonly bubbleBg = new Graphics();
   private readonly bubbleText = new Text({
     text: '',

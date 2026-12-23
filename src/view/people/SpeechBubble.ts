@@ -1,13 +1,13 @@
 import { Container, Graphics, Text } from 'pixi.js';
 import { Spring } from '@/core/Spring';
-import { SPEECH_FONT, UI_FONT_SCALE } from '../palette';
+import { BUBBLE, SPEECH_FONT, UI_FONT_SCALE } from '../palette';
 
 const BG = 0xfbf4e6;
 const INK = 0x2b2f3a;
 
 /** A passer-by's speech bubble: the owner's style, a size down, over their head. */
 export class SpeechBubble {
-  readonly root = new Container();
+  readonly root = new Container({ label: BUBBLE });
   private readonly bg = new Graphics();
   private readonly text = new Text({
     text: '',

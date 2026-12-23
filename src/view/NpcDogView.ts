@@ -3,7 +3,7 @@ import { clamp, clamp01 } from '@/core/math';
 import { Spring } from '@/core/Spring';
 import type { NpcDog } from '@/sim/NpcDog';
 import { BREED_LOOKS, COLLARS, type BreedLook, type DogCoat } from './dogBreeds';
-import { PALETTE, UI_FONT, UI_FONT_SCALE } from './palette';
+import { BUBBLE, PALETTE, UI_FONT, UI_FONT_SCALE } from './palette';
 
 const POST_X = -80;
 const POST_RING_Y = -52;
@@ -24,7 +24,7 @@ export class NpcDogView {
   private readonly nose = new Graphics();
   private readonly mouth = new Graphics();
   private readonly leash = new Graphics();
-  private readonly bubble = new Container();
+  private readonly bubble = new Container({ label: BUBBLE });
   private readonly bubbleText: Text;
   /** Where the leash clips on (body space); follows the neck as the head moves. */
   private readonly collar = new Point();

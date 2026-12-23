@@ -152,10 +152,19 @@ tracks which sources hold each action (so two devices never fight), and
 releases everything when the window loses focus. HUD buttons and the
 hold-to-walk area are just more sources.
 
+## Photos
+
+`view/photos/moments.ts` decides when (`PhotoSpotter`: sim events in, a photo kind
+out; no Pixi, so it's tested on simulated walks). `WalkScene.takePhoto` renders the
+scene once into an 800×600 texture; it's only read back and encoded when the walk
+ends or the page is hidden. `app/album.ts` keeps one JPEG per kind in `localStorage`
+(about 60 KB each) and falls back to memory when storage is full or blocked. Bubbles
+carry the `BUBBLE` label so photos can hide them.
+
 ## Saves (M4)
 
 Versioned JSON in `localStorage` (IndexedDB if it grows), with a migration
-chain. Contents: bond, unlocks, inventory, settings, album metadata.
+chain. Contents: bond, unlocks, inventory, settings.
 
 ## Performance budgets
 

@@ -125,5 +125,7 @@ export function shade(color: number, amount: number): number {
 export const UI_FONT = '"Kiwi Maru", "Hiragino Maru Gothic ProN", "Trebuchet MS", sans-serif';
 /** Yusei Magic: felt-tip marker lettering, for what people say (speech bubbles). */
 export const SPEECH_FONT = '"Yusei Magic", "Kiwi Maru", "Segoe Print", sans-serif';
+/** Speech and thought bubbles carry this label (photos are taken without them). */
+export const BUBBLE = 'bubble';
 /** All UI font sizes are scaled by this (room to tune the face without touching every label). */
 export const UI_FONT_SCALE = 1;

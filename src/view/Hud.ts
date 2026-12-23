@@ -3,6 +3,7 @@ import {
   Graphics,
   Rectangle,
   Text,
+  type Texture,
   type FederatedPointerEvent,
   type PointData,
 } from 'pixi.js';
@@ -12,10 +13,12 @@ import { TUNING } from '@/sim/tuning';
 import type { MoodState, SimEvent } from '@/sim/types';
 import type { WalkSim } from '@/sim/WalkSim';
 import { PALETTE, UI_FONT, UI_FONT_SCALE } from './palette';
-import { buildEndCard, END_H, END_W, moodWord } from './EndCard';
+import { buildEndCard, type EndCardOptions, END_H, END_W, moodWord } from './EndCard';
 import { drawItem, itemName } from './shopItems';
 import type { Activity } from './homePicture';
 import type { Daylight } from './light';
+import { Spring } from '@/core/Spring';
+import { polaroid, polaroidHeight } from './photos/polaroid';
 import type { WalkDiary } from './walkDiary';
 import type { OwnerId } from '@/scenes/voices';
 
@@ -32,6 +35,9 @@ const BUTTON_R = 42;
 /** Swipe up to go in: at least this share of the screen height, within this time. */
 const SWIPE_FRAC = 0.09;
 const SWIPE_MS = 450;
+/** A new photo's print: its width, and how long it stays (s). */
+const PRINT_W = 250;
+const PRINT_S = 3.2;
 const OPTIONS_R = 23;
 const OPTIONS_R_TOUCH = 36;
 
@@ -296,6 +302,8 @@ export class Hud {
     this.enterButton = this.makeButton(ENTER_BUTTON, isTouch);
   }
 
+  private print: { c: Container; t: number; drop: Spring } | null = null;
+
   /** Set by the scene: whether a screen point is on the door you can enter right now. */
   hitDoor: ((global: PointData) => boolean) | null = null;
 
@@ -435,6 +443,7 @@ export class Hud {
 
   update(sim: WalkSim, frameDt: number): void {
     this.endTick?.(frameDt);
+    this.updatePrint(frameDt);
     const { owner } = sim;
     const max = TUNING.owner.maxStrength;
     this.shownStrength = damp(this.shownStrength, owner.strength, 14, frameDt);
@@ -750,6 +759,7 @@ export class Hud {
     diary: WalkDiary,
     activity: Activity,
     light: Daylight,
+    photos: Pick<EndCardOptions, 'photos' | 'album'>,
   ): void {
     if (this.winShown) return;
     this.winShown = true;
@@ -763,6 +773,7 @@ export class Hud {
       owner: this.ownerId,
       isTouch: this.isTouch,
       onNewWalk: () => this.onNewWalk?.(),
+      ...photos,
     });
     this.endTick = card.tick;
     this.win.addChild(this.winDim, card.root);
@@ -772,6 +783,34 @@ export class Hud {
     this.root.addChild(this.win);
     this.win.visible = true;
     this.placeWin();
+  }
+
+  /** A photo for an empty slot in the album: its print drops in by Miwa's card, then goes. */
+  showPrint(texture: Texture, title: string): void {
+    this.print?.c.destroy({ children: true });
+    const c = polaroid({ w: PRINT_W, texture, caption: title });
+    c.alpha = 0;
+    c.eventMode = 'none';
+    this.root.addChildAt(c, this.root.getChildIndex(this.win));
+    this.print = { c, t: 0, drop: new Spring(1, 120, 15) };
+  }
+
+  private updatePrint(dt: number): void {
+    const p = this.print;
+    if (!p) return;
+    p.t += dt;
+    const s = this.ui * 0.96;
+    const drop = p.drop.update(0, dt);
+    p.c.alpha = Math.min(clamp01(p.t * 5), clamp01((PRINT_S - p.t) * 2.5));
+    p.c.scale.set(s);
+    p.c.position.set(
+      (16 + PRINT_W / 2 + 6) * this.ui,
+      (CARD2_Y + CARD_H + 26 + polaroidHeight(PRINT_W) / 2 + drop * 70) * this.ui,
+    );
+    p.c.rotation = -0.05 - drop * 0.12;
+    if (p.t < PRINT_S) return;
+    p.c.destroy({ children: true });
+    this.print = null;
   }
 
   get winVisible(): boolean {

@@ -20,6 +20,10 @@ describe('InputManager', () => {
     expect(input.sample().move).toBe(0);
   });
 
+  it('takes Enter for an enter (the end card’s button says so)', () => {
+    expect(DEFAULT_BINDINGS.enter).toContain('Enter');
+  });
+
   it('walks back, and stands still when both directions are held', () => {
     const input = new InputManager();
     input.press('walkBack', 'key:KeyA');
