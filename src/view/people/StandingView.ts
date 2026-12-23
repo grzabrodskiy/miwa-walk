@@ -3,6 +3,7 @@ import { clamp, clamp01, damp, lerp, smoothstep } from '@/core/math';
 import { Spring } from '@/core/Spring';
 import { HEAD_Y, type Reach } from '../OwnerFacing';
 import type { StandingPerson } from './cast';
+import { drawGlove, GLOVE_TIP } from '../finds/findArt';
 import { headRoom } from './face';
 import { drawUmbrella } from './props';
 import { SpeechBubble } from './SpeechBubble';
@@ -13,6 +14,7 @@ import {
   drawCamera,
   drawParrot,
   drawWare,
+  GLOVE_ARMS,
   IDLE,
   UMBRELLA_ARM,
 } from './wares';
@@ -26,6 +28,8 @@ const FLASH_S = 0.35;
 /** How far off (m) they turn their heads to watch her, and light up as she passes. */
 const WATCH_M = 3.6;
 const DELIGHT_M = 2.2;
+/** With the glove back: held up to look at for this long (s), then down by their side. */
+const ADMIRE_S = 2.6;
 
 /**
  * Somebody standing outside a shop, facing the street: they get on with what they're
@@ -57,6 +61,12 @@ export class StandingView {
   private readonly brim: number;
   /** How much further out a wave goes, to show past big hair or a child's big head (px). */
   private readonly clear: number;
+  /** Miwa's coming with their glove: a hand held out for it (0..1). */
+  private asking = 0;
+  private wanted = false;
+  /** Their glove, once they have it back: dangling from that hand by its fingertips. */
+  private glove: { g: Graphics; t: number; dir: 1 | -1; size: number } | null = null;
+  private readonly dangle = new Spring(0, 60, 5);
   private readonly hop = new Spring(0, 320, 15);
   private readonly start = new Spring(0, 160, 13);
   private readonly flutter = new Spring(0, 60, 9);
@@ -93,9 +103,35 @@ export class StandingView {
 
   /** Greet her, their own way. */
   wave(): void {
-    if (this.greetT >= 0 || (this.umbrella > 0.3 && this.person.look.greet === 'snap')) return;
+    if (
+      this.glove ||
+      this.greetT >= 0 ||
+      (this.umbrella > 0.3 && this.person.look.greet === 'snap')
+    )
+      return;
     this.greetT = 0;
     this.hops = 0;
+  }
+
+  /** Hold a hand out: that's their glove she's got. */
+  askFor(wanted: boolean): void {
+    this.wanted = wanted;
+  }
+
+  /**
+   * They have hold of it, by the fingertips: `size` is how big it was in Miwa's mouth
+   * (global scale) and `dir` which way it pointed, so nothing changes as it's passed over.
+   */
+  takeGlove(size: number, dir: 1 | -1): void {
+    if (this.glove) return;
+    const g = drawGlove(new Graphics());
+    g.pivot.x = GLOVE_TIP;
+    this.body.addChildAt(g, this.body.getChildIndex(this.hands));
+    this.glove = { g, t: 0, dir, size };
+    this.greetT = -1;
+    this.dangle.value = 0;
+    this.dangle.velocity = 0;
+    if (this.child) this.hop.impulse(330);
   }
 
   /** The hand they wave with (global). */
@@ -210,12 +246,25 @@ export class StandingView {
             aim: -Math.PI / 2 + 0.12 + 0.34 * sweep,
           };
     const raise = Math.max(wave, tip);
-    const free = swing(shoulder, rest, hello, raise);
+    let free = swing(shoulder, rest, hello, raise);
+    // A hand held out for the glove; with it back, up for a good look, then by their side.
+    const { glove } = this;
+    this.asking = damp(this.asking, this.wanted && !glove ? 1 : 0, 7, dt);
+    const give = shape(GLOVE_ARMS.ask, 1);
+    if (glove) {
+      glove.t += dt;
+      const lifted = smoothstep(clamp01((glove.t - 0.12) / 0.45));
+      const lowered = smoothstep(clamp01((glove.t - ADMIRE_S) / 0.6));
+      const show = swing(shoulder, give, shape(GLOVE_ARMS.show, w), lifted);
+      free = swing(shoulder, show, shape(GLOVE_ARMS.keep, w), lowered);
+    } else if (this.asking > 0.01) free = swing(shoulder, free, give, smoothstep(this.asking));
 
     const fig = this.figure;
     fig.hold[os] = u > 0.5 ? 'grip' : (carry?.pose ?? 'relaxed');
     fig.hold[side] = spare && raise < 0.3 && u < 0.5 ? spare.pose : tip > 0.7 ? 'grip' : 'relaxed';
-    fig.expression.joy = Math.max(this.joy * 0.9, up * 0.9) * (snap > 0 ? 0.5 : 1);
+    if (glove) fig.hold[side] = 'grip';
+    fig.expression.joy =
+      Math.max(this.joy * 0.9, up * 0.9, glove && glove.t < 4 ? 1 : 0) * (snap > 0 ? 0.5 : 1);
     fig.expression.hatLift = tip * 20 * liftOff(this.greetT);
     const flap = clamp01(Math.abs(this.flutter.update(0, dt)) * 2);
     fig.expression.petHop = 16 * flap + 3 * Math.max(0, Math.sin(t * 2.2)) ** 6;
@@ -224,7 +273,13 @@ export class StandingView {
     // Idling, every other frame is plenty (they're the most detailed things on the street);
     // greeting, frightened or opening an umbrella, every one.
     this.stale += dt;
-    const busy = up > 0 || flap > 0.02 || shrug > 0.02 || (u > 0 && u < 1);
+    const busy =
+      (glove !== null && glove.t < 4.5) ||
+      this.asking > 0.02 ||
+      up > 0 ||
+      flap > 0.02 ||
+      shrug > 0.02 ||
+      (u > 0 && u < 1);
     const due = busy || this.stale > 1 / 45;
     if (due) this.stale = 0;
     if (due)
@@ -245,6 +300,8 @@ export class StandingView {
       });
 
     if (due) this.drawProps(u, os, wide, snap, flashing, flap, tip);
+    if (glove) this.placeGlove(glove, dt);
+    if (glove && due) fig.drawArmOver(this.hands, side); // (fingers over it)
 
     // A bow folds them forward: from the front, everything above the waist comes down.
     const hop = Math.max(0, this.hop.update(0, dt));
@@ -256,6 +313,21 @@ export class StandingView {
       0.007 * Math.sin(t * 0.7) + (held === 'guitar' ? 0.012 * Math.sin(t * 2.5) : 0);
     this.bubble.root.y = -lerp(this.crown + 8, this.canopy + 16, u) * sy;
     this.bubble.update(bubbleScale, dt);
+  }
+
+  /** In the fist by the fingertips, the cuff hanging down and swinging as the arm moves. */
+  private placeGlove(h: { g: Graphics; dir: 1 | -1; size: number }, dt: number): void {
+    const { side } = this.person;
+    const p = this.figure.palm(side);
+    // (Off from flat, as it was in her mouth, down to hanging, a swing or two past it.)
+    const hung = this.dangle.update(1, dt);
+    h.g.position.set(p.x, p.y);
+    h.g.rotation = (-h.dir * hung * Math.PI) / 2;
+    const parent = Math.abs(this.root.scale.y);
+    h.g.scale.set(
+      (h.dir * h.size) / (this.body.scale.x * parent),
+      h.size / (this.body.scale.y * parent),
+    );
   }
 
   private drawProps(

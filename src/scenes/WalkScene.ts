@@ -357,7 +357,13 @@ export class WalkScene implements Scene {
       this.leash.graphics,
     );
     this.people = new StreetPeople(this.sim, this.actors, this.memory);
-    this.finds = new FindsView(this.sim, this.actors, this.shiba, this.people.gloveHand);
+    this.finds = new FindsView(
+      this.sim,
+      this.actors,
+      this.shiba,
+      this.people.gloveHand,
+      this.people.gloveTaken,
+    );
     this.world.addChild(
       this.door.root,
       this.rain.ground,

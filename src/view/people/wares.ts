@@ -99,6 +99,13 @@ export const IDLE: Record<'hip' | 'strap' | 'clasp', ArmShape> = {
   clasp: { wrist: [27, -244], elbow: [47, -258], aim: [-1, 0.1], pose: 'relaxed' },
 };
 
+/** Getting a glove back: a hand held out low for it, up for a look, down by their side. */
+export const GLOVE_ARMS: Record<'ask' | 'show' | 'keep', ArmShape> = {
+  ask: { wrist: [76, -205], elbow: [59, -259], aim: [0.75, 0.66], pose: 'relaxed' },
+  show: { wrist: [70, -286], elbow: [54, -243], aim: [0.9, -0.42], pose: 'grip' },
+  keep: { wrist: [47, -196], elbow: [44, -254], aim: [0.1, 1], pose: 'grip' },
+};
+
 /** Holding an umbrella up. */
 export const UMBRELLA_ARM: ArmShape = {
   wrist: [42, -284],

@@ -6,6 +6,8 @@ const WOOL_SHADE = 0xb8923a;
 const CUFF = 0x4f8a86;
 const CUFF_LIGHT = 0x7fb3ad;
 
+/** Its fingertips, from the middle: where somebody taking it gets hold of it. */
+export const GLOVE_TIP = 16;
 /** A glove lying flat, centred on (0, 0), about 46 × 26 px, fingers to the right. */
 export function drawGlove(g: Graphics): Graphics {
   const finger = (y: number, x1: number, y1: number) =>

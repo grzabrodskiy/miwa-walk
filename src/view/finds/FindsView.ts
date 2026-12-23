@@ -7,7 +7,7 @@ import { drawPigeon, WHITE_PIGEON } from '../BirdView';
 import { laneScale, laneY, PX_PER_M } from '../projection';
 import { KURO, ShibaView } from '../ShibaView';
 import { drawTreat } from '../treatArt';
-import { BALL_R, drawBag, drawBall, drawButterfly, drawGlove } from './findArt';
+import { BALL_R, GLOVE_TIP, drawBag, drawBall, drawButterfly, drawGlove } from './findArt';
 
 /** Things lie at the foot of the post, just out from the wall. */
 const LIE_LANE = 0.25;
@@ -48,6 +48,8 @@ interface Flight {
   /** Goes into a pocket (shrinks away as it lands). */
   pocket: boolean;
   then?: () => void;
+  /** Which way it points (a glove in her mouth points where she does). */
+  dir: 1 | -1;
 }
 /** Let go of: falls, bounces, rolls to a stop and stays there. */
 interface Loose {
@@ -95,6 +97,8 @@ export class FindsView {
     private readonly miwa: ShibaView,
     /** Where whoever lost the glove has a hand out for it (global), or null. */
     private readonly thanksHand: (out: Point) => Point | null,
+    /** …and it's in it (how big it's drawn, which way it points). */
+    private readonly taken: (size: number, dir: 1 | -1) => void,
   ) {}
 
   onEvent(e: SimEvent): void {
@@ -213,23 +217,33 @@ export class FindsView {
     }
     const g = art(kind);
     if (how === 'returned') {
-      const to = (): XY => {
+      // Out of her mouth into the hand held out for it: they get hold of the fingertips.
+      const dir = this.sim.shiba.facing;
+      const hand = (): XY => {
         const p = this.thanksHand(this.tmp);
         return p ? this.street(p) : from;
       };
+      const to = (): XY => {
+        const p = hand();
+        return { x: p.x - dir * GLOVE_TIP * this.scale, y: p.y };
+      };
+      this.miwa.offer();
       this.fly(g, from, to, {
-        T: 0.55,
-        h: 60,
-        pocket: true,
-        then: () =>
+        T: 0.2,
+        h: 5,
+        dir,
+        then: () => {
+          this.taken(this.scale, dir);
           // A biscuit for her trouble, into your pocket.
-          this.fly(drawTreat(new Graphics()), to(), this.hand, {
+          this.fly(drawTreat(new Graphics()), hand(), this.hand, {
             T: 0.75,
             h: 90,
             spin: 1.5,
             pocket: true,
             size: 1.4,
-          }),
+            wait: 0.9,
+          });
+        },
       });
     } else if (how === 'done')
       this.fly(g, from, this.hand, { T: 0.6, h: 70, spin: 0.5, pocket: true });
@@ -255,17 +269,31 @@ export class FindsView {
     g: Graphics,
     from: XY,
     to: () => XY,
-    o: { T: number; h: number; spin?: number; pocket?: boolean; size?: number; then?: () => void },
+    o: {
+      T: number;
+      h: number;
+      spin?: number;
+      pocket?: boolean;
+      size?: number;
+      dir?: 1 | -1;
+      wait?: number;
+      then?: () => void;
+    },
   ): void {
     this.parent.addChild(g);
-    const f: Flight = { g, from, to, t: 0, spin: 0, size: 1, pocket: false, ...o };
+    const { wait = 0, ...rest } = o;
+    const f: Flight = { g, from, to, t: -wait, spin: 0, size: 1, pocket: false, dir: 1, ...rest };
+    g.visible = wait <= 0;
     this.flights.push(f);
     this.put(g, from.x, from.y, 60, f.size * this.scale);
+    g.scale.x *= f.dir;
   }
 
   private stepFlights(): void {
     for (const f of [...this.flights]) {
       f.t += this.f.dt;
+      if (f.t < 0) continue;
+      f.g.visible = true;
       const u = clamp01(f.t / f.T);
       const to = f.to();
       const size = f.size * (f.pocket ? 1 - smoothstep(clamp01((u - 0.78) / 0.22)) : 1);
@@ -276,6 +304,7 @@ export class FindsView {
         60,
         size * this.scale,
       );
+      f.g.scale.x *= f.dir;
       f.g.rotation = f.spin * u * Math.PI * 2;
       if (u < 1) continue;
       this.flights.splice(this.flights.indexOf(f), 1);

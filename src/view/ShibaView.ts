@@ -924,6 +924,11 @@ export class ShibaView {
     this.headParts.push(this.carrying);
   }
 
+  /** Here, take it: chin up, holding it out. */
+  offer(): void {
+    this.springs.head.impulse(-3);
+  }
+
   /** Aim her nose at this global point (null = stop). */
   sniffAt(p: PointData | null): void {
     this.sniffTarget = p;

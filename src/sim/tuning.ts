@@ -331,7 +331,7 @@ export const TUNING = {
     /** Whoever lost the glove waits this far on (m), and gets it back within `reach`. */
     gloveOwnerAhead: [11, 17] as const,
     gloveOwnerRoom: 1.6,
-    reach: 1.35,
+    reach: 0.98,
     /** Biscuits in the bag; a thank-you for the glove (treats, up to shops.treatsMax). */
     treats: 1,
     /** She stands this far from the cat's box (m from its middle). */

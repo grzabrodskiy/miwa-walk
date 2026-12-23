@@ -26,6 +26,8 @@ const HUSH_S = 5;
 /** Lines wait this long for the owner to finish talking, then go unsaid (s). */
 const PATIENCE_S = 1.6;
 
+/** This close (m), whoever lost the glove sees who's got it, and holds out a hand. */
+const ASK_M = 2.9;
 /** Whoever lost the glove, among the buildings' people. */
 const GLOVE_OWNER = -999;
 
@@ -92,7 +94,6 @@ export class StreetPeople {
     else if (e.type === 'findEnd' && e.how === 'returned') {
       const s = this.standing.get(GLOVE_OWNER);
       if (!s) return;
-      s.view.wave();
       this.quiet = Math.min(this.quiet, 0.7); // (it has to reach them first)
       this.say(s, 'thanks');
     }
@@ -101,6 +102,10 @@ export class StreetPeople {
   /** Where whoever lost the glove has a hand out (global), if they're about. */
   gloveHand = (out: Point): Point | null =>
     this.standing.get(GLOVE_OWNER)?.view.handGlobal(out) ?? null;
+
+  /** …and they have it. */
+  gloveTaken = (size: number, dir: 1 | -1): void =>
+    this.standing.get(GLOVE_OWNER)?.view.takeGlove(size, dir);
 
   update(f: PeopleFrame): void {
     const left = (f.cameraPx - f.anchorX) / PX_PER_M;
@@ -134,6 +139,8 @@ export class StreetPeople {
       put(s.view.root, f, s.x, STAND_LANE);
       const d = f.miwaX === null ? null : f.miwaX - s.x;
       if (f.dt > 0) s.view.update(d, raining, f.textScale, f.dt);
+      if (s === this.standing.get(GLOVE_OWNER))
+        s.view.askFor(this.sim.company?.kind === 'glove' && d !== null && Math.abs(d) < ASK_M);
       // (Somebody looking for a glove speaks up sooner: Miwa may well have it.)
       const within = s === this.standing.get(GLOVE_OWNER) ? HELLO_M + 1 : HELLO_M;
       if (d !== null && !s.greeted && Math.abs(d) < within) this.greet(s);
