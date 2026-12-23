@@ -77,7 +77,7 @@ the sim is unaware of them.
 Surprises: `sim/Finds.ts` hides them (own random stream, so nothing else on the street
 moves), `WalkSim.stepFinds` runs them, and `sim/Friend.ts` drives her shiba friends (who they are: `TUNING.finds.friends`). `view/finds/FindsView`
 draws what lies at the posts, what's in her mouth, the butterfly and the pigeon, and
-`FriendView` each friend (another `ShibaView` in its own coat, `FRIEND_LOOKS`); the kittens' box belongs to their cat's view, and
+`FriendView` each friend (another `ShibaView` in its own coat, `FRIEND_LOOKS`; markings and fur are in `shibaCoats.ts`); the kittens' box belongs to their cat's view, and
 whoever lost the glove stands with the street people. What anybody says goes through
 `view/LineMemory`, which remembers lines from walk to walk.
 

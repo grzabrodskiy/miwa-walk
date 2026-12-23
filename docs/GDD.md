@@ -360,9 +360,9 @@ that the director fills based on day, weather and time of day.
     She walks at heel after, still thinking about them.
   - Let her lunge at the pigeons with the **white one** among them, and it comes back to
     ride on her back.
-  - **Miwa's shiba friends**, one of each coat and none of them tied up: **Kuro** (black),
-    **Goma** (sesame, indigo bandana), **Mochi** (cream, a gold bell) and **Kinako** (pale
-    gold, a puppy with a plum bow). One or two are about on most walks, sitting outside a
+  - **Miwa's shiba friends**, one of each coat and none of them tied up: **Kuro** (black and tan),
+    **Goma** (sesame, indigo bandana), **Mochi** (cream, very fluffy, a gold bell) and **Kinako** (pale
+    gold, a puppy with one floppy ear and a plum bow). One or two are about on most walks, sitting outside a
     shop: let Miwa say hello and that one trots along a length ahead for a while (and waits
     outside the shops), then goes home. The owners know them all by name.
   - While she's carrying something or has company nothing else tempts her, she has no whims

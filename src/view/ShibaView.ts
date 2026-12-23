@@ -16,61 +16,18 @@ import {
   type LegState,
   type Vec,
 } from './rig/shibaLegs';
-
-/** What a shiba's wearing. */
-export interface ShibaCoat {
-  fur: number;
-  furShade: number;
-  cream: number;
-  nose: number;
-  collar: number;
-  tag: number;
-  /** A paler ring round the eyes, so they show on dark fur. */
-  rim?: number;
-  /** Dark-tipped fur over the back, crown and tail (sesame). */
-  tips?: number;
-  /** Head this much bigger for the body (a puppy's). */
-  head?: number;
-}
-/** Kuro, the black-and-cream one from down the street. */
-export const KURO: ShibaCoat = {
-  fur: 0x3a383d,
-  furShade: 0x29282c,
-  cream: 0xeadcc4,
-  nose: 0x141316,
-  collar: 0xd9b84f,
-  tag: 0xe9edf0,
-  rim: 0x9c8a74,
-};
-/** Goma, sesame: tawny with black tips. */
-export const GOMA: ShibaCoat = {
-  fur: 0xb28c69,
-  furShade: 0x8a6a4e,
-  cream: 0xf0e2cb,
-  nose: 0x1c1817,
-  collar: 0x3f5686,
-  tag: 0xe9edf0,
-  tips: 0x4b413c,
-};
-/** Mochi, cream all over. */
-export const MOCHI: ShibaCoat = {
-  fur: 0xf0e3cd,
-  furShade: 0xd6c5a9,
-  cream: 0xfffaf0,
-  nose: 0x2b2220,
-  collar: 0x6f9a7e,
-  tag: 0xe8b64a,
-};
-/** Kinako, toasted gold (well short of Miwa's orange), and still a puppy. */
-export const KINAKO: ShibaCoat = {
-  fur: 0xdcb878,
-  furShade: 0xb99459,
-  cream: 0xfbf1dd,
-  nose: 0x2a1f1a,
-  collar: 0x7a5a92,
-  tag: 0xe9edf0,
-  head: 1.2,
-};
+import {
+  drawBib,
+  drawCheek,
+  drawCrown,
+  drawEar,
+  drawEye,
+  drawRuff,
+  drawTail,
+  drawTorso,
+  mixColor,
+  type ShibaCoat,
+} from './shibaCoats';
 
 /** What the rig reads of a shiba: Miwa's sim, or somebody driving another one. */
 export type ShibaState = Pick<
@@ -429,10 +386,12 @@ export class ShibaView {
   };
   private emoteTimer = 0;
   private emoteKey = '';
+  private readonly creamShade: number;
   private throat: Container | null = null;
   private readonly scratch = new Point();
 
   constructor(private readonly coat: ShibaCoat = PALETTE.shiba) {
+    this.creamShade = coat.creamShade ?? 0xe6d3b6;
     this.shadow.ellipse(0, 0, 72, 11).fill({ color: 0x000000, alpha: 0.18 });
 
     // Legs: near pair (camera side when facing right) then far pair; jointed, see shibaLegs.
@@ -450,31 +409,13 @@ export class ShibaView {
     });
 
     this.tail.position.set(-60, -92);
-    this.tail.addChild(
-      new Graphics()
-        .arc(6, -20, 20, Math.PI * 0.35, Math.PI * 2.05)
-        .stroke({ width: 18, color: this.coat.fur, cap: 'round' })
-        // (The pale underside of the curl: a soft blend, not a crisp cream stripe.)
-        .arc(6, -20, 20, Math.PI * 1.15, Math.PI * 1.7)
-        .stroke({ width: 5, color: mixColor(this.coat.fur, this.coat.cream, 0.42), cap: 'round' }),
-    );
+    const curl = new Graphics();
+    drawTail(curl, this.coat);
+    this.tail.addChild(curl);
 
     // Torso: an ellipsoid, so it narrows to its real width (not to zero) when seen head-on.
-    this.bodyG
-      .ellipse(0, -74, 72, 32)
-      .fill(this.coat.fur)
-      .ellipse(6, -54, 54, 14)
-      .fill(this.coat.cream);
-    const { tips } = this.coat;
-    if (tips !== undefined) {
-      drawSaddle(this.bodyG, this.coat.fur, tips);
-      this.tail.addChild(
-        new Graphics()
-          .arc(6, -20, 25, Math.PI * 1.05, Math.PI * 1.95)
-          .stroke({ width: 7, color: mixColor(this.coat.fur, tips, 0.6), cap: 'round' }),
-      );
-    }
-    this.bib.ellipse(0, 0, 22, 26).fill(this.coat.cream);
+    drawTorso(this.bodyG, this.coat);
+    drawBib(this.bib, this.coat);
     this.bib.y = -70;
     // (Torso ellipse: centre (0, −74), radii 72 × 32. In bibSide's frame, origin (48, −70).)
     const edge = (deg: number) => {
@@ -482,6 +423,7 @@ export class ShibaView {
       return [-48 + 72 * Math.cos(a), -4 + 32 * Math.sin(a)] as const;
     };
     const side = this.bibSide;
+    drawRuff(side, this.coat);
     const [x0, y0] = edge(-62);
     side.moveTo(-20, -34).lineTo(x0, y0);
     for (let d = -55; d <= 76; d += 7) side.lineTo(...edge(d));
@@ -502,7 +444,7 @@ export class ShibaView {
 
     this.head.position.set(46, -92);
     this.buildHead();
-    this.head.scale.set(this.coat.head ?? 1);
+    this.head.scale.set(this.coat.puppy?.head ?? 1);
 
     this.pose.addChild(this.tail, this.bodyG, this.bibSide, this.bib, this.collar, this.head);
     this.pose.pivot.set(HIP.x, HIP.y);
@@ -1086,7 +1028,7 @@ export class ShibaView {
   /** One leg, from its solved joints, projected through the body's yaw. */
   private drawLeg(leg: Leg, j: LegJoints, cy: number, sy: number, lit: boolean): void {
     const fur = lit ? this.coat.fur : this.coat.furShade;
-    const cream = lit ? this.coat.cream : 0xe6d3b6;
+    const cream = lit ? this.coat.cream : this.creamShade;
     const x = (p: Vec) => p.u * cy - leg.v * sy;
     const g = leg.g.clear();
     const bone = (a: Vec, b: Vec, ra: number, rb: number, color: number) => {
@@ -1122,21 +1064,36 @@ export class ShibaView {
       // The chest's paler fur fades on down the front of the leg: a soft, narrow blend
       // (a crisp cream line read as a painted stripe). The outside stays red.
       const fwd = (p: Vec, d: number): Vec => ({ u: p.u + d, y: p.y });
-      const pale = mixColor(fur, cream, 0.4);
+      const { points } = this.coat;
+      const pale = points
+        ? lit
+          ? points
+          : mixColor(fur, points, 0.55)
+        : mixColor(fur, cream, 0.4);
       bone(fwd(j.top, 4.5), fwd(j.mid, 4), 3.6, 3.1, pale);
       bone(fwd(j.mid, 3.8), fwd(j.low, 3.4), 2.9, 2.6, pale);
       // Cream sock from low on the forearm down (urajiro).
-      bone(along(j.mid, j.low, 0.55), j.low, 6.6, 6, cream);
+      if (points) bone(along(j.mid, j.low, 0.35), j.low, 6.7, 6, pale);
+      bone(along(j.mid, j.low, points ? 0.68 : 0.55), j.low, 6.6, 6, cream);
       bone(j.low, j.paw, 6, 6, cream); // pastern
     } else {
       bone(j.top, j.mid, 13, 8.5, fur); // thigh: the haunch
       bone(j.mid, j.low, 7.5, 6, fur); // gaskin
-      bone(along(j.mid, j.low, 0.7), j.low, 6.6, 6, cream);
+      const { points } = this.coat;
+      if (points)
+        bone(along(j.mid, j.low, 0.45), j.low, 6.8, 6, lit ? points : mixColor(fur, points, 0.55));
+      bone(along(j.mid, j.low, points ? 0.82 : 0.7), j.low, 6.6, 6, cream);
       bone(j.low, j.paw, 6, 6, cream); // metatarsus
     }
     // Paw: an oval on the ground, toes toward where she faces.
     const px = x(j.paw) + 2.5 * cy;
     g.ellipse(px, j.paw.y + 0.5, pawW, 5.2).fill(cream);
+    if (this.coat.fluff === undefined) return;
+    const toe = mixColor(cream, this.coat.nose, lit ? 0.22 : 0.3);
+    for (const k of [0.15, 0.62])
+      g.moveTo(px + pawW * k * Math.sign(cy || 1), j.paw.y + 0.6)
+        .lineTo(px + pawW * (k + 0.08) * Math.sign(cy || 1), j.paw.y + 4)
+        .stroke({ width: 1.3, color: toe, cap: 'round' });
   }
 
   private scentPlanted(shiba: ShibaState): boolean {
@@ -1198,23 +1155,11 @@ export class ShibaView {
     };
     for (const v of [EAR_V, -EAR_V]) {
       const g = new Container();
-      // A shiba's ear: a thick, wide base, gently curved sides and a softly rounded
-      // tip; the cream cup sits low inside, with a broad rim of fur round it.
-      const ear = (g: Graphics, fur: number, cream: number) =>
-        g
-          .moveTo(-13, 0)
-          .quadraticCurveTo(-10, -16, -1.5, -25.5)
-          .quadraticCurveTo(1.5, -28.5, 4, -25)
-          .quadraticCurveTo(10.5, -13, 13, 0)
-          .closePath()
-          .fill(fur)
-          .moveTo(-6.5, -1.5)
-          .quadraticCurveTo(-4.5, -11, 0.5, -17)
-          .quadraticCurveTo(5, -10, 6.5, -1.5)
-          .closePath()
-          .fill(cream);
-      const lit = ear(new Graphics(), this.coat.fur, this.coat.cream);
-      const shade = ear(new Graphics(), this.coat.furShade, 0xe6d3b6);
+      const { fur, furShade, cream, tint, puppy } = this.coat;
+      const flopped = puppy !== undefined && v > 0;
+      const fold = mixColor(fur, tint ?? furShade, 0.6);
+      const lit = drawEar(new Graphics(), fur, cream, fold, flopped);
+      const shade = drawEar(new Graphics(), furShade, this.creamShade, furShade, flopped);
       g.addChild(shade, lit);
       const p = part(g, 19, v, -42, 0, 0, 0);
       p.lit = lit;
@@ -1223,33 +1168,15 @@ export class ShibaView {
     }
     // Skull: a sphere keeps its width from any angle.
     part(new Graphics().circle(0, 0, 31).fill(this.coat.fur), 20, 0, -20, 0, 0, 0);
-    // (Sesame: a dark crown, down to just above the brows, in two soft steps.)
-    if (this.coat.tips !== undefined)
-      for (const [from, dip, t] of [
-        [22, -31, 0.3],
-        [38, -41, 0.62],
-      ] as const) {
-        const a = (from * Math.PI) / 180;
-        const [x, y] = [31 * Math.cos(a), -31 * Math.sin(a)];
-        const cap = new Graphics()
-          .arc(0, 0, 31, Math.PI + a, 2 * Math.PI - a)
-          .quadraticCurveTo(x * 0.45, dip + 12, 0, dip + 11)
-          .quadraticCurveTo(-x * 0.45, dip + 12, -x, y)
-          .fill(mixColor(this.coat.fur, this.coat.tips, t));
-        part(cap, 20, 0, -20, 0, 0, 0.5);
-      }
+    const crown = new Graphics();
+    drawCrown(crown, this.coat);
+    part(crown, 20, 0, -20, 0, 0, 0.5);
     for (const side of [1, -1]) {
+      const cheek = new Graphics();
+      drawCheek(cheek, this.coat);
+      part(cheek, 22, 14 * side, -6, 0.3, 0.95 * side, 1); // cheek (urajiro)
       part(
-        new Graphics().ellipse(0, 0, 16, 12).fill(this.coat.cream),
-        22,
-        14 * side,
-        -6,
-        0.3,
-        0.95 * side,
-        1,
-      ); // cheek (urajiro)
-      part(
-        new Graphics().ellipse(0, 0, 5, 3).fill(this.coat.cream),
+        new Graphics().ellipse(0, 0, 5, 3).fill(this.coat.points ?? this.coat.cream),
         31,
         12 * side,
         -36,
@@ -1259,8 +1186,7 @@ export class ShibaView {
       ); // brow
       // The eye, open (a bright dot) or shut (a soft curve: asleep).
       const open = new Graphics();
-      if (this.coat.rim !== undefined) open.circle(0, 0, 5.8).fill(this.coat.rim);
-      open.circle(0, 0, 4.2).fill(this.coat.nose).circle(1.5, -1.5, 1.4).fill(0xffffff);
+      drawEye(open, this.coat);
       const shut = new Graphics()
         .moveTo(-4.6, -0.6)
         .quadraticCurveTo(0, 3.2, 4.6, -0.6)
@@ -1375,41 +1301,3 @@ export class ShibaView {
 
 const SIT_SKID = [HIP.x - 6, 40] as const; // seat and front paws
 const PAW_SKID = [-40, 40] as const;
-
-/** A colour `t` of the way from `a` to `b` (0xRRGGBB). */
-/** Sesame: dark-tipped fur over the back, in soft steps, flecked at its lower edge. */
-function drawSaddle(g: Graphics, fur: number, tips: number): void {
-  // (Following the torso's top edge: centre (0, −74), radii 72 × 32.)
-  const band = (low: number, t: number) => {
-    for (let d = 196; d <= 322; d += 6) {
-      const a = (d * Math.PI) / 180;
-      const [x, y] = [71 * Math.cos(a), -74 + 31.5 * Math.sin(a)];
-      if (d === 196) g.moveTo(x, y);
-      else g.lineTo(x, y);
-    }
-    g.bezierCurveTo(34, low - 6, -30, low + 6, 71 * Math.cos((196 * Math.PI) / 180), -82.7);
-    g.fill(mixColor(fur, tips, t));
-  };
-  band(-72, 0.3);
-  band(-84, 0.62);
-  for (const [x, y] of [
-    [-48, -76],
-    [-34, -72],
-    [-20, -73],
-    [-6, -75],
-    [8, -78],
-    [22, -82],
-    [-41, -68],
-    [-13, -67],
-    [15, -72],
-  ] as const)
-    g.moveTo(x, y)
-      .lineTo(x - 6, y + 2.5)
-      .stroke({ width: 2.4, color: mixColor(fur, tips, 0.45), cap: 'round' });
-}
-
-function mixColor(a: number, b: number, t: number): number {
-  const ch = (shift: number) =>
-    Math.round(lerp((a >> shift) & 0xff, (b >> shift) & 0xff, t)) << shift;
-  return ch(16) | ch(8) | ch(0);
-}

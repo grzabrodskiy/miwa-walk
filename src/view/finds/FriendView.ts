@@ -4,7 +4,8 @@ import type { Friend, FriendId } from '@/sim/Friend';
 import { TUNING } from '@/sim/tuning';
 import type { SimEvent } from '@/sim/types';
 import { laneScale, laneY, PX_PER_M } from '../projection';
-import { GOMA, KINAKO, KURO, MOCHI, type ShibaCoat, ShibaView } from '../ShibaView';
+import { GOMA, KINAKO, KURO, MOCHI, type ShibaCoat } from '../shibaCoats';
+import { ShibaView } from '../ShibaView';
 
 /** They sit by the wall like the other dogs, and trot along just inside Miwa's line. */
 const SITS = 0.15;
