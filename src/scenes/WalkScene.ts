@@ -23,6 +23,7 @@ import { OwnerView, TREAT_SCALE } from '@/view/OwnerView';
 import { type Daylight, daylightFor, lerpColor, lightAt } from '@/view/light';
 import { PALETTE } from '@/view/palette';
 import { ParallaxLayer } from '@/view/ParallaxLayer';
+import { StreetPeople } from '@/view/people/StreetPeople';
 import { GROUND_Y, laneScale, laneY, OWNER_ANCHOR, PX_PER_M } from '@/view/projection';
 import { SCENT_AT, ShibaView } from '@/view/ShibaView';
 import {
@@ -192,6 +193,8 @@ export class WalkScene implements Scene {
   private readonly catViews = new Map<number, CatView>();
   private readonly birdViews = new Map<number, BirdView>();
   private readonly dogViews = new Map<number, NpcDogView>();
+  /** Whoever's out on the street (scenery). */
+  private readonly people: StreetPeople;
   private readonly noseA = new Point();
   private readonly noseB = new Point();
   private readonly sniffPoint = new Point();
@@ -308,6 +311,7 @@ export class WalkScene implements Scene {
       this.shiba.root,
       this.leash.graphics,
     );
+    this.people = new StreetPeople(this.sim, this.actors);
     this.world.addChild(
       this.door.root,
       this.rain.ground,
@@ -399,6 +403,7 @@ export class WalkScene implements Scene {
       audio?.onEvent(e);
       this.hud.onEvent(e);
       this.shiba.onEvent(e);
+      this.people.onEvent(e);
       if (e.type === 'dogBark') this.dogViews.get(e.id)?.onBark();
       if (e.type === 'heldFirm') this.owner.holdFirm(this.sim.shiba.x > this.sim.owner.x);
       this.ownerSpeech(e);
@@ -456,6 +461,16 @@ export class WalkScene implements Scene {
     this.placeBirds(anchorX, cameraPx, alpha, frameDt);
     this.placeDogs(anchorX, cameraPx, shibaX, frameDt);
     this.drawScents(anchorX, cameraPx);
+    this.people.update({
+      anchorX,
+      cameraPx,
+      viewW: this.viewW,
+      miwaX: this.sim.visit ? null : shibaX,
+      tint: this.actorTint,
+      ownerTalking: this.owner.talking,
+      textScale: this.owner.speechScale,
+      dt: frameDt,
+    });
     // Leash runs just behind Miwa: it reads as clipped to the collar ring on her far side
     // instead of cutting across her body.
     this.leash.graphics.zIndex = this.shiba.root.zIndex - 0.5;
@@ -1323,6 +1338,11 @@ export class WalkScene implements Scene {
     }
     this.speak(this.line('takeOver', this.voice.takeOver), 2);
     this.onOwnerChange?.(id);
+  }
+
+  /** Debug: send a passer-by along. */
+  debugPasserBy(): void {
+    this.people.walkerNow();
   }
 
   /** Debug: end the walk now, won or out of time (the end card follows as usual). */

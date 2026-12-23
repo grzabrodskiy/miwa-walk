@@ -1,0 +1,223 @@
+import type { Container } from 'pixi.js';
+import { hash2, Rng } from '@/core/Rng';
+import { FACADE_CHUNK_M } from '@/sim/street';
+import type { SimEvent } from '@/sim/types';
+import type { WalkSim } from '@/sim/WalkSim';
+import { laneScale, laneY, PX_PER_M } from '../projection';
+import { standingAt, walkerAt, type WalkerRole } from './cast';
+import { linesFor, type PeopleMoment } from './lines';
+import type { SpeechBubble } from './SpeechBubble';
+import { StandingView } from './StandingView';
+import { WalkerView } from './WalkerView';
+
+/** They stand by the building line, like the cats and dogs; passers-by just out from it. */
+const STAND_LANE = 0.12;
+const WALK_BY_LANE = 0.5;
+/** Seconds between passers-by (one on the street at a time). */
+const GAP_S = [9, 20] as const;
+/** They come on from this far past the edge of the screen (m), and go off as far. */
+const OFF_M = 0.9;
+/** How near Miwa is when they say hello (m). */
+const HELLO_M = 2.3;
+const NEAR_M = 3;
+/** Least time between two people speaking (s): a street, not a chorus. */
+const HUSH_S = 5;
+/** Lines wait this long for the owner to finish talking, then go unsaid (s). */
+const PATIENCE_S = 1.6;
+
+export interface PeopleFrame {
+  anchorX: number;
+  cameraPx: number;
+  viewW: number;
+  /** Miwa on the street (m), or null in a shop. */
+  miwaX: number | null;
+  tint: number;
+  /** The owner's in the middle of saying something. */
+  ownerTalking: boolean;
+  /** Bubbles grow on phones, as hers do. */
+  textScale: number;
+  dt: number;
+}
+
+interface Someone {
+  x: number;
+  greeted: boolean;
+  role: Parameters<typeof linesFor>[1];
+  kind?: Parameters<typeof linesFor>[2];
+  view: StandingView | WalkerView;
+  bubble: SpeechBubble;
+}
+
+/**
+ * The people on the street: whoever's outside the shops, and the odd passer-by. They
+ * watch Miwa, wave and say things. Scenery: they read the walk and never touch it, stand
+ * clear of doors, dogs and cats, and stay behind the walkers.
+ */
+export class StreetPeople {
+  private readonly standing = new Map<number, Someone & { view: StandingView }>();
+  private walker: (Someone & { view: WalkerView }) | null = null;
+  private walkers = 0;
+  private nextWalker: number;
+  private readonly rng: Rng;
+  private readonly busy: readonly number[];
+  private quiet = 0;
+  private waiting: { who: Someone; text: string; left: number } | null = null;
+  private readonly said = new Map<string, number>();
+
+  constructor(
+    private readonly sim: WalkSim,
+    private readonly parent: Container,
+  ) {
+    this.rng = new Rng(hash2(sim.seed, 0x9e091e));
+    this.busy = [...sim.cats, ...sim.dogs].map((a) => a.x);
+    this.nextWalker = this.rng.range(5, 10);
+  }
+
+  /** Debug: send a passer-by along now. */
+  walkerNow(): void {
+    this.nextWalker = 0;
+  }
+
+  onEvent(e: SimEvent): void {
+    if (e.type === 'scream') {
+      for (const s of this.standing.values()) s.view.startle();
+      this.nearestSays('scream', 7);
+    } else if (e.type === 'behaviorStart' && e.behavior === 'flop') this.nearestSays('flop', 4.5);
+    else if (e.type === 'heldFirm') this.nearestSays('held', 5);
+  }
+
+  update(f: PeopleFrame): void {
+    const left = (f.cameraPx - f.anchorX) / PX_PER_M;
+    const right = left + f.viewW / PX_PER_M;
+    this.placeStanding(f, left, right);
+    this.placeWalker(f, left, right);
+    this.speak(f);
+  }
+
+  private everyone(): Someone[] {
+    return [...this.standing.values(), ...(this.walker ? [this.walker] : [])];
+  }
+
+  private placeStanding(f: PeopleFrame, left: number, right: number): void {
+    for (const [chunk, s] of this.standing)
+      if (s.x < left - OFF_M || s.x > right + OFF_M) {
+        s.view.root.destroy({ children: true });
+        this.standing.delete(chunk);
+        if (this.waiting?.who === s) this.waiting = null;
+      }
+    const last = Math.floor((right + OFF_M) / FACADE_CHUNK_M);
+    for (let i = Math.floor((left - OFF_M) / FACADE_CHUNK_M); i <= last; i++) {
+      if (this.standing.has(i)) continue;
+      const p = standingAt(this.sim.seed, i, this.busy);
+      if (!p || p.x < left - OFF_M || p.x > right + OFF_M) continue;
+      const view = new StandingView(p, this.sim.seed);
+      this.parent.addChild(view.root);
+      this.standing.set(i, {
+        x: p.x,
+        greeted: false,
+        role: p.role,
+        kind: p.kind,
+        view,
+        bubble: view.bubble,
+      });
+    }
+    const raining = this.sim.weather.intensity > 0.2;
+    for (const s of this.standing.values()) {
+      put(s.view.root, f, s.x, STAND_LANE);
+      const d = f.miwaX === null ? null : f.miwaX - s.x;
+      if (f.dt > 0) s.view.update(d, raining, f.textScale, f.dt);
+      if (d !== null && !s.greeted && Math.abs(d) < HELLO_M) this.greet(s);
+    }
+  }
+
+  private placeWalker(f: PeopleFrame, left: number, right: number): void {
+    const w = this.walker;
+    if (!w) {
+      this.nextWalker -= f.dt;
+      if (this.nextWalker > 0 || this.sim.visit || f.dt <= 0) return;
+      // Toward them, from off the screen ahead.
+      const { look, role } = walkerAt(this.sim.seed, this.walkers++);
+      const dir = -this.sim.owner.heading as -1 | 1;
+      const view = new WalkerView(look, dir);
+      this.parent.addChild(view.root);
+      const x = dir < 0 ? right + OFF_M : left - OFF_M;
+      const kind: WalkerRole = role;
+      this.walker = { x, greeted: false, role: kind, view, bubble: view.bubble };
+      put(view.root, f, x, WALK_BY_LANE);
+      view.update(0, 0, this.sim.weather.intensity > 0.2, f.textScale, f.dt);
+      return;
+    }
+    const moved = w.view.dir * (w.view.look.pace ?? 1.1) * f.dt;
+    w.x += moved;
+    put(w.view.root, f, w.x, WALK_BY_LANE);
+    const d = f.miwaX === null ? null : f.miwaX - w.x;
+    const ahead = d !== null && d * w.view.dir > -0.3 && Math.abs(d) < NEAR_M;
+    if (f.dt > 0)
+      w.view.update(
+        (moved * PX_PER_M) / laneScale(WALK_BY_LANE),
+        ahead ? 1 : 0,
+        this.sim.weather.intensity > 0.2,
+        f.textScale,
+        f.dt,
+      );
+    if (ahead && !w.greeted && Math.abs(d) < HELLO_M + 0.5) this.greet(w);
+    if (w.x < left - OFF_M - 0.1 || w.x > right + OFF_M + 0.1) {
+      w.view.root.destroy({ children: true });
+      if (this.waiting?.who === w) this.waiting = null;
+      this.walker = null;
+      this.nextWalker = this.rng.range(...GAP_S);
+    }
+  }
+
+  private greet(s: Someone): void {
+    s.greeted = true;
+    const mood = this.sim.shiba.moodState;
+    if (mood !== 'grumpy') s.view.wave();
+    const raining = this.sim.weather.intensity > 0.2;
+    const own = mood === 'grumpy' ? 'grumpy' : mood === 'happy' ? 'happy' : 'hello';
+    this.say(s, raining ? 'rain' : own);
+  }
+
+  private nearestSays(moment: PeopleMoment, within: number): void {
+    const x = this.sim.shiba.x;
+    const near = this.everyone()
+      .filter((s) => Math.abs(s.x - x) < within)
+      .sort((a, b) => Math.abs(a.x - x) - Math.abs(b.x - x))[0];
+    if (!near) return;
+    this.quiet = Math.min(this.quiet, 0.35); // (worth speaking up for, a beat after)
+    this.say(near, moment);
+  }
+
+  private say(who: Someone, moment: PeopleMoment): void {
+    const lines = linesFor(moment, who.role, who.kind);
+    // The line least heard so far.
+    let best = lines[0]!;
+    for (const l of this.rng.chance(0.5) ? lines : [...lines].reverse())
+      if ((this.said.get(l) ?? 0) < (this.said.get(best) ?? 0)) best = l;
+    this.waiting = { who, text: best, left: PATIENCE_S };
+  }
+
+  private speak(f: PeopleFrame): void {
+    this.quiet = Math.max(0, this.quiet - f.dt);
+    for (const s of this.everyone()) {
+      s.view.root.tint = f.tint;
+      if (f.miwaX === null) s.bubble.hush();
+    }
+    const w = this.waiting;
+    if (!w) return;
+    w.left -= f.dt;
+    if (w.left <= 0 || f.miwaX === null) this.waiting = null;
+    else if (this.quiet <= 0 && !f.ownerTalking) {
+      w.who.bubble.say(w.text);
+      this.said.set(w.text, (this.said.get(w.text) ?? 0) + 1);
+      this.quiet = HUSH_S;
+      this.waiting = null;
+    }
+  }
+}
+
+function put(c: Container, f: PeopleFrame, x: number, lane: number): void {
+  c.position.set(f.anchorX + x * PX_PER_M - f.cameraPx, laneY(lane));
+  c.scale.set(laneScale(lane));
+  c.zIndex = 10 + lane * 10 - 0.2;
+}

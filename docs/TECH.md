@@ -61,6 +61,10 @@ the sim is unaware of them.
 - **Parallax layers** are infinite strips of chunks. Each chunk is generated
   from `hash(seed, chunkIndex)`, so walking backward rebuilds exactly the same
   street. Graybox builders live in `view/streetGraybox.ts`.
+- **People** (`view/people`) are presentation only. `cast.ts` decides who stands
+  where from the seed, `StreetPeople` places them and has them react to
+  snapshots and sim events. Standing figures extend `OwnerFacing`; passers-by
+  use the owner's measured gait (`view/rig`).
 - _(M3)_ Authored **street segments**: data listing length, building kit,
   props, scent spots, cover spots (awnings, trees) and event slots. The chunk
   builders then read segment data instead of pure randomness.

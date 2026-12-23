@@ -1360,6 +1360,11 @@ export class OwnerView {
     this.speechTimer = seconds;
   }
 
+  /** In the middle of saying something. */
+  get talking(): boolean {
+    return this.speechTimer > 0;
+  }
+
   /** Stop talking (the bubble pops away): she's gone through a door, out of sight. */
   hush(): void {
     this.speechTimer = 0;

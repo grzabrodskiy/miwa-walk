@@ -374,6 +374,9 @@ export class Game {
       case 'KeyN':
         this.walk.debugLight();
         return;
+      case 'KeyP':
+        this.walk.debugPasserBy();
+        return;
       case 'Equal':
         this.walk.debugFinish(true);
         return;

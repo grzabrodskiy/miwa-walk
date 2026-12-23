@@ -292,6 +292,13 @@ that the director fills based on day, weather and time of day.
   (or at a scream), each a beat after the last, and climb away off the top of
   the screen; she gives up half a second after they're airborne, so the cost
   is the yank, not a long detour.
+- **People** (built): a shopkeeper, granny, grandpa or child outside about one
+  building in four, and one passer-by at a time (office worker, student,
+  shopper, an older lady with a cane). They watch Miwa, wave, and say one short
+  line to suit the moment: her mood, a scream, a flop, a well-held leash, rain
+  (when their umbrellas go up). Pure scenery: they stand clear of doors, posts,
+  cats and dogs, keep behind the walkers, never talk over the owner, and don't
+  affect the walk.
 - **How often**: on the first 150 m (where the shopping is) there are about
   5–6 cats, 3 dogs and 3 flocks of pigeons, something every ~10 s of walking.
 - **Dogs**: tied up outside shops (M1, built); later also walking the other

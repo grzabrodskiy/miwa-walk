@@ -1,0 +1,69 @@
+import { describe, expect, it } from 'vitest';
+import { doorAt, DOOR_W, GROUND_CHUNK_M, SHOP_KINDS, streetProp } from '@/sim/street';
+import { WalkSim } from '@/sim/WalkSim';
+import { type Look, standingAt, walkerAt } from './cast';
+import { linesFor, type PeopleMoment } from './lines';
+
+const SEEDS = Array.from({ length: 40 }, (_, i) => i + 1);
+
+describe('the people on the street', () => {
+  it('stand clear of every door, post, cat and tied-up dog', () => {
+    let n = 0;
+    for (const seed of SEEDS) {
+      const sim = new WalkSim({ seed });
+      const animals = [...sim.cats, ...sim.dogs].map((a) => a.x);
+      for (let i = -2; i < 25; i++) {
+        const p = standingAt(seed, i, animals);
+        if (!p) continue;
+        n++;
+        for (const j of [i - 1, i, i + 1]) {
+          const d = doorAt(seed, j).x0;
+          expect(p.x < d - 0.5 || p.x > d + DOOR_W + 0.5).toBe(true);
+        }
+        for (const x of animals) expect(Math.abs(x - p.x)).toBeGreaterThan(1.2);
+        const g = Math.floor(p.x / GROUND_CHUNK_M);
+        for (const k of [g - 1, g, g + 1]) {
+          const prop = streetProp(seed, k);
+          if (prop) expect(Math.abs(prop.x - p.x)).toBeGreaterThan(0.5);
+        }
+      }
+    }
+    // A few on each walk: company, not a crowd (one every 15 to 40 m).
+    const perBuilding = n / (SEEDS.length * 24);
+    expect(perBuilding).toBeGreaterThan(0.15);
+    expect(perBuilding).toBeLessThan(0.4);
+  });
+
+  it('are the same people every time you walk that street', () => {
+    for (let i = 1; i < 20; i++) expect(standingAt(5, i)).toEqual(standingAt(5, i));
+    expect(walkerAt(5, 2)).toEqual(walkerAt(5, 2));
+    expect(walkerAt(5, 2).role).not.toBe(walkerAt(5, 3).role);
+  });
+
+  it('never wear red or orange: that is for the owner and Miwa', () => {
+    const warm = (c: number) => {
+      const [r, g, b] = [(c >> 16) & 255, (c >> 8) & 255, c & 255];
+      return r - Math.max(g, b) > 45 && r > 110;
+    };
+    const clothes = (l: Look) =>
+      [l.top, l.legs, l.shoe, l.hair, l.apron, l.hatColor, l.backpack, l.umbrella].filter(
+        (c) => c !== undefined,
+      );
+    for (const seed of SEEDS) {
+      for (let i = 1; i < 20; i++)
+        for (const c of clothes(standingAt(seed, i)?.look ?? walkerAt(seed, i).look))
+          expect(warm(c), c.toString(16)).toBe(false);
+    }
+  });
+
+  it('always have something short to say', () => {
+    const moments: PeopleMoment[] = ['hello', 'happy', 'grumpy', 'scream', 'flop', 'held', 'rain'];
+    for (const m of moments)
+      for (const role of ['keeper', 'granny', 'girl', 'boy', 'office', 'elder'] as const)
+        for (const kind of SHOP_KINDS) {
+          const lines = linesFor(m, role, kind);
+          expect(lines.length).toBeGreaterThan(0);
+          for (const l of lines) expect(l.length).toBeLessThanOrEqual(28);
+        }
+  });
+});
