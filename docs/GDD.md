@@ -151,16 +151,19 @@ One action layer; keyboard and touch from day one, gamepad later.
 
 **On phones** information goes along the top and the bottom corners belong to the
 thumbs. Left: a back/forward pad (slide across to change direction; straying off it is fine).
-Right: Treat and Call under the thumb, Enter (only there at a door) and Scream above them, all
+Right: Treat and Call under the thumb, Enter and Scream above them, all
 the same size. Buttons are about 60 real pixels across on every phone, a near miss
 never sets her walking, and everything keeps clear of the notch, corners and home bar.
 Holding the street works too, with a finger or a mouse: they walk toward it (left of the owner
 is back, right is on), and pressing the shop door they're at is Enter. Whatever is pressed
 lights up its button.
 
-A control that would do nothing is dimmed, on every device: all of them from setting off for a
-shop door until they're out again, except Treat and walking at a door Miwa refuses, and
-walking as they come out.
+One rule for every control, on every device: it's always there, bright when pressing it would
+do something and grey (and dead) when it wouldn't. Enter: a door they can go in now (not one
+Miwa's refused, nor while she's busy). Scream: when she's got her breath back. Treat: when
+there's one left and she's done with the last. Call: when there's something to call her off, or
+praise due. Walking: unless the owner's out of breath and Miwa leads. In a shop everything's
+grey, except Treat and walking at a door Miwa balks at, and walking as they come out.
 
 Every input is buffered so taps are never lost: a press that can't act yet
 (a call still on cooldown, Enter just before you reach the door) waits up to 0.18 s and acts as soon as it can. Keys are bound by

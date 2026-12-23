@@ -12,7 +12,7 @@ import { clamp01, damp, lerp } from '@/core/math';
 import type { Action, InputManager } from '@/input/InputManager';
 import { TUNING } from '@/sim/tuning';
 import type { MoodState, SimEvent } from '@/sim/types';
-import type { WalkSim } from '@/sim/WalkSim';
+import type { Verb, WalkSim } from '@/sim/WalkSim';
 import { PALETTE, UI_FONT, UI_FONT_SCALE } from './palette';
 import { buildEndCard, type EndCardOptions, END_H, END_W, moodWord } from './EndCard';
 import { drawItem, itemName } from './shopItems';
@@ -64,19 +64,18 @@ const label = (text: string, size: number, color: number = U.text, weight = '600
   });
 
 interface ButtonSpec {
-  action: Action;
+  action: Exclude<Verb, 'walk'>;
   title: string;
   key: string;
   color: number;
 }
 
 const BUTTONS: ButtonSpec[] = [
+  { action: 'enter', title: 'Enter', key: 'W / ↑', color: 0xf2c46b },
   { action: 'call', title: 'Call', key: 'C', color: 0x8fc6a8 },
   { action: 'treat', title: 'Treat', key: 'Space', color: U.treat },
   { action: 'scream', title: 'Scream', key: 'S', color: 0xa77bc8 },
 ];
-/** Contextual: lit only while she's standing at a shop door. */
-const ENTER_BUTTON: ButtonSpec = { action: 'enter', title: 'Enter', key: 'W / ↑', color: 0xf2c46b };
 
 /**
  * Minimal HUD. Long-term most of this goes diegetic (owner posture shows
@@ -91,8 +90,6 @@ export class Hud {
   private padShown = '';
   private readonly buttonZone = new Container();
   private touch: TouchLayout | null = null;
-  /** Buttons that do nothing just now (in a shop). */
-  private readonly off: Partial<Record<Action, boolean>> = {};
   /** Edges to keep out of (HUD units). */
   private insets: Insets = NO_INSETS;
   private readonly panel = new Graphics();
@@ -151,17 +148,16 @@ export class Hud {
   /** Called when the player asks for a new walk from the win card. */
   onNewWalk: (() => void) | null = null;
   private readonly toastText = label('', 40, U.text, '600');
-  private readonly enterButton: { c: Container; ring: Graphics; glow: Graphics; title: Text };
-  /** Enter stays lit a moment as they go in, however it was pressed (s). */
-  private enterLit = 0;
   private visiting = false;
   private readonly buttons: {
     c: Container;
     spec: ButtonSpec;
     ring: Graphics;
-    cooldown: Graphics;
     glow: Graphics;
     title: Text;
+    /** Pressing it would do something; and how much longer it's lit from being used (s). */
+    on: boolean;
+    lit: number;
   }[] = [];
 
   private shownStrength: number = TUNING.owner.maxStrength;
@@ -324,7 +320,6 @@ export class Hud {
     );
 
     for (const spec of BUTTONS) this.buttons.push(this.makeButton(spec, isTouch));
-    this.enterButton = this.makeButton(ENTER_BUTTON, isTouch);
   }
 
   private print: { c: Container; t: number; drop: Spring } | null = null;
@@ -478,9 +473,6 @@ export class Hud {
       b.c.scale.set(ui);
       b.c.position.set(right - (BUTTONS.length - 1 - i) * step, y);
     });
-    // Enter heads the row (dimmed until she's at a door), so the row never shifts.
-    this.enterButton.c.scale.set(ui);
-    this.enterButton.c.position.set(right - BUTTONS.length * step, y);
   }
 
   /**
@@ -567,52 +559,33 @@ export class Hud {
       this.doorHintShown = true; // (once: the first door you reach on a phone)
       this.toast('At a door: tap it, or Enter, to go in', 2.6);
     }
-    // Dimmed while she won't come in, or won't go in this one (still pressable: you can
-    // try), as the door's label says.
-    const doorOpen = atDoor && sim.willComeIn && sim.doorNearby?.chunk !== sim.refusedDoorChunk;
-    // (On a phone it's only there at a door.)
-    const enterAlpha = !atDoor ? (this.isTouch ? 0 : OFF_ALPHA) : doorOpen ? 1 : 0.6;
+    // One rule for all of them: always there, bright when pressing would do something, grey
+    // (and dead) when it wouldn't.
     const visiting = sim.visit !== null;
-    if (visiting && !this.visiting) this.enterLit = ENTER_LIT_S;
+    const wentIn = visiting && !this.visiting;
     this.visiting = visiting;
-    this.enterLit = Math.max(0, this.enterLit - frameDt);
-    const enterDown = this.enterLit > 0 || (atDoor && this.input.isDown('enter'));
-    this.enterButton.c.alpha = enterDown
-      ? 1
-      : damp(this.enterButton.c.alpha, enterAlpha, 10, frameDt);
-    this.enterButton.c.eventMode = atDoor ? 'static' : 'none';
-    light(this.enterButton, enterDown, frameDt);
+    for (const b of this.buttons) {
+      const { action } = b.spec;
+      const on = sim.allows(action);
+      if (action === 'enter' && wentIn) b.lit = LIT_S;
+      b.on = on;
+      b.lit = Math.max(0, b.lit - frameDt);
+      const down = b.lit > 0 || (on && this.input.isDown(action));
+      b.c.alpha = down ? 1 : damp(b.c.alpha, on ? 1 : OFF_ALPHA, 10, frameDt);
+      b.c.cursor = on ? 'pointer' : 'default';
+      b.ring.scale.set(down ? 0.92 : 1);
+      b.glow.scale.set(down ? 0.92 : 1);
+      b.glow.alpha = down ? 1 : damp(b.glow.alpha, 0, 12, frameDt);
+    }
     const walks = sim.allows('walk');
     this.drawPad(walks);
     this.pad.alpha = damp(this.pad.alpha, walks ? 1 : OFF_ALPHA, 10, frameDt);
-    for (const b of this.buttons) {
-      // (In a shop there's nothing to call or toss: dimmed, and presses do nothing.)
-      const on = sim.allows(b.spec.action as 'call' | 'treat' | 'scream');
-      b.c.alpha = damp(b.c.alpha, on ? 1 : OFF_ALPHA, 10, frameDt);
-      b.c.cursor = on ? 'pointer' : 'default';
-      this.off[b.spec.action] = !on;
-      const down = on && this.input.isDown(b.spec.action);
-      light(b, down, frameDt);
-      const cd =
-        b.spec.action === 'treat'
-          ? sim.treats === 0
-            ? 1
-            : sim.treatCooldown / TUNING.treats.cooldown
-          : b.spec.action === 'scream'
-            ? sim.shiba.screamCooldown / TUNING.scream.cooldown
-            : 0;
-      b.cooldown.clear();
-      if (cd > 0) {
-        b.cooldown
-          .moveTo(0, 0)
-          .arc(0, 0, BUTTON_R - 3, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * cd)
-          .lineTo(0, 0)
-          .fill({ color: 0x000000, alpha: 0.4 });
-      }
-    }
   }
 
   onEvent(e: SimEvent): void {
+    // Used (by button, key or door): lit for a moment before it goes grey.
+    const used = USED[e.type];
+    for (const b of this.buttons) if (b.spec.action === used) b.lit = LIT_S;
     switch (e.type) {
       case 'behaviorStart':
         if (e.behavior === 'flop' && !this.flopHintShown) {
@@ -986,7 +959,7 @@ export class Hud {
 
   private placeTouch(t: TouchLayout): void {
     // One size of lettering too: whatever the longest name ("Scream") fits at.
-    const titles = [...this.buttons, this.enterButton].map((b) => b.title);
+    const titles = this.buttons.map((b) => b.title);
     const fit = Math.min(...titles.map((l) => l.scale.x));
     for (const l of titles) l.scale.set(fit);
     const { padZone: p, buttonZone: z } = t;
@@ -1002,7 +975,6 @@ export class Hud {
       c.hitArea = new Circle(0, 0, BUTTON_R + SLOP / px / s / 2);
     };
     for (const b of this.buttons) place(b.c, b.spec.action as TouchButton);
-    place(this.enterButton.c, 'enter');
   }
 
   /** The pad: a pill in two halves, an arrow in each; the one under the thumb lights up. */
@@ -1066,7 +1038,6 @@ export class Hud {
       .fill({ color: U.button, alpha: 0.85 })
       .circle(0, 0, BUTTON_R)
       .stroke({ width: 3, color: spec.color });
-    const cooldown = new Graphics();
     const title = label(spec.title, 19, U.text, '600');
     title.style.fontFamily = KEY_FONT;
     title.style.fontWeight = '700';
@@ -1078,7 +1049,7 @@ export class Hud {
     // Lit in its own colour while it's pressed.
     const glow = new Graphics().circle(0, 0, BUTTON_R - 1).fill({ color: spec.color, alpha: 0.6 });
     glow.alpha = 0;
-    c.addChild(ring, glow, cooldown, title);
+    c.addChild(ring, glow, title);
     if (!isTouch) {
       const key = label(spec.key, 12, U.textDim, '600');
       key.style.fontFamily = KEY_FONT;
@@ -1088,16 +1059,17 @@ export class Hud {
       c.addChild(key);
     }
     const source = (e: FederatedPointerEvent) => `pointer:${e.pointerId}:${spec.action}`;
+    const b = { c, spec, ring, glow, title, on: true, lit: 0 };
     c.on('pointerdown', (e) => {
       e.stopPropagation();
-      if (!this.off[spec.action]) this.input.press(spec.action, source(e));
+      if (b.on) this.input.press(spec.action, source(e));
     });
     const up = (e: FederatedPointerEvent) => this.input.release(spec.action, source(e));
     c.on('pointerup', up);
     c.on('pointerupoutside', up);
     c.on('pointercancel', up);
     this.root.addChild(c);
-    return { c, spec, ring, glow, cooldown, title };
+    return b;
   }
 }
 
@@ -1121,14 +1093,15 @@ const LIST_ROW = 46;
 const LIST_H =
   LIST_TOP + Math.max(...Object.values(TUNING.durations).map((l) => l.count)) * LIST_ROW + 12;
 const LIST_FOLDED_H = 42;
-/** How long Enter stays lit as they go in (s). */
-const ENTER_LIT_S = 0.45;
-/** A button's pressed look: in a little, and lit (at once; it fades as it's let go). */
-const light = (b: { ring: Graphics; glow: Graphics }, down: boolean, dt: number): void => {
-  b.ring.scale.set(down ? 0.92 : 1);
-  b.glow.scale.set(down ? 0.92 : 1);
-  b.glow.alpha = down ? 1 : damp(b.glow.alpha, 0, 12, dt);
+/** What says a button was used. (Enter: they set off for the door.) */
+const USED: Partial<Record<SimEvent['type'], Action>> = {
+  call: 'call',
+  praise: 'call',
+  treat: 'treat',
+  scream: 'scream',
 };
+/** A used button stays lit this long before it goes grey (s). */
+const LIT_S = 0.3;
 /** How faint a control is while it does nothing. */
 const OFF_ALPHA = 0.35;
 /** Room to leave for the clock pill ("Home in time for Miwa's playdate"). */

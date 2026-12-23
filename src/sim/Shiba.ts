@@ -265,19 +265,24 @@ export class Shiba {
    * expression, with a cooldown so it stays special.
    */
   scream(): boolean {
-    if (this.screaming || this.screamCooldown > 0) return false;
+    if (!this.canScream) return false;
     this.screamTime = SC.duration;
     this.screamCooldown = SC.cooldown;
     this.emit({ type: 'scream', duration: SC.duration });
     return true;
   }
 
-  /** Voice button: "Come on!" when she misbehaves, praise when she's good. */
-  /** Whether a call would be heard now (not still on cooldown). */
-  get canVoice(): boolean {
-    return this.voiceCooldown <= 0;
+  get canScream(): boolean {
+    return !this.screaming && this.screamCooldown <= 0;
   }
 
+  /** Whether she'd react to a call now: there's something to call her off, or praise due. */
+  get canVoice(): boolean {
+    if (this.voiceCooldown > 0) return false;
+    return this.misbehaving || (this.praiseCooldown <= 0 && this.behavior === 'trot');
+  }
+
+  /** Voice button: "Come on!" when she misbehaves, praise when she's good. */
   voice(time: number): void {
     if (this.voiceCooldown > 0) return;
     this.voiceCooldown = V.cooldown;

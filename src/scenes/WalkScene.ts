@@ -1142,15 +1142,8 @@ export class WalkScene implements Scene {
     // here"); the toast up top, when something happens, says what you can do about it.
     const treatKey = this.isTouch ? '' : ' (Space)';
     if (e.type === 'shopBalk') {
-      // (Trying the door she refused again: "still no?")
-      if (e.again) this.speak(this.line(this.voice.refused));
-      else this.speak(this.line(this.voice.balk));
-      this.hud.toast(
-        e.again
-          ? `Still no. A treat${treatKey} might do it, or try another shop first`
-          : `Miwa won't go in. A treat${treatKey} might change her mind, or walk on`,
-        3,
-      );
+      this.speak(this.line(this.voice.balk));
+      this.hud.toast(`Miwa won't go in. A treat${treatKey} might change her mind, or walk on`, 3);
     }
     if (e.type === 'shopGiveUp') {
       this.speak(this.line(this.voice.giveUp));

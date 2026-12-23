@@ -154,7 +154,7 @@ export class WalkSim {
   nextGag: GagId | null = null;
   /**
    * The door she last refused: her mind's made up about it until she's been to another
-   * shop's door (asking again right away gets the same "nope"; a treat still works).
+   * shop's door (asking again gets the same "nope"; a treat may change it).
    */
   private refusedDoor: number | null = null;
   /** When she last got a treat. */
@@ -346,14 +346,28 @@ export class WalkSim {
   }
 
   /**
-   * Whether this would do anything right now. On a shop errand they're busy; at a door
-   * Miwa balks at it's a treat or walk on, and coming out you can pick which way.
+   * Whether this would do anything right now (its button is bright, else grey). On a shop
+   * errand they're busy; at a door Miwa balks at it's a treat or walk on, and coming out
+   * you can pick which way.
    */
-  allows(verb: 'walk' | 'call' | 'treat' | 'scream'): boolean {
+  allows(verb: Verb): boolean {
+    const { shiba, owner } = this;
     const phase = this.visit?.phase;
-    if (!phase) return true;
-    if (phase === 'balk') return verb === 'treat' || verb === 'walk';
-    return phase === 'out' && verb === 'walk';
+    if (phase && phase !== 'balk' && !(phase === 'out' && verb === 'walk')) return false;
+    switch (verb) {
+      case 'walk':
+        return phase !== undefined || !owner.exhausted; // (out of breath, Miwa leads)
+      case 'treat':
+        return this.treats > 0 && this.treatCooldown <= 0;
+      case 'call':
+        return !phase && shiba.canVoice;
+      case 'scream':
+        return !phase && shiba.canScream;
+      case 'enter': {
+        const door = this.doorNearby; // (none on a visit)
+        return door !== null && door.chunk !== this.refusedDoor && this.willComeIn;
+      }
+    }
   }
 
   step(dt: number, input: InputFrame): void {
@@ -531,11 +545,10 @@ export class WalkSim {
 
   private tryEnter(door: { chunk: number; x: number; kind: ShopKind }): void {
     const { shiba } = this;
-    // The door she's refused: you can try again (walk up, try the door), but it's no,
-    // until you've been to another shop or a treat changes her mind.
+    // The door she's refused: it's no, there and then, until you've been to another shop
+    // or a treat changes her mind.
     const again = door.chunk === this.refusedDoor;
-    if (!this.willComeIn) {
-      // (At the door she's refused, that's the reason that matters: still no.)
+    if (again || !this.willComeIn) {
       this.events.push(
         again
           ? { type: 'doorRefused', kind: door.kind }
@@ -563,14 +576,13 @@ export class WalkSim {
     if (cheerful && !inMouth(this.company!.kind) && this.company!.kind !== 'friend')
       this.partWith('left');
     const balk =
-      again ||
-      (this.shopWhims &&
-        !cheerful &&
-        !eager &&
-        !forgiven &&
-        this.shopRng.chance(
-          S.balkChance[shopClass(door.kind)] * lerp(S.balkMood[0], S.balkMood[1], shiba.mood),
-        ));
+      this.shopWhims &&
+      !cheerful &&
+      !eager &&
+      !forgiven &&
+      this.shopRng.chance(
+        S.balkChance[shopClass(door.kind)] * lerp(S.balkMood[0], S.balkMood[1], shiba.mood),
+      );
     this.visit = {
       phase: 'approach',
       t: 0,
@@ -578,9 +590,8 @@ export class WalkSim {
       chunk: door.chunk,
       kind: door.kind,
       onward: this.owner.heading,
-      eager: eager && !again,
+      eager,
       balk,
-      again,
       // She waits on whichever side of the door she's already on (no doubling back).
       side: shiba.x >= door.x ? 1 : -1,
     };
@@ -645,7 +656,7 @@ export class WalkSim {
             // She won't: plants her feet and looks away from the door.
             v.phase = 'balk';
             shiba.force('plant', 'active');
-            this.events.push({ type: 'shopBalk', kind: v.kind, again: v.again });
+            this.events.push({ type: 'shopBalk', kind: v.kind });
             this.react('nope');
           } else {
             v.phase = 'in';
@@ -657,22 +668,13 @@ export class WalkSim {
       case 'balk': {
         shiba.facing = v.side; // turned away from the door
         shiba.phaseTime = 0; // (held for as long as the standoff lasts)
-        // Counterplay: a treat changes her mind. At a door she's refused before it may
-        // not: she eats it and still says no, and the standoff goes on.
-        const treat = input.treatPressed && this.treats > 0;
-        let persuaded = false;
-        if (treat && v.again) persuaded = this.treatPersuades(v);
-        else if (treat) {
+        // Counterplay: a treat changes her mind.
+        if (input.treatPressed && this.treats > 0) {
           this.giveTreat();
-          persuaded = true;
-        }
-        if (persuaded) {
           shiba.force('trot');
           v.phase = 'in';
           v.t = 0;
           this.events.push({ type: 'shopEnter', kind: v.kind });
-        } else if (treat) {
-          // (Ate it, still no.)
         } else if (input.move !== 0 || input.enterPressed || v.t >= S.balkTime) {
           // Walk on (or wait her out): the errand's off. You can come back later.
           if (input.treatPressed) this.giveTreat(); // (no treats left: say so)
@@ -1315,8 +1317,6 @@ export interface ShopVisit {
   eager?: boolean;
   /** She'll refuse at the door. */
   balk?: boolean;
-  /** …again: it's the door she refused (a treat only may change her mind). */
-  again?: boolean;
   /** Inside, she's buying something on the list (ticked off on the way out). */
   buying?: boolean;
   /** …or they're out of it. */
@@ -1379,3 +1379,6 @@ export function rollList(seed: number, count: number = TUNING.durations.normal.c
   }
   return list;
 }
+
+/** What the player can do; each has its button. */
+export type Verb = 'walk' | 'call' | 'treat' | 'scream' | 'enter';
