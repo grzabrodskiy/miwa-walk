@@ -535,6 +535,27 @@ export const TUNING = {
   },
 
   /**
+   * Miwa gives people her paw: whoever's standing outside a shop, strangers and all, and you,
+   * if you stand about for a while. It takes a moment, and everybody's happier for it.
+   */
+  paw: {
+    /** She takes to somebody this far off (m), this often by her mood, with a rest between (s). */
+    perceive: 2.4,
+    chance: { happy: 0.95, okay: 0.8, grumpy: 0.2 },
+    rest: 9,
+    /** Coming out of a shop, a moment before she takes to anybody (s). */
+    settle: 1.5,
+    /** She sits this far from them, on their free hand's side (m), and stays this long (s). */
+    gap: 0.72,
+    tolerance: 0.05,
+    shakeFor: 3,
+    mood: 0.08,
+    bond: 2.5,
+    /** You: once you've stood still this long (s), and not again for this long; how near (m). */
+    you: { after: 4, rest: 45, gap: 0.5, mood: 0.04, bond: 1.5 },
+  },
+
+  /**
    * Snowy days: the street's white from the start, no rain, and Miwa's in heaven. Let her
    * play it out and she's happier for it; call her on, or walk on, as with any whim.
    */
@@ -722,7 +743,7 @@ export const TUNING = {
   deadline: {
     pace: 1.5,
     perShop: 16,
-    spare: 115,
+    spare: 122,
     roundTo: 5,
     secondsPerMinute: 7,
     warnAt: [10, 5],

@@ -61,8 +61,10 @@ the sim is unaware of them.
 - **Parallax layers** are infinite strips of chunks. Each chunk is generated
   from `hash(seed, chunkIndex)`, so walking backward rebuilds exactly the same
   street. Graybox builders live in `view/streetGraybox.ts`.
-- **People** (`view/people`) are presentation only. `cast.ts` decides who stands
-  where from the seed, `StreetPeople` places them and has them react to
+- **People** (`view/people`) are presentation only, except where they stand: that's
+  `sim/people.ts` (from the seed), because Miwa gives them her paw (`WalkSim.perceivePeople`, `stepPaw`, event
+  `pawGiven`, numbers in `TUNING.paw`). `StandingView.takePaw` gets a hand under it: `reachPaw` works out how far they
+  have to crouch for the arm to reach. `cast.ts` decides who they are, `StreetPeople` places them and has them react to
   snapshots and sim events. Standing figures extend `OwnerFacing`; passers-by
   use the owner's measured gait (`view/rig`), and `giveWay.ts` (pure, from the door's
   beats) paces them so they never cross anybody at a shop door. A character is a `Look` (data) in

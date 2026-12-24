@@ -233,6 +233,20 @@ export const BEHAVIORS: Record<BehaviorId, BehaviorDef> = {
       return c.t < SNOW.pounceFor + SNOW.ploughFor ? SNOW.ploughSpeed * c.heading : 0;
     },
   },
+  paw: {
+    id: 'paw',
+    cooperative: false,
+    // Tell: ears up, tail going, "🐾". Then she goes and sits down in front of somebody, and
+    // up comes a paw. She's done once they've shaken it (or never got there: this long).
+    tell: 0.5,
+    duration: [7, 7],
+    anchor: 1.1,
+    resolve: 0.4,
+    facing: 'target',
+    utility: () => 0,
+    desiredVelocity: (c) =>
+      Math.sign(c.toTarget) * Math.min(TUNING.dogs.approachSpeed, Math.abs(c.toTarget) * 4),
+  },
   pullBack: {
     id: 'pullBack',
     cooperative: false,

@@ -31,6 +31,10 @@ const WATCH_M = 3.6;
 const DELIGHT_M = 2.2;
 /** With the glove back: held up to look at for this long (s), then down by their side. */
 const ADMIRE_S = 2.6;
+/** Taking a paw: how far an arm reaches (figure px), how long that takes (s), and the lowest they'll go. */
+const PAW_REACH = 122;
+const PAW_REACH_S = 0.7;
+const MAX_CROUCH = 108;
 /** The biscuit in their hand (figure px): as big as it looks flying to Miwa. */
 const BISCUIT_SIZE = 1.5;
 
@@ -69,6 +73,11 @@ export class StandingView {
   private wanted = false;
   /** Their glove, once they have it back: dangling from that hand by its fingertips. */
   private glove: { g: Graphics; t: number; dir: 1 | -1; size: number } | null = null;
+  /** Miwa's giving them her paw: where it is (global), and how far they've got (0..1). */
+  private pawAt: Pixel | null = null;
+  private pawK = 0;
+  private crouch = 0;
+  private pawArm: Arm | null = null;
   /** A biscuit for Miwa, in that hand till it's tossed to her. */
   private biscuit: Graphics | null = null;
   private readonly dangle = new Spring(0, 60, 5);
@@ -124,6 +133,43 @@ export class StandingView {
   /** Hold a hand out: that's their glove she's got. */
   askFor(wanted: boolean): void {
     this.wanted = wanted;
+  }
+
+  /** Down they go, a hand out, and take the paw (null: let go, and up again). */
+  takePaw(at: Pixel | null): void {
+    this.pawAt = at;
+    // (Whatever they were waving, that can wait.)
+    if (at && this.greetT >= 0) this.greetT = Math.max(this.greetT, GREET_S - GREET_RISE_S);
+  }
+
+  /**
+   * How to get a hand under that paw: the arm (as if standing), and how far down they
+   * have to go for it to reach.
+   */
+  private reachPaw(shoulder: Point, dt: number): void {
+    this.pawK = clamp(this.pawK + (this.pawAt ? dt : -dt) / PAW_REACH_S, 0, 1);
+    if (this.pawK === 0) {
+      this.pawK = this.crouch = 0;
+      this.pawArm = null;
+      return;
+    }
+    if (!this.pawAt) return; // (letting go: the arm swings back from where it was)
+    const { side } = this.person;
+    const p = this.body.toLocal(this.pawAt);
+    const aim = { x: 0.94, y: 0.34 }; // (palm up, under it)
+    const x = clamp(side * p.x - aim.x * 11, shoulder.x - 6, shoulder.x + 96);
+    const y = p.y + 7 - aim.y * 11;
+    const out = x - shoulder.x;
+    const down = Math.sqrt(PAW_REACH * PAW_REACH - out * out);
+    this.crouch = clamp(y - shoulder.y - down, 0, MAX_CROUCH);
+    const wrist = { x, y: y - this.crouch };
+    // The elbow: a little out from the straight line, and back.
+    const mid = { x: lerp(shoulder.x, x, 0.5), y: lerp(shoulder.y, wrist.y, 0.53) };
+    this.pawArm = {
+      elbow: { x: mid.x + 9, y: mid.y + 6 },
+      wrist,
+      aim: Math.atan2(aim.y, aim.x),
+    };
   }
 
   /** They've brought her a biscuit. */
@@ -291,12 +337,20 @@ export class StandingView {
       free = swing(shoulder, show, shape(GLOVE_ARMS.keep, w), lowered);
     } else if (this.asking > 0.01) free = swing(shoulder, free, give, smoothstep(this.asking));
 
+    // Miwa's paw: a hand under it, and down to her height.
+    this.reachPaw(shoulder, dt);
+    const taking = smoothstep(this.pawK);
+    if (this.pawArm) free = swing(shoulder, free, this.pawArm, taking);
+    const low = this.crouch * taking;
+
     const fig = this.figure;
     fig.hold[os] = u > 0.5 ? 'grip' : (carry?.pose ?? 'relaxed');
     fig.hold[side] = spare && raise < 0.3 && u < 0.5 ? spare.pose : tip > 0.7 ? 'grip' : 'relaxed';
     if (glove || (this.cross && raise > 0.3)) fig.hold[side] = 'grip';
+    if (taking > 0.3) fig.hold[side] = 'relaxed';
     fig.expression.joy =
-      Math.max(this.joy * 0.9, up * 0.9, glove && glove.t < 4 ? 1 : 0) * (snap > 0 ? 0.5 : 1);
+      Math.max(this.joy * 0.9, up * 0.9, taking, glove && glove.t < 4 ? 1 : 0) *
+      (snap > 0 ? 0.5 : 1);
     fig.expression.cross = this.cross ? 1 : 0;
     if (this.cross) fig.expression.joy = up * (0.55 + 0.45 * Math.sin(this.greetT * 9)); // (shouting)
     fig.expression.hatLift = tip * 20 * liftOff(this.greetT);
@@ -310,6 +364,7 @@ export class StandingView {
     const busy =
       (glove !== null && glove.t < 4.5) ||
       this.asking > 0.02 ||
+      this.pawK > 0 ||
       up > 0 ||
       flap > 0.02 ||
       shrug > 0.02 ||
@@ -323,17 +378,18 @@ export class StandingView {
         walk: 0,
         turn: this.look * 0.4 * (1 - snap),
         look: this.look * 0.6 * (1 - snap),
-        nod: nod + beat + bow * 1.9,
-        reach: reachFor(side, free),
+        nod: nod + beat + bow * 1.9 + 0.5 * taking,
+        crouch: low,
+        reach: reachFor(side, free, low),
         openHand: wave > 0.25 && !this.cross,
         elbowFlat: 1,
         leashSide: side,
         blink: this.blinkClock < 0 || bow > 0.7,
         shrug: shrug + breathe * 0.016,
-        reachOther: reachFor(os, holding),
+        reachOther: reachFor(os, holding, low),
       });
 
-    if (due) this.drawProps(u, os, wide, snap, flashing, flap, tip);
+    if (due) this.drawProps(u, os, wide, snap, flashing, flap, tip, low);
     if (glove) this.placeGlove(glove, dt);
     if (this.biscuit) this.biscuit.position.copyFrom(fig.palm(side));
     if (glove && due) fig.drawArmOver(this.hands, side); // (fingers over it)
@@ -346,7 +402,8 @@ export class StandingView {
     // They shift their weight a little; nobody stands like a post.
     this.body.rotation =
       0.007 * Math.sin(t * 0.7) + (held === 'guitar' ? 0.012 * Math.sin(t * 2.5) : 0);
-    this.bubble.root.y = -lerp(this.crown + 8, this.canopy + 16, u) * sy;
+    // (Crouching, what they say stays up where the owner's head isn't in the way.)
+    this.bubble.root.y = (0.25 * low - lerp(this.crown + 8, this.canopy + 16, u)) * sy;
     this.bubble.update(bubbleScale, dt);
   }
 
@@ -373,6 +430,7 @@ export class StandingView {
     flash: number,
     flap: number,
     tip: number,
+    low: number,
   ): void {
     const { look, side } = this.person;
     const { held } = look;
@@ -381,7 +439,12 @@ export class StandingView {
     const ware = this.ware.clear();
     this.wareBack.clear();
     this.hands.clear();
-    const palm = fig.palm(os);
+    // (What they're wearing and holding comes down with them; a stick stays on the ground.)
+    const grounded = held === 'cane';
+    back.y = low;
+    ware.y = this.wareBack.y = grounded ? 0 : low;
+    const at = fig.palm(os);
+    const palm = { x: at.x, y: at.y - (grounded ? 0 : low) };
     if (held) {
       const carry = CARRY[held];
       const p = carry.at ? { x: os * carry.at[0] * wide, y: carry.at[1] } : palm;
@@ -447,14 +510,14 @@ function swing(shoulder: Point, a: Arm, b: Arm, t: number): Arm {
 const turn = (a: number, b: number, t: number) => lerp(wrap(a), wrap(b), t);
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
-const reachFor = (side: -1 | 1, a: Arm): Reach => ({
+const reachFor = (side: -1 | 1, a: Arm, low = 0): Reach => ({
   side,
   x: side * a.wrist.x,
-  y: a.wrist.y,
+  y: a.wrist.y + low,
   amount: 1,
   bend: {
     ex: side * a.elbow.x,
-    ey: a.elbow.y,
+    ey: a.elbow.y + low,
     dx: side * Math.cos(a.aim),
     dy: Math.sin(a.aim),
     k: 1,

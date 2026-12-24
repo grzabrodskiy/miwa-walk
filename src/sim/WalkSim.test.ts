@@ -25,7 +25,7 @@ function run(sim: WalkSim, seconds: number, frame: (t: number) => InputFrame): v
 }
 
 /** A walk without scent stops (they'd get in the way of what each test is about). */
-const walk = (opts: WalkSimOptions) => new WalkSim({ scents: false, ...opts });
+const walk = (opts: WalkSimOptions) => new WalkSim({ scents: false, people: false, ...opts });
 
 describe('WalkSim', () => {
   it('is deterministic for the same seed and inputs', () => {
@@ -2015,7 +2015,14 @@ describe('WalkSim', () => {
 describe('a snowy day', () => {
   /** A quiet snowy walk: nothing else to catch her eye. */
   const snowWalk = (seed: number, snow: boolean | number = true) => {
-    const sim = new WalkSim({ seed, snow, scents: false, finds: false, shopWhims: false });
+    const sim = new WalkSim({
+      seed,
+      snow,
+      scents: false,
+      finds: false,
+      people: false,
+      shopWhims: false,
+    });
     sim.cats.length = sim.dogs.length = sim.birds.length = 0;
     return sim;
   };
@@ -2108,5 +2115,109 @@ describe('a snowy day', () => {
   it('there are no zoomies without it', () => {
     const events = go(snowWalk(5, false), 60, { move: 1 });
     expect(events.some((e) => e.type === 'behaviorTell' && e.behavior === 'zoomies')).toBe(false);
+  });
+});
+
+describe('giving people her paw', () => {
+  const K = TUNING.paw;
+  const HAPPY = 0.95;
+  /** A street with people and nothing else; Miwa in a good mood, a few steps short of one of them. */
+  function near(seed: number, mood = HAPPY) {
+    const sim = walk({ seed, people: true, shopWhims: false, finds: false, snow: false });
+    sim.cats.length = sim.dogs.length = sim.birds.length = 0;
+    sim.weather.start = Infinity;
+    const who = sim.people.find((p) => p.x > 12)!;
+    sim.owner.x = sim.owner.prevX = who.x - 5;
+    sim.shiba.x = sim.shiba.prevX = who.x - 5 + TUNING.shiba.trotOffset;
+    sim.shiba.force('trot', 'active');
+    sim.shiba.phaseDuration = 999;
+    sim.shiba.mood = mood;
+    return { sim, who };
+  }
+  /** Walk on until she's given it (or not, within `s`). */
+  function walkUp(sim: WalkSim, s = 9): boolean {
+    let given = false;
+    run(sim, s, () => {
+      if (!given) given = sim.drainEvents().some((e) => e.type === 'pawGiven');
+      return input({ move: given ? 0 : 1 });
+    });
+    return given;
+  }
+  const until = (sim: WalkSim, s: number, frame: InputFrame, done: () => boolean) => {
+    for (let t = 0; t < s && !done(); t += DT) sim.step(DT, frame);
+    return done();
+  };
+
+  it('goes over, sits down in front of them and gives it; letting her finish pays off', () => {
+    let gave = 0;
+    for (let seed = 1; seed <= 12; seed++) {
+      const { sim } = near(seed);
+      const on = input({ move: 1 });
+      if (!until(sim, 9, on, () => sim.paw?.given === true)) continue;
+      gave++;
+      const who = sim.people.find((p) => p.chunk === sim.paw!.chunk)!;
+      expect(Math.abs(sim.shiba.x - (who.x + who.side * K.gap))).toBeLessThan(0.1);
+      expect(sim.shiba.facing).toBe(-who.side);
+      const { mood, bond } = sim.shiba;
+      // (You keep walking: she's not dragged off, you wait for her.)
+      const x = sim.shiba.x;
+      expect(until(sim, K.shakeFor + 0.2, on, () => sim.paw === null)).toBe(true);
+      expect(Math.abs(sim.shiba.x - x)).toBeLessThan(0.1);
+      expect(sim.shiba.mood).toBeGreaterThan(mood);
+      expect(sim.shiba.bond).toBeGreaterThan(bond);
+    }
+    expect(gave).toBeGreaterThan(6);
+  });
+
+  it('does it far more in a good mood than in a bad one', () => {
+    const count = (mood: number) =>
+      Array.from({ length: 30 }, (_, k) => walkUp(near(k + 1, mood).sim, 6)).filter(Boolean).length;
+    expect(count(HAPPY)).toBeGreaterThan(count(0.1) * 2);
+  });
+
+  it('leaves off when she’s called, and it’s no reason not to go into a shop', () => {
+    let came = 0;
+    for (let seed = 1; seed <= 12; seed++) {
+      const { sim } = near(seed);
+      if (!until(sim, 9, input({ move: 1 }), () => sim.shiba.behavior === 'paw')) continue;
+      expect(sim.willComeIn).toBe(true);
+      const { bond } = sim.shiba;
+      sim.step(DT, input({ move: 1, callPressed: true }));
+      if (sim.paw) continue; // (she'd rather stay and shake hands)
+      came++;
+      expect(sim.shiba.behavior).toBe('trot');
+      expect(sim.shiba.bond).toBeLessThan(bond + K.bond); // (they never got to shake it)
+    }
+    expect(came).toBeGreaterThan(0);
+  });
+
+  it('gives it to you when you’ve stood about a while, and is off as soon as you are', () => {
+    const { sim } = near(3);
+    sim.owner.x = sim.owner.prevX = sim.owner.x - 3; // (nobody else about)
+    sim.shiba.x = sim.shiba.prevX = sim.shiba.x - 3;
+    const { strength } = sim.owner;
+    expect(until(sim, K.you.after - 0.5, input(), () => sim.paw !== null)).toBe(false);
+    expect(until(sim, 5, input(), () => sim.paw?.given === true)).toBe(true);
+    expect(sim.paw!.chunk).toBeNull();
+    expect(sim.owner.strength).toBeGreaterThanOrEqual(strength - 0.01);
+    sim.step(DT, input({ move: 1 }));
+    sim.step(DT, input({ move: 1 }));
+    expect(sim.paw).toBeNull();
+    // …and not again straight away.
+    expect(until(sim, K.you.after + 6, input(), () => sim.paw?.chunk === null)).toBe(false);
+  });
+
+  it('never yanks the leash to get to somebody while you’re standing still', () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      const { sim, who } = near(seed);
+      sim.owner.x = sim.owner.prevX = who.x - 1.6 - TUNING.shiba.trotOffset;
+      sim.shiba.x = sim.shiba.prevX = who.x - 1.6;
+      let snapped = false;
+      run(sim, 12, () => {
+        if (sim.drainEvents().some((e) => e.type === 'leashSnap')) snapped = true;
+        return input();
+      });
+      expect(snapped).toBe(false);
+    }
   });
 });

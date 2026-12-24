@@ -285,6 +285,7 @@ export class WalkScene implements Scene {
   private nextLine: { text: string; wait: number } | null = null;
   /** A friendly dog was just spotted: her line follows Miwa's reaction. */
   private dogPending = false;
+  private readonly pawPt = new Point();
   /** You've been told about the puppy's games. */
   private rompHint = false;
   /** When she last turned something up (sim seconds). */
@@ -656,6 +657,12 @@ export class WalkScene implements Scene {
       this.finds.onEvent(e);
       this.findLine(e);
       this.needyLine(e);
+      if (e.type === 'pawGiven') {
+        const you = e.chunk === null;
+        // (Them first: it's their moment.)
+        if (you) this.speak(this.line(this.voice.pawMe), 2.2);
+        else this.nextLine = { text: this.line(this.voice.paw), wait: 2.6 };
+      }
       this.spotter.onEvent(e);
       if (e.type === 'dogBark') this.dogViews.get(e.id)?.onBark();
       if (e.type === 'dogHeard') this.dogViews.get(e.id)?.onScream(e.how);
@@ -724,6 +731,7 @@ export class WalkScene implements Scene {
       miwaX: this.sim.visit ? null : shibaX,
       tint: this.actorTint,
       ownerTalking: this.owner.talking,
+      paw: this.shiba.pawUp > 0.35 ? this.shiba.offeredPaw(this.pawPt) : null,
       textScale: this.owner.speechScale,
       dt: frameDt,
     });
@@ -749,10 +757,14 @@ export class WalkScene implements Scene {
     if (frameDt > 0) {
       this.shiba.update(this.sim.shiba, shibaPx + this.shibaShiftPx - this.lastShibaPx, frameDt);
       this.shiba.collarPosition(this.actors, this.collar);
+      // (A paw for you: you turn round to her and look.)
+      const { paw } = this.sim;
+      const givesYou = paw?.given && paw.chunk === null ? paw : null;
       this.owner.update({
         owner: this.sim.owner,
         movedPx: ownerPx + this.ownerShiftPx - this.lastOwnerPx,
-        facing: this.ownerFacing ?? undefined,
+        facing: this.ownerFacing ?? (givesYou ? givesYou.side : undefined),
+        lookDown: !!givesYou,
         // In a visit she's walked two ways: by the sim (over to the door) and by the
         // scene (to the shop window and back). Her legs need the sum of both, or a walk
         // the rig doesn't know about drags her planted feet and buckles her knees.
@@ -1028,7 +1040,7 @@ export class WalkScene implements Scene {
     this.shiba.setScript(
       sc
         ? { ...sc, look: (sc.look ?? 0) * wd }
-        : (this.waitingScript ?? this.gags.script ?? this.snow?.script ?? null),
+        : (this.waitingScript ?? this.pawScript ?? this.gags.script ?? this.snow?.script ?? null),
     );
 
     const walkers = [
@@ -1167,6 +1179,19 @@ export class WalkScene implements Scene {
       : { sit: 1, head: 0.12, ears: 0.3, wag: 0.3 };
   }
 
+  /** Sat in front of somebody, a paw held out: up, a good shake once they have it, and down. */
+  private get pawScript(): ShibaScript | null {
+    const { paw } = this.sim;
+    if (!paw?.given) return null;
+    const { t } = paw;
+    const you = paw.chunk === null;
+    const up = t > PAW_UP_S && t < TUNING.paw.shakeFor - PAW_DOWN_S;
+    // (On your knee she pats, twice or so; a hand gives her a proper shake.)
+    const shakes = t > PAW_SHAKE_S[0] && t < PAW_SHAKE_S[1];
+    const shake = shakes ? Math.sin((t - PAW_SHAKE_S[0]) * (you ? 9 : 13)) * (you ? 9 : 6) : 0;
+    return { sit: 1, head: -0.32, ears: 0.35, wag: 0.9, paw: up ? 1 : 0, shake };
+  }
+
   /**
    * How far over toward a greeted dog's line Miwa is (0 = on the walking line, 1 = on
    * the dog's). Driven by the ground she covers, not time, so she never slides sideways
@@ -1174,11 +1199,13 @@ export class WalkScene implements Scene {
    */
   private greetVeerAt(shibaX: number): number {
     const sh = this.sim.shiba;
+    const { paw } = this.sim;
     const greeting =
-      sh.behavior === 'greet' &&
       sh.phase === 'active' &&
       sh.targetX !== null &&
-      this.sim.dogs.some((d) => d.x === sh.lookX);
+      (sh.behavior === 'greet'
+        ? this.sim.dogs.some((d) => d.x === sh.lookX)
+        : sh.behavior === 'paw' && paw !== null && paw.chunk !== null);
     let v = this.greetVeer;
     if (greeting) {
       if (!v || v.leftX !== null || v.spot !== sh.targetX)
@@ -1883,6 +1910,11 @@ export class WalkScene implements Scene {
     this.sim.spawnShyDog(4.5);
   }
 
+  /** Debug: she gives her paw to the next person she comes to. */
+  debugPaw(): void {
+    this.sim.nextPaw();
+  }
+
   /** Debug: end the walk now, won or out of time (the end card follows as usual). */
   debugFinish(won: boolean): void {
     this.sim.debugFinish(won);
@@ -2063,6 +2095,10 @@ const SHOP_TOASTS = {
   browse: 'Just browsing',
 } as const;
 
+/** A paw: up once she's sat, shaken between these, and down this long before she's off (s). */
+const PAW_UP_S = 0.3;
+const PAW_SHAKE_S = [1.15, 2.2] as const;
+const PAW_DOWN_S = 0.45;
 /** Waiting by the shy dog, Miwa looks round at you this often (s). */
 const ASK_EVERY_S = 2.4;
 /** Cats and tied-up dogs sit by the building line, just behind the walkers. */

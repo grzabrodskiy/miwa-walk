@@ -42,7 +42,8 @@ export type BehaviorId =
   | 'scent'
   /** Snowy days: racing to and fro on the leash, and a pounce nose-first into the snow. */
   | 'zoomies'
-  | 'snowDive';
+  | 'snowDive'
+  | 'paw';
 
 /** Every non-trivial behavior has a readable wind-up ("tell") before it takes effect. */
 export type BehaviorPhase = 'tell' | 'active';
@@ -114,6 +115,8 @@ export type SimEvent =
   /** You have, and it's away (`last`: your last one); and out it comes. */
   | { type: 'treatShared'; id: number; last: boolean }
   | { type: 'shyOut'; id: number }
+  /** Sat down in front of somebody and gave them her paw: whoever's outside building `chunk`, or you (null). */
+  | { type: 'pawGiven'; chunk: number | null }
   /** …and one of them (dog `id`) goes down in a play-bow. */
   | { type: 'playBow'; id: number }
   /** A cat ahead with a box of kittens. */

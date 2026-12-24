@@ -62,6 +62,8 @@ export class WalkDiary {
   friends: FriendId[] = [];
   /** The last two of them to have a game together. */
   game: readonly [FriendId, FriendId] | null = null;
+  /** People she's given her paw to. */
+  paws = 0;
   /** The lost puppy: home, or along for the day. And a treat for a shy dog. */
   puppy: 'home' | 'along' | null = null;
   shared: 'one' | 'last' | null = null;
@@ -189,6 +191,9 @@ export class WalkDiary {
         if (e.kind === 'puppy') this.puppy = e.how === 'returned' ? 'home' : 'along';
         else if (e.how === 'returned') this.gloveBack = true;
         else if (e.how === 'kept') this.gloveKept = true;
+        break;
+      case 'pawGiven':
+        if (e.chunk !== null) this.paws++;
         break;
       case 'treatShared':
         this.shared = e.last ? 'last' : 'one';
@@ -371,6 +376,13 @@ export function writeStory(d: WalkDiary, f: WalkFacts): WalkStory {
               : best === 'friend' && d.friends.length
                 ? friendStory(d.friends)
                 : FIND_STORIES[best],
+    );
+  if (d.paws)
+    add(
+      d.paws > 2 ? 6 : 4,
+      d.paws > 1
+        ? `She gave her paw to ${d.paws} people she’d never met, and made ${d.paws} friends.`
+        : 'She gave a perfect stranger her paw, and made a friend.',
     );
   if (d.shared)
     add(

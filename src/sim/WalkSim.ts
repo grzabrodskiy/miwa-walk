@@ -8,6 +8,7 @@ import { Friend, type FriendId, type Heel, LOST_PUPPY } from './Friend';
 import { NO_PAST, type Past, type Regular, regularsOn } from './past';
 import { Play } from './Play';
 import { NpcDog, type Breed, type Temperament } from './NpcDog';
+import { standerAt, type Stander } from './people';
 import { Owner } from './Owner';
 import { Shiba } from './Shiba';
 import {
@@ -43,6 +44,8 @@ export interface WalkSimOptions {
   soldOuts?: boolean;
   /** Surprises for saying yes to Miwa (Finds.ts). Default on. */
   finds?: boolean;
+  /** People outside the shops, and Miwa giving them (and you) her paw. Default on. */
+  people?: boolean;
   /** The time limit (sim seconds). Default: fitted to the list (see TUNING.deadline). */
   deadline?: number;
   /** Short, normal or long walk (TUNING.durations). Default normal. */
@@ -132,6 +135,18 @@ export class WalkSim {
   private readonly pupRng: Rng;
   /** How long she's waited by the shy dog's planter (s; walking on counts for more). */
   private shyWait = 0;
+  /** Everywhere somebody's standing about; and where nobody would (cats, dogs, people waiting). */
+  readonly people: readonly Stander[];
+  readonly busy: readonly number[];
+  /** Who she's giving her paw to: the one outside building `chunk`, or you (null), and for how long. */
+  paw: { chunk: number | null; x: number; side: -1 | 1; given: boolean; t: number } | null = null;
+  private readonly pawRng: Rng;
+  private readonly sociable: boolean;
+  /** Whoever she's made her mind up about; when she may next, by turns; how long you've stood. */
+  private readonly pawSeen = new Set<number>();
+  private pawAt = 0;
+  private yourPawAt = 0;
+  private stoodFor = 0;
   /** Which way you're pressing. */
   private pressing: InputFrame['move'] = 0;
   /** Which one of the street's people that is (a seed: the same one as last time, if they know her). */
@@ -220,6 +235,7 @@ export class WalkSim {
     this.gagRng = new Rng(opts.seed ^ 0x9a95);
     this.theftRng = new Rng(opts.seed ^ 0x7e1f);
     this.pupRng = new Rng(opts.seed ^ 0x61a7);
+    this.pawRng = new Rng(opts.seed ^ 0x9a3d);
     this.treats = opts.treats ?? TUNING.treats.start;
     this.routeLength = opts.routeLength ?? TUNING.route.length;
     this.duration = opts.duration ?? 'normal';
@@ -325,6 +341,15 @@ export class WalkSim {
     this.gloveOwner = lost === null ? null : { x: lost, happy: false };
     this.fan = fan === null ? null : { x: fan, met: false };
     for (const d of this.dogs) if (d.friend) this.friends.push(new Friend(d, d.friend));
+    const waiting = [this.gloveOwner, this.fan, this.pupOwner].filter((p) => p !== null);
+    this.busy = [...this.cats, ...this.dogs, ...waiting].map((o) => o.x);
+    this.sociable = opts.people ?? true;
+    const people: Stander[] = [];
+    for (let i = 1; this.sociable && i * FACADE_CHUNK_M < this.routeLength; i++) {
+      const p = standerAt(opts.seed, i, this.busy);
+      if (p) people.push({ chunk: i, x: p.x, side: p.side });
+    }
+    this.people = people;
   }
 
   /** Debug hook: a few pigeons `ahead` m in front of Miwa. */
@@ -511,7 +536,10 @@ export class WalkSim {
       const door = this.doorNearby;
       if (this.shyOne && this.treats > 0) this.shareTreat(this.shyOne);
       else if (door && door.chunk === this.refusedDoor && this.treats > 0) this.reconsider(door);
-      else this.giveTreat();
+      else {
+        if (this.paw?.given && this.treats > 0) this.shaken(); // (what a good girl)
+        this.giveTreat();
+      }
     }
     if (input.screamPressed && shiba.scream() && !this.company?.friend)
       this.partWith(inMouth(this.company?.kind) ? 'dropped' : 'left');
@@ -540,6 +568,7 @@ export class WalkSim {
     this.perceiveScents();
     this.perceiveSnow();
     this.perceivePuppy();
+    this.perceivePeople(dt);
     if (this.pullDoor && shiba.behavior !== 'shopPull') this.pullDoor = null; // she let it go
     // (Dragged: the owner walking her through it. Pulling against you standing isn't.)
     const against = owner.heading * (shiba.x - owner.x) < 0; // (she's behind, holding out)
@@ -604,7 +633,8 @@ export class WalkSim {
         shiba.behavior === 'lured' ||
         shiba.behavior === 'snub' ||
         shiba.behavior === 'takeCover' ||
-        shiba.behavior === 'shopPull')
+        shiba.behavior === 'shopPull' ||
+        shiba.behavior === 'paw')
     );
   }
 
@@ -638,12 +668,15 @@ export class WalkSim {
     if (this.theft && this.theft.chunk !== door.chunk) this.getAway();
     // Going in because she asked to: she's delighted. Otherwise she may balk at the door.
     const eager = this.pulling && this.pullDoor!.chunk === door.chunk;
+    if (this.paw) this.shaken(); // (nice to have met you)
     if (shiba.behavior === 'takeCover' || shiba.behavior === 'shopPull')
       shiba.loseTarget(this.time);
     if (shiba.behavior !== 'trot') shiba.force('trot');
     this.chasing = null;
     this.chasingBirds = null;
     this.greeting = null;
+    this.stoodFor = 0;
+    this.pawAt = Math.max(this.pawAt, this.time + TUNING.paw.settle); // (out again: a moment first)
     this.pullDoor = null;
     this.doorsSeen.add(door.chunk);
     const S = TUNING.shops;
@@ -1144,6 +1177,88 @@ export class WalkSim {
     shiba.force('zoomies');
   }
 
+  /** Somebody standing there! She likes to give people her paw; or you, if you're not going anywhere. */
+  private perceivePeople(dt: number): void {
+    const { shiba, owner, time, weather } = this;
+    const K = TUNING.paw;
+    const standing = this.pressing === 0 && Math.abs(owner.velocity) < 0.05;
+    this.stoodFor = standing ? this.stoodFor + dt : 0;
+    if (!this.sociable) return;
+    if (shiba.behavior !== 'trot' || shiba.recovering || shiba.screaming) return;
+    if (shiba.focused || weather.raining || owner.exhausted) return;
+    for (const p of this.people) {
+      if (this.pawSeen.has(p.chunk)) continue;
+      const ahead = (p.x - shiba.x) * shiba.heading;
+      if (ahead <= 0 || ahead >= K.perceive || time < this.pawAt) continue;
+      // (Standing, you'd have her on too short a leash to get there: not till you come along.)
+      const reach = Math.abs(p.x + p.side * K.gap - owner.x);
+      if (reach > TUNING.leash.length - 0.1 && !(this.pressing * shiba.heading > 0)) continue;
+      this.pawSeen.add(p.chunk);
+      // (Not to a shopkeeper who's shaking a fist at her.)
+      if (this.barred.size || this.regulars.get(p.chunk) === 'owed') return;
+      if (!this.pawRng.chance(K.chance[shiba.moodState])) return;
+      this.offerPaw(p.chunk, p.x, p.side, K.gap);
+      return;
+    }
+    if (this.stoodFor < K.you.after || time < this.yourPawAt) return;
+    this.offerPaw(null, owner.x, shiba.x >= owner.x ? 1 : -1, K.you.gap);
+  }
+
+  private offerPaw(chunk: number | null, x: number, side: -1 | 1, gap: number): void {
+    this.paw = { chunk, x, side, given: false, t: 0 };
+    this.shiba.fixate(x + side * gap, 'paw');
+    this.shiba.lookX = x;
+  }
+
+  /** Debug hook: she'll give her paw to the next person she comes to, whoever it is. */
+  nextPaw(): void {
+    const { shiba } = this;
+    const p = this.people
+      .filter((o) => (o.x - shiba.x) * shiba.heading > 0.4)
+      .sort((a, b) => Math.abs(a.x - shiba.x) - Math.abs(b.x - shiba.x))[0];
+    if (p && Math.abs(p.x - shiba.x) < 4) this.offerPaw(p.chunk, p.x, p.side, TUNING.paw.gap);
+  }
+
+  /** Over she goes, down she sits, and up comes the paw. */
+  private stepPaw(dt: number): void {
+    const { paw, shiba, time } = this;
+    if (!paw) return;
+    const K = TUNING.paw;
+    if (shiba.behavior !== 'paw') {
+      this.paw = null; // (called on, or something came up)
+      return;
+    }
+    if (paw.chunk === null && this.pressing !== 0) {
+      this.shaken(); // (you're off: so is she)
+      return;
+    }
+    if (shiba.phase !== 'active') return;
+    if (paw.given) {
+      paw.t += dt;
+      if (paw.t >= K.shakeFor) this.shaken();
+    } else if (
+      Math.abs(shiba.x - shiba.targetX!) < K.tolerance &&
+      shiba.facing === (paw.x > shiba.x ? 1 : -1) // (turned round to them)
+    ) {
+      paw.given = true;
+      this.stoodFor = 0;
+      if (paw.chunk === null) this.yourPawAt = time + K.you.rest;
+      else this.pawAt = time + K.rest;
+      this.events.push({ type: 'pawGiven', chunk: paw.chunk });
+    }
+  }
+
+  /** That's that: everybody's happier (if she got as far as giving it). */
+  private shaken(): void {
+    const { paw, shiba } = this;
+    if (!paw) return;
+    const { mood, bond } = paw.chunk === null ? TUNING.paw.you : TUNING.paw;
+    if (paw.given) shiba.delight(mood, bond);
+    shiba.sniffedTarget = paw.given;
+    this.paw = null;
+    shiba.satisfied(this.time);
+  }
+
   /** Where the puppy who's come along would like to be. */
   private get heel(): Heel {
     const P = TUNING.puppy;
@@ -1291,6 +1406,7 @@ export class WalkSim {
       }
     }
     this.stepNeedy();
+    this.stepPaw(dt);
     const dog = this.greeting;
     if (!dog) return;
     if (shiba.behavior !== 'greet') {
@@ -1343,9 +1459,13 @@ export class WalkSim {
   private waitForGreeting(): void {
     const { owner, shiba } = this;
     const met = this.greeting ?? this.visiting;
-    if (!met || shiba.behavior !== 'greet' || owner.exhausted) return;
+    if (owner.exhausted) return;
     const h = owner.heading;
-    if (h * (shiba.x - owner.x) <= 0 || h * (met.x - shiba.x) <= 0) return;
+    if (h * (shiba.x - owner.x) <= 0) return;
+    // (Shaking hands with somebody, she may be on the far side of them: still, wait.)
+    const shaking = shiba.behavior === 'paw' && this.paw !== null;
+    const saying = shiba.behavior === 'greet' && met !== null && h * (met.x - shiba.x) > 0;
+    if (!shaking && !saying) return;
     const D = TUNING.dogs;
     const room = Math.max(0, h * (shiba.x - h * D.greetWaitGap - owner.x));
     const allowed = room * D.greetWaitEase;

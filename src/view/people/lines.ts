@@ -37,9 +37,35 @@ export type PeopleMoment =
   /** Miwa, with a puppy tagging along. */
   | 'pair'
   /** A treat for the shy dog. */
-  | 'kind';
+  | 'kind'
+  /** She's given them her paw. */
+  | 'paw';
 
 const EVERYONE: Record<PeopleMoment, readonly string[]> = {
+  paw: [
+    'A handshake! From MIWA!',
+    'Pleased to meet you too!',
+    'Oh! A paw! For me?',
+    'What manners! What a paw!',
+    'How do you do, Your Fluffiness?',
+    'I’ll never wash this hand!',
+    'Softest handshake in town!',
+    'She picked ME! Did you see?',
+    'Charmed, I’m sure! Truly!',
+    'That’s made my whole week!',
+    'The honour’s all mine, Miwa!',
+    'A lady! A proper lady!',
+    'Best handshake I’ve ever had!',
+    'Such a velvety little paw!',
+    'Just met her! I adore her!',
+    'Firm grip! Fine dog!',
+    'I shook paws with a star!',
+    'Do I curtsey? I feel I should!',
+    'She gave me her PAW! Me!',
+    'Deal! Whatever it is, deal!',
+    'You trust me? Oh, my heart!',
+    'Toe beans! Actual toe beans!',
+  ],
   lostPup: [
     'KINAKO! Kinakooo!',
     'Have you seen my puppy?',
@@ -522,6 +548,15 @@ const EVERYONE: Record<PeopleMoment, readonly string[]> = {
 };
 
 const CHILD: Partial<Record<PeopleMoment, readonly string[]>> = {
+  paw: [
+    'She shook my hand! I’m famous!',
+    'Her paw’s all warm! And soft!',
+    'Hello, Miwa! I’m seven!',
+    'Again! Again! Other paw!',
+    'We’re best friends now, okay?',
+    'I touched her toe beans!',
+    'Mum! MUM! She gave me her paw!',
+  ],
   escort: [
     'She saved the puppy! For REAL!',
     'Is she a superhero now?',
@@ -673,6 +708,7 @@ const OWN: Partial<
   Record<StandingRole | WalkerRole, Partial<Record<PeopleMoment, readonly string[]>>>
 > = {
   granny: {
+    paw: ['Such a gentle paw, dear heart!'],
     hello: [
       'I’d knit a scarf for that face!',
       'What a coat! Is it hand-made?',
@@ -699,6 +735,7 @@ const OWN: Partial<
     snow: ['Four little socks, I’ll knit!'],
   },
   grandpa: {
+    paw: ['Shaken by a lady! At my age!'],
     hello: [
       'Finest shiba in fifty years!',
       'Even my sparrow likes her!',
@@ -721,6 +758,7 @@ const OWN: Partial<
     rain: ['Good for gardens and that coat!'],
   },
   busker: {
+    paw: ['High five! And… encore!'],
     hello: [
       'I’m writing her a love song ♪',
       'Miwa, you’re my best chorus ♪',
@@ -747,6 +785,7 @@ const OWN: Partial<
     snow: ['White snow, golden dog ♪'],
   },
   photographer: {
+    paw: ['Hold my hand AND that pose!'],
     hello: [
       'She has no bad angle!',
       'Cover girl! Chin up, Miwa!',
@@ -770,6 +809,7 @@ const OWN: Partial<
     snow: ['Orange on white! A dream!'],
   },
   dandy: {
+    paw: ['Enchanted! Utterly enchanted!'],
     hello: [
       'A dog of rare distinction!',
       'Exquisite tail, madam.',
@@ -793,6 +833,7 @@ const OWN: Partial<
     snow: ['White does flatter the lady.'],
   },
   kimono: {
+    paw: ['What grace. I bow to you.'],
     hello: [
       'Graceful as a crane.',
       'Her tail curls like a wave.',
@@ -815,6 +856,7 @@ const OWN: Partial<
     snow: ['Gold on snow. A poem.'],
   },
   sumo: {
+    paw: ['Strong paw! Good stance!'],
     hello: [
       'Small dog. Grand champion.',
       'Perfect stance. I bow to her.',
@@ -1014,6 +1056,14 @@ const OWN: Partial<
 
 /** Shopkeepers know her: she's a regular. */
 const KEEPER: Partial<Record<PeopleMoment, readonly string[]>> = {
+  paw: [
+    'A pleasure, madam. As always!',
+    'Best customer I’ve got! Paw on!',
+    'Shall we call it a deal, Miwa?',
+    'Paws first, then business!',
+    'That paw’s always welcome here!',
+    'My favourite part of the day!',
+  ],
   hello: [
     'Miwa! My favourite face!',
     'Here comes our star, Miwa!',

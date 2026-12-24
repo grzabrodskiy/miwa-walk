@@ -157,6 +157,9 @@ export class GameAudio {
       case 'metAgain':
         S.treat(e, shiba);
         break;
+      case 'pawGiven':
+        S.praise(e);
+        break;
       case 'treatShared':
         S.treat(e, this.pans.dog(ev.id));
         break;

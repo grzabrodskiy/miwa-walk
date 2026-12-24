@@ -1,17 +1,10 @@
 import { hash2, Rng } from '@/core/Rng';
-import {
-  doorAt,
-  FACADE_CHUNK_M,
-  facadeLayout,
-  GROUND_CHUNK_M,
-  shopAt,
-  type ShopKind,
-  streetProp,
-} from '@/sim/street';
+import { standerAt } from '@/sim/people';
+import { doorAt, FACADE_CHUNK_M, facadeLayout, shopAt, type ShopKind } from '@/sim/street';
 
 /**
- * The people on the street: who there is, what they wear and where they stand. Pure
- * scenery (the sim knows nothing about them). No reds or oranges in anyone's clothes
+ * The people on the street: who there is and what they wear. The sim only knows where
+ * they stand (Miwa likes to give them her paw). No reds or oranges in anyone's clothes
  * or hair: those belong to the owner's hair and Miwa.
  */
 
@@ -953,40 +946,20 @@ export interface StandingPerson {
   side: -1 | 1;
 }
 
-/** Chance somebody's out in front of a building. */
-const STANDING_CHANCE = 0.45;
-/** They keep this far from lamp posts and hydrants, and from cats and tied-up dogs (m). */
-const CLEAR_OF_PROPS = 0.55;
-const CLEAR_OF_ANIMALS = 1.3;
-
-/**
- * Who's standing outside building `chunk`, or null: at its corner away from the door, so
- * they're never in the way in. `busy`: where the cats and dogs are.
- */
+/** Who's standing outside building `chunk`, or null (where they stand: sim/people). */
 export function standingAt(
   seed: number,
   chunk: number,
   busy: readonly number[] = [],
 ): StandingPerson | null {
-  if (chunk < 1) return null; // (home, and the street behind it)
-  const rng = new Rng(hash2(seed ^ 0x9e0b1e, chunk));
-  if (!rng.chance(STANDING_CHANCE)) return null;
-  const l = facadeLayout(seed, chunk);
-  const c0 = chunk * FACADE_CHUNK_M;
-  const x = c0 + (l.doorLeft ? l.width - 0.22 : 0.22);
-  const g = Math.floor(x / GROUND_CHUNK_M);
-  for (const i of [g - 1, g, g + 1]) {
-    const prop = streetProp(seed, i);
-    if (prop && Math.abs(prop.x - x) < CLEAR_OF_PROPS) return null;
-  }
-  if (busy.some((b) => Math.abs(b - x) < CLEAR_OF_ANIMALS)) return null;
+  const at = standerAt(seed, chunk, busy);
+  if (!at) return null;
+  const { rng, x, side } = at;
   const { kind } = shopAt(seed, chunk);
   const role: StandingRole = rng.chance(0.5)
     ? 'keeper'
     : rng.pick(Object.keys(PUBLIC) as (keyof typeof PUBLIC)[]);
   const dress = role === 'keeper' ? { hair: rng.pick(HAIRS), ...KEEPERS[kind] } : PUBLIC[role];
-  // They wave with the hand on the door's side: the open side, not into the next building.
-  const side = doorAt(seed, chunk).x > x ? 1 : -1;
   const look: Look = { ...dress, skin: rng.pick(SKINS), umbrella: rng.pick(UMBRELLAS) };
   return { chunk, x, role, kind, look, side };
 }

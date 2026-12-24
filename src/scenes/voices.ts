@@ -68,6 +68,9 @@ export interface Voice {
   pupHome: readonly string[];
   pupKept: readonly string[];
   romp: readonly string[];
+  /** Miwa's giving her paw to somebody in the street; and to you. */
+  paw: readonly string[];
+  pawMe: readonly string[];
   /** Got away with it; paid up; not welcome there; and none too welcome anywhere else. */
   away: readonly string[];
   paid: readonly string[];
@@ -802,6 +805,25 @@ const WOMAN: Voice = {
     'You’re as bad as each other!',
     'Big sister, my foot. You’re a puppy too!',
     'Is anybody here doing any shopping?',
+  ],
+  paw: [
+    'Shaking hands with everybody! She’s running for mayor.',
+    'You’ve never even met them, Miwa!',
+    'Paw first, questions later. That’s my girl.',
+    'Look at you, making friends!',
+    'She does that. To absolutely everyone.',
+    'That’s a yes, then. She likes you!',
+    'Miwa, ambassador of the pavement!',
+    'Such beautiful manners. She didn’t get them from me!',
+  ],
+  pawMe: [
+    'For me? Thank you, Miwa!',
+    'Hello, paw. Hello, you.',
+    'Yes, yes, I felt that. Lovely to meet you too.',
+    'Is that love, or is that biscuits?',
+    'You’ve got my whole heart in that paw.',
+    'Other one? No? Just the one, then.',
+    'I know. I’m glad you’re here too.',
   ],
   away: [
     'Run, Miwa! Oh, we’re terrible!',
@@ -1664,6 +1686,23 @@ const SAMURAI: Voice = {
     'Let them run. War is long. Puppies are brief.',
     'I stand still. The storm is round me.',
     'Who taught her this? …Miwa.',
+  ],
+  paw: [
+    'She offers her paw. A treaty is signed.',
+    'Every stranger is a friend she has not met.',
+    'An honourable greeting. Well done, Miwa.',
+    'She knows no enemies. Only hands.',
+    'One paw. A thousand allies.',
+    'She bows with her foot. I approve.',
+    'Peace, sealed on the pavement.',
+  ],
+  pawMe: [
+    'Your paw. My oath.',
+    'We need no words, you and I.',
+    'I accept, Miwa. I always accept.',
+    'The hand of my truest friend.',
+    'Is this loyalty, or hunger? Both are honourable.',
+    'Together, then. To the last shop.',
   ],
   away: [
     'A swift retreat. Tell no one.',

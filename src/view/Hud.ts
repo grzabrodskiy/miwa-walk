@@ -171,6 +171,7 @@ export class Hud {
   private rainHintShown = false;
   /** It's a snowy day. */
   snowy = false;
+  private pawHintShown = false;
   private snowHintShown = false;
   private toastKept = 0;
   private flash = 0;
@@ -648,6 +649,12 @@ export class Hud {
             `Snow! Let her play for a happier Miwa, or ${this.key('Call', 'C')} to move on`,
             3.2,
           );
+        }
+        break;
+      case 'pawGiven':
+        if (!this.pawHintShown && e.chunk !== null) {
+          this.pawHintShown = true;
+          this.toast('Miwa gives people her paw. Let them shake it: it makes her day', 3);
         }
         break;
       case 'umbrellaShare':

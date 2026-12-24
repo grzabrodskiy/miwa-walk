@@ -225,7 +225,7 @@ export class Shiba {
   /** A stimulus grabbed her attention: tell first, then she goes for it. */
   fixate(
     targetX: number,
-    behavior: 'chase' | 'greet' | 'takeCover' | 'shopPull' | 'scent' = 'chase',
+    behavior: 'chase' | 'greet' | 'takeCover' | 'shopPull' | 'scent' | 'paw' = 'chase',
   ): void {
     this.targetX = targetX;
     this.force(behavior, 'tell');
@@ -440,6 +440,7 @@ function recoverKind(ended: BehaviorId, reason: EndReason, gotThere: boolean): R
     case 'sniff':
     case 'greet':
     case 'scent':
+    case 'paw':
       return gotThere || ended === 'sniff' ? 'content' : 'deflated';
     case 'zoomies':
     case 'snowDive':

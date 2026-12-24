@@ -195,6 +195,8 @@ export interface OwnerPoseInput {
    * Without it the legs think she's standing while she slides, and her hips sink.
    */
   scriptedVelocity?: number;
+  /** Looking down at Miwa, right in front of her. */
+  lookDown?: boolean;
 }
 
 /** The samurai's bow: forward tilt (rad), time held down, time to rise, rest after (s). */
@@ -355,6 +357,7 @@ export class OwnerView {
   /** Seconds left in a bow (see bow()), and the cooldown before the next one. */
   private bowLeft = 0;
   private bowRest = 0;
+  private lookDown = 0;
 
   private readonly samurai: boolean;
 
@@ -811,9 +814,12 @@ export class OwnerView {
     // Head stays level (vestibular stabilization): counter the torso lean and the bob pitch,
     // with a glance down toward Miwa when she's close.
     const look = clamp01(1 - Math.abs(collarX) / 260) * 0.12;
+    this.lookDown = damp(this.lookDown, p.lookDown ? 1 : 0, 6, dt);
     // (In a bow the head goes down with him, eyes lowered: no levelling.)
     const bowed = clamp01(rot / BOW_TILT);
-    this.head.rotation = owner.exhausted ? 0.18 : -rot * 0.6 * (1 - bowed) + look + bowed * 0.12;
+    this.head.rotation = owner.exhausted
+      ? 0.18
+      : -rot * 0.6 * (1 - bowed) + look + bowed * 0.12 + 0.2 * this.lookDown;
     // Blinks every few seconds (irregular, from a hash of time; views may vary freely).
     this.time += dt;
     this.blinkClock -= dt;

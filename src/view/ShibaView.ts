@@ -51,6 +51,8 @@ export type ShibaState = Pick<
 
 /** Where she holds things: the front of her muzzle, from the neck pivot (px). */
 const MOUTH = { u: 57, y: 3 } as const;
+/** A paw held out: where (px from her middle, and up), and the wrist's bend. */
+const PAW_OUT = { u: 86, lift: 58, flex: -0.42 } as const;
 /** Half the leg track (px): how far left/right the legs sit when she faces the camera. */
 const LEG_V = 16;
 /** Fastest body turn (rad/s) standing still and at a run (a 180° turn: ~0.7 s … ~0.3 s). */
@@ -126,6 +128,9 @@ export interface ShibaScript {
   bow?: number;
   /** Nose-first in the snow (0..1): rump and tail in the air. */
   dig?: number;
+  /** A front paw held out (0..1), and how far up or down it's being shaken (px, + up). */
+  paw?: number;
+  shake?: number;
 }
 
 /** A play-bow, all the way down. */
@@ -208,6 +213,8 @@ const ACTIVE_POSES: Record<BehaviorId, Partial<Pose>> = {
   zoomies: { body: 0.1, sit: -0.12, head: -0.02, ears: -0.55, backLegs: 0.25, tail: 0.2 },
   // (Nose-first into it, step by step: see SnowView.)
   snowDive: {},
+  // (Sitting nicely, paw up: the scene's script.)
+  paw: { ears: 0.3, head: -0.15 },
 };
 
 const TELL_POSES: Record<BehaviorId, Partial<Pose>> = {
@@ -232,6 +239,8 @@ const TELL_POSES: Record<BehaviorId, Partial<Pose>> = {
   scent: { head: -0.38, ears: 0.55, body: 0.02, tail: -0.1 },
   // (A play-bow: see SnowView.)
   zoomies: { ears: 0.3 },
+  // Somebody to say hello to!
+  paw: { ears: 0.5, head: -0.2, body: 0.02 },
   // There's something under there: crouched, ears right up, staring at the spot.
   snowDive: { ears: 0.7, sit: -0.25, head: 0.3, tail: -0.3 },
 };
@@ -348,6 +357,7 @@ const TELL_GLYPHS: Partial<Record<BehaviorId, { glyph: string; color: number }>>
   scent: { glyph: '👃', color: 0xd8c97a },
   zoomies: { glyph: '❄!!', color: 0x8fc3ec },
   snowDive: { glyph: '❄?', color: 0x8fc3ec },
+  paw: { glyph: '🐾!', color: 0xe9a3c3 },
 };
 
 /**
@@ -383,6 +393,7 @@ export class ShibaView {
   private script: ShibaScript | null = null;
   private yawOverride: number | null = null;
   private depthWalk = 0;
+  private offering: Leg | null = null;
   private shakeT = 0;
   /** A paw just landed (for footstep sounds). */
   onFootfall: (() => void) | null = null;
@@ -438,6 +449,7 @@ export class ShibaView {
     /** Jaw opening for the scream (0..1). */
     mouth: new Spring(0, 260, 20),
     sad: new Spring(0, 90, 19),
+    paw: new Spring(0, 130, 17),
   };
   private emoteTimer = 0;
   private emoteKey = '';
@@ -607,6 +619,7 @@ export class ShibaView {
     const eager =
       shiba.behavior === 'lured' ||
       shiba.behavior === 'greet' ||
+      shiba.behavior === 'paw' ||
       shiba.behavior === 'shopPull' ||
       rk === 'proud' ||
       rk === 'content' ||
@@ -834,8 +847,12 @@ export class ShibaView {
       const dy = p.y - poseY;
       return { u: HIP.x + du * ca + dy * sa, y: HIP.y + (-du * sa + dy * ca) / breathe };
     };
+    const offered = this.offerPaw(sc, cy, sit, dt);
     for (const leg of this.legs) {
-      const j = solveLeg(leg.state, toLocal, sit, leg.joints);
+      const j =
+        leg === offered
+          ? this.solveOffered(leg, toLocal, sit, sc?.shake ?? 0)
+          : solveLeg(leg.state, toLocal, sit, leg.joints);
       const z = leg.state.u * sy + leg.v * cy;
       leg.g.zIndex = z;
       this.drawLeg(leg, j, cy, sy, z > 0);
@@ -1114,6 +1131,44 @@ export class ShibaView {
     const nx = this.noseG.x * sign;
     const ny = this.noseG.y;
     return clamp(Math.atan2(dy, dx) - Math.atan2(ny, nx), -0.7, 0.8);
+  }
+
+  /** Which front leg she's holding out, if any (the one nearer us as she started; it stays that one). */
+  private offerPaw(sc: ShibaScript | null, cy: number, sit: number, dt: number): Leg | null {
+    const s = this.springs.paw;
+    const up = s.update(sit > 0.6 ? (sc?.paw ?? 0) : 0, dt);
+    if (up < 0.01) {
+      s.snap(Math.max(0, up));
+      this.offering = null;
+    } else this.offering ??= this.legs.find((l) => l.state.front && l.v * cy > 0) ?? null;
+    return this.offering;
+  }
+
+  /** …up off the ground and out in front of her, wrist bent, toes to whoever it's for. */
+  private solveOffered(leg: Leg, toLocal: (p: Vec) => Vec, sit: number, shake: number): LegJoints {
+    const up = this.springs.paw.value;
+    const l = leg.state;
+    const { footU, lift, flex } = l;
+    // (By way of in front of her: it comes up in an arc, not along a line.)
+    l.footU = lerp(footU, PAW_OUT.u, up);
+    l.lift = lerp(lift, PAW_OUT.lift + shake, up);
+    l.flex = lerp(flex, PAW_OUT.flex, up);
+    const j = solveLeg(l, toLocal, sit, leg.joints);
+    Object.assign(l, { footU, lift, flex }); // (the ground it goes back to is still there)
+    return j;
+  }
+
+  /** The paw she's holding out (global), or null; and how far up it is. */
+  offeredPaw(out: Point): Point | null {
+    const leg = this.offering;
+    if (!leg) return null;
+    const yaw = this.springs.yaw.value;
+    const { paw } = leg.joints;
+    return leg.g.toGlobal({ x: paw.u * Math.cos(yaw) - leg.v * Math.sin(yaw), y: paw.y }, out);
+  }
+
+  get pawUp(): number {
+    return this.springs.paw.value;
   }
 
   /** One leg, from its solved joints, projected through the body's yaw. */

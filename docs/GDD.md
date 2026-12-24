@@ -80,7 +80,7 @@ minutes left. Each walk's limit is fitted to its own list (the walk to the furth
 shop it needs, the next one along where one is sold out, plus a visit per shop,
 plus the same time to spare on every walk, rounded to 5 story minutes), so a decent
 walk finishes close to the limit. Target on Normal: 60–70% of walks make it. The basic bot (200 to 400
-walks each): Short 68%, Normal 63%, Long 65%; on Normal, 62–67% whichever way it chooses in the either/or moments.
+walks each): Short 62%, Normal 65%, Long 66%; on Normal, 62–67% whichever way it chooses in the either/or moments.
 (Basic calls her off but has no answer to a door she refuses; skilled gives a treat there.) In time: "Great
 job, Miwa! Right on time for your nap." Out of time: "It's time to go home. We'll
 finish the shopping another day." Either way the **end card** fills most of the
@@ -418,6 +418,12 @@ that the director fills based on day, weather and time of day.
   - The end card says which you did, and each way has its own ending (a treat shared, only if it was the last).
   - Whoever's been robbed shouts compliments ("Stop that beautiful thief!", "This noble wolf
     took my cheese!"): nobody can be cross with Miwa for long.
+- **She gives people her paw** (built; the real Miwa does, strangers included). Anybody standing outside a shop
+  may get it, about three a walk, far oftener when she's happy: ears up and a "🐾", over she goes, sits down in
+  front of them and holds up a paw. They crouch down, take it and shake it, and have something to say.
+  **Let them** (she won't be dragged off, you wait behind her) and she's happier and trusts you more; or call
+  her on, or go into a shop, and save the few seconds. Stand about for four seconds yourself and you get one too, a pat
+  on the knee.
 - **A street that remembers** (built): what you chose is still there on the next walk, in how
   people behave, never as a score or a list. It lasts until it's put right or given back, and
   the shops concerned are always within the first 48 m. Setting out, the owner mentions it.

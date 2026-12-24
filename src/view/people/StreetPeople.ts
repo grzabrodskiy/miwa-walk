@@ -53,6 +53,8 @@ export interface PeopleFrame {
   /** Miwa on the street (m), or null in a shop. */
   miwaX: number | null;
   tint: number;
+  /** The paw Miwa's holding out (global), once it's up; null: not. */
+  paw: Point | null;
   /** The owner's in the middle of saying something. */
   ownerTalking: boolean;
   /** Bubbles grow on phones, as hers do. */
@@ -104,8 +106,7 @@ export class StreetPeople {
     private readonly onStep: ((p: Point, who: WalkerView, side: 1 | -1) => void) | null = null,
   ) {
     this.rng = new Rng(hash2(sim.seed, 0x9e091e));
-    const known = [sim.gloveOwner, sim.fan, sim.pupOwner].filter((p) => p !== null);
-    this.busy = [...sim.cats, ...sim.dogs, ...known].map((a) => a.x);
+    this.busy = sim.busy;
     this.nextWalker = this.rng.range(5, 10);
   }
 
@@ -123,7 +124,13 @@ export class StreetPeople {
       this.nearestSays(this.sim.snowy ? 'snow' : 'pair', 5);
     else if (e.type === 'treatShared') this.nearestSays('kind', 7);
     else if (e.type === 'heldFirm') this.nearestSays('held', 5);
-    else if (e.type === 'metAgain') this.fanWaves = FAN_WAVE_S;
+    else if (e.type === 'pawGiven' && e.chunk !== null) {
+      const s = this.standing.get(e.chunk);
+      if (!s) return;
+      s.greeted = true;
+      this.quiet = Math.min(this.quiet, 0.8); // (once they've got hold of it)
+      this.say(s, 'paw');
+    } else if (e.type === 'metAgain') this.fanWaves = FAN_WAVE_S;
     else if (e.type === 'findEnd' && e.how === 'returned') {
       const puppy = e.kind === 'puppy';
       const s = this.standing.get(puppy ? PUP_OWNER : GLOVE_OWNER);
@@ -209,7 +216,10 @@ export class StreetPeople {
       if (!fan.met) this.standing.get(FAN)?.view.bringBiscuit();
     }
     const raining = this.sim.weather.intensity > 0.2;
+    const { paw } = this.sim;
+    const shaking = paw?.given && paw.chunk !== null ? this.standing.get(paw.chunk) : undefined;
     for (const s of this.standing.values()) {
+      s.view.takePaw(s === shaking ? f.paw : null);
       put(s.view.root, f, s.x, STAND_LANE);
       const d = f.miwaX === null ? null : f.miwaX - s.x;
       if (f.dt > 0) s.view.update(d, raining, f.textScale, f.dt);

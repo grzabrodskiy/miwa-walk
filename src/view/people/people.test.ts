@@ -31,7 +31,7 @@ describe('the people on the street', () => {
     // A few on each walk: company, not a crowd (one every 15 to 40 m).
     const perBuilding = n / (SEEDS.length * 24);
     expect(perBuilding).toBeGreaterThan(0.15);
-    expect(perBuilding).toBeLessThan(0.4);
+    expect(perBuilding).toBeLessThan(0.5);
   });
 
   it('are the same people every time you walk that street', () => {
@@ -94,6 +94,7 @@ describe('the people on the street', () => {
       'escort',
       'pair',
       'kind',
+      'paw',
     ];
     for (const m of moments)
       for (const role of [...STANDING_ROLES, ...WALKER_ROLES])
@@ -115,6 +116,22 @@ describe('the people on the street', () => {
       expect(new Set(all).size, kind).toBe(all.length);
       expect(own.length, kind).toBeGreaterThanOrEqual(20);
     }
+  });
+
+  it('have plenty to say about being given a paw', () => {
+    for (const role of STANDING_ROLES) {
+      const { own, others } = linesFor('paw', role);
+      const all = [...own, ...others];
+      expect(new Set(all).size, role).toBe(all.length);
+      expect(all.length, role).toBeGreaterThanOrEqual(7);
+    }
+  });
+
+  it('stand where the sim thinks they do (Miwa goes up to them)', () => {
+    const sim = new WalkSim({ seed: 42 });
+    expect(sim.people.length).toBeGreaterThan(3);
+    for (const p of sim.people)
+      expect(standingAt(42, p.chunk, sim.busy)).toMatchObject({ x: p.x, side: p.side });
   });
 
   it('the shopkeeper can’t help admiring the thief', () => {

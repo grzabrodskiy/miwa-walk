@@ -1,6 +1,18 @@
 import type { Graphics } from 'pixi.js';
 import { lerp } from '@/core/math';
-import { COLLAR_Y, HEAD_Y, HEM_Y, OwnerFacing, SHOULDER_X, SHOULDER_Y } from '../OwnerFacing';
+import {
+  COLLAR_Y,
+  HEAD_Y,
+  HEM_Y,
+  HIP_Y,
+  KNEE_Y,
+  LEG_X,
+  OwnerFacing,
+  SHOULDER_X,
+  SHOULDER_Y,
+  SQUAT_DOWN,
+  SQUAT_OUT,
+} from '../OwnerFacing';
 import { shade } from '../palette';
 import { drawHand, type HandPose } from '../rig/hands';
 import type { Look } from './cast';
@@ -9,6 +21,8 @@ import { blossom, drawHead, type Expression, Turned } from './face';
 /** Torso depth relative to its width (as the owner's). */
 const DEPTH = 0.6;
 const WAIST_Y = -256;
+/** Crouching, coats and skirts stop this far off the ground. */
+const CLOTH_FLOOR = -20;
 /** How deep in front the buttons and lapels are. */
 const FRONT = 22;
 
@@ -171,11 +185,48 @@ export class StandingFigure extends OwnerFacing {
     }
   }
 
+  /** Down low in trousers (a skirt or an apron just hangs over the knees). */
+  private get squatting(): boolean {
+    const { hem, over } = this.look;
+    return this.crouch > 0 && hem <= HEM_Y && over?.kind !== 'apron';
+  }
+
+  /** (In a skirt or a kimono, knees together.) */
+  protected override get kneesOut(): number {
+    return this.look.hem > HEM_Y ? 0.04 : SQUAT_OUT;
+  }
+
+  /** Crouching in trousers: the thighs come forward, over the body. */
+  protected override drawProps(g: Graphics, _front: boolean, y0: number, over: boolean): void {
+    const { look, crouch } = this;
+    if (!over || !this.squatting) return;
+    const k = Math.min(1, crouch / 50);
+    for (const e of [-1, 1] as const) {
+      const hx = e * (LEG_X + 3);
+      const kx = e * (LEG_X + crouch * SQUAT_OUT);
+      const ky = KNEE_Y + y0 - crouch * (1 - SQUAT_DOWN);
+      this.limb(g, hx, Math.min(HIP_Y + y0 + 12, ky - 2), kx, ky, 13 * k, 15 * k, look.legs);
+      g.moveTo(kx - e * 11, ky + 10)
+        .quadraticCurveTo(kx, ky + 15, kx + e * 11, ky + 9)
+        .stroke({ width: 1.8, color: shade(look.legs, 0.2), alpha: 0.7 * k, cap: 'round' });
+    }
+  }
+
   protected override drawTorso(g: Graphics, _front: boolean, y0: number, turn: number): void {
     const { look } = this;
     const k = Math.hypot(this.c, DEPTH * this.s) * look.build;
     const hem = look.hem;
-    const Y = (y: number) => y + y0;
+    // (Crouching, whatever hangs below the waist gathers over the knees, off the ground.)
+    const lowest = look.over?.kind === 'apron' ? Math.max(hem, -110) : hem;
+    // (Over trousers, it ends in the lap.)
+    const floor = this.squatting
+      ? Math.min(
+          CLOTH_FLOOR,
+          lerp(lowest + y0, HIP_Y + y0 + 12, 0.8 * Math.min(1, this.crouch / 40)),
+        )
+      : CLOTH_FLOOR;
+    const gather = Math.min(1, (floor - WAIST_Y - y0) / (lowest - WAIST_Y));
+    const Y = (y: number) => (y <= WAIST_Y ? y : WAIST_Y + (y - WAIST_Y) * gather) + y0;
     /** The body's edge on side `e` at height `y`, pulled in by `inset`. */
     const X = (e: number, y: number, inset = 0) => e * (this.halfAt(y) - inset) * k;
     const cx = this.px(0, FRONT) * Math.min(1.1, look.build);

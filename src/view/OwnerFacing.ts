@@ -66,6 +66,9 @@ const TORSO_DEPTH = 0.6;
  */
 const STEP_REACH = 9;
 const STEP_BOB = 4;
+/** Crouching: how far the knees go out, and down, for each px the hips do. */
+export const SQUAT_OUT = 0.36;
+export const SQUAT_DOWN = 0.22;
 /** Seated: how far forward the knees are (px, toward us), on a chair and in seiza. */
 const SEAT_THIGH = 92;
 const KNEEL_THIGH = 82;
@@ -142,6 +145,8 @@ export interface FacingPose {
    * it in the basket): seen from behind, her body hides that arm, all but the shoulder.
    */
   reachInFront?: boolean;
+  /** Down on their haunches: the hips this much lower (px), knees out over the feet. */
+  crouch?: number;
   /**
    * Seated: her hips this high off the floor (px). `kneel`: in seiza, shins folded
    * under her (else on a chair or sofa, shins down to the floor).
@@ -166,6 +171,12 @@ export class OwnerFacing {
   showBasket = true;
   /** Both arms over the body, however it's turned (hands busy in front, or on a hip). */
   protected armsInFront = false;
+  /** Crouching this frame (see FacingPose.crouch). */
+  protected crouch = 0;
+  /** …and how far out the knees go for each px down. */
+  protected get kneesOut(): number {
+    return SQUAT_OUT;
+  }
   /** Seated this frame (see FacingPose.seat). */
   protected seat: { height: number; kneel?: boolean } | null = null;
 
@@ -230,7 +241,8 @@ export class OwnerFacing {
     const pc = Math.cos(p.phase * Math.PI * 2);
     // Walking bob; seated, the whole upper body comes down to the seat.
     this.seat = p.seat ?? null;
-    const y0 = this.seat ? -this.seat.height - HIP_Y : -Math.abs(pc) * STEP_BOB * w;
+    this.crouch = this.seat ? 0 : (p.crouch ?? 0);
+    const y0 = this.seat ? -this.seat.height - HIP_Y : -Math.abs(pc) * STEP_BOB * w + this.crouch;
     const sway = ph * this.swayPx * w * this.c;
 
     // Draw order by depth: far limbs, torso, near limbs, head.
@@ -339,8 +351,9 @@ export class OwnerFacing {
     const fx = this.px(side * (LEG_X + 1), (front ? 1 : -1) * stride) + sway * 0.4;
     // Seen end-on, ahead is lower on screen (nearer us, from the front).
     const fy = ANKLE_Y - lift + (front ? 1 : -1) * reach * STEP_REACH * this.c;
-    const kx = (hx + fx) / 2 + side * lift * 0.25 * this.c;
-    const ky = KNEE_Y + y0 - lift * 0.45;
+    const squat = this.crouch;
+    const kx = (hx + fx) / 2 + side * (lift * 0.25 + squat * this.kneesOut) * this.c;
+    const ky = KNEE_Y + y0 - squat * (1 - SQUAT_DOWN) - lift * 0.45;
     const toe = (front ? 1 : -1) * this.s; // the toe's screen direction as she turns
     this.paintLeg(g, hx, HIP_Y + y0, kx, ky, fx, fy, isFar, front, toe, k * w);
   }
