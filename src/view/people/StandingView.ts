@@ -100,7 +100,12 @@ export class StandingView {
       .ellipse(0, 1, spread * sx, 8 * sx)
       .fill({ color: 0x000000, alpha: 0.17 });
     this.body.scale.set(sx, sy);
-    this.body.addChild(this.back, this.wareBack, this.figure.root, this.ware, this.hands);
+    // (All in the figure, so what they hold, and the arm painted over it, go wherever it goes.)
+    const fig = this.figure.root;
+    fig.addChildAt(this.back, 0);
+    fig.addChildAt(this.wareBack, 1);
+    fig.addChild(this.ware, this.hands);
+    this.body.addChild(fig);
     this.root.addChild(shadow, this.body, this.bubble.root);
     const chin = -HEAD_Y - 31 - (look.stoop ?? 0);
     this.crown = chin + ((31 + headRoom(look)) * (look.head ?? 1.1)) / (look.tall ?? 1);
@@ -172,11 +177,17 @@ export class StandingView {
     };
   }
 
+  /** Something in their fingers: the hand goes over it. */
+  private underHands(g: Graphics): void {
+    const { root } = this.figure;
+    root.addChildAt(g, root.getChildIndex(this.hands));
+  }
+
   /** They've brought her a biscuit. */
   bringBiscuit(): void {
     this.biscuit = drawTreat(new Graphics());
     this.biscuit.scale.set(BISCUIT_SIZE);
-    this.body.addChildAt(this.biscuit, this.body.getChildIndex(this.hands));
+    this.underHands(this.biscuit);
   }
 
   /** …and there it goes: where from (global), or null if they haven't one. */
@@ -198,7 +209,7 @@ export class StandingView {
     if (this.glove) return;
     const g = drawGlove(new Graphics());
     g.pivot.x = GLOVE_TIP;
-    this.body.addChildAt(g, this.body.getChildIndex(this.hands));
+    this.underHands(g);
     this.glove = { g, t: 0, dir, size };
     this.greetT = -1;
     this.dangle.value = 0;
@@ -209,7 +220,7 @@ export class StandingView {
   /** The hand they wave with (global). */
   handGlobal(out: Pixel): Pixel {
     const { x, y } = this.figure.palm(this.person.side);
-    return this.body.toGlobal({ x, y }, out);
+    return this.figure.root.toGlobal({ x, y }, out);
   }
 
   /** A fright (the shiba scream): shoulders up, feathers everywhere; children jump for joy. */

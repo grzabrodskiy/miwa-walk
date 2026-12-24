@@ -313,7 +313,7 @@ export class OwnerFacing {
     const ty = r.x * s0 + r.y * c0;
     const th = (Math.max(-1, Math.min(1, p.turn ?? 0)) * Math.PI) / 2;
     const sx = r.side * this.shoulderX * Math.cos(th);
-    const sy = SHOULDER_Y + 8;
+    const sy = SHOULDER_Y + 8 + (p.crouch ?? 0); // (crouching, the shoulder's come down)
     const span = Math.hypot(tx - sx, ty - sy);
     const excess = Math.max(0, span - (UPPER_ARM + FOREARM) * 0.97) * clamp01(r.amount);
     const lean = Math.max(-MAX_LEAN, Math.min(MAX_LEAN, (Math.sign(tx - sx) * excess) / -sy));
