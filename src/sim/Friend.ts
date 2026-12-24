@@ -8,8 +8,18 @@ const F = TUNING.finds.friend;
 export type FriendId = keyof typeof TUNING.finds.friends;
 export const FRIEND_IDS = Object.keys(TUNING.finds.friends) as FriendId[];
 
+/** The one who gets lost: she's only little. */
+export const LOST_PUPPY: FriendId = 'kinako';
+
 /** What a friend's doing in a game (sim/Play.ts), for the one who draws them. */
 export type PlayMove = 'run' | 'sniff' | 'bow' | 'watch';
+
+/** Tagging along: where she'd like to be (m), how fast that's moving, and any game afoot. */
+export interface Heel {
+  x: number;
+  v: number;
+  move: 'bow' | 'run' | null;
+}
 
 /**
  * One of Miwa's shiba friends: everyone knows them, nobody ties them up. They sit outside
@@ -22,7 +32,10 @@ export class Friend {
   prevX: number;
   velocity = 0;
   facing: 1 | -1 = -1;
-  state: 'sitting' | 'along' | 'home' | 'following' | 'playing' = 'sitting';
+  /** (`tagging`: a lost puppy who's coming along for the day.) */
+  state: 'sitting' | 'along' | 'home' | 'following' | 'playing' | 'tagging' = 'sitting';
+  /** Where they sit when they're not off somewhere (m). */
+  home: number;
   /** In a game: what they're up to, and with whom. */
   move: PlayMove | null = null;
   mate: Friend | null = null;
@@ -35,7 +48,8 @@ export class Friend {
     readonly dog: NpcDog,
     readonly id: FriendId,
   ) {
-    this.x = this.prevX = dog.x;
+    this.x = this.prevX = this.home = dog.x;
+    this.played = dog.lost; // (she's in no mood for games)
   }
 
   /** Off after Miwa, keeping well back. */
@@ -44,8 +58,8 @@ export class Friend {
     this.followWay = way;
   }
 
-  /** `miwaX`, her velocity, and the way they're walking. */
-  step(dt: number, miwaX: number, miwaV: number, heading: 1 | -1): void {
+  /** `miwaX`, her velocity, and the way they're walking; `heel`: where to be, tagging along. */
+  step(dt: number, miwaX: number, miwaV: number, heading: 1 | -1, heel: Heel | null = null): void {
     if (this.state === 'playing') return; // (the game moves them)
     this.prevX = this.x;
     if (this.state === 'sitting') {
@@ -54,6 +68,20 @@ export class Friend {
       return;
     }
     let want: number;
+    if (this.state === 'tagging') {
+      if (!heel) return;
+      this.move = heel.move;
+      const off = heel.x - this.x;
+      // (Near enough is near enough: she doesn't shuffle about.)
+      const settled = Math.abs(off) < 0.12 && Math.abs(heel.v) < 0.05;
+      // (Out in front, she lets them go by and falls in behind.)
+      const waits = heel.move === null && heel.v * off < -0.05;
+      want = settled || waits || heel.move === 'bow' ? 0 : heel.v + F.gain * off;
+      const top = heel.move === 'run' ? TUNING.puppy.playSpeed : F.maxSpeed;
+      this.go(dt, clamp(want, -top, top), F.accel);
+      if (Math.abs(this.velocity) <= F.faceSpeed) this.facing = miwaX >= this.x ? 1 : -1;
+      return;
+    }
     if (this.state === 'along') {
       want = miwaV + F.gain * (miwaX + heading * TUNING.finds.friends[this.id].ahead - this.x);
     } else if (this.state === 'following') {
@@ -63,9 +91,9 @@ export class Friend {
       if (gap < TUNING.finds.play.followGap - 1) this.state = 'home';
       want = w * Math.max(0, w * miwaV + F.gain * (gap - TUNING.finds.play.followGap));
     } else {
-      const to = this.dog.x - this.x;
+      const to = this.home - this.x;
       if (Math.abs(to) < 0.02 && Math.abs(this.velocity) < 0.1) {
-        this.x = this.dog.x;
+        this.x = this.home;
         this.state = 'sitting';
         return;
       }

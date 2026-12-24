@@ -80,7 +80,7 @@ minutes left. Each walk's limit is fitted to its own list (the walk to the furth
 shop it needs, the next one along where one is sold out, plus a visit per shop,
 plus the same time to spare on every walk, rounded to 5 story minutes), so a decent
 walk finishes close to the limit. Target on Normal: 60–70% of walks make it. The basic bot (200 to 400
-walks each): Short 64%, Normal 63%, Long 68%; on Normal, the same whichever way it chooses in the either/or moments.
+walks each): Short 68%, Normal 63%, Long 65%; on Normal, 62–67% whichever way it chooses in the either/or moments.
 (Basic calls her off but has no answer to a door she refuses; skilled gives a treat there.) In time: "Great
 job, Miwa! Right on time for your nap." Out of time: "It's time to go home. We'll
 finish the shopping another day." Either way the **end card** fills most of the
@@ -97,10 +97,12 @@ screen (the play HUD steps aside):
   with a "late" version when time ran out. Small things move: her tail, sleepy z's,
   steam, incense smoke.
 - **Endings** (built): when something you chose had consequences, that's the picture, the
-  caption and the stamp instead (home or dojo, both owners). Six: *Finders keepers* (she kept
+  caption and the stamp instead (home or dojo, both owners). Nine: *Finders keepers* (she kept
   the glove), *A warm thank-you* (whoever's glove it was comes to visit, with a scarf to
   match), *Partners in crime* (you ran: a WANTED poster, and half the loot each), *Paid in
-  full* (the shop sends a hamper of what she took), *Full house* (two friends played, and
+  full* (the shop sends a hamper of what she took), *Safe and sound* (Kinako and her child come
+  to tea with a crayon portrait, CAPTAIN MIWA, and a rosette), *Sleepover* (Kinako and Miwa asleep in one
+  bed), *The last treat* (the shy dog visits, with a tin of biscuits), *Full house* (two friends played, and
   came home with you), *Worth being late* (out of time, but she smiled along the way: a
   bench and a sunset). A walk that earns several shows one that's new to the album. About nine
   walks in ten on Normal earn at least one (eight on Short); the rest end with what they
@@ -129,7 +131,7 @@ per walk, waiting for the pose and without the HUD or bubbles. The camera eases 
 little (not with reduced motion) and a shutter clicks; a print drops in by Miwa's
 card only when it fills an empty slot. A walk takes about 4–7. The album (from the
 options screen or the end card) keeps the latest of each on the device, says how to
-get the missing ones, and shares or saves a print. Its second page collects the six
+get the missing ones, and shares or saves a print. Its second page collects the nine
 endings, each with a hint. Letting her have her way fills it
 faster than keeping her in line.
 
@@ -390,9 +392,9 @@ that the director fills based on day, weather and time of day.
     in her mouth; the scream or the rain sends the butterfly and the pigeon off (a
     shiba friend stays, and screams along).
 - **Either, or**: moments with two good answers, and you can't have both. No menus: you
-  choose by where you walk. About seven walks in ten have one, some have two, and people
+  choose by where you walk, or with a treat. Most walks have at least one, and people
   on the street treat you accordingly for the rest of the walk.
-  - **The lost glove** (70% of walks have one lying about): first you pass somebody looking
+  - **The lost glove** (four walks in ten): first you pass somebody looking
     for it; 13 to 19 m further on Miwa finds it. **Take it back** (some twenty seconds) and
     they give you two treats, Miwa trusts you a lot more, and people greet her as a hero.
     **Walk on** and it's her toy: a much happier Miwa, and no thanks.
@@ -402,7 +404,18 @@ that the director fills based on day, weather and time of day.
     trusts you more. **Run for it** (you're quicker till you're 4.5 m off) and she's thrilled, and
     you have what you came for; but that shop won't have you back, no other shop gives her a titbit or
     you treats today, and the shopkeepers have all heard.
-  - The end card says which you did, and each way has its own ending.
+  - **The lost puppy** (four walks in ten, never with the glove): a child is calling for Kinako; 13 to
+    19 m further on there she sits, all alone, mouth turned down. Let Miwa say hello and she comes along.
+    **Walk her home** and she tears off to sit by her child: Miwa trusts you far more, you get a
+    treat, and the street talks of nothing else. **Walk on** and (once you've rung her people) she's with you for the
+    day: a happier Miwa, and a puppy who trots behind, waits outside the shops, and every half a minute or so
+    bows and gets Miwa tearing about. Let them play it out and she's happier still, or call her on and save the
+    time. Change your mind, and going back takes her home after all.
+  - **A dog too shy to come out** (a third of walks): two eyes behind a planter of lavender. Miwa sits down
+    a step away and looks at you. **Share a treat** and out it hops, nose to nose, and
+    Miwa trusts you more; if that was **your last one**, a lot more. Or **walk on** and
+    keep it for when Miwa digs her heels in. Nothing in your pocket: it'll still be there later.
+  - The end card says which you did, and each way has its own ending (a treat shared, only if it was the last).
   - Whoever's been robbed shouts compliments ("Stop that beautiful thief!", "This noble wolf
     took my cheese!"): nobody can be cross with Miwa for long.
 - **A street that remembers** (built): what you chose is still there on the next walk, in how

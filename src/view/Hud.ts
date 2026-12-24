@@ -169,6 +169,8 @@ export class Hud {
   private doorHintShown = false;
   private greetHintShown = false;
   private rainHintShown = false;
+  /** It's a snowy day. */
+  snowy = false;
   private snowHintShown = false;
   private toastKept = 0;
   private flash = 0;
@@ -624,7 +626,7 @@ export class Hud {
         }
         break;
       case 'dogSpotted':
-        if (e.temperament === 'friendly' && !this.greetHintShown) {
+        if (e.temperament === 'friendly' && !e.alone && !this.greetHintShown) {
           this.greetHintShown = true;
           this.toast('A friendly dog. Let her say hi for a happier Miwa, or call her on', 3);
         }
@@ -636,7 +638,11 @@ export class Hud {
         }
         break;
       case 'behaviorTell':
-        if ((e.behavior === 'zoomies' || e.behavior === 'snowDive') && !this.snowHintShown) {
+        if (
+          this.snowy &&
+          (e.behavior === 'zoomies' || e.behavior === 'snowDive') &&
+          !this.snowHintShown
+        ) {
           this.snowHintShown = true;
           this.toast(
             `Snow! Let her play for a happier Miwa, or ${this.key('Call', 'C')} to move on`,
@@ -1114,6 +1120,7 @@ const USED: Partial<Record<SimEvent['type'], Action>> = {
   call: 'call',
   praise: 'call',
   treat: 'treat',
+  treatShared: 'treat',
   scream: 'scream',
 };
 /** A used button stays lit this long before it goes grey (s). */

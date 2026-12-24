@@ -1024,6 +1024,15 @@ export function gloveOwnerAt(seed: number, x: number): StandingPerson {
   return { chunk, x, role, kind: shopAt(seed, chunk).kind, look, side: 1 };
 }
 
+/** Whoever's calling for a lost puppy: a child, and very worried. */
+export function pupOwnerAt(seed: number, x: number): StandingPerson {
+  const rng = new Rng(hash2(seed, 0x6b1a));
+  const role = rng.pick(['girl', 'boy'] as const);
+  const look: Look = { ...PUBLIC[role], skin: rng.pick(SKINS), umbrella: rng.pick(UMBRELLAS) };
+  const chunk = Math.floor(x / FACADE_CHUNK_M);
+  return { chunk, x, role, kind: shopAt(seed, chunk).kind, look, side: 1 };
+}
+
 /** The n-th passer-by of the walk. */
 export function walkerAt(seed: number, n: number): { role: WalkerRole; look: Look } {
   const rng = new Rng(hash2(seed ^ 0x3a55e5, n));

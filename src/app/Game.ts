@@ -242,6 +242,7 @@ export class Game {
         { label: () => `Light: ${this.walk.lightLabel} (N)`, run: () => this.walk.debugLight() },
         { label: () => 'Cat (5)', run: () => this.walk.sim.spawnCat(4.5) },
         { label: () => 'Friendly dog (6)', run: () => this.walk.sim.spawnDog(4.5, 'friendly') },
+        { label: () => 'Shy dog (H)', run: () => this.walk.debugShyDog() },
         { label: () => 'Yappy dog (7)', run: () => this.walk.sim.spawnDog(4.5, 'yappy') },
         {
           label: () => `Ending: ${this.walk.nextEnding ?? 'as it comes'} (J)`,
@@ -513,6 +514,9 @@ export class Game {
         return;
       case 'KeyG':
         this.walk.sim.nextGag = GAG_IDS[this.nextGag++ % GAG_IDS.length]!;
+        return;
+      case 'KeyH':
+        this.walk.debugShyDog();
         return;
       case 'KeyJ':
         this.debugEnding();

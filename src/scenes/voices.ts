@@ -58,6 +58,16 @@ export interface Voice {
   finds: Readonly<Record<Exclude<FindKind, 'friend'>, readonly string[]>>;
   gloveBack: readonly string[];
   gloveKept: readonly string[];
+  /** A dog too shy to come out; giving it a treat; and out it comes, for one treat or for the last. */
+  shy: readonly string[];
+  shared: readonly string[];
+  shyOut: readonly string[];
+  lastTreat: readonly string[];
+  /** The lost puppy: there she is; home; or coming along; and wanting to play. */
+  pupLost: readonly string[];
+  pupHome: readonly string[];
+  pupKept: readonly string[];
+  romp: readonly string[];
   /** Got away with it; paid up; not welcome there; and none too welcome anywhere else. */
   away: readonly string[];
   paid: readonly string[];
@@ -670,6 +680,13 @@ const WOMAN: Voice = {
     'That face pays for itself!',
   ],
   finds: {
+    puppy: [
+      'Lost, are you? Her child was calling, back there!',
+      'Kinako, you’re safe now. Shall we take you home?',
+      'Home’s just back that way. Or do we have a guest today?',
+      'Stick with Miwa, little one. She knows everything.',
+      'There, there. You’ve got a big sister now.',
+    ],
     glove: [
       'A yellow glove! Somebody was looking for that…',
       'That’s the lost glove! Take it back, or keep it?',
@@ -714,6 +731,77 @@ const WOMAN: Voice = {
     'Your very own glove. You goose!',
     'Well, it does match your eyes.',
     'We’re going to need a tiny coat stand.',
+  ],
+  shy: [
+    'Oh! There’s somebody behind the flowers.',
+    'Hello, little eyes. We won’t bite.',
+    'Gently, Miwa. That one’s ever so shy.',
+    'Look at that poor thing tremble!',
+    'Is that a planter with ears?',
+    'Shh, Miwa. Let it come to us.',
+    'Somebody could do with a friend. Or a biscuit.',
+    'Don’t be frightened. She’s only loud sometimes!',
+  ],
+  shared: [
+    'Here you are, sweetheart.',
+    'This one’s for you, little one.',
+    'Go on. It’s a good one!',
+    'Your turn, shy one.',
+    'There. No rush at all.',
+    'Miwa won’t mind. Will you, Miwa?',
+  ],
+  shyOut: [
+    'There you are! Aren’t you lovely?',
+    'It’s out! Oh, look at that tail!',
+    'You did that, Miwa! You and a biscuit!',
+    'Hello, brave little thing!',
+    'See? The street’s not so scary.',
+    'Best treat I ever gave away!',
+  ],
+  lastTreat: [
+    'That was our last one. Worth it!',
+    'No treats left, and one new friend.',
+    'You didn’t even grumble, Miwa. I saw that.',
+    'You’d have liked that one. You’re a big-hearted girl.',
+    'Empty pocket, full heart!',
+    'Our last biscuit! And I’d do it again.',
+    'You gave up your biscuit. I’m so proud of you!',
+  ],
+  pupLost: [
+    'Miwa… is that little Kinako? All alone?',
+    'Kinako? Where’s your person, sweetheart?',
+    'Oh no. She’s been crying! Go on, Miwa.',
+    'That’s Kinako! She shouldn’t be out by herself!',
+    'A puppy, all on her own? Quick, Miwa!',
+    'Oh, that little face. Come on, Miwa!',
+  ],
+  pupHome: [
+    'Home safe! You’re the best big sister, Miwa.',
+    'Look at that hug! You did that, Miwa.',
+    'Off you go, little one. No more adventures!',
+    'That child will never let go of her again!',
+    'Rescue dog! You’re an actual rescue dog!',
+    'I’m not crying. It’s the wind.',
+    'All’s well that ends in a cuddle!',
+  ],
+  pupKept: [
+    'I’ve rung your people, Kinako. You’re with us today!',
+    'They said yes! Come on then, little one!',
+    'Two dogs! It’s official: best day ever.',
+    'They’ll fetch her after tea. Show her the shops, Miwa!',
+    'She’s your apprentice today, Miwa. Teach her nicely!',
+    'Only the good habits, Miwa. Only the good ones!',
+    'Stay close, tiny legs!',
+  ],
+  romp: [
+    'Oh, here they go again!',
+    'Mind the bag! Mind the BAG!',
+    'Kinako started it! I saw!',
+    'Two of them! I’m outnumbered!',
+    'Round we go! Hello! Goodbye! Hello!',
+    'You’re as bad as each other!',
+    'Big sister, my foot. You’re a puppy too!',
+    'Is anybody here doing any shopping?',
   ],
   away: [
     'Run, Miwa! Oh, we’re terrible!',
@@ -1464,6 +1552,12 @@ const SAMURAI: Voice = {
     'Your legend feeds you, Miwa.',
   ],
   finds: {
+    puppy: [
+      'A child calls her name, back there. What do we do, Miwa?',
+      'You are under our protection, Kinako.',
+      'The road home is behind us. She may also walk with us.',
+      'Dry your eyes, apprentice. Miwa is here.',
+    ],
     glove: [
       'The lost glove. Its owner is behind us.',
       'Return it, Miwa? Or claim it?',
@@ -1504,6 +1598,72 @@ const SAMURAI: Voice = {
     'You have chosen, little one.',
     'Every general keeps one souvenir.',
     'One glove. The hand it needs is a paw.',
+  ],
+  shy: [
+    'Someone hides behind the lavender.',
+    'A small heart, beating fast. Softly, Miwa.',
+    'Do not advance. Let it see we are kind.',
+    'Two eyes in the flowers. They are afraid.',
+    'Fear is only a long night. Sit with it, Miwa.',
+    'No sudden moves. Not even noble ones.',
+    'I too once hid behind a pot.',
+  ],
+  shared: [
+    'Take this. No debt.',
+    'For you, small one.',
+    'A gift asks for nothing.',
+    'Eat. No one will hurry you.',
+    'From my hand to your courage.',
+  ],
+  shyOut: [
+    'Courage. I have seen no greater.',
+    'The gate opens from within.',
+    'Kindness: the key to every fortress.',
+    'It stands. I bow to it.',
+    'One step. The longest of any journey.',
+    'A new ally. Won without a sword.',
+  ],
+  lastTreat: [
+    'The last one. It was never truly ours.',
+    'An empty pocket walks lighter.',
+    'You gave up your ration, Miwa. That is honour.',
+    'He who gives his last is rich.',
+    'No supplies remain. I regret nothing.',
+    'You did not even sigh. I am proud, Miwa.',
+  ],
+  pupLost: [
+    'Kinako? Alone? Quickly, Miwa.',
+    'The apprentice has lost her way.',
+    'A small soldier, far from her camp.',
+    'She weeps. We do not walk past that.',
+    'Young Kinako. Who stands guard over you?',
+    'Go to her, Miwa. Gently.',
+  ],
+  pupHome: [
+    'The lost one is home. That is victory.',
+    'Guard her well, young one.',
+    'No battle I have won was worth more.',
+    'See how they hold her. Remember it, Miwa.',
+    'A rescue. Let the poets write of this.',
+    'Something is in my eye. Both eyes.',
+    'Rest, apprentice. Your march is done.',
+  ],
+  pupKept: [
+    'I have sent word. Today she marches with us.',
+    'Her house agrees. Fall in, Kinako.',
+    'Our army has doubled.',
+    'Teach her all you know, Miwa. Leave out the cheese.',
+    'An apprentice! Walk tall. She copies you.',
+    'Keep to the rear, small one. It is the post of trust.',
+  ],
+  romp: [
+    'Discipline has left us.',
+    'The apprentice challenges the master!',
+    'A drill. Of some kind.',
+    'I am surrounded.',
+    'Let them run. War is long. Puppies are brief.',
+    'I stand still. The storm is round me.',
+    'Who taught her this? …Miwa.',
   ],
   away: [
     'A swift retreat. Tell no one.',

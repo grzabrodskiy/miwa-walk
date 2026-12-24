@@ -3,6 +3,7 @@ import { clamp, clamp01, smoothstep } from '@/core/math';
 import { Spring } from '@/core/Spring';
 import type { DogReply, NpcDog } from '@/sim/NpcDog';
 import { BREED_LOOKS, COLLARS, type BreedLook, type DogCoat } from './dogBreeds';
+import { Planter } from './Planter';
 import { BUBBLE, PALETTE, UI_FONT, UI_FONT_SCALE } from './palette';
 
 const POST_X = -80;
@@ -11,6 +12,17 @@ const LEASH_COLOR = 0x4a5a6a;
 const NOSE_INK = 0x1e1f24;
 /** Answering the shiba scream: how long each takes (s). */
 const REPLY_S: Record<DogReply, number> = { join: 0, howl: 1.7, yap: 0.8, startle: 2 };
+/** Behind the planter: how much flatter it sits, and how much lower the head goes (px). */
+const COWER_FLAT = 0.3;
+const COWER_HEAD = 14;
+const MUNCH_S = 0.9;
+/** Hiding, it's this far back from where it'll sit (px); it lands this far out in front. */
+const BEHIND = 26;
+const OUT_Y = 20;
+const HOP_OUT_S = 0.46;
+const HOP_OUT_UP = 46;
+/** Propped up this much behind the planter, so its eyes clear the rim (px). */
+const PROPPED = 8;
 /** Startled: this long bolt upright, then the head tilts. */
 const JUMP_S = 0.45;
 
@@ -31,6 +43,7 @@ export class NpcDogView {
   private readonly bubble = new Container({ label: BUBBLE });
   private readonly bubbleText: Text;
   private readonly bubbleBg = new Graphics();
+  private readonly shadow = new Graphics();
   /** Answering her scream. */
   private reply: { how: DogReply; t: number } | null = null;
   /** It's heard her scream: from now on it keeps an eye on her. */
@@ -56,11 +69,17 @@ export class NpcDogView {
   private readonly reachX = new Spring(0, 140, 18);
   private readonly reachY = new Spring(0, 140, 18);
   private readonly headBase = new Point();
+  /** A shy one's hiding place, how far down behind it it is (1: just the eyes showing), a bite. */
+  private readonly planter: Planter | null = null;
+  private readonly cower = new Spring(1, 150, 15);
+  private munch = 0;
+  /** Hopping out from behind it, into the street: 0…1. */
+  private out = 0;
 
   /** `free`: not tied up (a friend at home, off the street): no post, no leash. */
   constructor(
     private readonly dog: NpcDog,
-    opts: { free?: boolean } = {},
+    opts: { free?: boolean; snowy?: boolean } = {},
   ) {
     const look = BREED_LOOKS[dog.breed];
     const coat = look.coats[dog.id % look.coats.length]!;
@@ -76,7 +95,7 @@ export class NpcDogView {
       .fill(0x7b858f)
       .circle(POST_X + 6, POST_RING_Y, 5)
       .stroke({ width: 3, color: 0x9aa3ac });
-    const shadow = new Graphics()
+    const shadow = this.shadow
       .ellipse(6 * look.body, 0, 46 * look.body * dog.size, 8 * dog.size)
       .fill({ color: 0x000000, alpha: 0.16 });
 
@@ -99,8 +118,13 @@ export class NpcDogView {
     this.bubble.y = (this.head.y - 60) * dog.size - 30;
     this.bubble.scale.set(0);
 
-    post.visible = this.leash.visible = !opts.free;
+    post.visible = this.leash.visible = !opts.free && !dog.shy;
     this.root.addChild(shadow, post, this.leash, this.flip, this.bubble);
+    if (dog.shy) {
+      this.planter = new Planter(opts.snowy);
+      this.root.addChildAt(this.planter.back, 0);
+      this.root.addChildAt(this.planter.front, this.root.getChildIndex(this.bubble));
+    }
   }
 
   /**
@@ -335,6 +359,31 @@ export class NpcDogView {
     return { howl: 0, jump: pulse(0, JUMP_S + 0.2, 0.1), tilt: pulse(JUMP_S, T, 0.22) };
   }
 
+  /** Somebody's stopped, and nobody's cross. Is that a… */
+  onWaited(): void {
+    this.say('…', 1.6);
+  }
+
+  /** It is! Snapped up from behind the planter, and a good long chew. */
+  catchTreat(): void {
+    this.munch = MUNCH_S;
+    this.hop.impulse(-3);
+    this.planter?.rustle();
+    this.say('!', 0.8);
+  }
+
+  /** Up it comes, all at once. */
+  onOut(): void {
+    this.out = Math.max(this.out, 1e-3);
+    this.planter?.rustle();
+    this.say('♡', 1.6);
+  }
+
+  /** Where a treat's caught (global). */
+  mouthGlobal(out: Point): Point {
+    return this.nose.toGlobal({ x: 0, y: 8 }, out);
+  }
+
   /** Nose position in global (screen) space, for lining up a nose-to-nose sniff. */
   noseGlobal(out: Point): Point {
     return this.nose.getGlobalPosition(out);
@@ -343,6 +392,28 @@ export class NpcDogView {
   /** Lean in and aim the nose at this global point (null = stop sniffing). */
   sniffAt(p: PointData | null): void {
     this.sniffTarget = p;
+  }
+
+  /**
+   * Middled behind the planter while it hides; then over the top, feet off the ground all
+   * the way, to land in front of it.
+   */
+  private hopOut(cower: number, face: number, dt: number): void {
+    if (!this.planter) return;
+    const before = this.out;
+    if (before > 0) this.out = Math.min(1, before + dt / HOP_OUT_S);
+    const u = smoothstep(this.out);
+    this.flip.x = -face * BEHIND * (1 - u);
+    this.flip.y = OUT_Y * u - HOP_OUT_UP * 4 * this.out * (1 - this.out);
+    this.shadow.position.set(this.flip.x, OUT_Y * u);
+    this.shadow.alpha = u;
+    if (before < 0.5 && this.out >= 0.5) {
+      this.root.setChildIndex(this.planter.front, 1); // (it's over: now the flowers are behind)
+      this.planter.rustle();
+    }
+    if (before < 1 && this.out >= 1) this.hop.impulse(3);
+    // Only its eyes over the rim, however it's sitting.
+    this.body.pivot.y = PROPPED * clamp01(cower);
   }
 
   /** `shibaDx`: Miwa's x minus this dog's, in m. */
@@ -355,7 +426,16 @@ export class NpcDogView {
     this.flip.scale.x = face * size;
 
     const friendly = this.dog.temperament === 'friendly';
-    const rise = this.rise.update(friendly ? (greeting ? 1 : near * 0.4) : 0, dt);
+    const { shy } = this.dog;
+    // Hiding: down behind the planter, up for a peek now and then, down again quick.
+    const peek = 0.3 * clamp01(3 * Math.sin(this.time * 1.5) - 1.6);
+    this.munch = Math.max(0, this.munch - dt);
+    const cower = this.planter
+      ? this.cower.update(shy ? (this.munch > 0 ? 0.72 : 1 - peek) : 0, dt)
+      : 0;
+    this.planter?.update(dt);
+    this.hopOut(cower, face, dt);
+    const rise = this.rise.update(friendly && !shy ? (greeting ? 1 : near * 0.4) : 0, dt);
     const { howl, jump, tilt } = this.stepReply(dt);
     const hop = this.hop.update(0, dt);
     const bark = this.bark.update(0, dt);
@@ -395,12 +475,24 @@ export class NpcDogView {
       (sniffing ? 0 : Math.sin(this.time * 1.3) * 0.03) -
       howl * (0.85 + Math.sin(this.time * 38) * 0.025) - // nose to the sky, warbling
       jump * 0.18 +
-      tilt * 0.34;
-    this.mouth.visible = Math.abs(bark) > 0.6 || howl > 0.5;
+      tilt * 0.34 +
+      (this.munch > 0 ? Math.sin(this.time * 26) * 0.05 : 0);
+    this.mouth.visible =
+      Math.abs(bark) > 0.6 || howl > 0.5 || (this.munch > 0 && Math.sin(this.time * 26) > 0);
+    if (this.planter) {
+      // Squashed down on its haunches, feet where they were; the head's still a head.
+      const flat = 1 - COWER_FLAT * cower;
+      this.body.scale.y = flat;
+      this.head.scale.y = 1 / flat;
+      this.head.y += COWER_HEAD * cower;
+      this.head.rotation -= 0.16 * cower; // (nose up, to see over)
+      this.body.x += shy ? 0.9 * Math.sin(this.time * 47) * clamp01(near * 2) : 0; // (all a-tremble)
+    }
     const keen = Math.max(near, rise);
     const wagRate = friendly ? 6 + 18 * keen : 14;
-    const wagAmp = friendly ? 0.08 + 0.35 * keen : 0.25 * clamp01(Math.abs(bark));
+    const wagAmp = shy ? 0 : friendly ? 0.08 + 0.35 * keen : 0.25 * clamp01(Math.abs(bark));
     this.tail.rotation = Math.sin(this.time * wagRate) * wagAmp;
+    if (this.planter) this.tail.scale.x = 1 - 0.75 * clamp01(cower); // (tucked under)
 
     this.drawNeck();
     // Tie-out leash: collar to post, a light sag that tightens as the dog leans away.

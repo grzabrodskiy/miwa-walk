@@ -94,6 +94,11 @@ in `gags.STOLEN`: `WalkSim.theft` is set as they come out, and it ends (`theftEn
 paying visit or by getting away, which bars the door (`barred`) and makes every shop wary.
 `view/people/DoorKeeper` is the shopkeeper in the doorway, with a `DoorView` of its own; a
 keeper who's already standing outside does the shouting instead. Numbers: `TUNING.theft`, `TUNING.finds`.
+The lost puppy is a `Friend` whose dog is `lost`: `WalkSim.seeToPuppy` takes her home (`pupOwner`) or, past `keepAfter`,
+makes her the `tagalong`, who follows `heel` (behind the owner, or beside a shop door) and starts
+the zoomies. The shy dog is an `NpcDog` with `shy` set: Miwa's greeting stops short
+and waits (`shyWaiting`), and a treat pressed while `shyOne` goes to it (`treatShared`, then `shyOut`);
+`NpcDogView` hides it behind a `Planter` and hops it out. Numbers: `TUNING.puppy`, `TUNING.shy`; tests: `needy.test.ts`.
 
 Between walks: `sim/past.ts` is what the street remembers (`Past`) and how each event changes it
 (`learn`, pure). `app/StreetMemory` keeps it in localStorage and hands it to the next `WalkSim`,

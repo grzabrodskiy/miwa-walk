@@ -23,6 +23,12 @@ const PLAY_POSES: Record<PlayMove, ShibaScript> = {
   watch: { ears: 0.5, head: -0.05 },
 };
 
+/** All by herself: small, ears down, tail under; till somebody comes. */
+const LOST: ShibaScript = { sit: 1, head: 0.62, ears: -1, tail: 0.75, wag: 0, sad: 1 };
+const FOUND: ShibaScript = { sit: 0, head: -0.15, ears: 0.35, wag: 1.2 };
+/** She has a little cry this often (s). */
+const CRY_EVERY = 2.6;
+
 interface Look {
   coat: ShibaCoat;
   /** What sets them apart besides the coat: at the throat, middle at x = 0. */
@@ -102,6 +108,7 @@ export class FriendView {
   private still = 0;
   private screamT = 0;
   private move: PlayMove | null = null;
+  private cryT = 1;
   /** Mochi's bell: how far it's swung (rad), how fast, and since it last rang (s). */
   private readonly bell: Graphics | null = null;
   private swing = 0;
@@ -178,7 +185,7 @@ export class FriendView {
     const { friend, shiba } = this;
     const x = lerp(friend.prevX, friend.x, f.alpha) * PX_PER_M;
     // Out from the wall to trot along; back to it as they get home.
-    const nearHome = Math.abs(friend.x - friend.dog.x) < 1.3;
+    const nearHome = Math.abs(friend.x - friend.home) < 1.3;
     const playing = friend.state === 'playing';
     const lane =
       friend.state === 'sitting' || (friend.state === 'home' && nearHome)
@@ -201,7 +208,15 @@ export class FriendView {
         : !playing && this.still > (waiting ? 0.7 : this.look.patience);
     const script: ShibaScript = { wag: this.look.wag[near || along || playing ? 1 : 0] };
     if (sit) script.sit = 1;
+    if (friend.dog.lost) {
+      Object.assign(script, near ? FOUND : LOST);
+      if (!near && (this.cryT -= f.dt) <= 0) {
+        this.cryT = CRY_EVERY;
+        shiba.say('…?', 0xb9c4cf, 1.2);
+      }
+    }
     if (playing) Object.assign(script, PLAY_POSES[friend.move ?? 'watch']);
+    else if (friend.move) Object.assign(script, PLAY_POSES[friend.move]);
     // Out of the bow with a bounce, and the other one's up for it.
     if (this.move !== friend.move) {
       if (this.move === 'bow') shiba.hop(26);

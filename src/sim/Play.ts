@@ -117,7 +117,7 @@ export class Play {
   private finish(miwa: number): number {
     const { way, lead, host, races } = this;
     const from = way * lead.x;
-    const home = way * host.dog.x;
+    const home = way * host.home;
     if (lead === host) return Math.max(races === 1 ? miwa + P.lead : home, from + P.dashAtLeast);
     return Math.min(races === 1 ? miwa + P.upTo : home - P.pastHome, from - P.dashAtLeast);
   }

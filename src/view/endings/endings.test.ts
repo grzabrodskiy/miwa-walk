@@ -25,6 +25,8 @@ const settled = (how: 'paid' | 'away'): SimEvent => ({
   how,
 });
 const glove = (how: 'returned' | 'kept'): SimEvent => ({ type: 'findEnd', kind: 'glove', how });
+const puppy = (how: 'returned' | 'kept'): SimEvent => ({ type: 'findEnd', kind: 'puppy', how });
+const shared = (last: boolean): SimEvent => ({ type: 'treatShared', id: 1, last });
 const smile: SimEvent = { type: 'moodShift', state: 'happy', from: 'okay' };
 
 describe('how a walk ends', () => {
@@ -34,6 +36,11 @@ describe('how a walk ends', () => {
     expect(after([...took, settled('paid')])).toEqual(['honest']);
     expect(after([glove('returned')])).toEqual(['thanks']);
     expect(after([glove('kept')])).toEqual(['treasure']);
+    expect(after([puppy('returned')])).toEqual(['escort']);
+    expect(after([puppy('kept')])).toEqual(['sleepover']);
+    expect(after([puppy('kept'), puppy('returned')])).toEqual(['escort']); // (home after all)
+    expect(after([shared(true)])).toEqual(['lasttreat']);
+    expect(after([shared(false)])).toEqual([]);
     expect(after([{ type: 'friendsMeet', guest: 'kuro', host: 'goma' }])).toEqual(['party']);
   });
 

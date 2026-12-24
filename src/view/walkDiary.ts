@@ -62,6 +62,9 @@ export class WalkDiary {
   friends: FriendId[] = [];
   /** The last two of them to have a game together. */
   game: readonly [FriendId, FriendId] | null = null;
+  /** The lost puppy: home, or along for the day. And a treat for a shy dog. */
+  puppy: 'home' | 'along' | null = null;
+  shared: 'one' | 'last' | null = null;
   gloveBack = false;
   gloveKept = false;
   /** Remembered from an earlier walk: the shop they settled up with; a biscuit from a friend. */
@@ -98,15 +101,15 @@ export class WalkDiary {
         else if (e.behavior === 'scent') this.posts++;
         else if (e.behavior === 'plant') this.plants++;
         else if (e.behavior === 'flop') this.flops++;
-        else if (e.behavior === 'zoomies') this.snowPlay++;
+        else if (e.behavior === 'zoomies') this.snowPlay += Number(sim.snowy);
         else if (e.behavior === 'snowDive') {
           this.snowPlay++;
           this.dives++;
         }
         break;
       case 'behaviorEnd':
-        if (e.reason === 'finished' && (e.behavior === 'zoomies' || e.behavior === 'snowDive'))
-          this.snowDone++;
+        if (e.reason !== 'finished' || !sim.snowy) break;
+        if (e.behavior === 'zoomies' || e.behavior === 'snowDive') this.snowDone++;
         break;
       case 'heldFirm':
         this.held++;
@@ -177,14 +180,18 @@ export class WalkDiary {
         break;
       case 'find':
         this.finds.push(e.kind);
-        if (e.friend) this.friends.push(e.friend);
+        if (e.friend && e.kind === 'friend') this.friends.push(e.friend);
         break;
       case 'friendsMeet':
         this.game = [e.guest, e.host];
         break;
       case 'findEnd':
-        if (e.how === 'returned') this.gloveBack = true;
-        if (e.how === 'kept') this.gloveKept = true;
+        if (e.kind === 'puppy') this.puppy = e.how === 'returned' ? 'home' : 'along';
+        else if (e.how === 'returned') this.gloveBack = true;
+        else if (e.how === 'kept') this.gloveKept = true;
+        break;
+      case 'treatShared':
+        this.shared = e.last ? 'last' : 'one';
         break;
       case 'metAgain':
         this.metAgain = true;
@@ -236,6 +243,7 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const times = (n: number) => (n === 1 ? 'once' : n === 2 ? 'twice' : `${count(n)} times`);
 
 const FIND_ORDER: readonly FindKind[] = [
+  'puppy',
   'kittens',
   'glove',
   'pigeon',
@@ -254,6 +262,7 @@ const friendStory = ([a, b]: readonly FriendId[]): string =>
   b ? `${friendName(a!)} and ${friendName(b)} both came along for a while.` : FRIEND_STORIES[a!];
 export const friendName = (id: FriendId): string => id[0]!.toUpperCase() + id.slice(1);
 const FIND_STORIES: Record<FindKind, string> = {
+  puppy: 'She found little Kinako, all by herself.',
   kittens: 'She made friends with a whole box of kittens.',
   glove: 'She found somebody’s lost glove.',
   pigeon: 'A white pigeon rode along on her back.',
@@ -351,13 +360,24 @@ export function writeStory(d: WalkDiary, f: WalkFacts): WalkStory {
   if (best)
     add(
       9,
-      best === 'glove' && d.gloveBack
-        ? 'She found a lost glove, and you went all the way back to return it. Hero!'
-        : best === 'glove' && d.gloveKept
-          ? 'She found somebody’s lost glove and kept it. It’s her favourite thing now.'
-          : best === 'friend' && d.friends.length
-            ? friendStory(d.friends)
-            : FIND_STORIES[best],
+      best === 'puppy' && d.puppy === 'home'
+        ? 'She found little Kinako lost and alone, and you walked her all the way home.'
+        : best === 'puppy' && d.puppy === 'along'
+          ? 'Little Kinako was lost, so she came shopping with you. Miwa was a perfect big sister.'
+          : best === 'glove' && d.gloveBack
+            ? 'She found a lost glove, and you went all the way back to return it. Hero!'
+            : best === 'glove' && d.gloveKept
+              ? 'She found somebody’s lost glove and kept it. It’s her favourite thing now.'
+              : best === 'friend' && d.friends.length
+                ? friendStory(d.friends)
+                : FIND_STORIES[best],
+    );
+  if (d.shared)
+    add(
+      d.shared === 'last' ? 10 : 8,
+      d.shared === 'last'
+        ? 'You gave your very last treat to a dog too shy to come out, and out it came.'
+        : 'A shy dog came out from behind its planter for one of your treats.',
     );
   if (d.game) {
     const [a, b] = d.game;

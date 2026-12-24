@@ -59,8 +59,8 @@ Town map and route choice, event director, pet shop economy, park, bond
 progression and command unlocks, the save system, a simulated-walk tuning
 harness.
 
-**Choices that matter** (agreed plan): 1. either/or moments: the glove and the unpaid
-shopping ✅; next a lost puppy, the last treat. 2. Endings that show what you chose ✅. 3. A street that remembers ✅.
+**Choices that matter** (agreed plan): 1. either/or moments: the glove, the unpaid
+shopping, the lost puppy, the last treat ✅. 2. Endings that show what you chose ✅. 3. A street that remembers ✅.
 
 ## M5 — Content
 

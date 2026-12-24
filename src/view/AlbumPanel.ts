@@ -45,7 +45,7 @@ const COLUMN: Layout = {
   titleSize: 46,
   slots: [
     { cols: 4, slotW: 226, dx: 246, dy: 222, top: 216, hint: 19 },
-    { cols: 3, slotW: 312, dx: 338, dy: 312, top: 272, hint: 22 },
+    { cols: 3, slotW: 236, dx: 310, dy: 222, top: 216, hint: 20 },
   ],
   btn: { w: 240, h: 64, size: 25 },
   big: { w: 690, y: 388 },
@@ -58,7 +58,7 @@ const WIDE: Layout = {
   titleSize: 76,
   slots: [
     { cols: 6, slotW: 300, dx: 318, dy: 306, top: 306, hint: 28 },
-    { cols: 3, slotW: 326, dx: 460, dy: 312, top: 338, hint: 29 },
+    { cols: 5, slotW: 316, dx: 366, dy: 312, top: 312, hint: 28 },
   ],
   btn: { w: 380, h: 112, size: 42 },
   big: { w: 860, y: 430 },

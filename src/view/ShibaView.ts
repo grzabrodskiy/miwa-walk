@@ -46,7 +46,8 @@ export type ShibaState = Pick<
   | 'misbehaving'
   | 'screaming'
   | 'recoverKind'
->;
+> &
+  Partial<Pick<Shiba, 'snowy'>>;
 
 /** Where she holds things: the front of her muzzle, from the neck pivot (px). */
 const MOUTH = { u: 57, y: 3 } as const;
@@ -117,6 +118,8 @@ export interface ShibaScript {
   wag?: number;
   /** Eyes shut (asleep, or blissed out). */
   sleep?: boolean;
+  /** Down in the mouth (0..1): brows up in the middle, corners turned down. */
+  sad?: number;
   /** Jaw open (0..1): a howl, a yawn. */
   jaw?: number;
   /** A play-bow (0..1): elbows down, rump and tail up, looking at whoever it's for. */
@@ -327,7 +330,11 @@ const FIND_GLYPHS: Record<FindKind, { glyph: string; color: number }> = {
   kittens: { glyph: '♡ ♡', color: 0xe9a3c3 },
   pigeon: { glyph: '…?!', color: 0xc9c1b6 },
   friend: { glyph: '♡♪', color: 0xe9a3c3 },
+  puppy: { glyph: '♡!', color: 0xe9a3c3 },
 };
+
+/** Zoomies with no snow about: it's the puppy who started it. */
+const ROMP = { glyph: '♪!!', color: 0xf2c46b };
 
 /** Accessibility "assist tells": a glyph per intent, so tells never rely on animation alone. */
 const TELL_GLYPHS: Partial<Record<BehaviorId, { glyph: string; color: number }>> = {
@@ -367,6 +374,9 @@ export class ShibaView {
   private readonly eyesOpen: Graphics[] = [];
   private readonly eyesShut: Graphics[] = [];
   private mouth!: HeadPart;
+  /** The line of her mouth, and her two brows. */
+  private lips!: HeadPart;
+  private readonly brows: HeadPart[] = [];
   private noseG!: Container;
   private ignoreCount = 0;
   private wetness = 0;
@@ -427,6 +437,7 @@ export class ShibaView {
     emote: new Spring(0, 300, 18),
     /** Jaw opening for the scream (0..1). */
     mouth: new Spring(0, 260, 20),
+    sad: new Spring(0, 90, 19),
   };
   private emoteTimer = 0;
   private emoteKey = '';
@@ -742,6 +753,11 @@ export class ShibaView {
     if (sit > 0.45) this.bibSide.zIndex = this.collar.zIndex - 0.5;
     this.shadow.scale.x = Math.hypot(cy, 0.45 * sy);
     this.poseHead(headYaw, ear);
+    const sad = clamp01(s.sad.update(sc?.sad ?? 0, dt));
+    this.lips.g.scale.y = 1 - 2.1 * sad;
+    for (const { g } of this.brows)
+      // (up at the nose end)
+      g.rotation = 0.65 * sad * clamp((g.x - this.noseG.x) / 8, -1, 1);
     this.mouth.g.scale.y = open;
     this.mouth.g.visible &&= open > 0.04;
 
@@ -847,7 +863,8 @@ export class ShibaView {
       this.showEmote(pa.glyph, pa.color, pa.seconds);
       this.pendingAnswer = null;
     }
-    const tell = shiba.phase === 'tell' ? TELL_GLYPHS[shiba.behavior] : undefined;
+    const romp = shiba.behavior === 'zoomies' && !shiba.snowy;
+    const tell = shiba.phase !== 'tell' ? undefined : romp ? ROMP : TELL_GLYPHS[shiba.behavior];
     if (tell && this.onto && shiba.behavior === 'scent') this.showEmote('👃 ✨', 0xf2c46b, 0.1);
     else if (tell) this.showEmote(tell.glyph, tell.color, 0.1);
     this.emote.scale.set(s.emote.pop(this.emoteTimer > 0 ? 1 : 0, dt));
@@ -1249,7 +1266,7 @@ export class ShibaView {
       const cheek = new Graphics();
       drawCheek(cheek, this.coat);
       part(cheek, 22, 14 * side, -6, 0.3, 0.95 * side, 1); // cheek (urajiro)
-      part(
+      const brow = part(
         new Graphics().ellipse(0, 0, 5, 3).fill(this.coat.points ?? this.coat.cream),
         31,
         12 * side,
@@ -1257,7 +1274,9 @@ export class ShibaView {
         0.55,
         0.83 * side,
         3,
-      ).peeps = true; // brow
+      );
+      brow.peeps = true;
+      this.brows.push(brow);
       // The eye, open (a bright dot) or shut (a soft curve: asleep).
       const open = new Graphics();
       drawEye(open, this.coat);
@@ -1291,7 +1310,7 @@ export class ShibaView {
     );
     // Muzzle: an ellipsoid pointing forward; foreshortens as she faces the camera.
     part(new Graphics().ellipse(0, 0, 22, 14).fill(this.coat.cream), 42, 0, -6, 1, 0, 2, 13 / 22);
-    part(
+    this.lips = part(
       new Graphics()
         .moveTo(-6, -2)
         .quadraticCurveTo(0, 2, 6, -2)

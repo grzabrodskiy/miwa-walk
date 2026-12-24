@@ -16,6 +16,11 @@ export class NpcDog {
   noticed = false;
   /** One of her shiba friends: not tied up, not whatever breed was rolled, and knows her. */
   friend: FriendId | null = null;
+  /** A friend who's lost: waiting for somebody to find her. */
+  lost = false;
+  /** Too shy to come out and say hello; and when somebody gave it a treat (walk time, s). */
+  shy = false;
+  treatAt: number | null = null;
   /** Already reacted to this dog's barking (yappy). */
   answered = false;
   barkCooldown = 0;
@@ -50,6 +55,7 @@ export class NpcDog {
     const his = this.friend
       ? D.shibaNoseReach * TUNING.finds.friends[this.friend].size
       : D.noseReachPerSize * this.size;
-    return this.x + side * (D.shibaNoseReach + his);
+    // (It's behind its planter: she keeps a polite step back.)
+    return this.x + side * (D.shibaNoseReach + his + (this.shy ? TUNING.shy.gap : 0));
   }
 }

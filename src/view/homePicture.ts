@@ -118,6 +118,9 @@ const ENDING_SCROLL: Record<EndingId, string> = {
   thanks: '恩',
   bandits: '',
   honest: '義',
+  escort: '家',
+  sleepover: '夢',
+  lasttreat: '分',
   party: '友',
   dawdle: '',
 };

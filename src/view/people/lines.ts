@@ -29,9 +29,96 @@ export type PeopleMoment =
   /** …the shop they never paid, the one they did, and the first of those once they have. */
   | 'owed'
   | 'fond'
-  | 'settled';
+  | 'settled'
+  /** Calling for a lost puppy; there she is; and everybody's heard. */
+  | 'lostPup'
+  | 'pupHome'
+  | 'escort'
+  /** Miwa, with a puppy tagging along. */
+  | 'pair'
+  /** A treat for the shy dog. */
+  | 'kind';
 
 const EVERYONE: Record<PeopleMoment, readonly string[]> = {
+  lostPup: [
+    'KINAKO! Kinakooo!',
+    'Have you seen my puppy?',
+    'She’s THIS big! With a bow!',
+    'She followed a leaf! Kinako!',
+    'I only looked away a second!',
+    'Miwa, can you smell her?',
+    'She’s only little! Kinako!',
+    'She’ll miss her dinner!',
+    'Please find her, Miwa! Please!',
+    'She’s gold! Like toast! Tiny!',
+    'My Kinako’s lost! *sniff*',
+    'She doesn’t know the way home!',
+    'You’ve got the best nose, Miwa!',
+  ],
+  pupHome: [
+    'KINAKO! You found her!',
+    'You’re a hero, Miwa! A HERO!',
+    'Miwa, you’re a superdog!',
+    'I’m never letting go EVER!',
+    'You brought her home!',
+    'Best big sister in the world!',
+    'You’re getting ALL my biscuits!',
+    'She missed me! I missed her!',
+    'I love you, Miwa! I love you!',
+    'Kinako! Were you brave?',
+    'I knew Miwa would do it!',
+    'You need a cape, Miwa!',
+  ],
+  escort: [
+    'She brought the puppy home!',
+    'There’s our rescue dog!',
+    'Best big sister on the street!',
+    'I heard! What a heart!',
+    'The whole street’s so proud!',
+    'A nose AND a heart of gold!',
+    'She deserves a medal!',
+    'Puppy’s home, thanks to you!',
+    'Give that dog a cape!',
+    'I cried when I heard! Lovely!',
+    'Lost puppies, call Miwa!',
+    'She walked her all the way!',
+    'Such a kind girl! Such ears!',
+    'Somebody carve her a statue!',
+  ],
+  pair: [
+    'Two of them! My heart!',
+    'A big one and a mini one!',
+    'What a pair of beauties!',
+    'Miwa’s got a little shadow!',
+    'Toast, and a crouton!',
+    'She’s a natural big sister!',
+    'Double the ears! Bliss!',
+    'Look how she looks up to her!',
+    'Miwa and a half!',
+    'Like teacher, like pupil!',
+    'Two tails, one happy street!',
+    'The puppy walks just like her!',
+    'I can’t take this much cute!',
+    'A queen and her page!',
+    'She’s showing her the ropes!',
+    'They match! Nearly!',
+  ],
+  kind: [
+    'What a kind pair you are!',
+    'She shared! What a sweetheart!',
+    'Did you see that? Good girl!',
+    'A heart as big as her ears!',
+    'Miwa’s the kindest dog in town!',
+    'She let it have her treat!',
+    'That shy one never comes out!',
+    'Now that’s a noble dog!',
+    'She was so gentle! Well done!',
+    'Beautiful inside and out!',
+    'I’ve got something in my eye…',
+    'You two made its whole week!',
+    'Manners like a princess!',
+    'I’d share my lunch with HER!',
+  ],
   again: [
     'Miwa! It’s you! Catch!',
     'The dog who found my glove!',
@@ -435,6 +522,28 @@ const EVERYONE: Record<PeopleMoment, readonly string[]> = {
 };
 
 const CHILD: Partial<Record<PeopleMoment, readonly string[]>> = {
+  escort: [
+    'She saved the puppy! For REAL!',
+    'Is she a superhero now?',
+    'I want Miwa to find ME!',
+    'She needs a cape! I’ll make it!',
+    'Miwa’s the boss of puppies!',
+  ],
+  pair: [
+    'TWO DOGGIES! TWO!',
+    'A Miwa and a mini Miwa!',
+    'Does the small one get bigger?',
+    'Can I be the third one?',
+    'Is it a baby Miwa? So cute!',
+    'I love the tiny one AND Miwa!',
+  ],
+  kind: [
+    'She gave it her LAST one? Wow!',
+    'Sharing! We learnt that!',
+    'Now they’re friends! Yay!',
+    'I’d share my crisps with her!',
+    'She’s the nicest dog EVER!',
+  ],
   again: [
     'Gary says hello, Miwa!',
     'I saved you half my biscuit!',

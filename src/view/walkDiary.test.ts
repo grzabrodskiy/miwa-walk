@@ -33,6 +33,20 @@ describe('the walk diary and its story', () => {
     expect(d.soldOut).toEqual(['books']);
   });
 
+  it('tells of the puppy and the shy dog, and how you were with them', () => {
+    const story = (...events: Parameters<WalkDiary['record']>[0][]) => {
+      const sim = new WalkSim({ seed: 3 });
+      const d = new WalkDiary(sim);
+      for (const e of events) d.record(e, sim);
+      return JSON.stringify(writeStory(d, facts()));
+    };
+    const found = { type: 'find', kind: 'puppy', x: 9 } as const;
+    expect(story(found, { type: 'findEnd', kind: 'puppy', how: 'returned' })).toContain('home');
+    expect(story(found, { type: 'findEnd', kind: 'puppy', how: 'kept' })).toContain('big sister');
+    expect(story({ type: 'treatShared', id: 1, last: true })).toContain('very last treat');
+    expect(story({ type: 'treatShared', id: 1, last: false })).toContain('one of your treats');
+  });
+
   it('samples her mood as the walk goes, and stops when it is over', () => {
     const sim = new WalkSim({ seed: 3 });
     const d = new WalkDiary(sim);

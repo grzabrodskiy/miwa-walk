@@ -4,7 +4,7 @@ import { Rng } from '@/core/Rng';
 import { Birds } from './Birds';
 import { Cat, type CatTraits } from './Cat';
 import { hideFinds, inMouth, type Company, type FindKind, type ScentSpot } from './Finds';
-import { Friend, type FriendId } from './Friend';
+import { Friend, type FriendId, type Heel, LOST_PUPPY } from './Friend';
 import { NO_PAST, type Past, type Regular, regularsOn } from './past';
 import { Play } from './Play';
 import { NpcDog, type Breed, type Temperament } from './NpcDog';
@@ -124,6 +124,16 @@ export class WalkSim {
   company: Company | null = null;
   /** Where whoever lost a glove is waiting, and whether they have it back. */
   readonly gloveOwner: { x: number; happy: boolean } | null;
+  /** Where whoever's calling for the lost puppy is, and whether they have her back. */
+  pupOwner: { x: number; happy: boolean } | null;
+  /** The puppy, once she's coming along for the day; and when she next wants to play. */
+  tagalong: Friend | null = null;
+  private playAt = 0;
+  private readonly pupRng: Rng;
+  /** How long she's waited by the shy dog's planter (s; walking on counts for more). */
+  private shyWait = 0;
+  /** Which way you're pressing. */
+  private pressing: InputFrame['move'] = 0;
   /** Which one of the street's people that is (a seed: the same one as last time, if they know her). */
   readonly gloveWho: number;
   /** Whoever got their glove back on an earlier walk, out with a biscuit for her. */
@@ -209,6 +219,7 @@ export class WalkSim {
     this.feedRng = new Rng(opts.seed ^ 0xfeed);
     this.gagRng = new Rng(opts.seed ^ 0x9a95);
     this.theftRng = new Rng(opts.seed ^ 0x7e1f);
+    this.pupRng = new Rng(opts.seed ^ 0x61a7);
     this.treats = opts.treats ?? TUNING.treats.start;
     this.routeLength = opts.routeLength ?? TUNING.route.length;
     this.duration = opts.duration ?? 'normal';
@@ -306,8 +317,11 @@ export class WalkSim {
     this.past = opts.past ?? NO_PAST;
     this.regulars = regularsOn(opts.seed, this.past);
     this.gloveWho = this.past.glove?.who ?? opts.seed;
-    const { lost, fan } =
-      (opts.finds ?? true) ? hideFinds(opts.seed, this, this.past) : { lost: null, fan: null };
+    const { lost, fan, pup } =
+      (opts.finds ?? true)
+        ? hideFinds(opts.seed, this, this.past)
+        : { lost: null, fan: null, pup: null };
+    this.pupOwner = pup === null ? null : { x: pup, happy: false };
     this.gloveOwner = lost === null ? null : { x: lost, happy: false };
     this.fan = fan === null ? null : { x: fan, met: false };
     for (const d of this.dogs) if (d.friend) this.friends.push(new Friend(d, d.friend));
@@ -339,6 +353,13 @@ export class WalkSim {
     return dog;
   }
 
+  /** Debug hook: a dog too shy to come out, `ahead` m in front of Miwa. */
+  spawnShyDog(ahead: number): NpcDog {
+    const dog = this.spawnDog(ahead, 'friendly', TUNING.shy.breed);
+    dog.shy = true;
+    return dog;
+  }
+
   /**
    * Debug hook: this surprise, just ahead (at the next lamp post or hydrant, for those that
    * lie at one). Returns false if there's no such post.
@@ -346,10 +367,13 @@ export class WalkSim {
   spawnFind(kind: FindKind, who: FriendId = 'kuro'): boolean {
     if (kind === 'kittens') this.spawnCat(2.9).kittens = true;
     else if (kind === 'pigeon') this.spawnBirds(2.9).rider = true;
-    else if (kind === 'friend') {
+    else if (kind === 'friend' || kind === 'puppy') {
       const dog = this.spawnDog(2.9, 'friendly', 'collie');
-      dog.friend = who;
-      this.friends.push(new Friend(dog, who));
+      dog.friend = kind === 'puppy' ? LOST_PUPPY : who;
+      dog.lost = kind === 'puppy';
+      this.friends.push(new Friend(dog, dog.friend));
+      const h = this.owner.heading;
+      if (dog.lost) this.pupOwner ??= { x: dog.x - h * TUNING.puppy.ownerBack[0], happy: false };
     } else {
       const h = this.owner.heading;
       const spot = this.scentSpots
@@ -472,6 +496,7 @@ export class WalkSim {
   private stepWalk(dt: number, input: InputFrame): void {
     const { owner, shiba, leash } = this;
     // 1. Player intent and verbs.
+    this.pressing = input.move;
     owner.updateIntent(dt, input, shiba.x);
     const buf = this.buffered;
     const win = TUNING.inputBuffer;
@@ -484,10 +509,11 @@ export class WalkSim {
     }
     if (input.treatPressed) {
       const door = this.doorNearby;
-      if (door && door.chunk === this.refusedDoor && this.treats > 0) this.reconsider(door);
+      if (this.shyOne && this.treats > 0) this.shareTreat(this.shyOne);
+      else if (door && door.chunk === this.refusedDoor && this.treats > 0) this.reconsider(door);
       else this.giveTreat();
     }
-    if (input.screamPressed && shiba.scream() && this.company?.kind !== 'friend')
+    if (input.screamPressed && shiba.scream() && !this.company?.friend)
       this.partWith(inMouth(this.company?.kind) ? 'dropped' : 'left');
     // Walking up to another shop's door: come back to the one she refused, and she'll go.
     if (this.refusedDoor !== null) {
@@ -513,6 +539,7 @@ export class WalkSim {
     this.perceiveShops();
     this.perceiveScents();
     this.perceiveSnow();
+    this.perceivePuppy();
     if (this.pullDoor && shiba.behavior !== 'shopPull') this.pullDoor = null; // she let it go
     // (Dragged: the owner walking her through it. Pulling against you standing isn't.)
     const against = owner.heading * (shiba.x - owner.x) < 0; // (she's behind, holding out)
@@ -627,8 +654,7 @@ export class WalkSim {
     // (And where they know her, she knows them: she's dying to go in.)
     const cheerful = this.company !== null || this.theft !== null || this.regulars.has(door.chunk);
     // (A shiba friend sits and waits outside; a butterfly or a pigeon won't come in.)
-    if (this.company && !inMouth(this.company.kind) && this.company.kind !== 'friend')
-      this.partWith('left');
+    if (this.company && !inMouth(this.company.kind) && !this.company.friend) this.partWith('left');
     const balk =
       this.shopWhims &&
       !cheerful &&
@@ -1054,8 +1080,19 @@ export class WalkSim {
       if (dog.friend && this.friends.find((f) => f.dog === dog)?.state !== 'sitting') continue;
       const ahead = (dog.x - shiba.x) * shiba.heading;
       if (ahead <= 0 || ahead >= TUNING.dogs.perceive) continue;
+      // Somebody who needs her: that beats a treat, if she isn't seeing to somebody already.
+      const alone = dog.lost ? 'lost' : dog.shy ? 'shy' : undefined;
+      if (alone && shiba.absorbed) continue;
       dog.noticed = true;
-      this.events.push({ type: 'dogSpotted', id: dog.id, temperament: dog.temperament });
+      this.events.push({ type: 'dogSpotted', id: dog.id, temperament: dog.temperament, alone });
+      if (alone) {
+        shiba.fixate(dog.noseSpot(shiba.x), 'greet');
+        shiba.lookX = dog.x;
+        this.greeting = dog;
+        this.shyWait = 0;
+        this.react('curious');
+        return;
+      }
       if (dog.temperament === 'friendly') {
         const D = TUNING.dogs;
         const like =
@@ -1094,6 +1131,52 @@ export class WalkSim {
     const zoom = !this.snowed || this.snowRng.chance(N.zoomies);
     this.snowed = true;
     shiba.force(zoom ? 'zoomies' : 'snowDive');
+  }
+
+  /** The puppy who's come along wants to play: a bow, and off they both go, round and round. */
+  private perceivePuppy(): void {
+    const { shiba, time, tagalong } = this;
+    if (!tagalong || tagalong.state !== 'tagging' || time < this.playAt) return;
+    if (shiba.behavior !== 'trot' || shiba.focused || shiba.recovering || shiba.screaming) return;
+    if (this.doorNearby || this.weather.raining) return;
+    this.playAt = time + this.pupRng.range(...TUNING.puppy.playEvery);
+    this.events.push({ type: 'playBow', id: tagalong.dog.id });
+    shiba.force('zoomies');
+  }
+
+  /** Where the puppy who's come along would like to be. */
+  private get heel(): Heel {
+    const P = TUNING.puppy;
+    const { owner, shiba, visit, tagalong } = this;
+    if (visit) {
+      // (She waits by the door, on whichever side of it she's on.)
+      const side = (tagalong?.x ?? 0) >= visit.doorX ? 1 : -1;
+      return { x: visit.doorX + side * P.atDoor, v: 0, move: null };
+    }
+    const h = owner.heading;
+    if (shiba.behavior === 'zoomies') {
+      const move = shiba.phase === 'tell' ? 'bow' : 'run';
+      return { x: shiba.x - h * P.onHerTail, v: 0, move };
+    }
+    const back = Math.max(h * (owner.x - shiba.x) + P.behindMiwa, P.behindOwner);
+    return { x: owner.x - h * back, v: owner.actualVelocity, move: null };
+  }
+
+  /** The shy dog Miwa's waiting with, if it still wants bringing out. */
+  get shyOne(): NpcDog | null {
+    const { greeting: dog, shiba } = this;
+    if (!dog?.shy || dog.treatAt !== null) return null;
+    if (shiba.behavior !== 'greet' || shiba.phase !== 'active') return null;
+    return Math.abs(shiba.x - dog.noseSpot(shiba.x)) < 0.2 ? dog : null;
+  }
+
+  /** One of your treats, for somebody who needs it more; the last one means the most. */
+  private shareTreat(dog: NpcDog): void {
+    const S = TUNING.shy;
+    const last = --this.treats === 0;
+    this.treatAt = dog.treatAt = this.time;
+    this.shiba.delight(last ? S.lastMood : S.mood, last ? S.lastBond : S.bond);
+    this.events.push({ type: 'treatShared', id: dog.id, last });
   }
 
   /** Is Miwa out of the rain right now (under an awning or the owner's umbrella, or in a shop)? */
@@ -1207,20 +1290,50 @@ export class WalkSim {
         if (!(screams && shiba.scream())) this.react('startled');
       }
     }
+    this.stepNeedy();
     const dog = this.greeting;
     if (!dog) return;
     if (shiba.behavior !== 'greet') {
       this.greeting = null; // finished, called off, lured or pulled away
       // (Said hello properly? Then they're coming too.)
-      if (dog.friend && shiba.recoverKind === 'content' && !this.company) this.found('friend', dog);
+      if (dog.friend && shiba.recoverKind === 'content' && !this.company)
+        this.found(dog.lost ? 'puppy' : 'friend', dog);
       return;
     }
+    if (dog.shy) this.waitForShy(dt, dog);
     shiba.targetX = dog.noseSpot(shiba.x);
     shiba.lookX = dog.x;
+    if (dog.shy) return; // (no nose to sniff yet)
     if (!shiba.sniffedTarget && Math.abs(shiba.x - shiba.targetX) < D.noseTolerance) {
       shiba.sniffedTarget = true;
+      if (dog.treatAt !== null) shiba.phaseDuration = shiba.phaseTime + TUNING.shy.hello;
       this.events.push({ type: 'greetSniff', id: dog.id });
     }
+  }
+
+  /** The shy one, a moment after its treat: out it comes. And who's still there to go back to. */
+  private stepNeedy(): void {
+    for (const dog of this.dogs) {
+      if (dog.shy && dog.treatAt !== null && this.time - dog.treatAt >= TUNING.shy.comesOut) {
+        dog.shy = false;
+        this.events.push({ type: 'shyOut', id: dog.id });
+      }
+      if (!dog.noticed || dog === this.greeting || dog.treatAt !== null) continue;
+      const again = dog.shy ? TUNING.shy.again : TUNING.puppy.again;
+      if ((dog.shy || dog.lost) && Math.abs(this.shiba.x - dog.x) > again) dog.noticed = false;
+    }
+  }
+
+  /** By its planter: she'll wait a while for you to think of something. */
+  private waitForShy(dt: number, dog: NpcDog): void {
+    const { shiba } = this;
+    if (shiba.phase !== 'active') return;
+    shiba.phaseDuration = Math.max(shiba.phaseDuration, shiba.phaseTime + 1);
+    if (!this.shyOne) return; // (not there yet, or its treat's on the way)
+    const S = TUNING.shy;
+    if (this.shyWait === 0) this.events.push({ type: 'shyWaiting', id: dog.id, left: this.treats });
+    this.shyWait += dt * (this.pressing !== 0 ? S.hurry : 1);
+    if (this.shyWait >= S.waits) shiba.satisfied(this.time);
   }
 
   /**
@@ -1268,9 +1381,16 @@ export class WalkSim {
     }
     this.stepFriends(dt);
     this.stepFan();
-    if (!company || this.visit) return;
+    if (this.visit) return;
+    // (Come back this way with her after all, and she goes home just the same.)
+    if (this.tagalong && this.byPupOwner) this.puppyHome(this.tagalong);
+    if (!company) return;
     if (company.friend?.state !== 'playing') company.t += dt; // (they'll be back when they've played)
     const { kind } = company;
+    if (kind === 'puppy') {
+      this.seeToPuppy(company);
+      return;
+    }
     const waiting = this.gloveOwner;
     if (kind === 'glove' && waiting && Math.abs(shiba.x - waiting.x) < F.reach) {
       waiting.happy = true;
@@ -1286,6 +1406,51 @@ export class WalkSim {
       this.partWith('kept');
     } else if (!inMouth(kind) && this.weather.raining) this.partWith('left');
     else if (company.t >= company.stay) this.partWith('done');
+  }
+
+  private get byPupOwner(): boolean {
+    const { pupOwner, shiba } = this;
+    return !!pupOwner && !pupOwner.happy && Math.abs(shiba.x - pupOwner.x) < TUNING.puppy.reach;
+  }
+
+  /** The lost puppy: home to whoever's calling her, or on with the two of you. */
+  private seeToPuppy(c: Company): void {
+    const { shiba, pupOwner } = this;
+    const P = TUNING.puppy;
+    const puppy = c.friend!;
+    if (puppy.state === 'playing') return; // (that can wait)
+    if (this.byPupOwner) this.puppyHome(puppy);
+    else if (
+      !pupOwner ||
+      Math.abs(shiba.x - pupOwner.x) >= Math.abs(c.from - pupOwner.x) + P.keepAfter
+    ) {
+      shiba.delight(P.keepMood, 0);
+      this.partWith('kept');
+      this.tagalong = puppy;
+      puppy.state = 'tagging';
+      this.playAt = this.time + this.pupRng.range(...P.playFirst);
+    }
+  }
+
+  private puppyHome(puppy: Friend): void {
+    const { pupOwner, shiba } = this;
+    const P = TUNING.puppy;
+    if (!pupOwner) return;
+    pupOwner.happy = true;
+    // (Beside them, on the side that's clear of any door.)
+    const side = Math.sign(puppy.x - pupOwner.x) || 1;
+    const clear = (s: number) =>
+      clearOfDoors(this.seed, pupOwner.x + s * P.besideThem, 0.3, 0) !== null;
+    puppy.home = pupOwner.x + (clear(side) || !clear(-side) ? side : -side) * P.besideThem;
+    this.pocketTreats(P.thanks);
+    shiba.delight(P.homeMood, P.homeBond);
+    if (this.company?.friend === puppy) this.partWith('returned');
+    else {
+      this.tagalong = null;
+      puppy.move = null;
+      puppy.state = 'home';
+      this.events.push({ type: 'findEnd', kind: 'puppy', how: 'returned', friend: puppy.id });
+    }
   }
 
   /** Somebody who hasn't forgotten: a biscuit as she comes by, if she'll take it. */
@@ -1304,7 +1469,8 @@ export class WalkSim {
   private stepFriends(dt: number): void {
     const { shiba, friends } = this;
     const P = TUNING.finds.play;
-    for (const f of friends) f.step(dt, shiba.x, shiba.actualVelocity, shiba.heading);
+    const heel = this.tagalong ? this.heel : null;
+    for (const f of friends) f.step(dt, shiba.x, shiba.actualVelocity, shiba.heading, heel);
     if (this.play) {
       const { guest } = this.play;
       const over =
@@ -1367,6 +1533,7 @@ export class WalkSim {
       this.company = { kind, t: 0, stay: F.stay[kind], friend, from: shiba.x };
       shiba.absorbed = true;
       if (friend) friend.state = 'along';
+      if (friend) friend.dog.lost = false;
     }
   }
 

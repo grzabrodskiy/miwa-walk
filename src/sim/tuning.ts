@@ -343,9 +343,16 @@ export const TUNING = {
     kittensHeel: 12,
     /**
      * What she carries, or who's with her, stays this long (s): meanwhile no whims, no
-     * distractions, no refusing doors. (The glove: until it's handed back or hers.)
+     * distractions, no refusing doors. (The glove, or a lost puppy: until that's settled.)
      */
-    stay: { ball: 15, butterfly: 14, pigeon: 14, friend: 20, glove: Infinity },
+    stay: {
+      ball: 15,
+      butterfly: 14,
+      pigeon: 14,
+      friend: 20,
+      glove: Infinity,
+      puppy: Infinity,
+    },
     /**
      * Either, or: a glove lies at one of the first posts, this often, and whoever lost it is
      * back the way you came, this far (m). They get it back within `reach`, for treats and a
@@ -466,6 +473,65 @@ export const TUNING = {
     awayMood: 0.3,
     paidMood: 0.05,
     paidBond: 14,
+  },
+
+  /**
+   * Either, or: Kinako, lost, on this many walks (then nobody's lost a glove). Whoever's
+   * looking for her is back the way you came. Walk her home and Miwa trusts you a lot more;
+   * walk on and she comes along for the rest of the day: company, and a puppy who wants to
+   * play every so often.
+   */
+  puppy: {
+    chance: 0.4,
+    within: [20, 75] as const,
+    ownerBack: [13, 19] as const,
+    /** Room to sit by herself: to the other animals, and to a post (m). */
+    room: 7,
+    roomAtPost: 2,
+    /** Missed or called away from, she's still there if you come back from this far (m). */
+    again: 5,
+    /** Home: this near (m) she's off to whoever it is, and sits down this far from them. */
+    reach: 2.4,
+    besideThem: 0.72,
+    homeMood: 0.12,
+    homeBond: 16,
+    thanks: 1,
+    /** Carry on this much further from home (m), and she's coming with you. */
+    keepAfter: 7,
+    keepMood: 0.25,
+    /** Trotting behind the two of you: this far back from the owner, and from Miwa (m). */
+    behindOwner: 0.85,
+    behindMiwa: 1.2,
+    /** She waits this far to the side of a shop door (m). */
+    atDoor: 1.15,
+    /** "Play with me!": the first time after this long (s), then this often. */
+    playFirst: [7, 12] as const,
+    playEvery: [26, 40] as const,
+    /** Racing after Miwa, she's about this far behind her (m), this fast at most (m/s). */
+    onHerTail: 0.95,
+    playSpeed: 3.4,
+  },
+
+  /**
+   * Either, or: a dog too shy to come out from behind a planter, on this many walks. A treat
+   * brings it out; if that was your last one, Miwa doesn't forget it. Or keep it for her.
+   */
+  shy: {
+    chance: 0.6,
+    within: [28, 130] as const,
+    breed: 'spaniel',
+    /** Miwa waits this far short of its nose (m), and this long (s; walking on hurries her). */
+    gap: 0.3,
+    waits: 6.5,
+    hurry: 3,
+    /** From the treat to its coming out, and how long they say hello for after that (s). */
+    comesOut: 1.7,
+    hello: 2,
+    again: 5,
+    mood: 0.15,
+    bond: 5,
+    lastMood: 0.25,
+    lastBond: 14,
   },
 
   /**

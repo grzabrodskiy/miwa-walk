@@ -1,7 +1,7 @@
 import { Rng } from '@/core/Rng';
 import type { Birds } from './Birds';
 import type { Cat } from './Cat';
-import { FRIEND_IDS, type Friend } from './Friend';
+import { FRIEND_IDS, type Friend, LOST_PUPPY } from './Friend';
 import { NpcDog } from './NpcDog';
 import { clearOfDoors } from './street';
 import type { Past } from './past';
@@ -11,7 +11,8 @@ const F = TUNING.finds;
 
 /**
  * The surprises: what saying yes to Miwa can turn up. Four are at the foot of a lamp post
- * or hydrant she wants to read, one's with a cat, one's among the pigeons, one's a friend.
+ * or hydrant she wants to read, one's with a cat, one's among the pigeons, one's a friend, and
+ * one's a friend who's lost.
  */
 export const FIND_KINDS = [
   'glove',
@@ -21,6 +22,7 @@ export const FIND_KINDS = [
   'kittens',
   'pigeon',
   'friend',
+  'puppy',
 ] as const;
 export type FindKind = (typeof FIND_KINDS)[number];
 const AT_A_POST = ['biscuits', 'ball', 'butterfly'] as const;
@@ -62,21 +64,26 @@ interface Street {
 /**
  * Hides the walk's surprises, at most one of each (but several friends), from their own random stream (so
  * nothing else the seed decides moves). Returns where whoever lost the glove is looking for
- * it, a little before the post it's at (null: no glove today), and where whoever got theirs
- * back on an earlier walk is out hoping to see her.
+ * it, a little before the post it's at (null: no glove today), where whoever got theirs
+ * back on an earlier walk is out hoping to see her, and who's calling for a lost puppy.
  */
 export function hideFinds(
   seed: number,
   street: Street,
   past: Past,
-): { lost: number | null; fan: number | null } {
+): { lost: number | null; fan: number | null; pup: number | null } {
   const rng = new Rng(seed ^ 0xf17d5);
   const { scentSpots, cats, birds } = street;
 
   // A cat with a box of kittens, dogs who know her, a pigeon with ideas.
   if (rng.chance(F.kittensChance) && cats.length)
     cats[rng.int(0, Math.min(F.among, cats.length) - 1)]!.kittens = true;
-  seatFriends(seed, street);
+  // (One thing lost a day; and whoever's glove she kept is sure to lose the other.)
+  const before = past.glove?.how;
+  const pupRng = new Rng(seed ^ 0x9099);
+  const puppy = pupRng.chance(TUNING.puppy.chance) && before !== 'kept';
+  const pup = puppy ? losePuppy(seed, street, pupRng) : null;
+  seatFriends(seed, street, pup !== null);
   const tempting = birds.filter((b) => b.traits.tempting);
   if (rng.chance(F.pigeonChance) && tempting.length)
     tempting[rng.int(0, Math.min(F.among, tempting.length) - 1)]!.rider = true;
@@ -84,9 +91,8 @@ export function hideFinds(
   // At the posts: some of the fresh ones, in the walk's own order.
   // (No butterflies in the snow.)
   const bag = shuffled(rng, AT_A_POST).filter((k) => !(street.snowy && k === 'butterfly'));
-  // (With both their gloves on, they've none to lose; one down, they're sure to lose the other.)
-  const before = past.glove?.how;
-  const chance = before === 'returned' ? 0 : before === 'kept' ? 1 : F.gloveChance;
+  // (With both their gloves on, they've none to lose.)
+  const chance = before === 'returned' || pup !== null ? 0 : before === 'kept' ? 1 : F.gloveChance;
   const lost = dropGlove(seed, street, chance);
   const fan = before === 'returned' ? seatFan(seed, street) : null;
   for (const spot of scentSpots) {
@@ -95,7 +101,60 @@ export function hideFinds(
     if (!kind) break;
     spot.find = kind;
   }
-  return { lost, fan };
+  hideShyDog(seed, street);
+  return { lost, fan, pup };
+}
+
+/**
+ * Kinako, by herself, somewhere with room for whoever's calling her to be a little way back:
+ * where they are (null: she stayed at home today).
+ */
+function losePuppy(seed: number, street: Street, rng: Rng): number | null {
+  const P = TUNING.puppy;
+  const D = TUNING.dogs;
+  const { scentSpots, cats, dogs, birds } = street;
+  const busy = [...cats, ...dogs].map((o) => o.x);
+  const [from, to] = P.within;
+  const start = rng.range(0, to - from);
+  for (let d = 0; d <= to - from; d += 0.5) {
+    const x = clearOfDoors(
+      seed,
+      from + ((start + d) % (to - from)),
+      D.tiedHalfBase + D.tiedHalfPerSize,
+    );
+    if (x === null || busy.some((b) => Math.abs(b - x) < P.room)) continue;
+    if (scentSpots.some((p) => Math.abs(p.x - x) < P.roomAtPost)) continue;
+    const owner = clearSpot(seed, x, busy, scentSpots, P.ownerBack);
+    if (owner === null) continue;
+    const dog = new NpcDog(dogs.length, x, 'friendly', 'collie');
+    dog.friend = LOST_PUPPY;
+    dog.lost = true;
+    dogs.push(dog);
+    // (No pigeons on top of her: they've flown.)
+    birds.splice(0, birds.length, ...birds.filter((b) => Math.abs(b.x - x) >= P.room));
+    return owner;
+  }
+  return null;
+}
+
+/** One of the dogs along the way turns out to be a very shy one. */
+function hideShyDog(seed: number, { dogs }: Street): void {
+  const { chance, within, breed } = TUNING.shy;
+  if (!new Rng(seed ^ 0x5417).chance(chance)) return;
+  const D = TUNING.dogs;
+  const half = D.tiedHalfBase + D.tiedHalfPerSize * D.breeds[breed];
+  const i = dogs.findIndex(
+    (d) =>
+      d.temperament === 'friendly' &&
+      !d.friend &&
+      d.x >= within[0] &&
+      d.x <= within[1] &&
+      clearOfDoors(seed, d.x, half, 0) !== null,
+  );
+  const was = dogs[i];
+  if (!was) return;
+  dogs[i] = new NpcDog(was.id, was.x, 'friendly', breed);
+  dogs[i].shy = true;
 }
 
 /**
@@ -133,10 +192,10 @@ function seatFan(seed: number, street: Street): number | null {
 }
 
 /** Who's about today, each sitting at a spot of their own (from a stream of their own). */
-function seatFriends(seed: number, street: Street): void {
+function seatFriends(seed: number, street: Street, puppyLost: boolean): void {
   const { scentSpots, cats, dogs, birds } = street;
   const rng = new Rng(seed ^ 0x5b1ba);
-  const ids = shuffled(rng, FRIEND_IDS);
+  const ids = shuffled(rng, FRIEND_IDS).filter((id) => !(puppyLost && id === LOST_PUPPY));
   const roll = rng.next();
   const others = [...cats, ...dogs, ...birds].map((o) => o.x);
   const posts = scentSpots.map((p) => p.x);
@@ -169,14 +228,14 @@ function seatFriends(seed: number, street: Street): void {
   }
 }
 
-/** Room to stand, back the way they came and off screen from the glove, or null. */
+/** Room to stand, back the way they came and off screen from what's lost, or null. */
 function clearSpot(
   seed: number,
   from: number,
   busy: readonly number[],
   posts: readonly ScentSpot[],
+  [near, far]: readonly [number, number] = F.gloveOwnerBack,
 ): number | null {
-  const [near, far] = F.gloveOwnerBack;
   for (let d = near; d <= far; d += 0.5) {
     const x = clearOfDoors(seed, from - d, 0.3);
     if (x === null || x > from - near) continue;

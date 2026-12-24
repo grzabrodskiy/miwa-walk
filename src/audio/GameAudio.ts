@@ -157,6 +157,13 @@ export class GameAudio {
       case 'metAgain':
         S.treat(e, shiba);
         break;
+      case 'treatShared':
+        S.treat(e, this.pans.dog(ev.id));
+        break;
+      case 'shyOut':
+        S.yip(e, this.pans.dog(ev.id));
+        S.praise(e);
+        break;
       case 'treatEmpty':
         S.treatEmpty(e);
         break;
@@ -213,7 +220,8 @@ export class GameAudio {
         break;
       }
       case 'dogSpotted':
-        if (ev.temperament === 'friendly') S.bark(e, this.pans.dog(ev.id), false);
+        if (ev.alone) S.whine(e, this.pans.dog(ev.id));
+        else if (ev.temperament === 'friendly') S.bark(e, this.pans.dog(ev.id), false);
         break;
       case 'birdsSpotted':
         S.chirps(e, this.pans.birds(ev.id), 4);

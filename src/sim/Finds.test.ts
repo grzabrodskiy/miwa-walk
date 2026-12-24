@@ -105,7 +105,7 @@ describe('surprises', () => {
       sim.spawnFind('friend', 'mochi');
       const [kuro, mochi] = sim.friends as [Friend, Friend];
       Object.assign(mochi.dog, { x: sim.shiba.x + off });
-      mochi.x = mochi.prevX = mochi.dog.x;
+      mochi.x = mochi.prevX = mochi.home = mochi.dog.x;
       return { sim, kuro, mochi };
     };
 
@@ -231,7 +231,9 @@ describe('surprises', () => {
     const met = new Map<FriendId, number>();
     const atLeast = [0, 0, 0, 0];
     for (let seed = 1; seed <= N; seed++) {
-      const { friends } = new WalkSim({ seed });
+      const all = new WalkSim({ seed }).friends;
+      expect(new Set(all.map((f) => f.id)).size).toBe(all.length);
+      const friends = all.filter((f) => !f.dog.lost); // (that's another story: needy.test.ts)
       const ids = friends.map((f) => f.id);
       expect(new Set(ids).size).toBe(ids.length);
       ids.forEach((_, i) => atLeast[i]!++);
@@ -308,8 +310,11 @@ describe('surprises', () => {
       ];
       expect(new Set(kinds).size).toBe(kinds.length);
       total += kinds.length;
+      // (But for the pigeons right where a lost puppy's sitting: they've flown.)
+      const pup = sim.dogs.find((d) => d.lost)?.x ?? Infinity;
+      const birds = (s: WalkSim) => s.birds.filter((b) => Math.abs(b.x - pup) >= TUNING.puppy.room);
       const layout = (s: WalkSim) =>
-        [s.cats, s.dogs.filter((d) => !d.friend), s.birds].map((l) => l.map((o) => o.x));
+        [s.cats, s.dogs.filter((d) => !d.friend), birds(s)].map((l) => l.map((o) => o.x));
       expect(layout(sim)).toEqual(layout(plain));
       expect(sim.list).toEqual(plain.list);
     }

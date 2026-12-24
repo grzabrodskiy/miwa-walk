@@ -1,13 +1,16 @@
 import { Container, Graphics, Text } from 'pixi.js';
-import type { FriendId } from '@/sim/Friend';
+import { type FriendId, LOST_PUPPY } from '@/sim/Friend';
 import type { GagId } from '@/sim/gags';
+import { NpcDog } from '@/sim/NpcDog';
 import { TUNING } from '@/sim/tuning';
 import { FRIEND_LOOKS } from '../finds/FriendView';
 import { drawBall, drawGlove } from '../finds/findArt';
 import { drawMouthful } from '../gags/gagArt';
-import { type Actors, direct, type Life, pawPrint, sideTable, still } from '../homeStage';
+import { type Actors, cup, direct, type Life, pawPrint, sideTable, still, zzz } from '../homeStage';
+import { NpcDogView } from '../NpcDogView';
 import { SPEECH_FONT } from '../palette';
 import type { StandingPerson } from '../people/cast';
+import { SamuraiFacing } from '../SamuraiFacing';
 import { StandingView } from '../people/StandingView';
 import { MIWA } from '../shibaCoats';
 import { type ShibaScript, ShibaView } from '../ShibaView';
@@ -17,7 +20,7 @@ import type { EndingId } from './endings';
 
 /** Who and what this walk's ending is about. */
 export interface EndingCast {
-  /** Whose glove it was. */
+  /** Whose glove it was, or whose puppy. */
   visitor: StandingPerson | null;
   /** The two friends who played. */
   pals: readonly [FriendId, FriendId];
@@ -40,6 +43,12 @@ export function endingCaption(id: EndingId, cast: EndingCast): string {
       return 'Home free. You split the loot fifty-fifty: she got the bigger fifty.';
     case 'honest':
       return 'The shop sent a hamper round. The card says “For the honest one”. Miwa thinks it means her.';
+    case 'escort':
+      return 'Kinako and her very best friend came to tea, and brought the portrait. It’s a good likeness.';
+    case 'sleepover':
+      return 'Her people said she could stay for tea. She stayed for tea, and all through the evening.';
+    case 'lasttreat':
+      return 'The shy one came to visit. It brought its own biscuits. Miwa may have one. One.';
     case 'party':
       return `${friendName(cast.pals[0])} and ${friendName(cast.pals[1])} came home with you, and nobody’s leaving before the biscuits.`;
     case 'dawdle':
@@ -151,6 +160,80 @@ export function stageEnding(
         },
       };
     }
+    case 'escort': {
+      // Captain Miwa, as drawn by the child whose puppy it was, and all of them there to see
+      // it hung.
+      // (Beside the window at home; in the dojo the scroll hangs there.)
+      if (a.fig instanceof SamuraiFacing) portrait(fx, 20, -318, 1);
+      else portrait(fx, 266, -320, 0.74);
+      placeFig(-250, 0.45, 0.25, -0.05);
+      hand(30, -262);
+      placeMiwa(-60, 46, 1, { sit: 1, head: -0.35, ears: 0.45, tail: 0.6, wag: 1 }, 0.5);
+      shibaView.wearAtThroat(rosette(), 8);
+      const friend = pal(actors, LOST_PUPPY, 105, 40, begging(1.4));
+      const guest = cast.visitor && new StandingView({ ...cast.visitor, side: 1 }, 5);
+      if (guest) {
+        guest.root.position.set(255, 26);
+        actors.addChildAt(guest.root, 0);
+        for (let i = 0; i < 90; i++) guest.update(-1, false, 1, 1 / 30);
+      }
+      let again = 0.8;
+      return {
+        ...still,
+        basketX: -372,
+        update: (_, dt) => {
+          friend(dt);
+          if ((again -= dt) <= 0) {
+            again = 4.5;
+            guest?.wave();
+          }
+          guest?.update(-1, false, 1, dt);
+        },
+        hold: (g, x, y) => cup(g, x + 8, y - 2),
+      };
+    }
+    case 'sleepover': {
+      // Out for the count: the big one round the little one, a blanket over the pair of them.
+      dogBed(props, 120, 26);
+      placeFig(-190, 0.55, 0.2, 0.42);
+      hand(20, -252);
+      a.shiba.force('flop', 'active');
+      placeMiwa(150, 22, -1, { sleep: true, ears: -0.6, tail: 0.1, wag: 0 });
+      const puppy = pal(actors, LOST_PUPPY, 40, 40, { sleep: true, ears: -0.7, tail: 0.1 }, true);
+      blanket(front, 120, 34);
+      const zs = zzz(fx, 60, -70);
+      return {
+        ...still,
+        basketX: -345,
+        update: (t, dt) => {
+          puppy(dt);
+          zs(t);
+        },
+        hold: (g, x, y) => cup(g, x + 8, y - 2),
+      };
+    }
+    case 'lasttreat': {
+      // Nose to nose over the biscuit tin it came with (a present: there's a bow on it).
+      placeFig(-245, 0.5, 0.2, 0.25);
+      hand(28, -258);
+      placeMiwa(-20, 46, 1, { sit: 0, head: 0.05, ears: 0.4, tail: 0.7, wag: 1 });
+      const dog = new NpcDog(0, 0, 'friendly', TUNING.shy.breed);
+      const view = new NpcDogView(dog, { free: true });
+      view.root.position.set(272, 40);
+      view.root.scale.set(1.2);
+      a.dog = { view, dx: -1.2 };
+      const tin = drawTin(new Graphics());
+      tin.position.set(126, 58);
+      fx.addChild(tin);
+      const treat = drawTreat(new Graphics());
+      treat.scale.set(1.7);
+      fx.addChild(treat);
+      return {
+        ...still,
+        basketX: -365,
+        hold: (_, x, y) => treat.position.set(x + 4, y - 12),
+      };
+    }
     case 'party': {
       // Three shibas in a row, all very good, all looking at one biscuit.
       placeFig(-255, 0.5, 0.1, 0.1);
@@ -191,7 +274,14 @@ export function stageEnding(
 const begging = (wag: number): ShibaScript => ({ sit: 1, head: -0.5, ears: 0.45, tail: 0.5, wag });
 
 /** One of her friends, sitting in the row (returns their animation). */
-function pal(actors: Container, who: FriendId, x: number, y: number): (dt: number) => void {
+function pal(
+  actors: Container,
+  who: FriendId,
+  x: number,
+  y: number,
+  script = begging(FRIEND_LOOKS[who].wag[1]),
+  lying = false,
+): (dt: number) => void {
   const look = FRIEND_LOOKS[who];
   const view = new ShibaView(look.coat);
   if (look.wear) {
@@ -201,13 +291,13 @@ function pal(actors: Container, who: FriendId, x: number, y: number): (dt: numbe
   }
   view.root.position.set(x, y);
   view.root.scale.set(TUNING.finds.friends[who].size);
-  view.setScript(begging(look.wag[1]));
-  view.setYawOverride(Math.PI - 0.5);
+  view.setScript(script);
+  if (!lying) view.setYawOverride(Math.PI - 0.5);
   actors.addChildAt(view.root, 0);
   const tick = (dt: number) =>
     view.update(
       {
-        behavior: 'trot',
+        behavior: lying ? 'flop' : 'trot',
         phase: 'active',
         x: 0,
         targetX: null,
@@ -245,6 +335,128 @@ function scarf(wool: number, stripe: number): Graphics {
     .fill(stripe);
   for (const x of [-4, 0, 4]) g.rect(x, 53, 2, 6).fill(wool);
   g.rotation = 0.15;
+  return g;
+}
+
+/** A first-prize rosette (at her throat, middle at x = 0). */
+function rosette(): Graphics {
+  const [blue, dark, gold] = [0x5d86b5, 0x47699a, 0xe8c25a];
+  const g = new Graphics();
+  for (const s of [-1, 1]) g.poly([s * 2, 26, s * 15, 54, s * 7, 52, s * 3, 58]).fill(dark);
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    g.circle(12 * Math.cos(a), 24 + 12 * Math.sin(a), 5).fill(i % 2 ? blue : dark);
+  }
+  g.circle(0, 24, 12).fill(gold).circle(0, 24, 9).fill(0xf6dd93);
+  pawPrint(g, 0, 27, 0.5, 0x9a7a2c);
+  return g;
+}
+
+/** CAPTAIN MIWA, in crayon: a cape, a very small friend, the sun. Middle at (x, y). */
+function portrait(parent: Container, x: number, y: number, size: number): void {
+  const c = new Container();
+  const g = new Graphics()
+    .rect(-101, -76, 208, 160)
+    .fill({ color: 0x000000, alpha: 0.16 })
+    .rect(-104, -80, 208, 160)
+    .fill(0xfdfaf0);
+  const line = (w: number, color: number) =>
+    g.stroke({ width: w, color, cap: 'round', join: 'round', alpha: 0.92 });
+  // Sky in one corner, the sun in it, and all the grass there was time for.
+  g.circle(-80, -56, 15).fill(0xf6d765);
+  for (let i = 0; i < 7; i++) {
+    const a = 0.1 + i * 0.36;
+    g.moveTo(-80 + 20 * Math.cos(a), -56 + 20 * Math.sin(a));
+    g.lineTo(-80 + 30 * Math.cos(a), -56 + 30 * Math.sin(a));
+  }
+  line(3.5, 0xf2c23e);
+  for (let i = 0; i < 24; i++) g.moveTo(-98 + i * 8.5, 72).lineTo(-95 + i * 8.5, 58 + (i % 3) * 3);
+  line(3.5, 0x86b06a);
+  // The cape, streaming.
+  g.moveTo(8, -18).lineTo(-58, -34).lineTo(-66, -14).lineTo(-54, 2).lineTo(-62, 16).lineTo(0, 14);
+  g.closePath().fill(0x7b9fd4);
+  line(3, 0x4d74ad);
+  // Her: a sausage, a circle, two triangles, four sticks and a swirl.
+  const F = MIWA.fur;
+  g.moveTo(-18, 26).lineTo(-20, 56).moveTo(-6, 28).lineTo(-6, 56);
+  g.moveTo(16, 28).lineTo(18, 56).moveTo(28, 24).lineTo(32, 56);
+  line(7, F);
+  g.ellipse(6, 14, 36, 17).fill(F);
+  g.circle(44, -14, 23).fill(F);
+  g.poly([28, -28, 27, -54, 43, -36]).fill(F).poly([48, -36, 60, -53, 62, -27]).fill(F);
+  g.ellipse(50, -6, 14, 10).fill(0xfbf0dd);
+  g.moveTo(-28, 6)
+    .bezierCurveTo(-52, -2, -46, -30, -30, -22)
+    .bezierCurveTo(-22, -16, -30, -8, -36, -12);
+  line(6, F);
+  g.circle(39, -18, 3).circle(54, -18, 3).circle(50, -8, 3.6).fill(INK);
+  g.moveTo(41, 0).quadraticCurveTo(50, 9, 60, -1);
+  line(2.6, INK);
+  // Kinako, very small, very safe.
+  const K = 0xdfbb7b;
+  g.moveTo(78, 44).lineTo(78, 56).moveTo(88, 44).lineTo(88, 56);
+  line(4, K);
+  g.ellipse(83, 40, 12, 8).fill(K).circle(92, 28, 9).fill(K);
+  g.poly([85, 22, 85, 12, 92, 20]).fill(K).poly([93, 20, 99, 12, 100, 23]).fill(K);
+  g.circle(90, 27, 1.6).circle(96, 27, 1.6).fill(INK);
+  // A heart between them.
+  g.moveTo(74, 2).bezierCurveTo(62, -10, 70, -18, 74, -9).bezierCurveTo(78, -18, 86, -10, 74, 2);
+  g.fill(0xe59ab8);
+  c.addChild(g);
+  const t = new Text({
+    text: 'CAPTAIN MIWA',
+    style: { fontFamily: SPEECH_FONT, fontSize: 19, fill: 0x4d74ad },
+  });
+  t.anchor.set(0.5);
+  t.position.set(18, -66);
+  c.addChild(t);
+  // (Sticky tape at the corners.)
+  for (const s of [-1, 1]) {
+    const tape = new Graphics().rect(-14, -6, 28, 12).fill({ color: 0xe9dfb8, alpha: 0.95 });
+    tape.position.set(s * 98, -76);
+    tape.rotation = s * 0.75;
+    c.addChild(tape);
+  }
+  c.position.set(x, y);
+  c.scale.set(size);
+  c.rotation = -0.03;
+  parent.addChild(c);
+}
+
+/** Over the two of them, tucked in. */
+function blanket(g: Graphics, x: number, y: number): void {
+  g.moveTo(x - 8, y - 62)
+    .bezierCurveTo(x + 40, y - 92, x + 118, y - 84, x + 128, y - 30)
+    .bezierCurveTo(x + 112, y + 8, x + 20, y + 10, x - 12, y - 4)
+    .closePath()
+    .fill(0x6f9a96);
+  for (const k of [0.25, 0.5, 0.75])
+    g.moveTo(x - 6 + 132 * k, y - 80 + 12 * Math.abs(k - 0.5))
+      .quadraticCurveTo(x + 134 * k, y - 40, x - 14 + 134 * k, y + 1)
+      .stroke({ width: 7, color: 0xe8c48a });
+}
+
+/** A biscuit tin with a bow on, lid off. */
+function drawTin(g: Graphics): Graphics {
+  g.ellipse(0, 0, 40, 8).fill({ color: 0x000000, alpha: 0.15 });
+  for (const [x, r] of [
+    [-18, -0.5],
+    [0, 0.2],
+    [17, 0.6],
+  ] as const) {
+    const c = Math.cos(r);
+    const s = Math.sin(r);
+    g.moveTo(x - 9 * s, -44 - 9 * c)
+      .lineTo(x + 5 * s, -30)
+      .stroke({ width: 9, color: 0xd2a464, cap: 'round' });
+    for (const k of [-4.5, 4.5])
+      g.circle(x - 11 * s + k * c, -47 - 9 * c + k * s, 5).fill(0xd2a464);
+  }
+  g.roundRect(-36, -38, 72, 40, 5).fill(0x6f9ac0);
+  g.rect(-36, -38, 72, 6).fill(0x8db3d3);
+  g.rect(-5, -38, 10, 40).fill(0xf3e6c4);
+  pawPrint(g, -20, -12, 0.65, 0xf3e6c4);
+  pawPrint(g, 21, -12, 0.65, 0xf3e6c4);
   return g;
 }
 

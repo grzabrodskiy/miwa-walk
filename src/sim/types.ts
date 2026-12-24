@@ -83,7 +83,13 @@ export type SimEvent =
   | { type: 'birdsSpotted'; id: number; ignored: boolean }
   /** Up they go. */
   | { type: 'birdsFlew'; id: number }
-  | { type: 'dogSpotted'; id: number; temperament: 'friendly' | 'yappy' }
+  /** `alone`: she's lost, or it's too shy to come out. */
+  | {
+      type: 'dogSpotted';
+      id: number;
+      temperament: 'friendly' | 'yappy';
+      alone?: 'lost' | 'shy';
+    }
   | { type: 'dogBark'; id: number }
   /** A dog answers her scream (`size`: how deep it sounds). */
   | { type: 'dogHeard'; id: number; how: DogReply; size: number }
@@ -103,13 +109,19 @@ export type SimEvent =
   | { type: 'find'; kind: FindKind; x: number; friend?: FriendId }
   /** Two of her friends nose to nose: the start of a game. */
   | { type: 'friendsMeet'; guest: FriendId; host: FriendId }
+  /** Miwa's waiting by the shy one's planter: has anybody got a treat? (`left`: this many.) */
+  | { type: 'shyWaiting'; id: number; left: number }
+  /** You have, and it's away (`last`: your last one); and out it comes. */
+  | { type: 'treatShared'; id: number; last: boolean }
+  | { type: 'shyOut'; id: number }
   /** …and one of them (dog `id`) goes down in a play-bow. */
   | { type: 'playBow'; id: number }
   /** A cat ahead with a box of kittens. */
   | { type: 'kittensSpotted'; id: number }
   /**
    * What she had with her has gone: it stayed its time (`done`), the glove's back with
-   * whoever lost it (`returned`) or hers for good (`kept`), she let go of it for a treat or a scream (`dropped`), or
+   * whoever lost it, or the puppy with whoever was calling her (`returned`), or it's hers for
+   * good, or she's coming along for the day (`kept`), she let go of it for a treat or a scream (`dropped`), or
    * it took fright, or they went indoors (`left`).
    */
   | { type: 'findEnd'; kind: FindKind; how: FindEnd; friend?: FriendId }

@@ -851,7 +851,8 @@ describe('WalkSim', () => {
       );
       const total = [1, 2, 3, 4, 5].reduce((n, seed) => n + walk({ seed }).dogs.length, 0);
       expect(total).toBeGreaterThan(5);
-      for (const d of a.dogs)
+      // (Her friends sit where there's room: see Finds.test.ts.)
+      for (const d of a.dogs.filter((o) => !o.friend))
         for (const c of a.cats)
           expect(Math.abs(d.x - c.x)).toBeGreaterThanOrEqual(TUNING.dogs.minGapToCat);
     });

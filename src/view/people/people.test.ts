@@ -89,6 +89,11 @@ describe('the people on the street', () => {
       'owed',
       'fond',
       'settled',
+      'lostPup',
+      'pupHome',
+      'escort',
+      'pair',
+      'kind',
     ];
     for (const m of moments)
       for (const role of [...STANDING_ROLES, ...WALKER_ROLES])

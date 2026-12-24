@@ -8,6 +8,7 @@ import { laneScale, laneY, PX_PER_M } from '../projection';
 import { approach } from '@/core/math';
 import {
   gloveOwnerAt,
+  pupOwnerAt,
   type Look,
   standingAt,
   type StandingPerson,
@@ -42,6 +43,8 @@ const GLOVE_OWNER = -999;
 /** Whoever got theirs back on an earlier walk. */
 const FAN = -998;
 const FAN_WAVE_S = 0.9;
+/** Whoever's calling for a lost puppy. */
+const PUP_OWNER = -997;
 
 export interface PeopleFrame {
   anchorX: number;
@@ -68,6 +71,8 @@ interface Someone {
 
 /** What Miwa's done today gets talked about this often: every shopkeeper's heard of a theft. */
 const HERO_TALK = 0.6;
+/** With a puppy tagging along, this many hellos are about the pair of them. */
+const PAIR_TALK = 0.65;
 /** On a snowy day this many hellos are about that. */
 const SNOW_TALK = 0.5;
 
@@ -99,7 +104,7 @@ export class StreetPeople {
     private readonly onStep: ((p: Point, who: WalkerView, side: 1 | -1) => void) | null = null,
   ) {
     this.rng = new Rng(hash2(sim.seed, 0x9e091e));
-    const known = [sim.gloveOwner, sim.fan].filter((p) => p !== null);
+    const known = [sim.gloveOwner, sim.fan, sim.pupOwner].filter((p) => p !== null);
     this.busy = [...sim.cats, ...sim.dogs, ...known].map((a) => a.x);
     this.nextWalker = this.rng.range(5, 10);
   }
@@ -115,14 +120,18 @@ export class StreetPeople {
       this.nearestSays('scream', 7);
     } else if (e.type === 'behaviorStart' && e.behavior === 'flop') this.nearestSays('flop', 4.5);
     else if (e.type === 'behaviorStart' && (e.behavior === 'zoomies' || e.behavior === 'snowDive'))
-      this.nearestSays('snow', 5);
+      this.nearestSays(this.sim.snowy ? 'snow' : 'pair', 5);
+    else if (e.type === 'treatShared') this.nearestSays('kind', 7);
     else if (e.type === 'heldFirm') this.nearestSays('held', 5);
     else if (e.type === 'metAgain') this.fanWaves = FAN_WAVE_S;
     else if (e.type === 'findEnd' && e.how === 'returned') {
-      const s = this.standing.get(GLOVE_OWNER);
+      const puppy = e.kind === 'puppy';
+      const s = this.standing.get(puppy ? PUP_OWNER : GLOVE_OWNER);
       if (!s) return;
+      if (puppy) s.view.wave(); // (jumping up and down)
+      s.greeted = true;
       this.quiet = Math.min(this.quiet, 0.7); // (it has to reach them first)
-      this.say(s, 'thanks');
+      this.say(s, puppy ? 'pupHome' : 'thanks');
     } else if ((e.type === 'theft' || e.type === 'theftEnd') && this.keeperOut(e.chunk)) {
       const s = this.standing.get(e.chunk)!;
       s.view.cross = !(e.type === 'theftEnd' && e.how === 'paid');
@@ -190,7 +199,9 @@ export class StreetPeople {
       if (this.standing.has(i)) continue;
       this.stand(i, standingAt(this.sim.seed, i, this.busy), left, right);
     }
-    const { gloveOwner, fan, gloveWho } = this.sim;
+    const { gloveOwner, fan, gloveWho, pupOwner, seed } = this.sim;
+    if (pupOwner && !this.standing.has(PUP_OWNER))
+      this.stand(PUP_OWNER, pupOwnerAt(seed, pupOwner.x), left, right);
     if (gloveOwner && !this.standing.has(GLOVE_OWNER))
       this.stand(GLOVE_OWNER, gloveOwnerAt(gloveWho, gloveOwner.x), left, right);
     if (fan && !this.standing.has(FAN)) {
@@ -208,7 +219,7 @@ export class StreetPeople {
         s.view.askFor(!fan.met && d !== null && Math.abs(d) < ASK_M);
       // (Somebody looking for a glove speaks up sooner: Miwa may well have it. So does
       // somebody who's been hoping to see her.)
-      const eager = s === this.standing.get(GLOVE_OWNER) || s === this.standing.get(FAN);
+      const eager = [GLOVE_OWNER, FAN, PUP_OWNER].some((k) => s === this.standing.get(k));
       const within = eager ? HELLO_M + 1 : HELLO_M;
       if (d !== null && !s.greeted && Math.abs(d) < within) this.greet(s);
     }
@@ -287,6 +298,10 @@ export class StreetPeople {
       this.say(s, this.sim.past.glove?.how === 'kept' ? 'lostAgain' : 'lost');
       return;
     }
+    if (s === this.standing.get(PUP_OWNER) && !this.sim.pupOwner!.happy) {
+      this.say(s, 'lostPup');
+      return;
+    }
     if (s === this.standing.get(FAN)) {
       this.say(s, 'again');
       return;
@@ -312,6 +327,16 @@ export class StreetPeople {
     if (this.sim.gloveOwner?.happy && this.rng.chance(HERO_TALK)) {
       s.view.wave();
       this.say(s, 'hero');
+      return;
+    }
+    if (this.sim.pupOwner?.happy && this.rng.chance(HERO_TALK)) {
+      s.view.wave();
+      this.say(s, 'escort');
+      return;
+    }
+    if (this.sim.tagalong && this.rng.chance(PAIR_TALK)) {
+      s.view.wave();
+      this.say(s, 'pair');
       return;
     }
     const mood = this.sim.shiba.moodState;
