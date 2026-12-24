@@ -172,6 +172,10 @@ export class Hud {
   /** It's a snowy day. */
   snowy = false;
   private pawHintShown = false;
+  private petHintShown = false;
+  private duckHintShown = false;
+  /** How long they've stood about, and she'd have let you stroke her (s). */
+  private idle = 0;
   private snowHintShown = false;
   private toastKept = 0;
   private flash = 0;
@@ -197,10 +201,13 @@ export class Hud {
       if (this.pressDoor(e)) return;
       const local = this.root.toLocal(e.global);
       swipes.set(e.pointerId, { x: local.x, y: local.y, at: e.timeStamp, done: false });
-      const action = (this.streetSide?.(e.global) ?? 1) < 0 ? 'walkBack' : 'walk';
-      input.press(action, `pointer:${e.pointerId}`);
+      const onHer = this.hitMiwa?.(e.global) ?? false;
+      const walk = (this.streetSide?.(e.global) ?? 1) < 0 ? 'walkBack' : 'walk';
+      input.press(onHer ? 'pet' : walk, `pointer:${e.pointerId}`);
     };
     const holdMove = (e: FederatedPointerEvent) => {
+      if (e.pointerType === 'mouse')
+        this.walkArea.cursor = this.hitMiwa?.(e.global) ? 'pointer' : 'default';
       const s = swipes.get(e.pointerId);
       if (!s || s.done) return;
       const p = this.root.toLocal(e.global); // (HUD units, like this.height)
@@ -334,6 +341,8 @@ export class Hud {
    * 'busy' for the one they're already going in or out of.
    */
   hitDoor: ((global: PointData) => number | 'busy' | null) | null = null;
+  /** Set by the scene: is this on Miwa, when pressing her would do something? */
+  hitMiwa: ((global: PointData) => boolean) | null = null;
   /** Set by the scene: which way walks toward a point on the street. */
   streetSide: ((global: PointData) => -1 | 1) | null = null;
 
@@ -565,6 +574,12 @@ export class Hud {
       this.doorHintShown = true; // (once: the first door you reach on a phone)
       this.toast('At a door: tap it, or Enter, to go in', 2.6);
     }
+    // (Once, standing about with nothing else going on, and only till you've tried it.)
+    this.idle = sim.allows('pet') && !atDoor ? this.idle + frameDt : 0;
+    if (this.idle > PET_HINT_S && !this.petHintShown && !petted && this.toastTime <= 0) {
+      this.petHintShown = true;
+      this.toast(this.isTouch ? 'Tap Miwa to pet her' : 'Click Miwa (or press ↓) to pet her', 3);
+    }
     // One rule for all of them: always there, bright when pressing would do something, grey
     // (and dead) when it wouldn't.
     const visiting = sim.visit !== null;
@@ -657,6 +672,9 @@ export class Hud {
           this.toast('Miwa gives people her paw. Let them shake it: it makes her day', 3);
         }
         break;
+      case 'petted':
+        petted = true;
+        break;
       case 'umbrellaShare':
         this.toast('Sharing the umbrella: she sticks close now', 2.4);
         break;
@@ -699,6 +717,14 @@ export class Hud {
         this.tickPop = 1;
         break;
     }
+  }
+
+  /** She wouldn't be stroked: what might help. */
+  petDucked(): void {
+    petted = true;
+    if (this.duckHintShown) return;
+    this.duckHintShown = true;
+    this.toast(`Not in the mood! A ${this.key('Treat', 'Space')} first might change her mind`, 3);
   }
 
   private updateMood(mood: number, state: MoodState, dt: number): void {
@@ -1130,6 +1156,10 @@ const USED: Partial<Record<SimEvent['type'], Action>> = {
   treatShared: 'treat',
   scream: 'scream',
 };
+/** Standing about this long, a word about petting her (s): before she gives you her paw. */
+const PET_HINT_S = 1.8;
+/** They've found out how (this visit to the page): no more hints. */
+let petted = false;
 /** A used button stays lit this long before it goes grey (s). */
 const LIT_S = 0.3;
 /** How faint a control is while it does nothing. */

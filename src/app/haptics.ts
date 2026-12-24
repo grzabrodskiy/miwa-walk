@@ -38,6 +38,8 @@ function pattern(e: SimEvent): number | number[] | null {
       return e.reason === 'pulled' ? 22 : null;
     case 'heldFirm':
       return [30, 50, 40];
+    case 'petted':
+      return [8, 70, 8, 70, 8]; // (a purr, if shibas did)
     case 'scream':
       return [12, 40, 12, 40, 12];
     default:

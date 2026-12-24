@@ -1,5 +1,5 @@
 import { Container, Graphics, Point, Text, type PointData } from 'pixi.js';
-import { clamp, clamp01, lerp, smoothstep } from '@/core/math';
+import { clamp, clamp01, damp, lerp, smoothstep } from '@/core/math';
 import { Spring } from '@/core/Spring';
 import { TUNING } from '@/sim/tuning';
 import type { FindKind } from '@/sim/Finds';
@@ -131,6 +131,8 @@ export interface ShibaScript {
   /** A front paw held out (0..1), and how far up or down it's being shaken (px, + up). */
   paw?: number;
   shake?: number;
+  /** Leaning out of reach of a hand (0..1): head drawn right back into her ruff. */
+  duck?: number;
 }
 
 /** A play-bow, all the way down. */
@@ -215,6 +217,7 @@ const ACTIVE_POSES: Record<BehaviorId, Partial<Pose>> = {
   snowDive: {},
   // (Sitting nicely, paw up: the scene's script.)
   paw: { ears: 0.3, head: -0.15 },
+  pet: { ears: 0.1, head: -0.2 },
 };
 
 const TELL_POSES: Record<BehaviorId, Partial<Pose>> = {
@@ -241,6 +244,8 @@ const TELL_POSES: Record<BehaviorId, Partial<Pose>> = {
   zoomies: { ears: 0.3 },
   // Somebody to say hello to!
   paw: { ears: 0.5, head: -0.2, body: 0.02 },
+  // Me? Ears soft, a look up at you (or, not in the mood, ears back: see `wary`).
+  pet: { ears: 0.15, head: -0.3 },
   // There's something under there: crouched, ears right up, staring at the spot.
   snowDive: { ears: 0.7, sit: -0.25, head: 0.3, tail: -0.3 },
 };
@@ -342,6 +347,14 @@ const FIND_GLYPHS: Record<FindKind, { glyph: string; color: number }> = {
   puppy: { glyph: '♡!', color: 0xe9a3c3 },
 };
 
+/** You'd like to stroke her: she would, she'd rather not; and how she takes it, by her mood. */
+const PET_ASK = { yes: { glyph: '♡?', color: 0xe9a3c3 }, no: { glyph: '…?', color: 0xe08a3d } };
+const PET_GLYPHS: Record<MoodState, string> = { happy: '♡♡', okay: '…♡', grumpy: '…fine' };
+/** Her head, ducking: this far back and down (px). */
+const DUCK = { back: 27, down: 21 } as const;
+/** Where a hand goes on her head (u along it, y up): it strokes from her brow back to her ruff. */
+const STROKE = { from: { u: 27, y: -47 }, to: { u: -4, y: -42 }, rise: 6 } as const;
+
 /** Zoomies with no snow about: it's the puppy who started it. */
 const ROMP = { glyph: '♪!!', color: 0xf2c46b };
 
@@ -394,6 +407,8 @@ export class ShibaView {
   private yawOverride: number | null = null;
   private depthWalk = 0;
   private offering: Leg | null = null;
+  /** She's coming to be stroked, but she'll duck. */
+  private wary = false;
   private shakeT = 0;
   /** A paw just landed (for footstep sounds). */
   onFootfall: (() => void) | null = null;
@@ -441,6 +456,7 @@ export class ShibaView {
     frontLegs: new Spring(0, 160, 16),
     backLegs: new Spring(0, 160, 16),
     tail: new Spring(0, 120, 8),
+    duck: new Spring(0, 190, 17),
     /** Body yaw: 0 = facing right, π = facing left; always turns toward the camera. */
     yaw: new Spring(0, 120, 21),
     /** Head yaw leads the body (she looks where she's going first). */
@@ -570,6 +586,7 @@ export class ShibaView {
       ...NEUTRAL,
       ...(shiba.phase === 'tell' ? TELL_POSES[shiba.behavior] : ACTIVE_POSES[shiba.behavior]),
     };
+    if (shiba.behavior === 'pet' && this.wary) target.ears = -0.5;
     if (shiba.behavior === 'takeCover' && shiba.phase !== 'tell' && speed < 0.15) {
       target.sit = 1; // made it under the awning: sits tight
       target.head = 0.05;
@@ -615,11 +632,14 @@ export class ShibaView {
       if (sc.bow) for (const k of POSE_KEYS) target[k] = lerp(target[k], BOW[k], sc.bow);
       if (sc.dig) for (const k of POSE_KEYS) target[k] = lerp(target[k], DIG[k], sc.dig);
     }
+    const duck = this.springs.duck.update(sc?.duck ?? 0, dt);
+    target.body -= 0.2 * duck;
     const happy = !shiba.misbehaving && shiba.moodState !== 'grumpy' && shiba.mood > 0.5;
     const eager =
       shiba.behavior === 'lured' ||
       shiba.behavior === 'greet' ||
       shiba.behavior === 'paw' ||
+      (shiba.behavior === 'pet' && !this.wary) ||
       shiba.behavior === 'shopPull' ||
       rk === 'proud' ||
       rk === 'content' ||
@@ -757,7 +777,8 @@ export class ShibaView {
     const wide = Math.max(Math.abs(cy), 0.35);
     this.collar.scale.x = flipSign * wide;
     if (this.throat) this.throat.scale.x = 1 / wide;
-    this.head.x = 46 * cy;
+    this.head.x = (46 - DUCK.back * duck) * cy;
+    this.head.y = -92 + DUCK.down * duck;
     this.head.rotation = nod * cy;
     this.head.zIndex = 46 * sy + 20;
     this.collar.zIndex = this.head.zIndex - 0.5;
@@ -881,12 +902,17 @@ export class ShibaView {
       this.pendingAnswer = null;
     }
     const romp = shiba.behavior === 'zoomies' && !shiba.snowy;
-    const tell = shiba.phase !== 'tell' ? undefined : romp ? ROMP : TELL_GLYPHS[shiba.behavior];
+    const ask = shiba.behavior === 'pet' ? PET_ASK[this.wary ? 'no' : 'yes'] : null;
+    const tell =
+      shiba.phase !== 'tell' ? undefined : (ask ?? (romp ? ROMP : TELL_GLYPHS[shiba.behavior]));
     if (tell && this.onto && shiba.behavior === 'scent') this.showEmote('👃 ✨', 0xf2c46b, 0.1);
     else if (tell) this.showEmote(tell.glyph, tell.color, 0.1);
     const emote = s.emote.pop(this.emoteTimer > 0 ? 1 : 0, dt);
     this.emote.scale.set(emote);
     this.emote.alpha = smoothstep((emote - 0.12) / 0.4); // (closing, no speck left over)
+    // (Being stroked, on the side away from you, or you'd be in front of it.)
+    const away = shiba.behavior === 'pet' && shiba.facing > 0;
+    this.emote.x = damp(this.emote.x, away ? -50 : 30, 9, dt);
     this.emote.y = EMOTE_Y + Math.sin(this.time * 6) * 3;
   }
 
@@ -906,6 +932,22 @@ export class ShibaView {
         if (e.state === 'grumpy') this.springs.head.impulse(2);
         break;
       }
+      case 'petStart':
+        this.wary = e.ducks;
+        break;
+      case 'petGiven':
+        this.wary = e.ducks;
+        if (e.ducks) this.showEmote(REACTIONS.nope.glyph, REACTIONS.nope.color, 1.4);
+        else this.showEmote(PET_GLYPHS[e.mood], 0xe9a3c3, 1.8);
+        break;
+      case 'petNo':
+        this.showEmote(REACTIONS.nope.glyph, REACTIONS.nope.color, 0.9);
+        this.springs.head.impulse(-2.5);
+        this.springs.ears.impulse(-4);
+        break;
+      case 'petEnd':
+        if (e.ducks) this.showEmote('hmph', 0xe08a3d, 0.9);
+        break;
       case 'scream':
         this.yell('AAAA!', e.duration);
         break;
@@ -1158,6 +1200,24 @@ export class ShibaView {
     const j = solveLeg(l, toLocal, sit, leg.joints);
     Object.assign(l, { footU, lift, flex }); // (the ground it goes back to is still there)
     return j;
+  }
+
+  /**
+   * The top of her head (global): `k` 0 at her brow, 1 back at her ruff, along the fur;
+   * `off` px above it. (Where it is when she isn't ducking: that's where a hand goes.)
+   */
+  strokePoint(k: number, off: number, out: Point): Point {
+    const { from, to, rise } = STROKE;
+    const psi = this.springs.headYaw.value;
+    const u = lerp(from.u, to.u, k);
+    const y = lerp(from.y, to.y, k) - rise * Math.sin(Math.PI * k) - off;
+    return this.head.toGlobal({ x: u * Math.cos(psi), y }, out);
+  }
+
+  /** Is this (global) on her? (`pad` px more all round, for a thumb.) */
+  hit(global: PointData, pad: number): boolean {
+    const p = this.root.toLocal(global, undefined, this.tmp);
+    return Math.abs(p.x) < 100 + pad && p.y > -160 - pad && p.y < 12 + pad;
   }
 
   /** The paw she's holding out (global), or null; and how far up it is. */

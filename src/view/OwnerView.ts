@@ -132,6 +132,8 @@ const BRACE_SQUAT_PX = 10;
 const UPPER_ARM = 70;
 const FOREARM = 62;
 const ARM = UPPER_ARM + FOREARM;
+/** Wrist to the middle of the fingers. */
+const PALM_LEN = 15;
 /**
  * Tossing a treat (s into the gesture): hand at the pocket, wound back, let go, and
  * back to the walking swing.
@@ -197,7 +199,15 @@ export interface OwnerPoseInput {
   scriptedVelocity?: number;
   /** Looking down at Miwa, right in front of her. */
   lookDown?: boolean;
+  /** Bent down to her, the free hand on its way (`k` 0..1) to here (global). */
+  pet?: { at: PointData; k: number } | null;
 }
+
+/**
+ * Bent down to stroke Miwa: hips down (px), leaning over (rad), feet apart (px), the basket
+ * held back (rad), and how fast.
+ */
+const PET = { drop: 58, lean: 0.62, near: 24, far: -30, back: 0.5, rate: 7 } as const;
 
 /** The samurai's bow: forward tilt (rad), time held down, time to rise, rest after (s). */
 const BOW_TILT = 0.3;
@@ -358,6 +368,10 @@ export class OwnerView {
   private bowLeft = 0;
   private bowRest = 0;
   private lookDown = 0;
+  /** How far down she's bent to Miwa, and how far her hand's there; the hand (body space). */
+  private stoop = 0;
+  private petHand = 0;
+  private readonly petAt = new Point();
 
   private readonly samurai: boolean;
 
@@ -636,7 +650,7 @@ export class OwnerView {
       const turnRound =
         this.shownView === 'side' &&
         !this.facingPose &&
-        p.facing === undefined &&
+        (p.facing === undefined || p.lookDown === true) &&
         this.umbrella.value < 0.05 &&
         dt > 0;
       this.facing = heading;
@@ -699,6 +713,8 @@ export class OwnerView {
     this.braceWeight = damp(this.braceWeight, bracing, 6, dt);
     const w = this.walkWeight;
     const b = this.braceWeight;
+    this.stoop = damp(this.stoop, p.pet ? 1 : 0, PET.rate, dt);
+    const st = smoothstep(this.stoop);
 
     // ---- legs: driven by measured human gait data (rig/humanGait.ts).
     //  stance: foot locked to the ground (heel -> flat -> toe rockers, rig/gait.ts);
@@ -724,7 +740,14 @@ export class OwnerView {
       // Feet are world-locked: body travel slides them back in local space.
       worldLock(nS, localMoved);
       worldLock(fS, localMoved);
-      settleFeet(nS, fS, 10 + pullDir * 46 * b, -8 - pullDir * 30 * b, dt);
+      const apart = p.pet ? 1 : 0;
+      settleFeet(
+        nS,
+        fS,
+        10 + pullDir * 46 * b + PET.near * apart,
+        -8 - pullDir * 30 * b + PET.far * apart,
+        dt,
+      );
     }
     const wN = this.nearGaitW;
     const wF = this.farGaitW;
@@ -767,7 +790,7 @@ export class OwnerView {
       hipH,
       this.reachLimit(pF, this.farFoot.planted, w, hipH, hipFor(farX + HIP_SPREAD, farAnkle)),
     );
-    const hipY = -hipH + BRACE_SQUAT_PX * b;
+    const hipY = -hipH + BRACE_SQUAT_PX * b + PET.drop * st;
     this.body.y = hipY;
 
     this.poseWalkingLeg(
@@ -804,6 +827,7 @@ export class OwnerView {
     let leanTarget = meansToWalk ? 0.012 + 0.006 * Math.cos(this.cycle * Math.PI * 4) : 0;
     leanTarget -= pullDir * p.tension * 0.2;
     if (owner.exhausted) leanTarget += 0.12;
+    if (p.pet) leanTarget += PET.lean;
     // A small bow from the hips (the springs ease him down and back up), less on the move.
     this.bowRest = Math.max(0, this.bowRest - dt);
     this.bowLeft = Math.max(0, this.bowLeft - dt);
@@ -816,7 +840,7 @@ export class OwnerView {
     const look = clamp01(1 - Math.abs(collarX) / 260) * 0.12;
     this.lookDown = damp(this.lookDown, p.lookDown ? 1 : 0, 6, dt);
     // (In a bow the head goes down with him, eyes lowered: no levelling.)
-    const bowed = clamp01(rot / BOW_TILT);
+    const bowed = clamp01(rot / BOW_TILT) * (1 - 0.7 * st);
     this.head.rotation = owner.exhausted
       ? 0.18
       : -rot * 0.6 * (1 - bowed) + look + bowed * 0.12 + 0.2 * this.lookDown;
@@ -845,6 +869,7 @@ export class OwnerView {
     this.farArm.lower.rotation = farUpper - farElbow;
     this.updateUmbrella(meansToWalk ? w : 0, rot, farUpper, farElbow, swingPhase, dt);
     this.updateToss(farUpper, farElbow, dt);
+    this.updatePet(p.pet ?? null, farUpper, farElbow, dt);
 
     // ---- leash arm (IK): a gentle swing when slack, reaching along the leash as it tightens.
     // Collar into body space (undo hip offset and torso rotation).
@@ -853,7 +878,8 @@ export class OwnerView {
     const bodyCX = cx * Math.cos(-rot) - cy * Math.sin(-rot);
     const bodyCY = cx * Math.sin(-rot) + cy * Math.cos(-rot);
     const toCollar = Math.atan2(bodyCY - NEAR_SHOULDER.y, bodyCX - NEAR_SHOULDER.x);
-    const relaxed = RELAXED_ARM + LEASH_ARM_SWING * swingPhase * w;
+    // (Bent over, it still hangs straight down, held back out of Miwa's face.)
+    const relaxed = RELAXED_ARM + (PET.back - rot) * st + LEASH_ARM_SWING * swingPhase * w;
     const reach = clamp01(p.tension * 1.4 + 0.1);
     const angle = this.armAngle.update(lerp(relaxed, toCollar, reach), dt);
     // Elbow only softly bent when relaxed: a deeper bend pokes it out past her back.
@@ -1226,7 +1252,9 @@ export class OwnerView {
     swingPhase: number,
     dt: number,
   ): void {
-    const u = clamp01(this.umbrella.update(this.umbrellaWanted ? 1 : 0, dt));
+    // (Hand back from Miwa first.)
+    const wanted = this.umbrellaWanted && this.petHand < 0.03;
+    const u = clamp01(this.umbrella.update(wanted ? 1 : 0, dt));
     const raise = smoothstep(clamp01(u / 0.55));
     const open = smoothstep(clamp01((u - 0.45) / 0.55));
     const show = raise > 0.04 && this.shownView === 'side';
@@ -1330,6 +1358,40 @@ export class OwnerView {
       this.tossFrom = this.root.toLocal(this.scratch.set(14, 0), this.farArm.end, new Point());
     }
     if (this.tossT >= TOSS.end) this.tossT = -1;
+  }
+
+  /** Her free hand, down on Miwa's head (or on its way there or back). */
+  private updatePet(pet: OwnerPoseInput['pet'], farUpper: number, farElbow: number, dt: number) {
+    this.petHand = damp(this.petHand, pet?.k ?? 0, 9, dt);
+    const k = smoothstep(this.petHand);
+    if (k < 0.004 || this.shownView !== 'side' || this.umbrella.value > 0.04) return;
+    if (pet) {
+      this.body.toLocal(pet.at, undefined, this.petAt);
+      // (The palm's what's on her, not the wrist.)
+      const a = Math.atan2(this.petAt.y - FAR_SHOULDER.y, this.petAt.x - FAR_SHOULDER.x);
+      this.petAt.x -= Math.cos(a) * PALM_LEN;
+      this.petAt.y -= Math.sin(a) * PALM_LEN;
+    }
+    const x =
+      FAR_SHOULDER.x + Math.cos(farUpper) * UPPER_ARM + Math.cos(farUpper - farElbow) * FOREARM;
+    const y =
+      FAR_SHOULDER.y + Math.sin(farUpper) * UPPER_ARM + Math.sin(farUpper - farElbow) * FOREARM;
+    solveTwoBone(
+      FAR_SHOULDER.x,
+      FAR_SHOULDER.y,
+      lerp(x, this.petAt.x, k),
+      lerp(y, this.petAt.y, k),
+      UPPER_ARM,
+      FOREARM,
+      -1,
+      this.farIk,
+    );
+    this.farArm.set(FAR_SHOULDER.x, FAR_SHOULDER.y, this.farIk);
+  }
+
+  /** She's bent down to Miwa, more or less (0..1). */
+  get stooped(): number {
+    return this.stoop;
   }
 
   /** She says something: a speech bubble in front of her face, its tail at her mouth. */

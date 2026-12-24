@@ -141,6 +141,15 @@ export class WalkSim {
   /** Who she's giving her paw to: the one outside building `chunk`, or you (null), and for how long. */
   paw: { chunk: number | null; x: number; side: -1 | 1; given: boolean; t: number } | null = null;
   private readonly pawRng: Rng;
+  /**
+   * You're stroking her, or about to: on which side of you she is, whether your hand's out,
+   * for how long (s), how long's left, and whether she's leaning out of its way.
+   */
+  pet: { side: -1 | 1; given: boolean; t: number; left: number; ducks: boolean } | null = null;
+  private readonly petRng: Rng;
+  /** When a stroke next counts; and when she'll next say she's busy. */
+  private petCountsAt = 0;
+  private petNoAt = 0;
   private readonly sociable: boolean;
   /** Whoever she's made her mind up about; when she may next, by turns; how long you've stood. */
   private readonly pawSeen = new Set<number>();
@@ -212,7 +221,7 @@ export class WalkSim {
   /** When she last got a treat. */
   private treatAt = -Infinity;
   /** Buffered presses (s left): they act as soon as they can (TUNING.inputBuffer). */
-  private readonly buffered = { call: 0, enter: 0 };
+  private readonly buffered = { call: 0, enter: 0, pet: 0 };
   /** The door that was pressed, for a buffered Enter (null: the nearest). */
   private wantedDoor: number | null = null;
   /** The door she refused, after you've been to another shop: she'll go in this time. */
@@ -236,6 +245,7 @@ export class WalkSim {
     this.theftRng = new Rng(opts.seed ^ 0x7e1f);
     this.pupRng = new Rng(opts.seed ^ 0x61a7);
     this.pawRng = new Rng(opts.seed ^ 0x9a3d);
+    this.petRng = new Rng(opts.seed ^ 0x57e0);
     this.treats = opts.treats ?? TUNING.treats.start;
     this.routeLength = opts.routeLength ?? TUNING.route.length;
     this.duration = opts.duration ?? 'normal';
@@ -446,11 +456,13 @@ export class WalkSim {
       case 'walk':
         return phase !== undefined || !owner.exhausted; // (out of breath, Miwa leads)
       case 'treat':
-        return this.treats > 0 && this.treatCooldown <= 0;
+        return this.treats > 0 && this.treatCooldown <= 0 && !this.pet?.given; // (hands full)
       case 'call':
         return !phase && shiba.canVoice;
       case 'scream':
         return !phase && shiba.canScream;
+      case 'pet':
+        return this.canPet;
       case 'enter': {
         const door = this.doorNearby; // (none on a visit)
         return (
@@ -495,6 +507,7 @@ export class WalkSim {
       this.events.push({ type: 'ownerExhausted' });
     }
     if (change === 'recovered') this.events.push({ type: 'ownerRecovered' });
+    this.stepPet(dt, input);
     this.stepClock();
   }
 
@@ -527,12 +540,14 @@ export class WalkSim {
     const win = TUNING.inputBuffer;
     buf.call = input.callPressed ? win : Math.max(0, buf.call - dt);
     buf.enter = input.enterPressed ? win : Math.max(0, buf.enter - dt);
+    buf.pet = input.petPressed ? win : Math.max(0, buf.pet - dt);
+    if (buf.pet > 0 && this.askToPet()) buf.pet = 0;
     if (input.enterPressed) this.wantedDoor = input.enterDoor ?? null;
     if (buf.call > 0 && shiba.canVoice) {
       buf.call = 0;
       shiba.voice(this.time);
     }
-    if (input.treatPressed) {
+    if (input.treatPressed && !this.pet?.given) {
       const door = this.doorNearby;
       if (this.shyOne && this.treats > 0) this.shareTreat(this.shyOne);
       else if (door && door.chunk === this.refusedDoor && this.treats > 0) this.reconsider(door);
@@ -634,7 +649,8 @@ export class WalkSim {
         shiba.behavior === 'snub' ||
         shiba.behavior === 'takeCover' ||
         shiba.behavior === 'shopPull' ||
-        shiba.behavior === 'paw')
+        shiba.behavior === 'paw' ||
+        shiba.behavior === 'pet')
     );
   }
 
@@ -669,6 +685,7 @@ export class WalkSim {
     // Going in because she asked to: she's delighted. Otherwise she may balk at the door.
     const eager = this.pulling && this.pullDoor!.chunk === door.chunk;
     if (this.paw) this.shaken(); // (nice to have met you)
+    if (this.pet) this.petOver();
     if (shiba.behavior === 'takeCover' || shiba.behavior === 'shopPull')
       shiba.loseTarget(this.time);
     if (shiba.behavior !== 'trot') shiba.force('trot');
@@ -716,7 +733,7 @@ export class WalkSim {
     const { owner, shiba, leash } = this;
     const S = TUNING.shops;
     v.t += dt;
-    this.buffered.call = this.buffered.enter = 0; // (not saved for after)
+    this.buffered.call = this.buffered.enter = this.buffered.pet = 0; // (not saved for after)
     shiba.phaseDuration = Math.max(shiba.phaseDuration, shiba.phaseTime + 1); // no new whims
     // Owner: to the door, walking like a person: a normal pace, then a firm stop over the
     // last step, landing on the door exactly. Miwa: just behind her, then in after her.
@@ -1257,6 +1274,120 @@ export class WalkSim {
     shiba.sniffedTarget = paw.given;
     this.paw = null;
     shiba.satisfied(this.time);
+  }
+
+  /** She'd come and be stroked: you're both standing about, and nobody's cross or getting wet. */
+  get canPet(): boolean {
+    const { shiba, owner, paw } = this;
+    if (this.visit || this.pet || this.pressing !== 0) return false;
+    if (owner.exhausted || this.weather.raining || shiba.screaming) return false;
+    if (shiba.behavior === 'paw') return paw?.chunk === null; // (she's asking for it)
+    const sulking = shiba.recoverKind === 'huff' || shiba.recoverKind === 'deflated';
+    return shiba.behavior === 'trot' && !sulking;
+  }
+
+  /** Pressing her would get an answer, if only a "nope": she's in the middle of something. */
+  get petMinded(): boolean {
+    const { shiba } = this;
+    if (this.canPet || this.pet) return true;
+    if (this.visit || this.pressing !== 0 || shiba.screaming) return false;
+    if (this.owner.exhausted || this.weather.raining) return false;
+    return shiba.misbehaving || shiba.recovering;
+  }
+
+  /** You've pressed her. True if that settles it (else it's tried again, for a moment). */
+  private askToPet(): boolean {
+    const { shiba, owner, time, pet } = this;
+    const K = TUNING.pet;
+    if (pet) {
+      // (More! It goes on a little longer.)
+      if (pet.given && !pet.ducks && pet.t < K.most) pet.left = Math.max(pet.left, K.forS / 2);
+      return true;
+    }
+    if (!this.canPet) {
+      if (!this.petMinded) return false;
+      if (time >= this.petNoAt) this.events.push({ type: 'petNo' });
+      this.petNoAt = time + K.noEvery;
+      return true;
+    }
+    // (Her paw's on your knee: she'd hardly duck now.)
+    const asked = this.paw?.given === true;
+    if (asked) shiba.delight(TUNING.paw.you.mood, TUNING.paw.you.bond);
+    this.paw = null;
+    const ducks = this.petRng.chance(K.ducks[shiba.moodState]) && !asked && shiba.focusLeft <= 0;
+    this.pet = {
+      side: shiba.x >= owner.x ? 1 : -1,
+      given: false,
+      t: 0,
+      left: ducks ? K.duckFor : K.forS,
+      ducks,
+    };
+    this.events.push({ type: 'petStart', ducks });
+    shiba.force('pet', asked ? 'active' : 'tell');
+    this.aimPet();
+    return true;
+  }
+
+  /** In front of you, looking up at you (you may still be coming to a stop). */
+  private aimPet(): void {
+    this.shiba.targetX = this.owner.x + this.pet!.side * TUNING.pet.gap;
+    this.shiba.lookX = this.owner.x;
+  }
+
+  /** Over she comes and down she sits, and there's your hand. */
+  private stepPet(dt: number, input: InputFrame): void {
+    const { pet, shiba, owner, time } = this;
+    if (!pet) return;
+    const K = TUNING.pet;
+    if (shiba.behavior !== 'pet') {
+      this.pet = null;
+      return;
+    }
+    if (this.pressing !== 0 || this.weather.raining || shiba.screaming || owner.exhausted) {
+      this.petOver();
+      return;
+    }
+    this.aimPet();
+    if (pet.ducks && !pet.given && shiba.focusLeft > 0) {
+      pet.ducks = false; // (oh, well, if there's biscuits)
+      pet.left = K.forS;
+    }
+    if (shiba.phase !== 'active') return;
+    if (!pet.given) {
+      const there =
+        Math.abs(shiba.x - shiba.targetX!) < K.tolerance &&
+        shiba.facing === -pet.side &&
+        Math.abs(owner.velocity) < 0.05;
+      if (!there || time - this.treatAt < K.afterTreat) return;
+      pet.given = true;
+      this.events.push({ type: 'petGiven', ducks: pet.ducks, mood: shiba.moodState });
+      return;
+    }
+    const before = pet.t;
+    pet.t += dt;
+    pet.left -= dt;
+    if (!pet.ducks) {
+      if (input.petHeld && pet.t < K.most) pet.left = Math.max(pet.left, K.reach);
+      if (before < K.countsAt && pet.t >= K.countsAt) {
+        const fresh = time >= this.petCountsAt;
+        if (fresh) {
+          shiba.delight(K.mood, K.bond);
+          this.petCountsAt = time + K.rest;
+        }
+        this.events.push({ type: 'petted', fresh });
+      }
+    }
+    if (pet.left <= 0) this.petOver();
+  }
+
+  private petOver(): void {
+    const { pet, shiba, time } = this;
+    if (!pet) return;
+    this.pet = null;
+    this.stoodFor = 0;
+    this.yourPawAt = Math.max(this.yourPawAt, time + TUNING.paw.you.after * 2);
+    this.events.push({ type: 'petEnd', ducks: pet.ducks });
+    shiba.satisfied(time);
   }
 
   /** Where the puppy who's come along would like to be. */
@@ -1914,4 +2045,4 @@ export function rollList(seed: number, count: number = TUNING.durations.normal.c
 }
 
 /** What the player can do; each has its button. */
-export type Verb = 'walk' | 'call' | 'treat' | 'scream' | 'enter';
+export type Verb = 'walk' | 'call' | 'treat' | 'scream' | 'enter' | 'pet';

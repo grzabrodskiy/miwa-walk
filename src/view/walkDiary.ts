@@ -64,6 +64,9 @@ export class WalkDiary {
   game: readonly [FriendId, FriendId] | null = null;
   /** People she's given her paw to. */
   paws = 0;
+  /** Times she let you stroke her, and times she ducked. */
+  strokes = 0;
+  ducked = 0;
   /** The lost puppy: home, or along for the day. And a treat for a shy dog. */
   puppy: 'home' | 'along' | null = null;
   shared: 'one' | 'last' | null = null;
@@ -194,6 +197,12 @@ export class WalkDiary {
         break;
       case 'pawGiven':
         if (e.chunk !== null) this.paws++;
+        break;
+      case 'petted':
+        this.strokes++;
+        break;
+      case 'petEnd':
+        if (e.ducks) this.ducked++;
         break;
       case 'treatShared':
         this.shared = e.last ? 'last' : 'one';
@@ -383,6 +392,15 @@ export function writeStory(d: WalkDiary, f: WalkFacts): WalkStory {
       d.paws > 1
         ? `She gave her paw to ${d.paws} people she’d never met, and made ${d.paws} friends.`
         : 'She gave a perfect stranger her paw, and made a friend.',
+    );
+  if (d.strokes || d.ducked)
+    add(
+      d.strokes > 1 ? 4 : 3,
+      !d.strokes
+        ? 'You went to stroke her. She leaned out of the way.'
+        : d.ducked
+          ? 'She ducked your hand, then changed her mind and let you stroke her.'
+          : 'You stopped just to stroke her, and she shut her eyes.',
     );
   if (d.shared)
     add(

@@ -37,6 +37,15 @@ describe('InputManager', () => {
     for (const a of ACTIONS) if (a !== 'treat') expect(DEFAULT_BINDINGS[a]).not.toContain('Space');
   });
 
+  it('strokes Miwa for as long as she’s pressed', () => {
+    const input = new InputManager();
+    input.press('pet', 'pointer:1');
+    expect(input.sample()).toMatchObject({ petPressed: true, petHeld: true, move: 0 });
+    expect(input.sample()).toMatchObject({ petPressed: false, petHeld: true });
+    input.releaseSource('pointer:1');
+    expect(input.sample()).toMatchObject({ petPressed: false, petHeld: false });
+  });
+
   it('passes on which door was pressed, once', () => {
     const input = new InputManager();
     input.pressDoor(7, 'pointer:1');

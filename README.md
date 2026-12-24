@@ -23,6 +23,6 @@ pnpm build
 ```
 
 **Controls:** hold → / D (on a phone: the arrows bottom left), or hold the street on either side, to walk · W / ↑ or press its door to go into a shop ·
-C call / praise · Space treat · S scream. Stand still to hold her when she bolts.
+C call / praise · Space treat · S scream · click Miwa or ↓ to pet her. Stand still to hold her when she bolts.
 
 Docs: [Game design](docs/GDD.md) · [Technical design](docs/TECH.md) · [Roadmap](docs/ROADMAP.md)

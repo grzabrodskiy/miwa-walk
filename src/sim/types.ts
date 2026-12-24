@@ -16,6 +16,9 @@ export interface InputFrame {
   enterPressed: boolean;
   /** …or this one (its building), if it's in reach: the door that was pressed. */
   enterDoor?: number;
+  /** Miwa was pressed: stroke her; and still is (you carry on for as long as you like). */
+  petPressed?: boolean;
+  petHeld?: boolean;
 }
 
 export const EMPTY_INPUT: Readonly<InputFrame> = Object.freeze({
@@ -43,7 +46,9 @@ export type BehaviorId =
   /** Snowy days: racing to and fro on the leash, and a pounce nose-first into the snow. */
   | 'zoomies'
   | 'snowDive'
-  | 'paw';
+  | 'paw'
+  /** Come over to be stroked, because you asked. */
+  | 'pet';
 
 /** Every non-trivial behavior has a readable wind-up ("tell") before it takes effect. */
 export type BehaviorPhase = 'tell' | 'active';
@@ -117,6 +122,15 @@ export type SimEvent =
   | { type: 'shyOut'; id: number }
   /** Sat down in front of somebody and gave them her paw: whoever's outside building `chunk`, or you (null). */
   | { type: 'pawGiven'; chunk: number | null }
+  /** You've asked to stroke her, and over she comes; `ducks`: she isn't in the mood for it. */
+  | { type: 'petStart'; ducks: boolean }
+  /** Your hand's out: she's having it, or she leans away from it. */
+  | { type: 'petGiven'; ducks: boolean; mood: MoodState }
+  /** A proper stroke, enjoyed (`fresh`: it's a while since the last, so it means more). */
+  | { type: 'petted'; fresh: boolean }
+  | { type: 'petEnd'; ducks: boolean }
+  /** Pressed while she's busy being difficult: no. */
+  | { type: 'petNo' }
   /** …and one of them (dog `id`) goes down in a play-bow. */
   | { type: 'playBow'; id: number }
   /** A cat ahead with a box of kittens. */

@@ -286,6 +286,9 @@ export class WalkScene implements Scene {
   /** A friendly dog was just spotted: her line follows Miwa's reaction. */
   private dogPending = false;
   private readonly pawPt = new Point();
+  private readonly petPt = new Point();
+  /** Which stroke of her head this is, and which line it earned. */
+  private strokes = 0;
   /** You've been told about the puppy's games. */
   private rompHint = false;
   /** When she last turned something up (sim seconds). */
@@ -470,6 +473,12 @@ export class WalkScene implements Scene {
         (c) => this.sim.doorInReach(c) && this.door.hit(g, (x0(c) - x0(near.chunk)) * PX_PER_M),
       );
       return other ?? null;
+    };
+    // Press Miwa to stroke her (if she's busy being difficult, she'll say so).
+    this.hud.hitMiwa = (g) => {
+      if (!this.sim.petMinded) return false;
+      const px = this.shiba.root.worldTransform.d;
+      return this.shiba.hit(g, opts.isTouch ? Math.max(0, THUMB_PX / px / 2 - 80) : 0);
     };
     // Press the street and they walk toward your finger.
     this.hud.streetSide = (g) => {
@@ -663,6 +672,7 @@ export class WalkScene implements Scene {
         if (you) this.speak(this.line(this.voice.pawMe), 2.2);
         else this.nextLine = { text: this.line(this.voice.paw), wait: 2.6 };
       }
+      this.petLine(e);
       this.spotter.onEvent(e);
       if (e.type === 'dogBark') this.dogViews.get(e.id)?.onBark();
       if (e.type === 'dogHeard') this.dogViews.get(e.id)?.onScream(e.how);
@@ -752,6 +762,9 @@ export class WalkScene implements Scene {
     // Leash runs just behind Miwa: it reads as clipped to the collar ring on her far side
     // instead of cutting across her body.
     this.leash.graphics.zIndex = this.shiba.root.zIndex - 0.5;
+    // (Bent down to her, your hand's on her head, not behind it.)
+    if (this.sim.pet?.given || this.owner.stooped > 0.3)
+      this.owner.root.zIndex = this.shiba.root.zIndex + 0.5;
     this.placeAtDoor(anchorX, cameraPx, frameDt);
 
     if (frameDt > 0) {
@@ -760,11 +773,14 @@ export class WalkScene implements Scene {
       // (A paw for you: you turn round to her and look.)
       const { paw } = this.sim;
       const givesYou = paw?.given && paw.chunk === null ? paw : null;
+      const toYou = givesYou ?? this.sim.pet;
+      const pet = this.petting;
       this.owner.update({
         owner: this.sim.owner,
         movedPx: ownerPx + this.ownerShiftPx - this.lastOwnerPx,
-        facing: this.ownerFacing ?? (givesYou ? givesYou.side : undefined),
-        lookDown: !!givesYou,
+        facing: this.ownerFacing ?? (toYou ? toYou.side : undefined),
+        lookDown: !!toYou,
+        pet,
         // In a visit she's walked two ways: by the sim (over to the door) and by the
         // scene (to the shop window and back). Her legs need the sum of both, or a walk
         // the rig doesn't know about drags her planted feet and buckles her knees.
@@ -1040,7 +1056,12 @@ export class WalkScene implements Scene {
     this.shiba.setScript(
       sc
         ? { ...sc, look: (sc.look ?? 0) * wd }
-        : (this.waitingScript ?? this.pawScript ?? this.gags.script ?? this.snow?.script ?? null),
+        : (this.waitingScript ??
+            this.pawScript ??
+            this.petScript ??
+            this.gags.script ??
+            this.snow?.script ??
+            null),
     );
 
     const walkers = [
@@ -1190,6 +1211,62 @@ export class WalkScene implements Scene {
     const shakes = t > PAW_SHAKE_S[0] && t < PAW_SHAKE_S[1];
     const shake = shakes ? Math.sin((t - PAW_SHAKE_S[0]) * (you ? 9 : 13)) * (you ? 9 : 6) : 0;
     return { sit: 1, head: -0.32, ears: 0.35, wag: 0.9, paw: up ? 1 : 0, shake };
+  }
+
+  /** Under your hand: ears flat, eyes shut, leaning into it. Or leaning out of it. */
+  private get petScript(): ShibaScript | null {
+    const { pet, shiba } = this.sim;
+    if (!pet?.given) return null;
+    const { t, left } = pet;
+    if (pet.ducks) {
+      // Down goes her head, just as you get there. You try again; so does she.
+      const again = t > DUCK_AGAIN_S;
+      const duck = t < DUCK_AT_S ? 0 : again || t < DUCK_AGAIN_S - 0.35 ? 1 : 0.55;
+      const look = again && left > 0.25 ? -shiba.facing * 0.5 : 0;
+      return { sit: 1, head: 0.12, ears: -0.95, tail: 0.2, wag: 0, duck, look };
+    }
+    const { on, k } = strokeAt(t);
+    if (!this.petHandOn) return { sit: 1, head: -0.28, ears: -0.35, wag: 1 };
+    // (Her head gives a little under each stroke, and comes up for the next.)
+    const head = -0.16 + (on ? 0.12 * Math.sin(Math.PI * k) : -0.06);
+    return { sit: 1, head, ears: -0.85, wag: 1, sleep: true };
+  }
+
+  /** The hand's there (not on its way, or on its way back). */
+  private get petHandOn(): boolean {
+    const { pet } = this.sim;
+    return !!pet?.given && pet.t > TUNING.pet.reach * 0.7 && pet.left > TUNING.pet.reach * 0.6;
+  }
+
+  /** Bent down to her: where the free hand's going, and how far it's to be there. */
+  private get petting(): { at: Point; k: number } | null {
+    const { pet, shiba } = this.sim;
+    if (!pet || shiba.phase !== 'active') return null;
+    const { petPt } = this;
+    if (!pet.given) return { at: this.shiba.strokePoint(0, 30, petPt), k: 0 };
+    const out = pet.left > TUNING.pet.reach * 0.6 ? 1 : 0;
+    if (pet.ducks) {
+      // Out; stopped short; a second go, a little nearer.
+      const near = pet.t > DUCK_AGAIN_S ? 14 : 22;
+      return { at: this.shiba.strokePoint(0, near, petPt), k: out };
+    }
+    const { on, k, lift } = strokeAt(pet.t);
+    const n = Math.floor(pet.t / STROKE_S);
+    if (on && this.petHandOn && n !== this.strokes) {
+      this.strokes = n;
+      this.audio?.stroke();
+    }
+    return { at: this.shiba.strokePoint(k, 4 + lift, petPt), k: out };
+  }
+
+  /** What you say to her as you do. */
+  private petLine(e: SimEvent): void {
+    if (e.type === 'petGiven') this.strokes = -1;
+    if (e.type === 'petted') this.speak(this.line(this.voice.pet), 2.2);
+    if (e.type === 'petEnd' && e.ducks) {
+      this.speak(this.line(this.voice.petDuck), 2.2);
+      if (this.sim.treats > 0) this.hud.petDucked();
+    }
   }
 
   /**
@@ -2099,6 +2176,23 @@ const SHOP_TOASTS = {
 const PAW_UP_S = 0.3;
 const PAW_SHAKE_S = [1.15, 2.2] as const;
 const PAW_DOWN_S = 0.45;
+/** One stroke of her head, brow to ruff and back over (s); on her for this much of it. */
+const STROKE_S = 0.95;
+const STROKE_ON = 0.62;
+/** Not in the mood: she ducks the hand as it gets there (s), and again at the second go. */
+const DUCK_AT_S = 0.22;
+const DUCK_AGAIN_S = 1.15;
+/** Something to press is at least this big for a thumb (real px). */
+const THUMB_PX = 64;
+
+/** Where a stroke is at `t`: along her head (0..1), on it or lifted over it (px). */
+function strokeAt(t: number): { on: boolean; k: number; lift: number } {
+  const u = (((t / STROKE_S) % 1) + 1) % 1;
+  if (u < STROKE_ON) return { on: true, k: smoothstep(u / STROKE_ON), lift: 0 };
+  const back = (u - STROKE_ON) / (1 - STROKE_ON);
+  return { on: false, k: 1 - smoothstep(back), lift: 12 * Math.sin(Math.PI * back) };
+}
+
 /** Waiting by the shy dog, Miwa looks round at you this often (s). */
 const ASK_EVERY_S = 2.4;
 /** Cats and tied-up dogs sit by the building line, just behind the walkers. */

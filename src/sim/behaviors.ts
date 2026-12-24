@@ -247,6 +247,21 @@ export const BEHAVIORS: Record<BehaviorId, BehaviorDef> = {
     desiredVelocity: (c) =>
       Math.sign(c.toTarget) * Math.min(TUNING.dogs.approachSpeed, Math.abs(c.toTarget) * 4),
   },
+  pet: {
+    id: 'pet',
+    // You asked, and she's coming: nothing to call her off.
+    cooperative: true,
+    // Tell: ears soft, "♡?", or (she'll duck) ears back, "…?": a treat now wins her round.
+    tell: 0.4,
+    // (A cap: it's over when you've finished, or walk on: see WalkSim.stepPet.)
+    duration: [14, 14],
+    anchor: 0.5,
+    resolve: 0,
+    facing: 'target',
+    utility: () => 0,
+    desiredVelocity: (c) =>
+      Math.sign(c.toTarget) * Math.min(TUNING.dogs.approachSpeed, Math.abs(c.toTarget) * 4),
+  },
   pullBack: {
     id: 'pullBack',
     cooperative: false,

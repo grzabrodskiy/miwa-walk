@@ -99,6 +99,11 @@ export class GameAudio {
     if (this.engine.ready) S.littleBell(this.engine, this.pans.dog(id), hard);
   }
 
+  /** A hand over her fur. */
+  stroke(): void {
+    if (this.engine.ready) S.stroke(this.engine, this.pans.shiba);
+  }
+
   /** A photo was taken. */
   shutter(): void {
     if (this.engine.ready) S.shutter(this.engine);
@@ -159,6 +164,15 @@ export class GameAudio {
         break;
       case 'pawGiven':
         S.praise(e);
+        break;
+      case 'petted':
+        S.boof(e, shiba);
+        break;
+      case 'petNo':
+        S.snort(e, shiba);
+        break;
+      case 'petEnd':
+        if (ev.ducks) S.grumble(e, shiba);
         break;
       case 'treatShared':
         S.treat(e, this.pans.dog(ev.id));

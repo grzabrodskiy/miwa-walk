@@ -159,6 +159,7 @@ One action layer; keyboard and touch from day one, gamepad later.
 | Voice   | C          | Call button   | Context-sensitive: "Come on!" when she misbehaves, praise when she's good.           |
 | Treat   | Space / T  | Treat button  | Effect depends on timing (see §6). A second press within 1 s is a double tap and isn't given. |
 | Enter   | W / ↑ / E / Enter | Enter button | At a shop door: pop in (also swipe up, or tap / click the door). See §8. |
+| Pet     | ↓          | press Miwa    | Standing still. Hold to go on. No button on screen: she's the button (a click works too). |
 | Options | O / Esc    | gear button   | Options screen (pauses): who walks Miwa, and the walk duration.                              |
 
 **On phones** information goes along the top and the bottom corners belong to the
@@ -418,6 +419,11 @@ that the director fills based on day, weather and time of day.
   - The end card says which you did, and each way has its own ending (a treat shared, only if it was the last).
   - Whoever's been robbed shouts compliments ("Stop that beautiful thief!", "This noble wolf
     took my cheese!"): nobody can be cross with Miwa for long.
+- **You can stroke her** (built). Stand still and press her (or ↓): she comes over and sits, you bend down, and
+  she shuts her eyes with her ears flat. Hold to go on, up to 9 s. It lifts her mood and her trust, but only once
+  every 25 s; after that it's just for the love of it. She's a shiba, so it's up to her: Stubborn, she nearly always
+  leans out of reach ("nope"), Aloof now and then, Smiley never. The tell is "♡?" or, ears back, "…?"; a treat,
+  before or as she's coming, wins her round. Not while walking or in the rain; in the middle of a strike she just says "nope".
 - **She gives people her paw** (built; the real Miwa does, strangers included). Anybody standing outside a shop
   may get it, about three a walk, far oftener when she's happy: ears up and a "🐾", over she goes, sits down in
   front of them and holds up a paw. They crouch down, take it and shake it, and have something to say.

@@ -359,6 +359,20 @@ export function shake(e: AudioEngine, pan: number): void {
   collarJingle(e, pan, 0.8, 0.25);
 }
 
+/** A hand smoothed over thick fur: a soft brush, rising a little and gone. */
+export function stroke(e: AudioEngine, pan: number): void {
+  for (let i = 0; i < 4; i++)
+    e.noise({
+      dur: 0.16,
+      gain: 0.05 * [0.6, 1, 0.8, 0.4][i]!,
+      filter: 'bandpass',
+      freq: 1500 + i * 220 + rnd(-80, 80),
+      q: 0.7,
+      pan,
+      at: i * 0.11,
+    });
+}
+
 /** A treat: crunch-crunch, and a warm two-note "yes". */
 export function treat(e: AudioEngine, pan: number): void {
   for (let i = 0; i < 3; i++)

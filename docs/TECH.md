@@ -61,6 +61,9 @@ the sim is unaware of them.
 - **Parallax layers** are infinite strips of chunks. Each chunk is generated
   from `hash(seed, chunkIndex)`, so walking backward rebuilds exactly the same
   street. Graybox builders live in `view/streetGraybox.ts`.
+- **Stroking her:** `Hud.hitMiwa` turns a press on her into the `pet` action; `WalkSim.askToPet` / `stepPet` run it
+  (events `petStart`, `petGiven`, `petted`, `petEnd`, `petNo`; numbers in `TUNING.pet`). The hand follows
+  `ShibaView.strokePoint` every frame, so it stays on her head as it moves; `OwnerView` stoops and reaches by IK.
 - **People** (`view/people`) are presentation only, except where they stand: that's
   `sim/people.ts` (from the seed), because Miwa gives them her paw (`WalkSim.perceivePeople`, `stepPaw`, event
   `pawGiven`, numbers in `TUNING.paw`). `StandingView.takePaw` gets a hand under it: `reachPaw` works out how far they

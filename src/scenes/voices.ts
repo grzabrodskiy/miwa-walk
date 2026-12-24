@@ -71,6 +71,9 @@ export interface Voice {
   /** Miwa's giving her paw to somebody in the street; and to you. */
   paw: readonly string[];
   pawMe: readonly string[];
+  /** Stroking her; and she's ducked your hand. */
+  pet: readonly string[];
+  petDuck: readonly string[];
   /** Got away with it; paid up; not welcome there; and none too welcome anywhere else. */
   away: readonly string[];
   paid: readonly string[];
@@ -824,6 +827,30 @@ const WOMAN: Voice = {
     'You’ve got my whole heart in that paw.',
     'Other one? No? Just the one, then.',
     'I know. I’m glad you’re here too.',
+  ],
+  pet: [
+    'Softest head on the whole street.',
+    'There. Is that the spot? That’s the spot.',
+    'Oh, look at those ears go!',
+    'You’re like a warm loaf of bread, Miwa.',
+    'We’ve got a minute. We’ve always got a minute.',
+    'Who’s my best girl? You are. You know you are.',
+    'I could do this all day. The shops can wait.',
+    'Eyes shut already? You big softie.',
+    'Don’t tell the others you like this.',
+    'All this fur, and it’s all lovely.',
+    'You leaned! I felt that! You leaned!',
+    'Hello, you gorgeous thing.',
+  ],
+  petDuck: [
+    'Oh! No? No. All right.',
+    'Your head was right there a second ago!',
+    'Look, don’t touch. Understood.',
+    'I’ve washed my hands, you know!',
+    'How did you get that flat, Miwa?',
+    'Too good for me today, are you?',
+    'Fine. I’ll just admire you from here.',
+    'Swerved by my own dog. Beautifully, too.',
   ],
   away: [
     'Run, Miwa! Oh, we’re terrible!',
@@ -1703,6 +1730,28 @@ const SAMURAI: Voice = {
     'The hand of my truest friend.',
     'Is this loyalty, or hunger? Both are honourable.',
     'Together, then. To the last shop.',
+  ],
+  pet: [
+    'The softest armour in the land.',
+    'My hand has held a sword. This is better.',
+    'Be still, heart. She has closed her eyes.',
+    'Here is the peace the monks speak of.',
+    'You lean on me. I shall not move.',
+    'Your ears surrender. I accept.',
+    'A warrior rests. So does his shiba.',
+    'The errands wait. This does not.',
+    'One stroke for each battle won.',
+    'If I am weeping, it is the wind.',
+    'So fierce. So very fluffy.',
+  ],
+  petDuck: [
+    'She evades! Perfect footwork.',
+    'I did not even see her move.',
+    'A master of distance. I bow to you.',
+    'The cherry blossom is not for touching.',
+    'My hand meets only air. Well fought.',
+    'You owe me nothing, Miwa. Not even this.',
+    'Denied. With great elegance.',
   ],
   away: [
     'A swift retreat. Tell no one.',

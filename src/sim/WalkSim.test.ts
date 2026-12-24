@@ -2221,3 +2221,144 @@ describe('giving people her paw', () => {
     }
   });
 });
+
+describe('stroking her', () => {
+  const K = TUNING.pet;
+  const GOOD = 0.95;
+  const BAD = 0.1;
+  const press = input({ petPressed: true });
+  /** An empty street, standing still with Miwa at your side. */
+  function standing(seed: number, mood = GOOD) {
+    const sim = walk({ seed, people: false, shopWhims: false, finds: false, snow: false });
+    sim.cats.length = sim.dogs.length = sim.birds.length = 0;
+    sim.weather.start = Infinity;
+    sim.shiba.force('trot', 'active');
+    sim.shiba.phaseDuration = 999;
+    sim.shiba.mood = mood;
+    sim.shiba.syncMoodState();
+    return sim;
+  }
+  /** Presses her and lets it play out: everything that happened, and how long it took (s). */
+  function ask(sim: WalkSim, held = false, most = 15) {
+    sim.drainEvents();
+    sim.step(DT, press);
+    let t = 0;
+    for (; t < most && sim.pet; t += DT) sim.step(DT, input({ petHeld: held }));
+    return { events: sim.drainEvents(), t };
+  }
+  const gave = (sim: WalkSim, ducks: boolean) =>
+    ask(sim).events.some((e) => e.type === 'petGiven' && e.ducks === ducks);
+
+  it('she comes over, sits in front of you and enjoys it', () => {
+    const sim = standing(1);
+    const { mood, bond } = sim.shiba;
+    sim.step(DT, press);
+    expect(sim.shiba.phase).toBe('tell');
+    for (let t = 0; t < 4 && !sim.pet?.given; t += DT) sim.step(DT, input());
+    expect(sim.pet?.given).toBe(true);
+    expect(Math.abs(sim.shiba.x - sim.owner.x - sim.pet!.side * K.gap)).toBeLessThan(0.1);
+    expect(sim.shiba.facing).toBe(-sim.pet!.side);
+    run(sim, K.forS + 0.2, () => input());
+    expect(sim.pet).toBeNull();
+    expect(sim.shiba.behavior).toBe('trot');
+    expect(sim.shiba.mood).toBeGreaterThan(mood);
+    expect(sim.shiba.bond).toBeGreaterThan(bond);
+  });
+
+  it('counts once in a while, however often you do it', () => {
+    const sim = standing(2);
+    const fresh = () => {
+      const e = ask(sim).events.find((x) => x.type === 'petted');
+      return e?.type === 'petted' && e.fresh;
+    };
+    expect(fresh()).toBe(true);
+    expect(fresh()).toBe(false);
+    run(sim, K.rest, () => input({ move: 1 }));
+    sim.shiba.force('trot', 'active');
+    run(sim, 1, () => input());
+    expect(fresh()).toBe(true);
+  });
+
+  it('goes on while you hold, but not for ever', () => {
+    const tap = ask(standing(3)).t;
+    const held = ask(standing(3), true).t;
+    expect(held).toBeGreaterThan(tap + 3);
+    expect(held).toBeLessThan(K.most + 4);
+  });
+
+  it('is up to her: in a bad mood she ducks, unless she’s had a treat', () => {
+    let ducked = 0;
+    for (let seed = 1; seed <= 20; seed++) {
+      expect(gave(standing(seed, GOOD), true)).toBe(false);
+      if (gave(standing(seed, BAD), true)) ducked++;
+      const sim = standing(seed, BAD);
+      sim.step(DT, input({ treatPressed: true }));
+      expect(gave(sim, false)).toBe(true);
+    }
+    expect(ducked).toBeGreaterThan(14);
+  });
+
+  it('a treat as she’s coming over wins her round too', () => {
+    let won = 0;
+    for (let seed = 1; seed <= 10; seed++) {
+      const sim = standing(seed, BAD);
+      sim.step(DT, press);
+      if (!sim.pet!.ducks) continue;
+      sim.step(DT, input({ treatPressed: true }));
+      for (let t = 0; t < 5 && !sim.pet?.given; t += DT) sim.step(DT, input());
+      expect(sim.pet?.ducks).toBe(false);
+      won++;
+    }
+    expect(won).toBeGreaterThan(5);
+  });
+
+  it('is off the moment you walk on, and never holds you up', () => {
+    const sim = standing(4);
+    sim.step(DT, press);
+    for (let t = 0; t < 4 && !sim.pet?.given; t += DT) sim.step(DT, input());
+    const { x } = sim.owner;
+    const { strength } = sim.owner;
+    run(sim, 1, () => input({ move: 1 }));
+    expect(sim.pet).toBeNull();
+    expect(sim.owner.x).toBeGreaterThan(x + 0.8);
+    expect(sim.owner.strength).toBeGreaterThan(strength - 2);
+  });
+
+  it('isn’t to be had walking, in the rain, or in the middle of a strike (she says so)', () => {
+    const sim = standing(5);
+    expect(sim.allows('pet')).toBe(true);
+    sim.step(DT, input({ move: 1, petPressed: true }));
+    expect(sim.allows('pet')).toBe(false);
+    expect(sim.pet).toBeNull();
+
+    const wet = standing(5);
+    wet.weather.start = 0;
+    run(wet, 2, () => input());
+    expect(wet.weather.raining).toBe(true);
+    expect(wet.allows('pet')).toBe(false);
+
+    const strike = standing(5);
+    strike.shiba.force('plant', 'active');
+    strike.drainEvents();
+    strike.step(DT, press);
+    expect(strike.pet).toBeNull();
+    expect(strike.shiba.behavior).toBe('plant');
+    expect(strike.drainEvents().some((e) => e.type === 'petNo')).toBe(true);
+  });
+
+  it('follows on from her giving you her paw', () => {
+    const sim = walk({ seed: 6, people: true, shopWhims: false, finds: false, snow: false });
+    sim.cats.length = sim.dogs.length = sim.birds.length = 0;
+    (sim as { people: unknown }).people = [];
+    sim.weather.start = Infinity;
+    sim.shiba.mood = BAD;
+    for (let t = 0; t < 20 && !sim.paw?.given; t += DT) {
+      if (sim.shiba.misbehaving && sim.shiba.behavior !== 'paw') sim.shiba.force('trot');
+      sim.step(DT, input());
+    }
+    expect(sim.paw?.chunk).toBeNull();
+    sim.step(DT, press);
+    expect(sim.paw).toBeNull();
+    expect(sim.pet?.ducks).toBe(false);
+  });
+});

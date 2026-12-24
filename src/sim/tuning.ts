@@ -556,6 +556,35 @@ export const TUNING = {
   },
 
   /**
+   * Stroking her: stand still and press her, and she comes over and sits for it. She's a
+   * shiba, so it's up to her: in a bad mood she leans out of reach, unless she's just had a
+   * treat. It lifts her mood; again straight away is only for the love of it.
+   */
+  pet: {
+    /** She sits this far in front of you (m). */
+    gap: 0.8,
+    tolerance: 0.05,
+    /** One press is this long a stroke (s); hold, and it goes on, up to `most`. */
+    forS: 2.4,
+    most: 9,
+    /** Your hand's on its way there, and back, in this long (s). */
+    reach: 0.35,
+    /** She's had a proper stroke after this long (s): that's when it counts. */
+    countsAt: 0.9,
+    mood: 0.06,
+    bond: 1.5,
+    /** …and it doesn't count again for this long (s). */
+    rest: 25,
+    /** How often she ducks, by her mood; and for how long she leans away (s). */
+    ducks: { happy: 0, okay: 0.12, grumpy: 0.9 },
+    duckFor: 2.1,
+    /** A treat's in the air this long (s): hands free first. */
+    afterTreat: 0.9,
+    /** Not in the middle of something, thanks (s between saying so). */
+    noEvery: 1.2,
+  },
+
+  /**
    * Snowy days: the street's white from the start, no rain, and Miwa's in heaven. Let her
    * play it out and she's happier for it; call her on, or walk on, as with any whim.
    */
