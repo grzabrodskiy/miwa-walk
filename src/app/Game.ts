@@ -8,7 +8,8 @@ import {
   toggleFullscreen,
 } from './fullscreen';
 import { Application, Container, type Texture } from 'pixi.js';
-import type { PhotoKind } from '@/view/photos/moments';
+import type { AlbumKind } from '@/view/photos/pages';
+import { ENDING_IDS } from '@/view/endings/endings';
 import { clamp } from '@/core/math';
 import { FixedStepLoop } from '@/core/FixedStepLoop';
 import { DebugOverlay } from '@/debug/DebugOverlay';
@@ -229,6 +230,10 @@ export class Game {
         { label: () => 'Cat (5)', run: () => this.walk.sim.spawnCat(4.5) },
         { label: () => 'Friendly dog (6)', run: () => this.walk.sim.spawnDog(4.5, 'friendly') },
         { label: () => 'Yappy dog (7)', run: () => this.walk.sim.spawnDog(4.5, 'yappy') },
+        {
+          label: () => `Ending: ${this.walk.nextEnding ?? 'as it comes'} (J)`,
+          run: () => this.debugEnding(),
+        },
         { label: () => 'Win walk (=)', run: () => this.walk.debugFinish(true) },
         { label: () => 'Time up (-)', run: () => this.walk.debugFinish(false) },
       ]);
@@ -351,7 +356,7 @@ export class Game {
   }
 
   /** Develops a photo (reads it back from the graphics card) and sticks it in the album. */
-  private keepPhoto(kind: PhotoKind, photo: Texture, owner: OwnerId): void {
+  private keepPhoto(kind: AlbumKind, photo: Texture, owner: OwnerId): void {
     try {
       const canvas = this.app.renderer.extract.canvas(photo);
       const img = canvas.toDataURL?.('image/jpeg', 0.85);
@@ -418,6 +423,12 @@ export class Game {
     this.walk.sim.spawnFind(kind, who);
   }
 
+  /** Debug: which ending the next end card shows, whatever happened (then: as it comes). */
+  private debugEnding(): void {
+    const at = this.walk.nextEnding ? ENDING_IDS.indexOf(this.walk.nextEnding) : -1;
+    this.walk.nextEnding = ENDING_IDS[at + 1] ?? null;
+  }
+
   private toggleRain(): void {
     const { weather, time } = this.walk.sim;
     if (weather.intensity > 0.05 && time < weather.end) weather.stop(time);
@@ -462,6 +473,9 @@ export class Game {
         return;
       case 'KeyG':
         this.walk.sim.nextGag = GAG_IDS[this.nextGag++ % GAG_IDS.length]!;
+        return;
+      case 'KeyJ':
+        this.debugEnding();
         return;
       case 'KeyN':
         this.walk.debugLight();

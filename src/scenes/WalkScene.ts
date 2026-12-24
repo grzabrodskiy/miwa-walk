@@ -32,7 +32,11 @@ import { type Daylight, daylightFor, lerpColor, lightAt } from '@/view/light';
 import { BUBBLE, PALETTE } from '@/view/palette';
 import { ParallaxLayer } from '@/view/ParallaxLayer';
 import { StreetPeople } from '@/view/people/StreetPeople';
-import { bestOf, MOMENTS, PHOTO_KINDS, type PhotoKind, PhotoSpotter } from '@/view/photos/moments';
+import { bestOf, MOMENTS, type PhotoKind, PhotoSpotter } from '@/view/photos/moments';
+import { ALBUM_KINDS, type AlbumKind } from '@/view/photos/pages';
+import { type EndingId, endingsOf, pickEnding } from '@/view/endings/endings';
+import type { EndingCast } from '@/view/endings/endingScenes';
+import { gloveOwnerAt } from '@/view/people/cast';
 import { GROUND_Y, laneScale, laneY, OWNER_ANCHOR, PX_PER_M } from '@/view/projection';
 import { SCENT_AT, ShibaView } from '@/view/ShibaView';
 import {
@@ -90,10 +94,10 @@ export interface WalkSceneOptions {
   reducedMotion?: () => boolean;
   /** Miwa's album (the app keeps it): what's in it, putting a photo in, opening it. */
   album?: {
-    has: (kind: PhotoKind) => boolean;
+    has: (kind: AlbumKind) => boolean;
     count: () => number;
-    put: (kind: PhotoKind, photo: Texture, owner: OwnerId) => void;
-    open: (kind: PhotoKind | null) => void;
+    put: (kind: AlbumKind, photo: Texture, owner: OwnerId) => void;
+    open: (kind: AlbumKind | null) => void;
   };
 }
 
@@ -497,6 +501,32 @@ export class WalkScene implements Scene {
     }
   }
 
+  /** What this walk came to, by what you chose on it (null: an ordinary day). */
+  private ending(): { id: EndingId; cast: EndingCast; fresh: boolean } | null {
+    const { sim, diary, album } = this;
+    const has = (id: EndingId) => album?.has(id) ?? false;
+    const id =
+      this.nextEnding ??
+      pickEnding(endingsOf(diary, { won: sim.won, mood: sim.shiba.moodState }), has, sim.seed);
+    if (!id) return null;
+    const lost = sim.gloveOwner;
+    const cast: EndingCast = {
+      visitor: id === 'thanks' ? gloveOwnerAt(sim.seed, lost?.x ?? 0) : null,
+      pals: diary.game ?? ['kuro', 'mochi'],
+      goods: diary.theft?.what ?? 'cheese',
+    };
+    return { id, cast, fresh: album !== undefined && !has(id) };
+  }
+
+  /** The end card's picture goes in the album (cropped to a photo's 4:3). */
+  private keepEnding(id: EndingId, p: { root: Container; w: number; h: number }): void {
+    if (!this.album) return;
+    const w = (p.h * 4) / 3;
+    const texture = this.bake(p.root, new Rectangle((p.w - w) / 2, 0, w, p.h), PHOTO_W / w);
+    this.album.put(id, texture, this.ownerId);
+    texture.destroy(true);
+  }
+
   /** Snaps the street as it is this instant: no HUD, no bubbles, no camera shake. */
   private takePhoto(kind: PhotoKind): void {
     const { width: w, of, lead } = MOMENTS[kind];
@@ -768,7 +798,8 @@ export class WalkScene implements Scene {
         if (this.winDelay <= 0) {
           this.keepPhotos();
           const { album } = this;
-          this.hud.showWin(
+          const ending = this.ending();
+          const picture = this.hud.showWin(
             this.sim,
             this.reason.shown,
             this.diary,
@@ -777,10 +808,16 @@ export class WalkScene implements Scene {
             {
               photos: bestOf(this.photos, 3),
               album: album
-                ? { count: album.count(), of: PHOTO_KINDS.length, open: album.open }
+                ? {
+                    count: album.count() + (ending?.fresh ? 1 : 0),
+                    of: ALBUM_KINDS.length,
+                    open: album.open,
+                  }
                 : null,
+              ending,
             },
           );
+          if (ending && picture) this.keepEnding(ending.id, picture);
         }
       }
       // (A queued line waits while they're in a shop: nobody can see her say it.)
@@ -1685,6 +1722,9 @@ export class WalkScene implements Scene {
   debugFinish(won: boolean): void {
     this.sim.debugFinish(won);
   }
+
+  /** Debug: the ending the end card shows, whatever happened (null: the real one). */
+  nextEnding: EndingId | null = null;
 
   /** Debug: day, golden hour, dusk, then back to the walk's own light. */
   debugLight(): void {

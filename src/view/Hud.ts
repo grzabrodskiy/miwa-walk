@@ -14,7 +14,7 @@ import { TUNING } from '@/sim/tuning';
 import type { MoodState, SimEvent } from '@/sim/types';
 import type { Verb, WalkSim } from '@/sim/WalkSim';
 import { PALETTE, UI_FONT, UI_FONT_SCALE } from './palette';
-import { buildEndCard, type EndCardOptions, END_H, END_W, moodWord } from './EndCard';
+import { buildEndCard, type EndCard, type EndCardOptions, END_H, END_W, moodWord } from './EndCard';
 import { drawItem, itemName } from './shopItems';
 import type { Activity } from './homePicture';
 import type { Daylight } from './light';
@@ -841,9 +841,9 @@ export class Hud {
     diary: WalkDiary,
     activity: Activity,
     light: Daylight,
-    photos: Pick<EndCardOptions, 'photos' | 'album'>,
-  ): void {
-    if (this.winShown) return;
+    more: Pick<EndCardOptions, 'photos' | 'album' | 'ending'>,
+  ): EndCard['picture'] | null {
+    if (this.winShown) return null;
     this.winShown = true;
     // A dim over the street behind it (sized in placeWin), then the card.
     const card = buildEndCard({
@@ -855,7 +855,7 @@ export class Hud {
       owner: this.ownerId,
       isTouch: this.isTouch,
       onNewWalk: () => this.onNewWalk?.(),
-      ...photos,
+      ...more,
     });
     this.endTick = card.tick;
     this.win.addChild(this.winDim, card.root);
@@ -865,6 +865,7 @@ export class Hud {
     this.root.addChild(this.win);
     this.win.visible = true;
     this.placeWin();
+    return card.picture;
   }
 
   /** A photo for an empty slot in the album: its print drops in by Miwa's card, then goes. */

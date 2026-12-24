@@ -198,6 +198,11 @@ ends or the page is hidden. `app/album.ts` keeps one JPEG per kind in `localStor
 (about 60 KB each) and falls back to memory when storage is full or blocked. Bubbles
 carry the `BUBBLE` label so photos can hide them.
 
+Endings (`view/endings/`): `endings.ts` says which ones a walk has earned (from the
+`WalkDiary`, no Pixi, tested), `endingScenes.ts` stages them with the same rigs and props as
+the other pictures at home (`homeStage.ts`). The end card's picture is baked once into the
+album under the ending's id; `photos/pages.ts` lists what's on each page of the album.
+
 ## Saves (M4)
 
 Versioned JSON in `localStorage` (IndexedDB if it grows), with a migration

@@ -1,5 +1,5 @@
 /** Remember this many lines at most (far more than anyone has to say). */
-const MOST = 800;
+const MOST = 3000;
 const KEY = 'shiba-walk.heard';
 
 /**

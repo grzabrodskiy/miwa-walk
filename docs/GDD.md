@@ -96,6 +96,15 @@ screen (the play HUD steps aside):
   zazen in seiza (Miwa took the cushion) and kendo. A caption under it,
   with a "late" version when time ran out. Small things move: her tail, sleepy z's,
   steam, incense smoke.
+- **Endings** (built): when something you chose had consequences, that's the picture, the
+  caption and the stamp instead (home or dojo, both owners). Six: *Finders keepers* (she kept
+  the glove), *A warm thank-you* (whoever's glove it was comes to visit, with a scarf to
+  match), *Partners in crime* (you ran: a WANTED poster, and half the loot each), *Paid in
+  full* (the shop sends a hamper of what she took), *Full house* (two friends played, and
+  came home with you), *Worth being late* (out of time, but she smiled along the way: a
+  bench and a sunset). A walk that earns several shows one that's new to the album. About nine
+  walks in ten on Normal earn at least one (eight on Short); the rest end with what they
+  hurried home for, as above.
 - A title, a tilted stamp for the walk (on the photo's corner) ("A model walk", "A lively walk", "So close", …),
   and how it went against the clock.
 - A short story: the three most telling moments of the walk in plain sentences (a
@@ -120,7 +129,8 @@ per walk, waiting for the pose and without the HUD or bubbles. The camera eases 
 little (not with reduced motion) and a shutter clicks; a print drops in by Miwa's
 card only when it fills an empty slot. A walk takes about 4–7. The album (from the
 options screen or the end card) keeps the latest of each on the device, says how to
-get the missing ones, and shares or saves a print. Letting her have her way fills it
+get the missing ones, and shares or saves a print. Its second page collects the six
+endings, each with a hint. Letting her have her way fills it
 faster than keeping her in line.
 
 The tallies come from the sim's events (a presentation-side diary; the sim keeps no
@@ -392,7 +402,9 @@ that the director fills based on day, weather and time of day.
     trusts you more. **Run for it** (you're quicker till you're 4.5 m off) and she's thrilled, and
     you have what you came for; but that shop won't have you back, no other shop gives her a titbit or
     you treats today, and the shopkeepers have all heard.
-  - The end card says which you did.
+  - The end card says which you did, and each way has its own ending.
+  - Whoever's been robbed shouts compliments ("Stop that beautiful thief!", "This noble wolf
+    took my cheese!"): nobody can be cross with Miwa for long.
 - **Scent spots**: lamp posts, hydrants, bushes. These are already placed in
   the graybox street.
 - **Weather**: light and heavy rain (cover seeking, puddles, shaking off; when it starts the owner takes it cheerfully ("Ooh, rain! Umbrella time.") and Miwa pulls a 😖 face, and when it stops she says something bright and Miwa answers 😄),

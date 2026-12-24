@@ -7,8 +7,29 @@ import { Shiba } from '@/sim/Shiba';
 import type { ShopKind } from '@/sim/street';
 import { OwnerFacing, type FacingPose } from './OwnerFacing';
 import { NpcDogView } from './NpcDogView';
+import type { EndingId } from './endings/endings';
+import { type EndingCast, endingCaption, stageEnding } from './endings/endingScenes';
+import {
+  type Actors,
+  armchair,
+  bowl,
+  cake,
+  cakeStand,
+  cup,
+  diningTable,
+  direct,
+  knitting,
+  type Life,
+  pawPrint,
+  sideTable,
+  sofa,
+  still,
+  teapot,
+  wisps,
+  zzz,
+} from './homeStage';
 import { SamuraiFacing } from './SamuraiFacing';
-import { ShibaView, type ShibaScript } from './ShibaView';
+import { ShibaView } from './ShibaView';
 import { drawBasket } from './shopItems';
 import { SNOW, SNOW_SHADE, snowCap, snowDome } from './snowArt';
 
@@ -91,17 +112,19 @@ const SCROLL: Partial<Record<Activity, string>> = {
   kendo: '剣道',
 };
 
+/** …and for the endings (none where the poster hangs). */
+const ENDING_SCROLL: Record<EndingId, string> = {
+  treasure: '宝',
+  thanks: '恩',
+  bandits: '',
+  honest: '義',
+  party: '友',
+  dawdle: '',
+};
+
 const BRUSH_FONT =
   '"Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", "Noto Serif CJK JP", serif';
 const INK = 0x24211f;
-
-interface Actors {
-  fig: OwnerFacing;
-  pose: FacingPose;
-  shiba: Shiba;
-  shibaView: ShibaView;
-  dog?: { view: NpcDogView; dx: number };
-}
 
 /**
  * The end card's picture: the owner and Miwa at home, doing what they hurried back
@@ -112,6 +135,8 @@ interface Actors {
 export function buildHomePicture(o: {
   owner: OwnerId;
   activity: Activity;
+  /** What the walk came to, if it came to something: instead of the activity. */
+  ending?: { id: EndingId; cast: EndingCast } | null;
   items: readonly ShopKind[];
   seed: number;
   won: boolean;
@@ -160,12 +185,23 @@ export function buildHomePicture(o: {
   const a: Actors = { fig, pose, shiba, shibaView };
 
   // The set, then who's where.
-  if (o.activity === 'playdate') garden(back, o.evening, o.snowy);
-  else if (samurai) dojo(back, SCROLL[o.activity] ?? '道', scene);
+  const { ending } = o;
+  const outdoors = ending ? ending.id === 'dawdle' : o.activity === 'playdate';
+  if (outdoors) {
+    garden(back, o.evening || !!ending, o.snowy, !!ending);
+    // (Everything in the last of the light.)
+    if (ending)
+      back
+        .rect(VIEW.x0, VIEW.y0, VIEW.x1 - VIEW.x0, VIEW.y1 - VIEW.y0)
+        .fill({ color: 0xf08a4a, alpha: 0.12 });
+  } else if (samurai)
+    dojo(back, ending ? ENDING_SCROLL[ending.id] : (SCROLL[o.activity] ?? '道'), scene);
   else livingRoom(back, o.evening, o.snowy);
-  const life = stage(o.activity, a, props, front, fx, scene);
+  const life = ending
+    ? stageEnding(ending.id, a, ending.cast, props, front, fx, actors)
+    : stage(o.activity, a, props, front, fx, scene);
   // The shopping, home and put down (not in the dojo).
-  if (!samurai && o.activity !== 'playdate') {
+  if (life.basketOut || (!samurai && !outdoors)) {
     drawBasket(basket, o.items, 1.15, o.seed);
     basket.position.set(life.basketX, -10);
   }
@@ -204,20 +240,10 @@ export function buildHomePicture(o: {
     }
   };
   tick(0);
-  return { root, caption: CAPTIONS[o.activity][o.won ? 0 : 1], tick };
-}
-
-interface Life {
-  update(t: number, dt: number): void;
-  /** Draws what's in her reaching hand, at the hand (after the figure is posed). */
-  hold?: (g: Graphics, x: number, y: number, t: number) => void;
-  /** What's held is gripped (a sword's handle): the fists are drawn over it. */
-  grip?: boolean;
-  /** Drawn at the other hand (FacingPose.reachOther), which then closes over it. */
-  holdOther?: (g: Graphics, x: number, y: number, t: number) => void;
-  eyesShut: boolean;
-  basketX: number;
-  shibaInFront?: boolean;
+  const caption = ending
+    ? endingCaption(ending.id, ending.cast)
+    : CAPTIONS[o.activity][o.won ? 0 : 1];
+  return { root, caption, tick };
 }
 
 /** Places the actors and props for one activity; returns its animation. */
@@ -230,28 +256,7 @@ function stage(
   scene: Container,
 ): Life {
   const { pose, shiba, shibaView } = a;
-  // Every pose is one a person standing there would really hold: the free arm hangs,
-  // the other holds something close to the body or makes a small gesture, well within
-  // the arm's reach; she's turned three-quarters toward Miwa and looks at her.
-  const placeFig = (x: number, turn: number, look: number, nod: number, y = 30) => {
-    a.fig.root.position.set(x, y);
-    pose.turn = turn;
-    pose.look = look;
-    pose.nod = nod;
-  };
-  // Things are held in the near hand (turned toward Miwa, that's the one on screen
-  // left), in front of the body where you can see it; x is relative to her centre.
-  const hand = (x: number, y: number, side: -1 | 1 = -1) => {
-    pose.reach = { side, x, y, amount: 1 };
-  };
-  const placeMiwa = (x: number, y: number, facing: 1 | -1, script: ShibaScript, yaw?: number) => {
-    shibaView.root.position.set(x, y);
-    shiba.facing = facing;
-    shiba.heading = facing;
-    shibaView.setScript(script);
-    if (yaw !== undefined) shibaView.setYawOverride(yaw);
-  };
-  const still: Life = { update: () => undefined, eyesShut: false, basketX: -345 };
+  const { placeFig, hand, placeMiwa } = direct(a);
   switch (act) {
     case 'nap': {
       // Asleep on the sofa under a blanket, curled up beside her; she sits with a hand
@@ -534,54 +539,6 @@ function stage(
   }
 }
 
-/** Little z's drifting up from a sleeper (returns its animation). */
-function zzz(fx: Container, x: number, y: number): (t: number) => void {
-  const zs = [0, 1, 2].map((i) => {
-    const z = new Text({
-      text: 'z',
-      style: {
-        fontFamily: '"Kiwi Maru", sans-serif',
-        fontSize: 30 + i * 8,
-        fill: 0x5d6f86,
-        fontWeight: '500',
-      },
-    });
-    z.anchor.set(0.5);
-    fx.addChild(z);
-    return z;
-  });
-  return (t) =>
-    zs.forEach((z, i) => {
-      const k = (t * 0.35 + i / 3) % 1;
-      z.position.set(x + k * 50 + Math.sin(k * 6) * 6, y - k * 110);
-      z.alpha = Math.sin(k * Math.PI);
-    });
-}
-
-/** Rising wisps (steam, incense smoke). */
-function wisps(
-  fx: Container,
-  x: number,
-  y: number,
-  n: number,
-  color = 0xffffff,
-): (t: number) => void {
-  const g = new Graphics();
-  fx.addChild(g);
-  return (t) => {
-    g.clear();
-    for (let i = 0; i < n; i++) {
-      const ph = t * 0.8 + i * 1.7;
-      g.moveTo(x + i * 14, y);
-      for (let k = 1; k <= 8; k++) {
-        const yy = y - k * 12;
-        g.lineTo(x + i * 14 + Math.sin(ph + k * 0.7) * (3 + k * 1.2), yy);
-      }
-      g.stroke({ width: 3.5, color, alpha: 0.5, cap: 'round', join: 'round' });
-    }
-  };
-}
-
 // ---------------------------------------------------------------- sets
 
 const SNOW_SKY = 0xc3d1de;
@@ -662,13 +619,34 @@ function livingRoom(g: Graphics, evening: boolean, snowy: boolean): void {
     .stroke({ width: 4, color: 0xe8c48a });
 }
 
-function garden(g: Graphics, evening: boolean, snowy: boolean): void {
+/** The sun going down behind the fence, and all it lights up. */
+function sunset(g: Graphics): void {
+  const [x, y] = [262, -262];
+  for (const [r, a] of [
+    [250, 0.1],
+    [175, 0.14],
+    [112, 0.22],
+  ] as const)
+    g.circle(x, y, r).fill({ color: 0xffe2a0, alpha: a });
+  g.circle(x, y, 62).fill(0xffe9b8);
+  for (const [cx, cy, w] of [
+    [-20, -392, 150],
+    [300, -352, 190],
+    [120, -318, 120],
+  ] as const)
+    g.roundRect(cx - w / 2, cy, w, 9, 5).fill({ color: 0xffd9a8, alpha: 0.75 });
+}
+
+function garden(g: Graphics, evening: boolean, snowy: boolean, sundown = false): void {
   g.rect(VIEW.x0, VIEW.y0, VIEW.x1 - VIEW.x0, WALL_FOOT - VIEW.y0).fill(
     evening ? SKY.evening : snowy ? SNOW_SKY : SKY.day,
   );
   const rng = new Rng(9);
-  drawCumulus(g, -200, -392, 220, 78, cloudRandom(3));
-  drawCumulus(g, 250, -372, 160, 58, cloudRandom(11));
+  if (sundown) sunset(g);
+  else {
+    drawCumulus(g, -200, -392, 220, 78, cloudRandom(3));
+    drawCumulus(g, 250, -372, 160, 58, cloudRandom(11));
+  }
   // A tree, the fence, the hedge.
   g.rect(-405, -330, 26, 300)
     .fill(0x7a5a3c)
@@ -738,26 +716,28 @@ function dojo(g: Graphics, scroll: string, scene: Container): void {
     .fill(0xe6dcc4)
     .rect(128, -70, VIEW.x1 - 128, 30)
     .fill(0x5a4030);
-  g.rect(260, -460, 90, 8)
-    .fill(0x4b3527)
-    .rect(266, -452, 78, 300)
-    .fill(0xf7f1e1)
-    .rect(260, -152, 90, 8)
-    .fill(0x4b3527);
-  const t = new Text({
-    text: scroll.split('').join('\n'),
-    style: {
-      fontFamily: BRUSH_FONT,
-      fontSize: scroll.length > 2 ? 52 : 74,
-      fill: INK,
-      fontWeight: '700',
-      align: 'center',
-      lineHeight: scroll.length > 2 ? 62 : 90,
-    },
-  });
-  t.anchor.set(0.5);
-  t.position.set(305, -302);
-  scene.addChild(t);
+  if (scroll) {
+    g.rect(260, -460, 90, 8)
+      .fill(0x4b3527)
+      .rect(266, -452, 78, 300)
+      .fill(0xf7f1e1)
+      .rect(260, -152, 90, 8)
+      .fill(0x4b3527);
+    const t = new Text({
+      text: scroll.split('').join('\n'),
+      style: {
+        fontFamily: BRUSH_FONT,
+        fontSize: scroll.length > 2 ? 52 : 74,
+        fill: INK,
+        fontWeight: '700',
+        align: 'center',
+        lineHeight: scroll.length > 2 ? 62 : 90,
+      },
+    });
+    t.anchor.set(0.5);
+    t.position.set(305, -302);
+    scene.addChild(t);
+  }
   // A rack of bokken on the wall, right of where he stands (clear of his head), and
   // ikebana in the far corner of the alcove.
   g.rect(-36, -350, 9, 90).fill(0x4b3527).rect(84, -350, 9, 90).fill(0x4b3527);
@@ -795,139 +775,4 @@ function dojo(g: Graphics, scroll: string, scene: Container): void {
   });
   g.rect(VIEW.x0, WALL_FOOT + 48, VIEW.x1 - VIEW.x0, 6).fill(0x3f4a3a);
   for (const x of [-260, 60, 380]) g.rect(x, WALL_FOOT, 6, 48).fill(0x3f4a3a);
-}
-
-// ---------------------------------------------------------------- props
-
-function sofa(g: Graphics, x0: number, x1: number): void {
-  const body = 0x5d7b8c;
-  g.roundRect(x0, -250, x1 - x0, 140, 26).fill(0x506d7d); // back
-  g.roundRect(x0 - 18, -160, 50, 150, 20)
-    .fill(body)
-    .roundRect(x1 - 32, -160, 50, 150, 20)
-    .fill(body); // arms
-  g.roundRect(x0 + 20, -125, x1 - x0 - 40, 50, 14).fill(0x6a8a9b); // seat
-  g.rect(x0 + 10, -80, x1 - x0 - 20, 60).fill(body);
-  g.rect(x0 + 20, -20, 10, 26)
-    .fill(0x4b3527)
-    .rect(x1 - 30, -20, 10, 26)
-    .fill(0x4b3527);
-  g.roundRect(x0 + 30, -215, 80, 70, 18).fill(0xe8c48a); // cushion
-}
-
-function diningTable(g: Graphics, front: Graphics, x0: number, x1: number, top: number): void {
-  // The rest of lunch on the top (a salad, a glass of water: her sandwich is in her
-  // hand); the legs and apron in front.
-  g.roundRect(x0 - 10, top - 4, x1 - x0 + 20, 14, 5).fill(0x8d6040);
-  const sx = x0 + 60;
-  g.ellipse(sx, top - 8, 44, 10)
-    .fill(0xf8f4ea)
-    .ellipse(sx, top - 15, 30, 9)
-    .fill(0x7fb069)
-    .circle(sx - 8, top - 19, 5)
-    .fill(0xf2c46b)
-    .circle(sx + 9, top - 17, 4)
-    .fill(0xf8f4ea);
-  g.roundRect(x0 + 125, top - 46, 18, 42, 4).fill({ color: 0xcfe6f0, alpha: 0.85 });
-  g.rect(x0 + 127, top - 30, 14, 2).fill({ color: 0xffffff, alpha: 0.7 });
-  front
-    .rect(x0, top + 10, 16, -top + 20)
-    .fill(0x7a5236)
-    .rect(x1 - 16, top + 10, 16, -top + 20)
-    .fill(0x7a5236);
-  front.rect(x0 - 10, top + 6, x1 - x0 + 20, 16).fill(0x7a5236);
-}
-
-function sideTable(g: Graphics, x0: number, x1: number, top: number): void {
-  g.roundRect(x0, top, x1 - x0, 14, 5).fill(0x8d6040);
-  g.rect(x0 + 10, top + 14, 12, -top + 16)
-    .fill(0x7a5236)
-    .rect(x1 - 22, top + 14, 12, -top + 16)
-    .fill(0x7a5236);
-}
-
-function armchair(g: Graphics, x0: number, x1: number): void {
-  g.roundRect(x0, -290, x1 - x0, 230, 40).fill(0x7c6a95); // back
-  g.roundRect(x0 - 16, -150, 50, 160, 20)
-    .fill(0x8b79a5)
-    .roundRect(x1 - 34, -150, 50, 160, 20)
-    .fill(0x8b79a5);
-  g.roundRect(x0 + 20, -120, x1 - x0 - 40, 120, 14).fill(0x8b79a5);
-  // Grandma's cardigan over the back.
-  g.roundRect(x0 + 30, -282, 110, 60, 14)
-    .fill(0xe8d9b6)
-    .rect(x0 + 80, -282, 6, 60)
-    .fill(0xcbb98f);
-}
-
-function knitting(g: Graphics, x: number, y: number): void {
-  g.roundRect(x - 40, y - 34, 80, 40, 10).fill(0xb08a5a);
-  g.circle(x - 16, y - 38, 16)
-    .fill(0xe8c48a)
-    .circle(x + 14, y - 40, 14)
-    .fill(0x5f8a86);
-  g.moveTo(x - 24, y - 66)
-    .lineTo(x + 10, y - 26)
-    .moveTo(x - 8, y - 70)
-    .lineTo(x + 20, y - 28)
-    .stroke({ width: 3, color: 0xc9c1b6 });
-}
-
-function cake(g: Graphics, x: number, top: number): void {
-  g.ellipse(x, top - 2, 40, 9).fill(0xf8f4ea);
-  g.rect(x - 30, top - 40, 60, 36)
-    .fill(0xf0d6a0)
-    .rect(x - 30, top - 24, 60, 6)
-    .fill(0xfff3df);
-  g.ellipse(x, top - 40, 30, 8).fill(0xfff3df);
-  for (const dx of [-14, 0, 14]) g.circle(x + dx, top - 46, 5).fill(0xc9a0dc);
-}
-
-function cup(g: Graphics, x: number, top: number): void {
-  g.ellipse(x, top - 1, 20, 5).fill(0xf8f4ea);
-  g.roundRect(x - 13, top - 24, 26, 22, 7).fill(0xf8f4ea);
-  g.ellipse(x, top - 23, 12, 3.5).fill(0xb07a4a);
-  g.moveTo(x + 15 + 6 * Math.cos(-1.4), top - 14 + 6 * Math.sin(-1.4))
-    .arc(x + 15, top - 14, 6, -1.4, 1.4)
-    .stroke({ width: 3, color: 0xf8f4ea });
-}
-
-function teapot(g: Graphics, x: number, top: number): void {
-  g.ellipse(x, top - 30, 38, 30).fill(0x6f9a96);
-  g.poly([x + 30, top - 34, x + 64, top - 58, x + 66, top - 52, x + 36, top - 20]).fill(0x6f9a96);
-  g.moveTo(x - 38, top - 14)
-    .arc(x - 38, top - 30, 16, Math.PI * 0.5, Math.PI * 1.5)
-    .stroke({ width: 6, color: 0x5d8580 });
-  g.ellipse(x, top - 58, 18, 6)
-    .fill(0x5d8580)
-    .circle(x, top - 66, 6)
-    .fill(0x5d8580);
-}
-
-function cakeStand(g: Graphics, x: number, top: number): void {
-  g.rect(x - 2, top - 70, 4, 70).fill(0xc9c1b6);
-  g.ellipse(x, top - 30, 34, 7)
-    .fill(0xf8f4ea)
-    .ellipse(x, top - 68, 24, 6)
-    .fill(0xf8f4ea);
-  for (const dx of [-18, 0, 18]) g.roundRect(x + dx - 8, top - 42, 16, 10, 3).fill(0xe8c48a);
-  for (const dx of [-8, 8]) g.roundRect(x + dx - 7, top - 79, 14, 9, 3).fill(0xe8c48a);
-}
-
-function bowl(g: Graphics, x: number, y: number): void {
-  g.ellipse(x, y, 34, 9)
-    .fill(0x5f8a86)
-    .ellipse(x, y - 4, 26, 6)
-    .fill(0xb07a4a);
-}
-
-function pawPrint(g: Graphics, x: number, y: number, s: number, color: number): void {
-  g.ellipse(x, y, 9 * s * 1.4, 7 * s).fill(color);
-  for (const [dx, dy] of [
-    [-9, -9],
-    [-3, -13],
-    [4, -13],
-    [10, -9],
-  ] as const)
-    g.ellipse(x + dx * s * 1.3, y + dy * s, 3.2 * s * 1.3, 3 * s).fill(color);
 }

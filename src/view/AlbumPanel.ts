@@ -10,40 +10,43 @@ import {
 import type { Album } from '@/app/album';
 import { damp } from '@/core/math';
 import { PALETTE, UI_FONT, UI_FONT_SCALE } from './palette';
-import { MOMENTS, PHOTO_KINDS, type PhotoKind } from './photos/moments';
+import { about, ALBUM_KINDS, ALBUM_PAGES, type AlbumKind, type AlbumPage } from './photos/pages';
 import { emptySlot, polaroid, polaroidHeight } from './photos/polaroid';
 
 const U = PALETTE.ui;
 const PICK = 0x8fc6a8;
 
-interface Layout {
-  panelW: number;
-  panelH: number;
-  titleSize: number;
-  /** The slots: columns, a slot's width, spacing, the first row's centre. */
+/** Columns, a slot's width, spacing, the first row's centre, and the hints' size. */
+interface Slots {
   cols: number;
   slotW: number;
   dx: number;
   dy: number;
   top: number;
   hint: number;
+}
+
+interface Layout {
+  panelW: number;
+  panelH: number;
+  titleSize: number;
+  /** The slots on each page. */
+  slots: readonly Slots[];
   btn: { w: number; h: number; size: number };
   /** One photo, big. */
   big: { w: number; y: number };
   note: number;
 }
 
-/** Desktop and tablets: the options screen's panel, four across. */
+/** Desktop and tablets: the options screen's panel, four across (the endings, three). */
 const COLUMN: Layout = {
   panelW: 1060,
   panelH: 890,
   titleSize: 46,
-  cols: 4,
-  slotW: 226,
-  dx: 246,
-  dy: 222,
-  top: 216,
-  hint: 19,
+  slots: [
+    { cols: 4, slotW: 226, dx: 246, dy: 222, top: 216, hint: 19 },
+    { cols: 3, slotW: 312, dx: 338, dy: 312, top: 272, hint: 22 },
+  ],
   btn: { w: 240, h: 64, size: 25 },
   big: { w: 690, y: 388 },
   note: 19,
@@ -53,12 +56,10 @@ const WIDE: Layout = {
   panelW: 2000,
   panelH: 1000,
   titleSize: 76,
-  cols: 6,
-  slotW: 300,
-  dx: 318,
-  dy: 306,
-  top: 306,
-  hint: 28,
+  slots: [
+    { cols: 6, slotW: 300, dx: 318, dy: 306, top: 306, hint: 28 },
+    { cols: 3, slotW: 326, dx: 460, dy: 312, top: 338, hint: 29 },
+  ],
   btn: { w: 380, h: 112, size: 42 },
   big: { w: 860, y: 430 },
   note: 28,
@@ -78,12 +79,12 @@ const label = (text: string, size: number, color: number = U.text, weight = '600
 /** How the app shares a photo: `label` for the button, and whether it worked out. */
 export interface PhotoSharer {
   label: string;
-  share: (card: Container, kind: PhotoKind) => Promise<string | null>;
+  share: (card: Container, kind: AlbumKind) => Promise<string | null>;
 }
 
 /**
  * Miwa's album: a slot for each kind of moment, filled as you catch them (empty ones say
- * how), and one photo at a time up close, to share. Over the options screen or the end
+ * how), a page for the endings, and one photo at a time up close, to share. Over the options screen or the end
  * card; it owns the keyboard while it's open.
  */
 export class AlbumPanel {
@@ -101,12 +102,14 @@ export class AlbumPanel {
   private shown = 0;
   private open_ = false;
   /** The photo up close (null: all the slots). */
-  private at: PhotoKind | null = null;
+  private at: AlbumKind | null = null;
+  /** The page it's open at (ALBUM_PAGES). */
+  private pageAt = 0;
   /** Opened straight on a photo (from the end card): Back goes back there. */
   private direct = false;
   /** Slot picked with the arrow keys (-1: none yet). */
   private cursor = -1;
-  private readonly textures = new Map<PhotoKind, Texture>();
+  private readonly textures = new Map<AlbumKind, Texture>();
   private status: Text | null = null;
   private generation = 0;
   private readonly keys = (e: KeyboardEvent) => this.onKey(e);
@@ -118,15 +121,23 @@ export class AlbumPanel {
     this.root.addChild(this.dim, this.panel);
   }
 
+  private get page(): AlbumPage {
+    return ALBUM_PAGES[this.pageAt]!;
+  }
+  private get slots(): Slots {
+    return this.L.slots[this.pageAt]!;
+  }
+
   get isOpen(): boolean {
     return this.open_;
   }
 
-  open(kind: PhotoKind | null = null): void {
+  open(kind: AlbumKind | null = null): void {
     if (this.open_) return;
     this.open_ = true;
     this.direct = kind !== null;
     this.at = kind;
+    if (kind) this.pageAt = ALBUM_PAGES.findIndex((p) => p.kinds.includes(kind));
     this.cursor = -1;
     this.root.visible = true;
     this.root.eventMode = 'static';
@@ -178,7 +189,7 @@ export class AlbumPanel {
   /** The pictures come in from their data URLs (a moment later), then fill their slots. */
   private async load(generation: number): Promise<void> {
     await Promise.all(
-      PHOTO_KINDS.map(async (kind) => {
+      ALBUM_KINDS.map(async (kind) => {
         const entry = this.album.get(kind);
         if (!entry) return;
         const img = new Image();
@@ -219,13 +230,14 @@ export class AlbumPanel {
   }
 
   private buildSlots(): void {
-    const { L, album } = this;
+    const { L, album, page, slots: S } = this;
     const title = label('Miwa’s album', L.titleSize);
     title.anchor.set(0.5, 0);
     title.position.set(0, L.titleSize * 0.5);
-    const full = album.count === PHOTO_KINDS.length;
+    const got = album.countOf(page.kinds);
+    const full = got === page.kinds.length;
     const count = label(
-      full ? 'Every last one. She’s very photogenic.' : `${album.count} of ${PHOTO_KINDS.length}`,
+      full ? page.full : `${page.name}: ${got} of ${page.kinds.length}`,
       L.note + 2,
       full ? PICK : U.textDim,
       '500',
@@ -233,19 +245,19 @@ export class AlbumPanel {
     count.anchor.set(0.5, 0);
     count.position.set(0, L.titleSize * 0.5 + title.height + 2);
     this.panel.addChild(title, count);
-    const h = polaroidHeight(L.slotW);
-    PHOTO_KINDS.forEach((kind, i) => {
+    const h = polaroidHeight(S.slotW);
+    page.kinds.forEach((kind, i) => {
       const has = album.has(kind);
       const slot = has
         ? polaroid({
-            w: L.slotW,
+            w: S.slotW,
             texture: this.textures.get(kind) ?? null,
-            caption: MOMENTS[kind].title,
+            caption: about(kind).title,
           })
-        : emptySlot(L.slotW, MOMENTS[kind].hint, L.hint);
+        : emptySlot(S.slotW, about(kind).hint, S.hint);
       slot.position.set(
-        ((i % L.cols) - (L.cols - 1) / 2) * L.dx,
-        L.top + Math.floor(i / L.cols) * L.dy,
+        ((i % S.cols) - (S.cols - 1) / 2) * S.dx,
+        S.top + Math.floor(i / S.cols) * S.dy,
       );
       if (has) {
         slot.rotation = (((i * 37) % 7) - 3) * 0.007; // (stuck in by hand)
@@ -256,13 +268,20 @@ export class AlbumPanel {
       if (i === this.cursor)
         slot.addChild(
           new Graphics()
-            .roundRect(-L.slotW / 2 - 5, -h / 2 - 5, L.slotW + 10, h + 10, 8)
+            .roundRect(-S.slotW / 2 - 5, -h / 2 - 5, S.slotW + 10, h + 10, 8)
             .stroke({ width: 4, color: PICK }),
         );
       this.panel.addChild(slot);
     });
     const y = L.panelH - L.btn.h / 2 - 28;
-    this.panel.addChild(this.button('Back', 0, y, true, () => this.close()));
+    // The other page (with how full it is), and back.
+    const next = ALBUM_PAGES[(this.pageAt + 1) % ALBUM_PAGES.length]!;
+    const gap = L.btn.w / 2 + 14;
+    const name = `${next.name}  ${album.countOf(next.kinds)}/${next.kinds.length}`;
+    this.panel.addChild(
+      this.button(name, -gap, y, false, () => this.flip()),
+      this.button('Back', gap, y, true, () => this.close()),
+    );
     if (!album.kept) {
       const n = label(
         'This browser isn’t saving photos: they’ll last until you close the page.',
@@ -276,7 +295,7 @@ export class AlbumPanel {
     }
   }
 
-  private buildOne(kind: PhotoKind): void {
+  private buildOne(kind: AlbumKind): void {
     const { L } = this;
     const card = this.print(kind, L.big.w);
     card.position.set(0, L.big.y);
@@ -319,17 +338,17 @@ export class AlbumPanel {
   }
 
   /** The photo as a print, with its title and date. */
-  private print(kind: PhotoKind, w: number): Container {
+  private print(kind: AlbumKind, w: number): Container {
     return polaroid({
       w,
       texture: this.textures.get(kind) ?? null,
-      caption: MOMENTS[kind].title,
+      caption: about(kind).title,
       note: niceDay(this.album.get(kind)?.day ?? ''),
       captionSize: w * 0.068,
     });
   }
 
-  private async share(kind: PhotoKind, sharer: PhotoSharer): Promise<void> {
+  private async share(kind: AlbumKind, sharer: PhotoSharer): Promise<void> {
     if (!this.textures.has(kind)) return; // (still loading)
     this.onTick?.();
     const card = this.print(kind, 900);
@@ -338,14 +357,22 @@ export class AlbumPanel {
     if (message && this.status && !this.status.destroyed) this.status.text = message;
   }
 
-  private filled(): PhotoKind[] {
-    return PHOTO_KINDS.filter((k) => this.album.has(k));
+  private filled(): AlbumKind[] {
+    return this.page.kinds.filter((k) => this.album.has(k));
   }
 
-  private show(kind: PhotoKind): void {
+  private show(kind: AlbumKind): void {
     this.onTick?.();
     this.at = kind;
-    this.cursor = PHOTO_KINDS.indexOf(kind);
+    this.cursor = this.page.kinds.indexOf(kind);
+    this.build();
+  }
+
+  /** To the other page. */
+  private flip(): void {
+    this.onTick?.();
+    this.pageAt = (this.pageAt + 1) % ALBUM_PAGES.length;
+    this.cursor = -1;
     this.build();
   }
 
@@ -397,18 +424,19 @@ export class AlbumPanel {
     const step: Record<string, number> = {
       ArrowLeft: -1,
       ArrowRight: 1,
-      ArrowUp: -this.L.cols,
-      ArrowDown: this.L.cols,
+      ArrowUp: -this.slots.cols,
+      ArrowDown: this.slots.cols,
     };
     const d = step[e.code];
-    if (d !== undefined) {
+    if (e.code === 'Tab') this.flip();
+    else if (d !== undefined) {
       const next = this.cursor < 0 ? 0 : this.cursor + d;
-      if (next >= 0 && next < PHOTO_KINDS.length) {
+      if (next >= 0 && next < this.page.kinds.length) {
         this.cursor = next;
         this.build();
       }
     } else if (e.code === 'Enter' || e.code === 'Space') {
-      const kind = PHOTO_KINDS[this.cursor];
+      const kind = this.page.kinds[this.cursor];
       if (kind && this.album.has(kind)) this.show(kind);
       else if (this.cursor < 0) this.close();
     } else if (e.code === 'Escape' || e.code === 'Backspace' || e.code === 'KeyO') this.close();

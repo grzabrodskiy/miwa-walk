@@ -7,7 +7,10 @@ import { PALETTE, shade, UI_FONT } from './palette';
 import { drawItem, itemName } from './shopItems';
 import { type Activity, buildHomePicture, PICTURE_ASPECT } from './homePicture';
 import type { Daylight } from './light';
+import { type EndingId, ENDINGS } from './endings/endings';
+import type { EndingCast } from './endings/endingScenes';
 import { MOMENTS, type PhotoKind } from './photos/moments';
+import type { AlbumKind } from './photos/pages';
 import { polaroid, polaroidHeight } from './photos/polaroid';
 import { type WalkDiary, writeStory } from './walkDiary';
 
@@ -51,6 +54,8 @@ export interface EndCardOptions {
   reason: string;
   /** What they hurried home for (the picture). */
   activity: Activity;
+  /** What the walk came to, if anything special: its picture and stamp instead. */
+  ending: { id: EndingId; cast: EndingCast; fresh: boolean } | null;
   /** The hour they got home. */
   light: Daylight;
   owner: OwnerId;
@@ -59,7 +64,7 @@ export interface EndCardOptions {
   /** The walk's best photos, in the order they happened. */
   photos: readonly CardPhoto[];
   /** Miwa's album: how full it is, and opening it (at a photo, or all of it). */
-  album: { count: number; of: number; open: (kind: PhotoKind | null) => void } | null;
+  album: { count: number; of: number; open: (kind: AlbumKind | null) => void } | null;
 }
 
 export interface CardPhoto {
@@ -71,13 +76,16 @@ export interface CardPhoto {
 
 export interface EndCard {
   root: Container;
+  /** The picture of how it ended, for the album (its own size, in its own units). */
+  picture: { root: Container; w: number; h: number };
   /** Keeps the picture alive (a wagging tail, sleepy z's, steam). */
   tick(dt: number): void;
 }
 
 /**
  * The end of the walk: most of the screen, in two columns. On the left, a picture of
- * the owner and Miwa at home doing what they hurried back for, then Miwa (her mood over
+ * the owner and Miwa at home doing what they hurried back for (or how the walk ended, if
+ * something you chose on it had consequences), then Miwa (her mood over
  * the whole walk, showers marked) and the walk in numbers. On the right, a title and a
  * stamp, how it went against the clock, a few sentences of what happened, the basket
  * (what got bought, what didn't and why), the walk's best photos, and a new walk.
@@ -109,6 +117,7 @@ export function buildEndCard(o: EndCardOptions): EndCard {
   const picture = buildHomePicture({
     owner: o.owner,
     activity: o.activity,
+    ending: o.ending,
     items: sim.list.filter((e) => e.got).map((e) => e.kind),
     seed: sim.seed,
     won,
@@ -124,6 +133,11 @@ export function buildEndCard(o: EndCardOptions): EndCard {
   const caption = text(picture.caption, 22, U.textDim, '500', LW);
   caption.position.set(LX + 2, top + 48 + picH + 12);
   card.addChild(picture.root, frame, caption);
+  const { ending } = o;
+  if (ending) {
+    if (o.album) tappable(picture.root, () => o.album!.open(ending.id));
+    if (ending.fresh) card.addChild(newSticker(LX + 6, top + 56));
+  }
 
   // ---- Left, below: Miwa and the walk in numbers.
   const miwaTop = caption.y + caption.height + 26;
@@ -189,7 +203,12 @@ export function buildEndCard(o: EndCardOptions): EndCard {
   );
   title.position.set(RX, top + 40);
   // The verdict: a stamp on the photo's corner, like a sticker on a snapshot.
-  const verdict = stamp(story.verdict, accent, LX + LW + 14, top + 52);
+  const verdict = stamp(
+    ending ? ENDINGS[ending.id].title : story.verdict,
+    accent,
+    LX + LW + 14,
+    top + 52,
+  );
   const subtitle = text(story.subtitle, 28, accent, '500', RW);
   subtitle.position.set(RX, top + 124);
   const tale = text(story.story, 27, U.text, '400', RW);
@@ -277,7 +296,7 @@ export function buildEndCard(o: EndCardOptions): EndCard {
     card.addChild(book);
   } else newWalk.position.set(RX + RW / 2, buttonY);
   card.addChild(newWalk);
-  return { root: card, tick: picture.tick };
+  return { root: card, picture: { root: picture.root, w: LW, h: picH }, tick: picture.tick };
 }
 
 function tappable(c: Container, run: () => void): void {

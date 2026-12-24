@@ -95,4 +95,20 @@ describe('the people on the street', () => {
           for (const l of lines) expect(l.length, l).toBeLessThanOrEqual(31);
         }
   });
+
+  it('have plenty to say, and nobody says the same thing twice', () => {
+    for (const role of [...STANDING_ROLES, ...WALKER_ROLES])
+      expect(new Set(linesFor('hello', role).own).size, role).toBeGreaterThanOrEqual(12);
+    for (const kind of SHOP_KINDS) {
+      const { own, others } = linesFor('hello', 'keeper', kind);
+      const all = [...own, ...others];
+      expect(new Set(all).size, kind).toBe(all.length);
+      expect(own.length, kind).toBeGreaterThanOrEqual(20);
+    }
+  });
+
+  it('the shopkeeper can’t help admiring the thief', () => {
+    expect(linesFor('stolen', 'keeper', 'cheese').own).toContain('This noble wolf took my cheese!');
+    expect(linesFor('stolen', 'keeper', 'cafe').own).toContain('Stop that beautiful thief!');
+  });
 });

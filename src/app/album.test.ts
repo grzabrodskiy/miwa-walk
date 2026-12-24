@@ -27,6 +27,10 @@ describe("Miwa's album", () => {
     expect(b.get('flop')?.img).toContain('new');
     expect(b.has('cat')).toBe(false);
     expect(b.kept).toBe(true);
+    // (The endings have a page of their own.)
+    b.put('bandits', entry());
+    expect(b.countOf(['flop', 'smile', 'cat'])).toBe(2);
+    expect(b.countOf(['bandits', 'party'])).toBe(1);
   });
 
   it('still fills up for this visit when storage is full or blocked, and says so', () => {
