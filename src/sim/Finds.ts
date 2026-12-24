@@ -61,6 +61,7 @@ export function hideFinds(
     cats: Cat[];
     dogs: NpcDog[];
     birds: Birds[];
+    snowy?: boolean;
   },
 ): number | null {
   const rng = new Rng(seed ^ 0xf17d5);
@@ -75,7 +76,8 @@ export function hideFinds(
     tempting[rng.int(0, Math.min(F.among, tempting.length) - 1)]!.rider = true;
 
   // At the posts: some of the fresh ones, in the walk's own order.
-  const bag = shuffled(rng, AT_A_POST);
+  // (No butterflies in the snow.)
+  const bag = shuffled(rng, AT_A_POST).filter((k) => !(street.snowy && k === 'butterfly'));
   let gloveOwner: number | null = null;
   for (const spot of scentSpots) {
     if (!spot.fresh || !rng.chance(F.atPostChance)) continue;

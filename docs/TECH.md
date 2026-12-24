@@ -105,6 +105,15 @@ Visual leash (`view/LeashView.ts`): an 18-point Verlet rope pinned to the hand
 and collar, with constraints that only resist stretching. It sags, swings and
 straightens on its own. A small tremble on top shows high tension.
 
+## Snow
+
+`WalkSim.snowy` is decided once per walk, from its own random stream (the app passes the
+odds: likelier in winter, but the same all year for a pinned `?seed=`). The sim adds two
+behaviors and a clock for them (`perceiveSnow`); it moves nothing else on the street.
+The view draws snow into the same street chunks (`snowArt.ts`), and `SnowView` has the
+flakes, powder and tracks. Tracks come from the rigs: `ShibaView.onPawDown`, and `onStep`
+on the owner and passers-by (`StepWatch` finds the frame a sole comes down flat).
+
 ## Shiba AI
 
 M0 picks the next behavior with a weighted random draw over hand-written

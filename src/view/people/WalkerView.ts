@@ -1,4 +1,4 @@
-import { Container, Graphics } from 'pixi.js';
+import { Container, Graphics, Point } from 'pixi.js';
 import { createTwoBoneSolution, solveTwoBone } from '@/core/ik';
 import { clamp01, damp, lerp, smoothstep } from '@/core/math';
 import { shade } from '../palette';
@@ -14,6 +14,7 @@ import { type GaitAngles, legFK, type LegFK, sampleGait } from '../rig/humanGait
 import { drawHand, type HandPose } from '../rig/hands';
 import { Limb } from '../rig/limb';
 import { createSettleFoot, settleFeet, trackGait, worldLock } from '../rig/settle';
+import { StepWatch } from '../rig/stepWatch';
 import type { Look } from './cast';
 import { headRoom } from './face';
 import { parcels, profileBag, profileHead, profilePack, profileTorso } from './profile';
@@ -25,6 +26,8 @@ const THIGH = 90;
 const SHIN = 90;
 const LEG = THIGH + SHIN;
 const FOOT = { heel: 14, toe: 32, ankleHeight: 12 };
+/** The middle of a shoe, ahead of the ankle (px). */
+const SOLE_MID = (FOOT.toe - FOOT.heel) / 2;
 const STAND_HIP = FOOT.ankleHeight + LEG - 0.5;
 const HIP_SPREAD = 4;
 const STRIDE_PX = 280;
@@ -46,6 +49,11 @@ const GRIP = { x: 38, y: -98 };
 export class WalkerView {
   readonly root = new Container();
   readonly bubble = new SpeechBubble();
+  /** A shoe's flat on the ground here (global): for leaving prints. */
+  onStep: ((p: Point, who: WalkerView, side: 1 | -1) => void) | null = null;
+  private readonly nearStep = new StepWatch();
+  private readonly farStep = new StepWatch();
+  private readonly stepPt = new Point();
   private readonly flip = new Container();
   private readonly body = new Container();
   private readonly head = new Container();
@@ -299,6 +307,17 @@ export class WalkerView {
       worldLock(fS, local);
       settleFeet(nS, fS, 11, -9, dt);
     }
+    if (this.onStep)
+      for (const [step, s, side] of [
+        [this.nearStep, nS, 1],
+        [this.farStep, fS, -1],
+      ] as const)
+        if (step.landed(s.lift, s.pitch))
+          this.onStep(
+            this.flip.toGlobal(this.stepPt.set(s.x + SOLE_MID, 0), this.stepPt),
+            this,
+            side,
+          );
     const walkHip = STAND_HIP - 0.3 - BOB_PX * (0.5 + 0.5 * Math.cos(4 * Math.PI * p));
     const hip = lerp(STAND_HIP - 0.3, walkHip, w);
     // Never higher than a planted foot can reach.

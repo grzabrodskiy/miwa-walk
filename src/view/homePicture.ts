@@ -10,6 +10,7 @@ import { NpcDogView } from './NpcDogView';
 import { SamuraiFacing } from './SamuraiFacing';
 import { ShibaView, type ShibaScript } from './ShibaView';
 import { drawBasket } from './shopItems';
+import { SNOW, SNOW_SHADE, snowCap, snowDome } from './snowArt';
 
 /** What they hurried home for (one per deadline reason). */
 export type Activity =
@@ -116,6 +117,8 @@ export function buildHomePicture(o: {
   won: boolean;
   /** Home from an evening walk: a sunset sky outside. */
   evening: boolean;
+  /** Home from a snowy one: it's still coming down outside. */
+  snowy: boolean;
   w: number;
   h: number;
 }): HomePicture {
@@ -157,9 +160,9 @@ export function buildHomePicture(o: {
   const a: Actors = { fig, pose, shiba, shibaView };
 
   // The set, then who's where.
-  if (o.activity === 'playdate') garden(back, o.evening);
+  if (o.activity === 'playdate') garden(back, o.evening, o.snowy);
   else if (samurai) dojo(back, SCROLL[o.activity] ?? '道', scene);
-  else livingRoom(back, o.evening);
+  else livingRoom(back, o.evening, o.snowy);
   const life = stage(o.activity, a, props, front, fx, scene);
   // The shopping, home and put down (not in the dojo).
   if (!samurai && o.activity !== 'playdate') {
@@ -581,10 +584,21 @@ function wisps(
 
 // ---------------------------------------------------------------- sets
 
+const SNOW_SKY = 0xc3d1de;
 /** The sky outside: a fair afternoon, or the last of the sunset. */
 const SKY = { day: 0xbfdfeb, evening: 0xf4bd90 } as const;
 
-function livingRoom(g: Graphics, evening: boolean): void {
+/** Snow falling past a view: soft dots, big and small. */
+function flurry(g: Graphics, x0: number, y0: number, x1: number, y1: number, n: number): void {
+  const rng = new Rng(77);
+  for (let i = 0; i < n; i++)
+    g.circle(rng.range(x0 + 5, x1 - 5), rng.range(y0 + 5, y1 - 5), rng.range(1.8, 4.4)).fill({
+      color: 0xffffff,
+      alpha: 0.92,
+    });
+}
+
+function livingRoom(g: Graphics, evening: boolean, snowy: boolean): void {
   g.rect(VIEW.x0, VIEW.y0, VIEW.x1 - VIEW.x0, WALL_FOOT - VIEW.y0).fill(0xe6d8bd);
   // Soft wallpaper stripes.
   for (let x = VIEW.x0; x < VIEW.x1; x += 44)
@@ -593,8 +607,13 @@ function livingRoom(g: Graphics, evening: boolean): void {
   g.roundRect(-110, -470, 210, 230, 6)
     .fill(0xf6efe2)
     .rect(-98, -458, 186, 206)
-    .fill(evening ? SKY.evening : SKY.day);
-  drawCumulus(g, -30, -282, 120, 52, cloudRandom(7)); // (a cloud going by)
+    .fill(evening ? SKY.evening : snowy ? SNOW_SKY : SKY.day);
+  if (snowy) {
+    // The garden wall under a good few inches, and more coming.
+    g.rect(-98, -286, 186, 34).fill(0x8d9aa8);
+    snowCap(g, new Rng(5), -98, 88, -284, 14, 8);
+    flurry(g, -98, -458, 88, -290, 26);
+  } else drawCumulus(g, -30, -282, 120, 52, cloudRandom(7)); // (a cloud going by)
   g.rect(-6, -458, 10, 206)
     .fill(0xf6efe2)
     .rect(-98, -360, 186, 10)
@@ -643,25 +662,50 @@ function livingRoom(g: Graphics, evening: boolean): void {
     .stroke({ width: 4, color: 0xe8c48a });
 }
 
-function garden(g: Graphics, evening: boolean): void {
+function garden(g: Graphics, evening: boolean, snowy: boolean): void {
   g.rect(VIEW.x0, VIEW.y0, VIEW.x1 - VIEW.x0, WALL_FOOT - VIEW.y0).fill(
-    evening ? SKY.evening : SKY.day,
+    evening ? SKY.evening : snowy ? SNOW_SKY : SKY.day,
   );
+  const rng = new Rng(9);
   drawCumulus(g, -200, -392, 220, 78, cloudRandom(3));
   drawCumulus(g, 250, -372, 160, 58, cloudRandom(11));
   // A tree, the fence, the hedge.
   g.rect(-405, -330, 26, 300)
     .fill(0x7a5a3c)
     .circle(-392, -380, 95)
-    .fill(0x6aa35a)
+    .fill(snowy ? 0x55786a : 0x6aa35a)
     .circle(-330, -330, 60)
-    .fill(0x5f9550);
+    .fill(snowy ? 0x4c6e5c : 0x5f9550);
+  if (snowy)
+    for (const [x, y, r] of [
+      [-392, -380, 95],
+      [-330, -330, 60],
+    ] as const)
+      snowDome(g, rng, x, y, r);
   g.rect(VIEW.x0, -210, VIEW.x1 - VIEW.x0, 12)
     .fill(0xe9e0cc)
     .rect(VIEW.x0, -130, VIEW.x1 - VIEW.x0, 12)
     .fill(0xe9e0cc);
   for (let x = VIEW.x0 + 10; x < VIEW.x1; x += 42)
     g.poly([x, -230, x + 13, -246, x + 26, -230, x + 26, WALL_FOOT, x, WALL_FOOT]).fill(0xf2ead8);
+  if (snowy) {
+    for (let x = VIEW.x0 + 10; x < VIEW.x1; x += 42)
+      g.moveTo(x - 3, -226)
+        .quadraticCurveTo(x - 2, -240, x + 13, -254)
+        .quadraticCurveTo(x + 28, -240, x + 29, -226)
+        .quadraticCurveTo(x + 13, -236, x - 3, -226)
+        .fill(SNOW);
+    g.rect(VIEW.x0, WALL_FOOT - 40, VIEW.x1 - VIEW.x0, 40).fill(0x4c6e5c);
+    snowCap(g, rng, VIEW.x0 - 10, VIEW.x1 + 10, WALL_FOOT - 40, 17, 14);
+    g.rect(VIEW.x0, WALL_FOOT, VIEW.x1 - VIEW.x0, VIEW.y1 - WALL_FOOT).fill(0xe9f0f7);
+    for (let i = 0; i < 9; i++)
+      g.ellipse(VIEW.x0 + 60 + i * 86, WALL_FOOT + 18 + ((i * 41) % 74), 64, 6).fill({
+        color: i % 2 ? 0xffffff : SNOW_SHADE,
+        alpha: 0.7,
+      });
+    flurry(g, VIEW.x0, VIEW.y0, VIEW.x1, WALL_FOOT - 60, 70);
+    return;
+  }
   g.rect(VIEW.x0, WALL_FOOT - 36, VIEW.x1 - VIEW.x0, 36).fill(0x5f8f55);
   for (let x = VIEW.x0; x < VIEW.x1; x += 34) g.circle(x + 17, WALL_FOOT - 36, 20).fill(0x5f8f55);
   // Flowers in the hedge (no red: that's Miwa's and the owner's hair).

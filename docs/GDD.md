@@ -273,6 +273,8 @@ stalk, then let go of walk. Keep walking and she drags you along after it.
 | Chase                       | Spots a cat ahead: stalks (crouch, "!!"), then sprints all out (3.4 m/s, ×2.3 anchor) until the cat bolts, and keeps straining after it for 3 s once it's gone                                                                                            | Call during the stalk, stand still, treat                                                                                                                                                                                                                                                                                                                                    |
 | Greet dog / snub            | Friendly dog: ears up, "♡", pulls over to sniff (mood and bond ↑ if allowed). Or a nose-up "hmph"                                                                                                                                                         | Wait (pays off) or call her on                                                                                                                                                                                                                                                                                                                                         |
 | Take cover                  | Rain: "brr!", ears flat, runs for the nearest awning (within 7 m) and sits tight until it stops; shakes off after                                                                                                                                         | Share your umbrella (walk up to her: ♡, bond ↑, she heels under it); call, treat or walk her out (she retries)                                                                                                                                                                                                                                                          |
+| Snow zoomies                | Snowy days only: a play-bow at the snow ("❄!!"), then flat out to and fro on the leash, powder flying. The first comes soon after setting out, then something every 17–30 s (never at a shop door) | Let her play it out for a happier Miwa (mood, bond ↑); or Call, treat or walk on |
+| Snow dive                   | Snowy days only: crouches, ears up, staring at the snow ("❄?"), then pounces in nose first and ploughs along. Comes up with a white nose, and shakes it off later | As above |
 | Wants in                    | Passing a pet shop (70%) or a food place (35%): "♡!", ears up, she pulls for the door and sits there, tail going                                                                                                                                          | Go in (▲): she's delighted (mood, bond ↑); or call or walk her on. She doesn't ask twice for the same door                                                                                                                                                                                                                                                              |
 | Won't go in                 | At the door of a quieter shop (books, flowers… 35%): plants, turns away from it, "nope"                                                                                                                                                                   | A treat coaxes her in; walk on (or wait 5 s) and the errand's off. Once you've walked on, her mind's made up: that door is a no (the sign says so) until you've been to another shop's door; come back after that and she goes in. Or offer a treat right there: she may reconsider on the spot (about even odds, better when she's happy), or eat it and still say no |
 | _Shiba scream (M2)_         | Dragged too much while grumpy. Passers-by stare                                                                                                                                                                                                            | Stop pulling                                                                                                                                                                                                                                                                                                                                                           |
@@ -381,7 +383,11 @@ that the director fills based on day, weather and time of day.
 - **Scent spots**: lamp posts, hydrants, bushes. These are already placed in
   the graybox street.
 - **Weather**: light and heavy rain (cover seeking, puddles, shaking off; when it starts the owner takes it cheerfully ("Ooh, rain! Umbrella time.") and Miwa pulls a 😖 face, and when it stops she says something bright and Miwa answers 😄),
-  thunder (fear), wind (leaves to chase), snow later (shibas love snow).
+  thunder (fear), wind (leaves to chase).
+- **Snowy days**: about one walk in seven (two in five from December to February) has
+  snow on every ledge and falling, winter gardens (snowmen, little firs with lights) and
+  no rain. Miwa loves it: zoomies, head-first pounces, and, when you stand about, catching
+  flakes. Everyone leaves tracks, which fill in again. Walking is a touch slower.
 - **People**: kids who want to pet her, a neighbor with treats, cyclists
   passing along the curb.
 
@@ -514,7 +520,8 @@ action, subtle squash.
 by the time the clock runs out, so the light tells the time. The street lamps come on
 part-way, lights go on upstairs and across the way, and the shop windows spill onto the
 pavement. Rain brings out the shop lights by day too. The reason to hurry fits the hour
-(no lunch at sunset), and so does the sky in the end card's picture.
+(no lunch at sunset), and so does the sky in the end card's picture. Snow is a pale, close
+sky by day, and takes the evening's gold and lilac.
 
 **Shop windows** show the shop's own room, by day behind muted glass (a backdrop to the
 walkers, never competing with them), brighter as it gets dark.
@@ -533,7 +540,8 @@ event-to-sound mapping). The sim knows nothing about it: sounds come from sim
 events, footfalls reported by the rigs, and per-frame weather.
 
 - **Footsteps** in time with the animation: her crisp heels, his soft tabi,
-  Miwa's claws ticking on the pavement, all splashier in the rain.
+  Miwa's claws ticking on the pavement, all splashier in the rain, and a
+  soft creaky crunch in the snow.
 - **The leash:** a rope thwap when it snaps taut (harder the faster it
   snaps), a creak and swish when she gives in, a solid thunk plus a
   sparkle when you stop her dead, and her collar tag jingling.

@@ -6,7 +6,14 @@ import type { WalkSim } from '@/sim/WalkSim';
 import type { LineMemory } from '../LineMemory';
 import { laneScale, laneY, PX_PER_M } from '../projection';
 import { approach } from '@/core/math';
-import { gloveOwnerAt, standingAt, type StandingPerson, walkerAt, type WalkerRole } from './cast';
+import {
+  gloveOwnerAt,
+  type Look,
+  standingAt,
+  type StandingPerson,
+  walkerAt,
+  type WalkerRole,
+} from './cast';
 import { doorTraffic, holdFor, PACE_ACCEL, paceBy } from './giveWay';
 import { linesFor, type PeopleMoment } from './lines';
 import type { SpeechBubble } from './SpeechBubble';
@@ -56,6 +63,9 @@ interface Someone {
   bubble: SpeechBubble;
 }
 
+/** On a snowy day this many hellos are about that. */
+const SNOW_TALK = 0.5;
+
 /**
  * The people on the street: whoever's outside the shops, and the odd passer-by. They
  * watch Miwa, wave and say things. Scenery: they read the walk and never touch it, stand
@@ -78,6 +88,8 @@ export class StreetPeople {
     private readonly sim: WalkSim,
     private readonly parent: Container,
     private readonly memory: LineMemory,
+    /** A passer-by's shoe came down here (global). */
+    private readonly onStep: ((p: Point, who: WalkerView, side: 1 | -1) => void) | null = null,
   ) {
     this.rng = new Rng(hash2(sim.seed, 0x9e091e));
     const lost = sim.gloveOwner ? [sim.gloveOwner] : [];
@@ -95,6 +107,8 @@ export class StreetPeople {
       for (const s of this.standing.values()) s.view.startle();
       this.nearestSays('scream', 7);
     } else if (e.type === 'behaviorStart' && e.behavior === 'flop') this.nearestSays('flop', 4.5);
+    else if (e.type === 'behaviorStart' && (e.behavior === 'zoomies' || e.behavior === 'snowDive'))
+      this.nearestSays('snow', 5);
     else if (e.type === 'heldFirm') this.nearestSays('held', 5);
     else if (e.type === 'findEnd' && e.how === 'returned') {
       const s = this.standing.get(GLOVE_OWNER);
@@ -164,10 +178,15 @@ export class StreetPeople {
     }
   }
 
+  /** (Nobody's in shorts in the snow.) */
+  private dressed(look: Look): Look {
+    return this.sim.snowy ? { ...look, shorts: false } : look;
+  }
+
   /** Out they come, if they're on (or nearly on) screen. */
   private stand(key: number, p: StandingPerson | null, left: number, right: number): void {
     if (!p || p.x < left - OFF_M || p.x > right + OFF_M) return;
-    const view = new StandingView(p, this.sim.seed);
+    const view = new StandingView({ ...p, look: this.dressed(p.look) }, this.sim.seed);
     this.parent.addChild(view.root);
     this.standing.set(key, {
       x: p.x,
@@ -187,7 +206,8 @@ export class StreetPeople {
       // Toward them, from off the screen ahead.
       const { look, role } = walkerAt(this.sim.seed, this.walkers++);
       const dir = -this.sim.owner.heading as -1 | 1;
-      const view = new WalkerView(look, dir);
+      const view = new WalkerView(this.dressed(look), dir);
+      view.onStep = this.onStep;
       this.parent.addChild(view.root);
       const x = dir < 0 ? right + OFF_M : left - OFF_M;
       const kind: WalkerRole = role;
@@ -235,7 +255,8 @@ export class StreetPeople {
     if (mood !== 'grumpy') s.view.wave();
     const raining = this.sim.weather.intensity > 0.2;
     const own = mood === 'grumpy' ? 'grumpy' : mood === 'happy' ? 'happy' : 'hello';
-    this.say(s, raining ? 'rain' : own);
+    const snow = this.sim.snowy && mood !== 'grumpy' && this.rng.chance(SNOW_TALK);
+    this.say(s, raining ? 'rain' : snow ? 'snow' : own);
   }
 
   private nearestSays(moment: PeopleMoment, within: number): void {

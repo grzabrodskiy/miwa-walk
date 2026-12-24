@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { BEHAVIORS } from './behaviors';
 import { GROUND_CHUNK_M, streetProp } from './street';
 import { DURATIONS, TUNING } from './tuning';
-import { createSnapshot, EMPTY_INPUT, type InputFrame } from './types';
+import { createSnapshot, EMPTY_INPUT, type InputFrame, type SimEvent } from './types';
 import type { CatTraits } from './Cat';
 import type { Breed } from './NpcDog';
 import {
@@ -2008,5 +2008,104 @@ describe('WalkSim', () => {
       };
       expect(pace(5)).toBeLessThan(pace(100) * 0.85);
     });
+  });
+});
+
+describe('a snowy day', () => {
+  /** A quiet snowy walk: nothing else to catch her eye. */
+  const snowWalk = (seed: number, snow: boolean | number = true) => {
+    const sim = new WalkSim({ seed, snow, scents: false, finds: false, shopWhims: false });
+    sim.cats.length = sim.dogs.length = sim.birds.length = 0;
+    return sim;
+  };
+  const go = (sim: WalkSim, seconds: number, input: Partial<InputFrame> = {}) => {
+    const events: SimEvent[] = [];
+    for (let i = 0; i < seconds * 60; i++) {
+      sim.step(1 / 60, { ...EMPTY_INPUT, ...input });
+      events.push(...sim.drainEvents());
+    }
+    return events;
+  };
+
+  it('comes about as often as it should, the same for a seed, and never with rain', () => {
+    let n = 0;
+    for (let seed = 1; seed <= 1000; seed++) if (new WalkSim({ seed }).snowy) n++;
+    expect(n / 1000).toBeGreaterThan(TUNING.snow.chance - 0.04);
+    expect(n / 1000).toBeLessThan(TUNING.snow.chance + 0.04);
+    expect(new WalkSim({ seed: 9, snow: 0.5 }).snowy).toBe(
+      new WalkSim({ seed: 9, snow: 0.5 }).snowy,
+    );
+    for (let seed = 1; seed <= 12; seed++)
+      expect(go(snowWalk(seed), 60).some((e) => e.type === 'rainStart')).toBe(false);
+  });
+
+  it('snow changes nothing else about the street', () => {
+    const at = (snow: boolean) => {
+      const s = new WalkSim({ seed: 42, snow });
+      return [s.list, s.cats.map((c) => c.x), s.dogs.map((d) => d.x), s.deadline];
+    };
+    expect(at(true)).toEqual(at(false));
+  });
+
+  it('goes to her head soon after setting out: a tell, then the zoomies, on the leash', () => {
+    const sim = snowWalk(5);
+    const events: SimEvent[] = [];
+    let turns = 0;
+    let way = 0;
+    let soon = Infinity;
+    for (let i = 0; i < 20 * 60; i++) {
+      // Off down the street; then stop and watch.
+      const off = sim.shiba.behavior === 'trot' && soon === Infinity;
+      sim.step(1 / 60, input({ move: off ? 1 : 0 }));
+      events.push(...sim.drainEvents());
+      if (sim.shiba.behavior === 'zoomies') soon = Math.min(soon, sim.time);
+      if (sim.shiba.behavior !== 'zoomies' || sim.shiba.phase !== 'active') continue;
+      expect(Math.abs(sim.shiba.x - sim.owner.x)).toBeLessThan(TUNING.leash.length + 0.15);
+      const v = sim.shiba.actualVelocity;
+      if (Math.abs(v) > 0.8 && Math.sign(v) !== way) {
+        way = Math.sign(v);
+        turns++;
+      }
+    }
+    const tell = events.findIndex((e) => e.type === 'behaviorTell' && e.behavior === 'zoomies');
+    const start = events.findIndex((e) => e.type === 'behaviorStart' && e.behavior === 'zoomies');
+    expect(tell).toBeGreaterThanOrEqual(0);
+    expect(start).toBeGreaterThan(tell);
+    expect(soon).toBeLessThan(14);
+    expect(turns).toBeGreaterThanOrEqual(3); // (there and back, and again)
+  });
+
+  it('let her play it out and she is happier; call her on and she comes, no happier', () => {
+    for (const id of ['zoomies', 'snowDive'] as const) {
+      const play = (call: boolean) => {
+        const sim = snowWalk(11);
+        go(sim, 1);
+        const before = sim.shiba.mood;
+        sim.shiba.force(id);
+        const events: SimEvent[] = [];
+        for (let i = 0; i < 8 * 60; i++) {
+          const callPressed = call && i % 60 === 20;
+          sim.step(1 / 60, { ...EMPTY_INPUT, callPressed });
+          const now = sim.drainEvents();
+          events.push(...now);
+          const end = now.find((e) => e.type === 'behaviorEnd' && e.behavior === id);
+          if (end?.type === 'behaviorEnd')
+            return { reason: end.reason, t: i / 60, gain: sim.shiba.mood - before };
+        }
+        throw new Error('it never ended');
+      };
+      const let_ = play(false);
+      const called = play(true);
+      expect(let_.reason).toBe('finished');
+      expect(let_.gain).toBeGreaterThan(TUNING.snow.mood * 0.5);
+      expect(called.reason).toBe('called');
+      expect(called.t).toBeLessThan(let_.t);
+      expect(called.gain).toBeLessThan(let_.gain);
+    }
+  });
+
+  it('there are no zoomies without it', () => {
+    const events = go(snowWalk(5, false), 60, { move: 1 });
+    expect(events.some((e) => e.type === 'behaviorTell' && e.behavior === 'zoomies')).toBe(false);
   });
 });

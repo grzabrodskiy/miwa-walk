@@ -39,6 +39,14 @@ describe('street light', () => {
     expect(lightAt('day', 0, 1).spill).toBeGreaterThan(0.3);
   });
 
+  it('snow keeps its white in the evening gold, and nothing jumps as it gets dark', () => {
+    const blue = (c: number) => lightAt('evening', c, 0, true).ground & 255;
+    expect(blue(0)).toBeGreaterThan((lightAt('evening', 0).ground & 255) + 15);
+    for (let c = 0.002; c <= 1; c += 0.002)
+      expect(Math.abs(blue(c) - blue(c - 0.002))).toBeLessThan(3);
+    expect(lightAt('day', 0, 0, true).ground).toBe(0xffffff);
+  });
+
   it('tints like the renderer does', () => {
     expect(tinted(0x804020, 0xffffff)).toBe(0x804020);
     expect(tinted(0xffffff, 0x123456)).toBe(0x123456);

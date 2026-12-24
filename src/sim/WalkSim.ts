@@ -46,6 +46,8 @@ export interface WalkSimOptions {
   deadline?: number;
   /** Short, normal or long walk (TUNING.durations). Default normal. */
   duration?: Duration;
+  /** A snowy day or not; or how likely (0..1). Default TUNING.snow.chance. */
+  snow?: boolean | number;
 }
 
 export interface LeashState {
@@ -77,6 +79,12 @@ export class WalkSim {
   readonly dogs: NpcDog[] = [];
   readonly birds: Birds[] = [];
   readonly weather: Weather;
+  /** It snowed in the night, and still is: a white street, no rain, and a delighted shiba. */
+  readonly snowy: boolean;
+  private readonly snowRng: Rng;
+  /** When the snow next goes to her head (sim seconds), and whether it has yet. */
+  private snowAt: number;
+  private snowed = false;
   /** A shop errand in progress (scripted: walk to the door, in, a moment inside, out). */
   visit: ShopVisit | null = null;
   /** Street layout seed (awnings = rain shelters; see street.ts). */
@@ -176,6 +184,11 @@ export class WalkSim {
     this.rng = new Rng(opts.seed);
     this.seed = opts.seed;
     this.weather = new Weather(new Rng(opts.seed ^ 0x7a17));
+    const { snow = TUNING.snow.chance } = opts;
+    this.snowRng = new Rng(opts.seed ^ 0x5f1a4e);
+    this.snowy = this.snowRng.chance(Number(snow));
+    this.snowAt = this.snowRng.range(...TUNING.snow.firstAt);
+    if (this.snowy) this.weather.stop(-1); // (too cold for rain)
     this.shopRng = new Rng(opts.seed ^ 0x5409);
     this.shopWhims = opts.shopWhims ?? true;
     this.feedRng = new Rng(opts.seed ^ 0xfeed);
@@ -205,6 +218,8 @@ export class WalkSim {
       x: TUNING.shiba.trotOffset,
       bond: opts.bond ?? 30,
     });
+    this.shiba.snowy = this.snowy;
+    if (this.snowy) this.owner.footing = TUNING.snow.footing;
     if (opts.mood !== undefined) {
       this.shiba.mood = opts.mood;
       this.shiba.syncMoodState();
@@ -470,6 +485,7 @@ export class WalkSim {
     this.perceive();
     this.perceiveShops();
     this.perceiveScents();
+    this.perceiveSnow();
     if (this.pullDoor && shiba.behavior !== 'shopPull') this.pullDoor = null; // she let it go
     // (Dragged: the owner walking her through it. Pulling against you standing isn't.)
     const against = owner.heading * (shiba.x - owner.x) < 0; // (she's behind, holding out)
@@ -482,6 +498,7 @@ export class WalkSim {
       offset: shiba.x - owner.x,
       toTarget: shiba.targetX === null ? 0 : shiba.targetX - shiba.x,
       trotOffset: this.sharingUmbrella ? TUNING.rain.umbrellaHeel : TUNING.shiba.trotOffset,
+      t: shiba.phaseTime,
     });
     // Out of breath: nobody's stopping her, so off she goes back the way you came.
     if (owner.exhausted && shiba.behavior === 'trot' && !shiba.screaming)
@@ -958,6 +975,20 @@ export class WalkSim {
       }
       return;
     }
+  }
+
+  /** All that snow! Every so often it's too much for her. */
+  private perceiveSnow(): void {
+    const { shiba, time } = this;
+    const N = TUNING.snow;
+    if (!this.snowy || time < this.snowAt) return;
+    if (shiba.behavior !== 'trot' || shiba.focused || shiba.recovering || shiba.screaming) return;
+    if (this.doorNearby) return; // (not on your way into a shop)
+    this.snowAt = time + this.snowRng.range(...N.every);
+    // (The first time, always the zoomies.)
+    const zoom = !this.snowed || this.snowRng.chance(N.zoomies);
+    this.snowed = true;
+    shiba.force(zoom ? 'zoomies' : 'snowDive');
   }
 
   /** Is Miwa out of the rain right now (under an awning or the owner's umbrella, or in a shop)? */

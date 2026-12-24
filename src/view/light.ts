@@ -109,12 +109,37 @@ const RAIN_GLASS = 0.4;
 const RAIN_SPILL = 0.55;
 const RAIN_CLOUDS = 0x99a3af;
 
-/** The light at `clock` (0 = setting out, 1 = out of time), in `rain` (0..1). */
-export function lightAt(when: Daylight, clock: number, rain = 0): StreetLight {
+/**
+ * Snowing: a pale, close sky by day, the far side of the street lost in it, and the
+ * shops' lights warm in their windows. (Evenings keep their gold: it's lovely on snow.)
+ */
+const SNOW_DAY = {
+  clouds: 0xe4ebf2,
+  far: 0xeaf1f8,
+  mid: 0xe2ebf4,
+  facade: 0xf2f5fb,
+  actors: 0xfafbff,
+  haze: 0.55,
+  hazeColor: 0xe8eef5,
+  glass: 0.42,
+} as const;
+const SNOW_GROUND = 0xfbeef4;
+const SNOW_SUN = 0.45;
+const SNOW_HAZE = 0.3;
+
+/** The light at `clock` (0 = setting out, 1 = out of time), in `rain` (0..1) or snow. */
+export function lightAt(when: Daylight, clock: number, rain = 0, snowy = false): StreetLight {
   const c = clamp01(clock);
   const wet = clamp01(rain);
   const l = when === 'day' ? { ...DAY } : blend(GOLDEN, DUSK, smoothstep(c));
   if (when === 'evening') l.lamps = smoothstep((c - LAMPS_ON[0]) / (LAMPS_ON[1] - LAMPS_ON[0]));
+  if (snowy && when === 'day') Object.assign(l, SNOW_DAY);
+  else if (snowy) {
+    l.sun *= SNOW_SUN;
+    l.haze = lerp(l.haze, 1, SNOW_HAZE);
+    // (A golden tint on white is sand: snow keeps some blue in it.)
+    l.ground = lerpColor(l.ground, SNOW_GROUND, 0.6 * (1 - l.duskSky));
+  }
   l.glass = lerp(l.glass, Math.min(l.glass, RAIN_GLASS), wet);
   l.spill = lerp(l.spill, Math.max(l.spill, RAIN_SPILL), wet);
   l.sun *= 1 - wet;

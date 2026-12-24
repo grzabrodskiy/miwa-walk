@@ -19,6 +19,10 @@ export interface LaunchFlags {
   duration: Duration | null;
   /** `?light=day|evening` picks the hour; otherwise it depends on the seed. */
   light: Daylight | null;
+  /** `?snow` for a snowy day, `?snow=0` for none; otherwise it depends on the seed (and month). */
+  snow: boolean | null;
+  /** `?seed=` was given: nothing may depend on the date. */
+  seedPinned: boolean;
   /** `?nomenu`: straight into the walk, no options screen first (capture scripts). */
   skipMenu: boolean;
 }
@@ -27,10 +31,13 @@ export interface LaunchFlags {
 export function readLaunchFlags(search = window.location.search): LaunchFlags {
   const params = new URLSearchParams(search);
   const seedParam = Number(params.get('seed'));
+  const seedPinned = Number.isFinite(seedParam) && seedParam > 0;
   return {
     debugTools: params.has('debug') || import.meta.env.DEV,
     showOverlay: params.has('debug'),
-    seed: Number.isFinite(seedParam) && seedParam > 0 ? seedParam : (Date.now() & 0x7fffffff) >>> 0,
+    seedPinned,
+    snow: params.has('snow') ? params.get('snow') !== '0' : null,
+    seed: seedPinned ? seedParam : (Date.now() & 0x7fffffff) >>> 0,
     owner: OWNER_IDS.find((id) => id === params.get('owner')) ?? null,
     duration: DURATIONS.find((id) => id === params.get('duration')) ?? null,
     light: DAYLIGHTS.find((id) => id === params.get('light')) ?? null,

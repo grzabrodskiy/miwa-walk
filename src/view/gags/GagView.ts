@@ -106,7 +106,7 @@ export class GagView {
     private readonly give: (g: Graphics) => void,
     private readonly sound: (s: GagSound) => void,
   ) {
-    miwa.onPawDown = (p) => this.pawDown(p);
+    miwa.onPawDown.push((p) => this.pawDown(p));
   }
 
   onEvent(e: SimEvent): void {

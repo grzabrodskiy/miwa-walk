@@ -76,6 +76,7 @@ describe('the people on the street', () => {
       'flop',
       'held',
       'rain',
+      'snow',
       'lost',
       'thanks',
     ];

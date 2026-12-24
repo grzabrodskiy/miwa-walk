@@ -27,6 +27,37 @@ export function pawStep(e: AudioEngine, pan: number, wet: boolean): void {
   if (wet) e.noise({ dur: 0.07, gain: 0.025, filter: 'bandpass', freq: 3000, q: 0.8, pan });
 }
 
+/** A step in snow: a soft, creaky crunch (`k`: a shoe 1, a paw much less). */
+export function snowStep(e: AudioEngine, pan: number, k: number): void {
+  const f = rnd(0.9, 1.1);
+  e.noise({
+    dur: 0.11,
+    gain: 0.17 * k,
+    filter: 'bandpass',
+    freq: 1900 * f,
+    freq1: 900,
+    q: 1.1,
+    pan,
+  });
+  e.noise({ dur: 0.08, gain: 0.1 * k, filter: 'bandpass', freq: 3300 * f, q: 2.4, pan, at: 0.045 });
+}
+
+/** Head-first into a drift: pomf. */
+export function snowPomf(e: AudioEngine, pan: number): void {
+  e.noise({ dur: 0.26, gain: 0.3, filter: 'lowpass', freq: 1300, freq1: 260, pan });
+  e.tone({ f0: 130, f1: 60, dur: 0.12, gain: 0.12, pan });
+  e.noise({
+    dur: 0.4,
+    gain: 0.05,
+    filter: 'bandpass',
+    freq: 3800,
+    freq1: 2200,
+    q: 0.8,
+    pan,
+    at: 0.08,
+  });
+}
+
 // ------------------------------------------------------------------ leash
 
 /** The leash snapping taut: a rope thwap, harder with `k` (0–1). */

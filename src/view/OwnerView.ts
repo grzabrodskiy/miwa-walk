@@ -14,6 +14,7 @@ import {
 } from './rig/gait';
 import { legFK, sampleGait, type GaitAngles, type LegFK } from './rig/humanGait';
 import { createSettleFoot, settleFeet, trackGait, worldLock } from './rig/settle';
+import { StepWatch } from './rig/stepWatch';
 import { OwnerFacing, type FacingPose, type FacingView } from './OwnerFacing';
 import { SamuraiFacing } from './SamuraiFacing';
 import { BUBBLE, PALETTE, SPEECH_FONT, UI_FONT_SCALE } from './palette';
@@ -103,6 +104,8 @@ const THIGH = 90;
 const SHIN = 90;
 const LEG = THIGH + SHIN;
 const FOOT: FootGeometry = { heel: 14, toe: 32, ankleHeight: 12 };
+/** The middle of a shoe, ahead of the ankle (px). */
+const SOLE_MID = (FOOT.toe - FOOT.heel) / 2;
 const STAND_HIP = FOOT.ankleHeight + LEG - 0.5;
 const HIP_SPREAD = 4;
 
@@ -286,6 +289,11 @@ export class OwnerView {
   private cycle = 0;
   /** A foot just took weight (for footstep sounds). */
   onFootfall: (() => void) | null = null;
+  /** The sole of a shoe is flat on the ground here (global): for leaving prints. */
+  onStep: ((p: Point, dir: 1 | -1, side: 1 | -1) => void) | null = null;
+  private readonly nearStep = new StepWatch();
+  private readonly farStep = new StepWatch();
+  private readonly stepPt = new Point();
   private walkWeight = 0;
   private walking = false;
   private prevSpeed = 0;
@@ -727,6 +735,16 @@ export class OwnerView {
       trackGait(nS, nearX, nearLift, nearPitch, this.nearFoot.planted);
       trackGait(fS, farX, farLift, farPitch, this.farFoot.planted);
     }
+    for (const [step, x, lift, pitch, side] of [
+      [this.nearStep, nearX, nearLift, nearPitch, 1],
+      [this.farStep, farX, farLift, farPitch, -1],
+    ] as const)
+      if (step.landed(lift, pitch) && this.onStep && !this.facingShown)
+        this.onStep(
+          this.flip.toGlobal(this.stepPt.set(x + SOLE_MID, 0), this.stepPt),
+          this.facing,
+          side,
+        );
     const nearAnkle = FOOT.ankleHeight + nearLift;
     const farAnkle = FOOT.ankleHeight + farLift;
 

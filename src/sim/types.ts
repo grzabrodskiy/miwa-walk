@@ -38,7 +38,10 @@ export type BehaviorId =
   | 'snub'
   | 'takeCover'
   | 'shopPull'
-  | 'scent';
+  | 'scent'
+  /** Snowy days: racing to and fro on the leash, and a pounce nose-first into the snow. */
+  | 'zoomies'
+  | 'snowDive';
 
 /** Every non-trivial behavior has a readable wind-up ("tell") before it takes effect. */
 export type BehaviorPhase = 'tell' | 'active';

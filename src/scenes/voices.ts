@@ -20,6 +20,10 @@ export interface Voice {
   timeUp: readonly string[];
   rainStart: readonly string[];
   rainStop: readonly string[];
+  /** Setting out on a snowy day; Miwa's zoomies in it; and head-first into it. */
+  snow: readonly string[];
+  zoomies: readonly string[];
+  snowDive: readonly string[];
   /** Coming out of a shop Miwa asked to go into. */
   eager: readonly string[];
   /** She's locked onto a shop door; she won't go in; she held out. */
@@ -130,6 +134,26 @@ const WOMAN: Voice = {
     'Maybe there is a rainbow somewhere!',
     'That was refreshing!',
     'All fresh and clean. Onward!',
+  ],
+  snow: [
+    'Miwa, look! It snowed in the night!',
+    'Everything is white! Come on, Miwa!',
+    'Snow! First paw prints are yours, Miwa!',
+    'A snow day! Smell how fresh it is!',
+  ],
+  zoomies: [
+    'There she goes! Snow zoomies!',
+    'Wheee! Look at you go!',
+    'Somebody likes the snow!',
+    'Run, little snowplough, run!',
+    'Mind my knees, Miwa!',
+  ],
+  snowDive: [
+    'Head first! Naturally.',
+    'Did you find anything, Miwa?',
+    'You have a white nose!',
+    'And she is in up to her ears!',
+    'Is it tasty snow?',
   ],
   eager: ['Happy now, Miwa?', 'You got your way again.', 'Was that worth the pulling?'],
   pull: ['What is it, Miwa?', 'You smell something, huh?', 'Again?!', 'Okay, okay…'],
@@ -571,6 +595,24 @@ const SAMURAI: Voice = {
     'The sky clears. As it should.',
     'Sun again. We endured.',
     'The storm yields to us, Miwa.',
+  ],
+  snow: [
+    'Fresh snow. A blank scroll, Miwa.',
+    'Snow. The street holds its breath.',
+    'Walk softly. We are first today.',
+    'White morning. Write on it with your paws.',
+  ],
+  zoomies: [
+    'Swift as the winter wind!',
+    'A cavalry charge of one. Magnificent.',
+    'Yes! Scatter them, little one!',
+    'Such footwork. I take notes.',
+  ],
+  snowDive: [
+    'A bold attack. The snow yields.',
+    'You strike without fear. Good.',
+    'White nose. A badge of honour.',
+    'What does the snow tell you, scout?',
   ],
   eager: ['You chose the ground. Happy?', 'Your wish was granted.', 'Was that worth the pulling?'],
   pull: [

@@ -421,6 +421,38 @@ export const TUNING = {
     },
   },
 
+  /**
+   * Snowy days: the street's white from the start, no rain, and Miwa's in heaven. Let her
+   * play it out and she's happier for it; call her on, or walk on, as with any whim.
+   */
+  snow: {
+    /** How many walks are snowy: usually, and in the winter months (the app says which). */
+    chance: 0.15,
+    winterChance: 0.4,
+    /** It takes her this soon after setting out (s), then this long after the last time. */
+    firstAt: [5, 9] as const,
+    every: [17, 30] as const,
+    /** …as zoomies this often, else a pounce. */
+    zoomies: 0.5,
+    /** Too happy to dig her heels in: the sulky whims' scores are cut to this. */
+    sulks: 0.8,
+    /** To and fro: about this far ahead of you, this far each way (m), in this long (s). */
+    zoomAt: 1.1,
+    zoomReach: 0.85,
+    zoomEvery: 1.8,
+    zoomGain: 4,
+    /** The pounce: this fast (m/s) for this long (s), then ploughing on, nose down. */
+    pounceSpeed: 1.9,
+    pounceFor: 0.45,
+    ploughSpeed: 0.35,
+    ploughFor: 1.5,
+    /** Snow's a little slower going: walking speed × this. */
+    footing: 0.94,
+    /** Let her finish: this much happier, and closer to you. */
+    mood: 0.12,
+    bond: 0.6,
+  },
+
   /** Rain: at most one shower a walk. Miwa hates getting wet and runs for an awning. */
   rain: {
     /** Chance a walk gets a shower, when it starts (s) and how long it lasts (s). */

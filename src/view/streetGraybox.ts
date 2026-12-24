@@ -24,6 +24,14 @@ import {
   WIN_Y1,
 } from './shopWindows';
 import { CURB_Y, GROUND_Y, PX_PER_M, ROAD_Y } from './projection';
+import {
+  drawWinterGap,
+  SNOW,
+  snowGround,
+  snowOnFacade,
+  snowOnHydrant,
+  snowOnLamp,
+} from './snowArt';
 
 /**
  * Graybox chunk builders for each parallax layer. These are stand-ins for the
@@ -85,7 +93,7 @@ function midBlocks(rng: Rng, w: number) {
   return blocks;
 }
 
-export function buildMid(_i: number, rng: Rng, w: number): Container {
+export function buildMid(_i: number, rng: Rng, w: number, snowy = false): Container {
   const g = new Graphics();
   for (const b of midBlocks(rng, w)) {
     g.rect(b.x, b.top, b.w, GROUND_Y - b.top).fill(PALETTE.mid);
@@ -94,6 +102,21 @@ export function buildMid(_i: number, rng: Rng, w: number): Container {
         PALETTE.mid,
       );
     if (b.tank) g.rect(b.x + b.w * 0.6, b.top - 50, 34, 50).fill(PALETTE.mid); // tank / vent
+    if (snowy) {
+      if (b.roof)
+        g.poly([
+          b.x - 14,
+          b.top + 3,
+          b.x + b.w / 2,
+          b.top - b.roof - 9,
+          b.x + b.w + 14,
+          b.top + 3,
+          b.x + b.w / 2,
+          b.top - b.roof * 0.62,
+        ]).fill(SNOW);
+      else g.roundRect(b.x - 4, b.top - 8, b.w + 8, 14, 7).fill(SNOW);
+      if (b.tank) g.roundRect(b.x + b.w * 0.6 - 3, b.top - 57, 40, 12, 6).fill(SNOW);
+    }
     for (const [x, y] of b.windows) g.rect(x, y, 20, 30).fill(PALETTE.midWindow);
   }
   return new Container({ children: [g] });
@@ -118,8 +141,11 @@ export const AWNING_LIP_Y = AWNING_TOP_Y + 0.42 * M + 0.14 * M;
  * and awning come from the shared street layout (sim/street.ts) so the sim's
  * rain shelters match what's drawn; everything else is decoration.
  */
-export function facadeBuilder(seed: number): (i: number, rng: Rng, w: number) => Container {
-  return (i, rng, w) => buildFacade(seed, i, rng, w, facadeLayout(seed, i));
+export function facadeBuilder(
+  seed: number,
+  snowy = false,
+): (i: number, rng: Rng, w: number) => Container {
+  return (i, rng, w) => buildFacade(seed, i, rng, w, facadeLayout(seed, i), snowy);
 }
 
 function buildFacade(
@@ -128,6 +154,7 @@ function buildFacade(
   rng: Rng,
   w: number,
   layout: FacadeLayout,
+  snowy: boolean,
 ): Container {
   const g = new Graphics();
   const bw = layout.width * M;
@@ -140,7 +167,7 @@ function buildFacade(
 
   // Gap: a garden of some sort, drawn first so the next building overlaps cleanly.
   // (Its own stream, so the gardens vary without moving anything else.)
-  drawGap(g, new Rng(hash2(seed ^ 0x9a7d, i)), bw, w - bw, GROUND_Y);
+  drawGap(g, new Rng(hash2(seed ^ 0x9a7d, i)), bw, w - bw, GROUND_Y, snowy);
 
   // Wall with fake volume on the right edge.
   g.rect(0, top, bw, h).fill(wall);
@@ -191,7 +218,8 @@ function buildFacade(
     const ay = AWNING_TOP_Y;
     const drop = 0.42 * M;
     const color = rng.pick(PALETTE.awning);
-    const stripe = 0.28 * M;
+    // (A whole, odd number of stripes: both ends match, and the scallops fit.)
+    const stripe = aw / (2 * Math.round((aw / (0.28 * M) - 1) / 2) + 1);
     g.rect(ax, ay + drop, aw, 26).fill({ color: 0x000000, alpha: 0.13 });
     g.rect(ax, ay, aw, drop).fill(color);
     for (let x = ax; x < ax + aw; x += stripe * 2) {
@@ -245,6 +273,20 @@ function buildFacade(
   const cy = signY + signH / 2;
   drawShopIcon(g, shop.icon, gx + iconS, cy, iconS, SIGN_INK);
   label.position.set(gx + 2 * iconS + gap, cy + 1);
+
+  if (snowy)
+    snowOnFacade(g, new Rng(hash2(seed ^ 0x5a03, i)), layout, {
+      top,
+      twoStorey: twoStory,
+      sill: winY + winH + 9,
+      awningTop: AWNING_TOP_Y,
+      sign: { x: signX, y: signY, w: signW },
+      upstairs: {
+        x: UPSTAIRS_AT.map((u) => bw * u),
+        w: UPSTAIRS_W,
+        y: base + UPSTAIRS_Y + UPSTAIRS_H + 2,
+      },
+    });
 
   return new Container({ children: [g, label] });
 }
@@ -456,23 +498,18 @@ function drawShopIcon(
 }
 
 /** Sidewalk, curb, road, plus street furniture at the building edge. */
-export function groundBuilder(seed: number): (i: number, rng: Rng, w: number) => Container {
-  return (i, rng, w) => buildGround(seed, i, rng, w);
+export function groundBuilder(
+  seed: number,
+  snowy = false,
+): (i: number, rng: Rng, w: number) => Container {
+  return (i, rng, w) => buildGround(seed, i, rng, w, snowy);
 }
 
-function buildGround(seed: number, i: number, rng: Rng, w: number): Container {
+function buildGround(seed: number, i: number, rng: Rng, w: number, snowy: boolean): Container {
   const g = new Graphics();
-  g.rect(0, GROUND_Y, w, CURB_Y - GROUND_Y).fill(PALETTE.sidewalk);
-  g.rect(0, GROUND_Y, w, 16).fill({ color: 0x000000, alpha: 0.1 });
-  for (let x = 0; x < w; x += 1.5 * M) {
-    g.rect(x, GROUND_Y + 8, 3, CURB_Y - GROUND_Y - 8).fill(PALETTE.sidewalkSeam);
-  }
-  g.rect(0, GROUND_Y + 66, w, 2).fill({ color: PALETTE.sidewalkSeam, alpha: 0.6 });
-  g.rect(0, CURB_Y, w, ROAD_Y - CURB_Y).fill(PALETTE.curb);
-  g.rect(0, CURB_Y, w, 4).fill(PALETTE.curbTop);
-  g.rect(0, ROAD_Y, w, BOTTOM - ROAD_Y).fill(PALETTE.road);
-  g.rect(0, ROAD_Y, w, 10).fill({ color: 0x000000, alpha: 0.15 });
-  g.roundRect(w * 0.2, 1052, 1.1 * M, 9, 4).fill({ color: PALETTE.roadMark, alpha: 0.8 });
+  const flurry = new Rng(hash2(seed ^ 0x5a04, i));
+  if (snowy) snowGround(g, flurry, w, BOTTOM);
+  else barePavement(g, w);
 
   const prop = streetProp(seed, i, rng); // (the chunk's stream: the sim rolls the same)
   const x = prop ? (prop.x - i * GROUND_CHUNK_M) * M : 0;
@@ -484,13 +521,29 @@ function buildGround(seed: number, i: number, rng: Rng, w: number): Container {
     g.roundRect(x - 16, GROUND_Y - 30, 32, 44, 8).fill(PALETTE.lamp);
     g.roundRect(x - 26, GROUND_Y + 14 - ph - 50, 52, 56, 14).fill(PALETTE.lamp);
     g.roundRect(x - 18, GROUND_Y + 14 - ph - 42, 36, 36, 10).fill(0xfff2cf);
+    if (snowy) snowOnLamp(g, flurry, x, GROUND_Y + 14 - ph - 50);
   } else if (prop?.kind === 'hydrant') {
     g.ellipse(x, GROUND_Y + 16, 24, 6).fill({ color: 0x000000, alpha: 0.15 });
     g.roundRect(x - 15, GROUND_Y - 50, 30, 66, 8).fill(PALETTE.hydrant);
     g.roundRect(x - 22, GROUND_Y - 30, 44, 12, 6).fill(shade(PALETTE.hydrant, 0.15));
     g.circle(x, GROUND_Y - 52, 14).fill(shade(PALETTE.hydrant, 0.1));
+    if (snowy) snowOnHydrant(g, flurry, x);
   }
   return new Container({ children: [g] });
+}
+
+function barePavement(g: Graphics, w: number): void {
+  g.rect(0, GROUND_Y, w, CURB_Y - GROUND_Y).fill(PALETTE.sidewalk);
+  g.rect(0, GROUND_Y, w, 16).fill({ color: 0x000000, alpha: 0.1 });
+  for (let x = 0; x < w; x += 1.5 * M) {
+    g.rect(x, GROUND_Y + 8, 3, CURB_Y - GROUND_Y - 8).fill(PALETTE.sidewalkSeam);
+  }
+  g.rect(0, GROUND_Y + 66, w, 2).fill({ color: PALETTE.sidewalkSeam, alpha: 0.6 });
+  g.rect(0, CURB_Y, w, ROAD_Y - CURB_Y).fill(PALETTE.curb);
+  g.rect(0, CURB_Y, w, 4).fill(PALETTE.curbTop);
+  g.rect(0, ROAD_Y, w, BOTTOM - ROAD_Y).fill(PALETTE.road);
+  g.rect(0, ROAD_Y, w, 10).fill({ color: 0x000000, alpha: 0.15 });
+  g.roundRect(w * 0.2, 1052, 1.1 * M, 9, 4).fill({ color: PALETTE.roadMark, alpha: 0.8 });
 }
 
 /** Garden flowers (no red: that's the owner's hair and Miwa). */
@@ -499,10 +552,14 @@ const LEAF_C = 0x5f8a4a;
 const LEAF_D = 0x3f6b35;
 
 /** The strip between two buildings: hedges, fences, flower beds, pots, bamboo, a tree… */
-function drawGap(g: Graphics, rng: Rng, x0: number, w: number, base: number): void {
+function drawGap(g: Graphics, rng: Rng, x0: number, w: number, base: number, snowy: boolean): void {
   const M = PX_PER_M;
   const x1 = x0 + w;
   const kind = rng.int(0, 6);
+  if (snowy) {
+    drawWinterGap(g, rng, kind, x0, w);
+    return;
+  }
   const flower = (x: number, y: number, r: number, c: number) => {
     for (let k = 0; k < 5; k++) {
       const a = (k / 5) * Math.PI * 2;

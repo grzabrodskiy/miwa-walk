@@ -121,6 +121,8 @@ export interface ShibaScript {
   jaw?: number;
   /** A play-bow (0..1): elbows down, rump and tail up, looking at whoever it's for. */
   bow?: number;
+  /** Nose-first in the snow (0..1): rump and tail in the air. */
+  dig?: number;
 }
 
 /** A play-bow, all the way down. */
@@ -132,6 +134,17 @@ const BOW: Pose = {
   frontLegs: -0.75,
   backLegs: 0,
   tail: -0.35,
+};
+
+/** Nose down in the snow, right up to the eyes. */
+const DIG: Pose = {
+  sit: 0,
+  body: 0.42,
+  head: 0.55,
+  ears: -0.15,
+  frontLegs: -0.7,
+  backLegs: 0,
+  tail: -0.4,
 };
 
 /** Where something can sit on her head (see `wear`): facing right, from the neck pivot. */
@@ -188,6 +201,10 @@ const ACTIVE_POSES: Record<BehaviorId, Partial<Pose>> = {
   shopPull: { ears: 0.45, head: -0.1, body: 0.1, backLegs: 0.2 },
   // Reading the post: nose down at its foot, ears forward, tail up and busy.
   scent: { head: 0.62, ears: 0.3, body: 0.07, tail: -0.15 },
+  // Flat out: low and level, ears blown back, tail streaming.
+  zoomies: { body: 0.1, sit: -0.12, head: -0.02, ears: -0.55, backLegs: 0.25, tail: 0.2 },
+  // (Nose-first into it, step by step: see SnowView.)
+  snowDive: {},
 };
 
 const TELL_POSES: Record<BehaviorId, Partial<Pose>> = {
@@ -210,6 +227,10 @@ const TELL_POSES: Record<BehaviorId, Partial<Pose>> = {
   shopPull: { ears: 0.6, head: -0.25, body: 0.03 },
   // A scent on the air: nose up and sampling, ears pricked toward the post.
   scent: { head: -0.38, ears: 0.55, body: 0.02, tail: -0.1 },
+  // (A play-bow: see SnowView.)
+  zoomies: { ears: 0.3 },
+  // There's something under there: crouched, ears right up, staring at the spot.
+  snowDive: { ears: 0.7, sit: -0.25, head: 0.3, tail: -0.3 },
 };
 
 /** At a scent spot (m): close enough that she's reading it, not walking to it. */
@@ -318,6 +339,8 @@ const TELL_GLYPHS: Partial<Record<BehaviorId, { glyph: string; color: number }>>
   chase: { glyph: '!!', color: 0x7fb2e5 },
   shopPull: { glyph: '♡!', color: 0xf2a65a },
   scent: { glyph: '👃', color: 0xd8c97a },
+  zoomies: { glyph: '❄!!', color: 0x8fc3ec },
+  snowDive: { glyph: '❄?', color: 0x8fc3ec },
 };
 
 /**
@@ -365,8 +388,8 @@ export class ShibaView {
   private readonly worn = new Map<WearSpot, HeadPart>();
   /** Stuck on her side (the one toward us when she faces right). */
   private flank: Container | null = null;
-  /** A paw just came down here (global): for leaving prints. */
-  onPawDown: ((p: Point) => void) | null = null;
+  /** A paw just came down here (global; `side`: 1 nearer us, −1 the far one): for prints. */
+  readonly onPawDown: ((p: Point, side: number) => void)[] = [];
   /** The scent ahead comes with something lying there: a brighter tell. */
   private onto = false;
   /** A treat in the air: her eyes and nose follow it in (global point). */
@@ -567,6 +590,7 @@ export class ShibaView {
         if (v !== undefined) target[k] = v;
       }
       if (sc.bow) for (const k of POSE_KEYS) target[k] = lerp(target[k], BOW[k], sc.bow);
+      if (sc.dig) for (const k of POSE_KEYS) target[k] = lerp(target[k], DIG[k], sc.dig);
     }
     const happy = !shiba.misbehaving && shiba.moodState !== 'grumpy' && shiba.mood > 0.5;
     const eager =
@@ -802,11 +826,15 @@ export class ShibaView {
     }
     this.pose.y = poseY;
     this.pose.scale.y = breathe;
-    if (this.onPawDown)
-      for (const { joints, v } of landed)
-        this.onPawDown(
-          this.pose.toGlobal(this.scratch.set(joints.paw.u * cy - v * sy, joints.paw.y), this.tmp),
+    if (this.onPawDown.length)
+      for (const { joints, v } of landed) {
+        const at = this.pose.toGlobal(
+          this.scratch.set(joints.paw.u * cy - v * sy, joints.paw.y),
+          this.tmp,
         );
+        const side = Math.sign(v * cy) || 1;
+        for (const f of this.onPawDown) f(at, side);
+      }
     if (this.flank) {
       this.flank.x = -22 * cy;
       this.flank.scale.x = Math.max(0, cy);
@@ -963,6 +991,11 @@ export class ShibaView {
     if (item) this.worn.set(spot, this.putOn({ g: item, ...WEAR_AT[spot] }));
   }
 
+  /** What's there now, if anything. */
+  wearing(spot: WearSpot): Container | null {
+    return this.worn.get(spot)?.g ?? null;
+  }
+
   /** Something stuck on her side (null: nothing). */
   stickOnSide(item: Container | null): void {
     if (this.flank) this.pose.removeChild(this.flank);
@@ -995,6 +1028,12 @@ export class ShibaView {
     if (this.jumpT >= 0) return;
     this.jumpT = 0;
     this.jumpPx = height;
+  }
+
+  /** A quick shake of the head: off with whatever's on it. */
+  shakeHead(): void {
+    this.springs.head.impulse(5);
+    this.springs.ears.impulse(-6);
   }
 
   /** Ah… ah… choo: the head snaps down, ears flying. */

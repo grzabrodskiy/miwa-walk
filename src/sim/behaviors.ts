@@ -17,6 +17,8 @@ export interface MotionContext {
   toTarget: number;
   /** Where she trots relative to the owner (m, along heading): normally S.trotOffset, closer under a shared umbrella. */
   trotOffset: number;
+  /** Seconds into this phase of the behavior. */
+  t: number;
 }
 
 export interface BehaviorDef {
@@ -39,6 +41,7 @@ export interface BehaviorDef {
 }
 
 const S = TUNING.shiba;
+const SNOW = TUNING.snow;
 
 const follow = (ctx: MotionContext, targetOffset: number, gain: number): number =>
   ctx.ownerVelocity + gain * (targetOffset - ctx.offset);
@@ -198,6 +201,38 @@ export const BEHAVIORS: Record<BehaviorId, BehaviorDef> = {
     desiredVelocity: (c) =>
       Math.sign(c.toTarget) * Math.min(TUNING.shops.pullSpeed, Math.abs(c.toTarget) * 4),
   },
+  zoomies: {
+    id: 'zoomies',
+    cooperative: false,
+    // Tell: a play-bow at the snow, "❄!!". Then flat out to and fro on the end of the leash.
+    tell: 0.7,
+    duration: [SNOW.zoomEvery * 2, SNOW.zoomEvery * 2],
+    anchor: 0.8,
+    resolve: 0.6,
+    facing: 1,
+    utility: () => 0,
+    desiredVelocity: (c) => {
+      const w = (Math.PI * 2) / SNOW.zoomEvery;
+      const at = SNOW.zoomAt + SNOW.zoomReach * Math.sin(w * c.t);
+      const v = SNOW.zoomReach * w * Math.cos(w * c.t);
+      return follow(c, at * c.heading, SNOW.zoomGain) + v * c.heading;
+    },
+  },
+  snowDive: {
+    id: 'snowDive',
+    cooperative: false,
+    // Tell: crouched, ears up, listening to the snow. Then up, and in, nose first.
+    tell: 0.8,
+    duration: [2.6, 3.2],
+    anchor: 1.2,
+    resolve: 0.6,
+    facing: 1,
+    utility: () => 0,
+    desiredVelocity: (c) => {
+      if (c.t < SNOW.pounceFor) return SNOW.pounceSpeed * c.heading;
+      return c.t < SNOW.pounceFor + SNOW.ploughFor ? SNOW.ploughSpeed * c.heading : 0;
+    },
+  },
   pullBack: {
     id: 'pullBack',
     cooperative: false,
@@ -210,6 +245,10 @@ export const BEHAVIORS: Record<BehaviorId, BehaviorDef> = {
     desiredVelocity: (c) => -1.2 * c.heading,
   },
 };
+
+/** What takes her on a snowy day, and what hardly does. */
+export const SNOW_BEHAVIORS: readonly BehaviorId[] = ['zoomies', 'snowDive'];
+export const SULKS: readonly BehaviorId[] = ['plant', 'flop', 'pullBack'];
 
 export const SELECTABLE_BEHAVIORS: readonly BehaviorId[] = [
   'trot',

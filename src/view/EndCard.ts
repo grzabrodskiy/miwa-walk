@@ -113,6 +113,7 @@ export function buildEndCard(o: EndCardOptions): EndCard {
     seed: sim.seed,
     won,
     evening: o.light === 'evening',
+    snowy: sim.snowy,
     w: LW,
     h: picH,
   });

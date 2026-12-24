@@ -41,6 +41,11 @@ export class WalkDiary {
   choir = 0;
   showers = 0;
   umbrella = 0;
+  readonly snowy: boolean;
+  /** Times the snow went to her head, and how many of them she was let finish. */
+  snowPlay = 0;
+  snowDone = 0;
+  dives = 0;
   soaked = 0;
   outOfBreath = 0;
   shopVisits = 0;
@@ -63,6 +68,7 @@ export class WalkDiary {
 
   constructor(sim: WalkSim) {
     this.lastX = sim.owner.x;
+    this.snowy = sim.snowy;
   }
 
   /** Once per sim step. */
@@ -86,6 +92,15 @@ export class WalkDiary {
         else if (e.behavior === 'scent') this.posts++;
         else if (e.behavior === 'plant') this.plants++;
         else if (e.behavior === 'flop') this.flops++;
+        else if (e.behavior === 'zoomies') this.snowPlay++;
+        else if (e.behavior === 'snowDive') {
+          this.snowPlay++;
+          this.dives++;
+        }
+        break;
+      case 'behaviorEnd':
+        if (e.reason === 'finished' && (e.behavior === 'zoomies' || e.behavior === 'snowDive'))
+          this.snowDone++;
         break;
       case 'heldFirm':
         this.held++;
@@ -360,6 +375,16 @@ export function writeStory(d: WalkDiary, f: WalkFacts): WalkStory {
     add(
       4 + Math.min(3, d.barks / 3),
       `${yapper} yapped at her${d.barks > 4 ? ', and yapped, and yapped' : ''}.`,
+    );
+  }
+  if (d.snowPlay) {
+    add(
+      6 + Math.min(2, d.snowDone),
+      d.snowDone === 0
+        ? 'It had snowed in the night, and she’d have played in it all day.'
+        : d.dives
+          ? 'It had snowed in the night: she raced about in it and went in head first.'
+          : 'It had snowed in the night, and she raced to and fro in it like a puppy.',
     );
   }
   if (d.showers) {

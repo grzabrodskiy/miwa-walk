@@ -96,6 +96,8 @@ export class FindsView {
     private readonly keep: { mouth(out: Point): Point; drop(g: Graphics, size: number): void },
     /** Mochi's bell: which dog is wearing it, and how hard it rang (0..1). */
     private readonly ring: (dog: number, hard: number) => void,
+    /** A friend's paw came down here (global). */
+    private readonly pawDown: (p: Point, who: FriendView, side: number) => void,
   ) {}
 
   onEvent(e: SimEvent): void {
@@ -480,11 +482,11 @@ export class FindsView {
         this.friends.delete(id);
         continue;
       }
-      if (!v)
-        this.friends.set(
-          id,
-          (v = new FriendView(friend, this.parent, (hard) => this.ring(id, hard))),
-        );
+      if (!v) {
+        const it = new FriendView(friend, this.parent, (hard) => this.ring(id, hard));
+        it.shiba.onPawDown.push((p, side) => this.pawDown(p, it, side));
+        this.friends.set(id, (v = it));
+      }
       v.update(f, shiba.x, company?.friend === friend, visit !== null, (root, x, y, z, size) =>
         this.put(root, x, y, z, size),
       );

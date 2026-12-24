@@ -10,6 +10,7 @@ export type PeopleMoment =
   | 'flop'
   | 'held'
   | 'rain'
+  | 'snow'
   /** Looking for a glove; and Miwa's just brought it back. */
   | 'lost'
   | 'thanks';
@@ -106,6 +107,18 @@ const EVERYONE: Record<PeopleMoment, readonly string[]> = {
     'Somebody get her a tiny hat!',
     'Still gorgeous when damp!',
   ],
+  snow: [
+    'She was made for snow!',
+    'Toast on a white plate!',
+    'Look at those snowy paws!',
+    'Snow suits her down to a T!',
+    'Best thing on a snowy street!',
+    'What a dainty little trail!',
+    'She’s got snow on her nose!',
+    'The snow came out to see her!',
+    'A postcard with a tail!',
+    'I could watch her all winter!',
+  ],
 };
 
 const CHILD: Partial<Record<PeopleMoment, readonly string[]>> = {
@@ -136,6 +149,13 @@ const CHILD: Partial<Record<PeopleMoment, readonly string[]>> = {
   scream: ['Do it again!', 'She’s louder than me! Wow!', 'Best dog EVER!', 'I want to learn that!'],
   flop: ['She’s a pancake! A cute one!', 'I do that too!', 'Is she melting? So cute!'],
   rain: ['She needs tiny wellies!', 'Splash with me, Miwa!', 'Wet dogs are the BEST dogs!'],
+  snow: [
+    'She’s the best snow dog EVER!',
+    'Let’s build a snow-Miwa!',
+    'Her nose is all white!',
+    'Can she pull my sledge?',
+    'I want to roll in it too!',
+  ],
   held: ['Whoa! So fast!', 'She’s a rocket!'],
 };
 

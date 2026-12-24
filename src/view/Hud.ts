@@ -169,6 +169,7 @@ export class Hud {
   private doorHintShown = false;
   private greetHintShown = false;
   private rainHintShown = false;
+  private snowHintShown = false;
   private flash = 0;
   private width = 1920;
   private toastScale = 1;
@@ -630,6 +631,15 @@ export class Hud {
         if (!this.rainHintShown) {
           this.rainHintShown = true;
           this.toast('Rain! Miwa runs for an awning. Walk up to her to share your umbrella', 3);
+        }
+        break;
+      case 'behaviorTell':
+        if ((e.behavior === 'zoomies' || e.behavior === 'snowDive') && !this.snowHintShown) {
+          this.snowHintShown = true;
+          this.toast(
+            `Snow! Let her play for a happier Miwa, or ${this.key('Call', 'C')} to move on`,
+            3.2,
+          );
         }
         break;
       case 'umbrellaShare':

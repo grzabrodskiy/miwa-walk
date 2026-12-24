@@ -1,6 +1,13 @@
 import { clamp, clamp01, lerp } from '@/core/math';
 import type { Rng } from '@/core/Rng';
-import { BEHAVIORS, SELECTABLE_BEHAVIORS, type BehaviorDef, type MotionContext } from './behaviors';
+import {
+  BEHAVIORS,
+  type BehaviorDef,
+  type MotionContext,
+  SELECTABLE_BEHAVIORS,
+  SNOW_BEHAVIORS,
+  SULKS,
+} from './behaviors';
 import { TUNING } from './tuning';
 import type {
   BehaviorId,
@@ -55,6 +62,8 @@ export class Shiba {
   focusLeft = 0;
   /** She has something in her mouth, or somebody with her: nothing else matters. */
   absorbed = false;
+  /** There's snow about: she's a different dog. */
+  snowy = false;
   /** 0..100, persistent across walks (saved in the meta layer). */
   bond: number;
 
@@ -358,7 +367,10 @@ export class Shiba {
     const ctx = { mood: this.mood, energy: this.energy, bond01: this.bond / 100 };
     const odds = M[this.moodState].odds;
     const weights = SELECTABLE_BEHAVIORS.map(
-      (id) => BEHAVIORS[id].utility(ctx) * (id === 'trot' ? 1 : odds),
+      (id) =>
+        BEHAVIORS[id].utility(ctx) *
+        (id === 'trot' ? 1 : odds) *
+        (this.snowy && SULKS.includes(id) ? TUNING.snow.sulks : 1),
     );
     const next = SELECTABLE_BEHAVIORS[this.rng.weightedIndex(weights)] ?? 'trot';
     if (next === 'trot') this.setTrot();
@@ -386,6 +398,8 @@ export class Shiba {
     if (reason === 'finished' && ended === 'scent' && this.sniffedTarget) {
       this.mood = clamp01(this.mood + TUNING.scent.mood);
     }
+    if (reason === 'finished' && SNOW_BEHAVIORS.includes(ended))
+      this.delight(TUNING.snow.mood, TUNING.snow.bond);
     if (reason === 'finished' && ended === 'greet' && this.sniffedTarget) {
       // You let her say hi: happier, and she trusts you a little more.
       this.mood = clamp01(this.mood + TUNING.dogs.greetMood);
@@ -427,6 +441,9 @@ function recoverKind(ended: BehaviorId, reason: EndReason, gotThere: boolean): R
     case 'greet':
     case 'scent':
       return gotThere || ended === 'sniff' ? 'content' : 'deflated';
+    case 'zoomies':
+    case 'snowDive':
+      return 'content';
     case 'plant':
     case 'flop':
       return 'shake';

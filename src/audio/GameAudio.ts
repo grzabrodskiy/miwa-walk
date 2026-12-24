@@ -18,6 +18,8 @@ export interface Pans {
 export interface AudioFrame {
   /** Rain, 0 (dry) … 1 (a full shower). */
   rain: number;
+  /** Snow underfoot. */
+  snow: boolean;
   /** Inside a shop: the street muffled. */
   inside: boolean;
   /** The walk is paused (options screen): no new street sounds. */
@@ -36,6 +38,7 @@ export class GameAudio {
   private rainLow: GainNode | null = null;
   private samurai = false;
   private wet = false;
+  private snow = false;
   private nextBirds = 6;
   private pans: Pans = {
     owner: 0,
@@ -68,7 +71,8 @@ export class GameAudio {
   /** A foot (or paw) just took weight. */
   footfall(who: 'owner' | 'shiba'): void {
     if (!this.engine.ready) return;
-    if (who === 'owner') S.ownerStep(this.engine, this.pans.owner, this.samurai, this.wet);
+    if (this.snow) S.snowStep(this.engine, this.pans[who], who === 'owner' ? 1 : 0.3);
+    else if (who === 'owner') S.ownerStep(this.engine, this.pans.owner, this.samurai, this.wet);
     else S.pawStep(this.engine, this.pans.shiba, this.wet);
   }
 
@@ -85,6 +89,11 @@ export class GameAudio {
     if (this.engine.ready) S[s](this.engine, this.pans.shiba);
   }
 
+  /** Miwa, nose-first into the snow. */
+  snowPomf(): void {
+    if (this.engine.ready) S.snowPomf(this.engine, this.pans.shiba);
+  }
+
   /** The little bell a friend wears (dog `id`), swung this hard (0..1). */
   friendBell(id: number, hard: number): void {
     if (this.engine.ready) S.littleBell(this.engine, this.pans.dog(id), hard);
@@ -99,6 +108,7 @@ export class GameAudio {
     const e = this.engine;
     if (!e.ready) return;
     this.wet = f.rain > 0.2;
+    this.snow = f.snow;
     const muffle = f.inside ? 0.35 : 1;
     // (Rain sits well under everything: a soft patter, not a wall of hiss.)
     e.setLevel(this.rainHiss, 0.006 * f.rain * muffle, 0.8);

@@ -45,6 +45,19 @@ export function hazeGradient(): Texture {
 
 let glowTexture: Texture | null = null;
 let floorTexture: Texture | null = null;
+let flakeTexture: Texture | null = null;
+
+/** A snowflake as you see one falling: a small soft white dot. Shared, never destroyed. */
+export function flakeDot(): Texture {
+  return (flakeTexture ??= canvasTexture(32, 32, (ctx) => {
+    const g = ctx.createRadialGradient(16, 16, 0, 16, 16, 16);
+    g.addColorStop(0, 'rgba(255,255,255,1)');
+    g.addColorStop(0.55, 'rgba(255,255,255,0.95)');
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 32, 32);
+  }));
+}
 
 /** A round, soft-edged glow in white (tint it): lamps, the low sun. Shared, never destroyed. */
 export function softGlow(): Texture {

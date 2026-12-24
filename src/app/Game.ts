@@ -221,6 +221,10 @@ export class Game {
           label: () => (this.walk.sim.weather.raining ? 'Stop rain (8)' : 'Rain (8)'),
           run: () => this.toggleRain(),
         },
+        {
+          label: () => (this.walk.sim.snowy ? 'No snow (B)' : 'Snowy day (B)'),
+          run: () => this.toggleSnow(),
+        },
         { label: () => `Light: ${this.walk.lightLabel} (N)`, run: () => this.walk.debugLight() },
         { label: () => 'Cat (5)', run: () => this.walk.sim.spawnCat(4.5) },
         { label: () => 'Friendly dog (6)', run: () => this.walk.sim.spawnDog(4.5, 'friendly') },
@@ -246,8 +250,19 @@ export class Game {
     this.layout();
   }
 
+  /** Snow's likelier in winter (but a walk replayed by its seed is the same all year). */
+  private get snowOdds(): number {
+    const winter = !this.flags.seedPinned && [11, 0, 1].includes(new Date().getMonth());
+    return winter ? TUNING.snow.winterChance : TUNING.snow.chance;
+  }
+
+  /** Debug: the same street again, with snow or without. */
+  private toggleSnow(): void {
+    this.startWalk(this.seed, !this.walk.sim.snowy);
+  }
+
   /** A fresh walk: new seed, new street, new shopping list. */
-  private startWalk(seed: number): void {
+  private startWalk(seed: number, snow = this.flags.snow ?? this.snowOdds): void {
     this.seed = seed;
     this.walk = new WalkScene({
       seed,
@@ -258,6 +273,7 @@ export class Game {
       owner: this.owner,
       duration: this.duration,
       light: this.flags.light ?? undefined,
+      snow,
       // (At the size it's shown: sharp on a big screen, small in a phone's memory.)
       bake: (target, frame, resolution) =>
         this.app.renderer.generateTexture({
@@ -437,6 +453,9 @@ export class Game {
         return;
       case 'Digit8':
         this.toggleRain();
+        return;
+      case 'KeyB':
+        this.toggleSnow();
         return;
       case 'KeyF':
         this.debugFind();

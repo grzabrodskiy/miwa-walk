@@ -19,6 +19,8 @@ import { friendName, WalkDiary } from '@/view/walkDiary';
 import { BALK_TURN_S, doorBeat, DOORSTEP, INSIDE_BEATS, insideClock } from '@/view/doorChoreo';
 import { DoorView } from '@/view/DoorView';
 import { RainView } from '@/view/RainView';
+import { SNOW } from '@/view/snowArt';
+import { PAW_PRINT, SnowView } from '@/view/SnowView';
 import { Dust } from '@/view/Dust';
 import { NpcDogView } from '@/view/NpcDogView';
 import { Hud } from '@/view/Hud';
@@ -73,6 +75,8 @@ export interface WalkSceneOptions {
   light?: Daylight;
   /** Short, normal or long (default normal). */
   duration?: Duration;
+  /** A snowy day or not, or how likely (default: see TUNING.snow). */
+  snow?: boolean | number;
   /** The options button was pressed: open the options screen (else: hand over). */
   onOptions?: () => void;
   /** The game's sound (the scene feeds it events, footfalls and where things are). */
@@ -148,6 +152,7 @@ export class WalkScene implements Scene {
   private heldLight: { when: Daylight; clock: number } | null = null;
   /** The street's light on the walkers (a tint). */
   private actorTint = 0xffffff;
+  private groundTint = 0xffffff;
   private readonly world = new Container();
   private readonly actors = new Container({ sortableChildren: true });
   /** Wisps over fresh scent spots (behind everyone on the pavement). */
@@ -178,6 +183,8 @@ export class WalkScene implements Scene {
   private readonly shiba = new ShibaView();
   private readonly leash = new LeashView();
   private readonly rain = new RainView();
+  /** On a snowy day. */
+  private readonly snow: SnowView | null;
   private readonly door = new DoorView();
   private doorStepPhase = 0;
   private doorWalk = 0;
@@ -195,7 +202,7 @@ export class WalkScene implements Scene {
   private ownerShiftPx = 0;
   private lastOwnerShiftPx = 0;
   private ownerFacing: -1 | 1 | null = null;
-  private readonly dust = new Dust();
+  private readonly dust: Dust;
   /** Camera trauma 0..1; shake = trauma^2 (Eiserloh, GDC 2016). */
   private trauma = 0;
   private readonly reducedMotion: () => boolean;
@@ -278,7 +285,10 @@ export class WalkScene implements Scene {
   private readonly cover = { x0: 0, x1: 0, y: 0 };
 
   constructor(opts: WalkSceneOptions) {
-    this.sim = new WalkSim({ seed: opts.seed, duration: opts.duration });
+    this.sim = new WalkSim({ seed: opts.seed, duration: opts.duration, snow: opts.snow });
+    const { snowy } = this.sim;
+    this.snow = snowy ? new SnowView(this.sim, this.shiba, () => this.audio?.snowPomf()) : null;
+    this.dust = new Dust(snowy ? SNOW : undefined);
     this.diary = new WalkDiary(this.sim);
     this.ownerId = opts.owner ?? 'woman';
     this.voice = VOICES[this.ownerId];
@@ -287,7 +297,9 @@ export class WalkScene implements Scene {
     this.audio = opts.audio ?? null;
     this.reducedMotion = opts.reducedMotion ?? (() => false);
     this.owner.onFootfall = () => this.audio?.footfall('owner');
+    this.owner.onStep = this.ownerStep;
     this.shiba.onFootfall = () => this.audio?.footfall('shiba');
+    if (this.snow) this.shiba.onPawDown.push((p, side) => this.snow?.paw(p, side));
     this.audio?.setOwner(this.ownerId === 'samurai');
     this.daylight = opts.light ?? daylightFor(opts.seed);
     this.spotter = new PhotoSpotter(this.daylight);
@@ -304,13 +316,13 @@ export class WalkScene implements Scene {
     const lit = (this.lit = {
       clouds: new ParallaxLayer(0.04, 1600, s ^ 0x1, buildClouds),
       far: new ParallaxLayer(0.15, 1400, s ^ 0x2, buildFar),
-      mid: new ParallaxLayer(0.45, 900, s ^ 0x3, buildMid),
+      mid: new ParallaxLayer(0.45, 900, s ^ 0x3, (i, rng, w) => buildMid(i, rng, w, snowy)),
       midLights: new ParallaxLayer(0.45, 900, s ^ 0x3, buildMidLights),
-      facade: new ParallaxLayer(1, facadeW, s ^ 0x4, facadeBuilder(s)),
+      facade: new ParallaxLayer(1, facadeW, s ^ 0x4, facadeBuilder(s, snowy)),
       glass: new ParallaxLayer(1, facadeW, s, glassBuilder(s)),
       glazing: new ParallaxLayer(1, facadeW, s, glazingBuilder(s)),
       upstairs: new ParallaxLayer(1, facadeW, s ^ 0x4, upstairsBuilder(s)),
-      ground: new ParallaxLayer(1, groundW, s ^ GROUND_SALT, groundBuilder(s)),
+      ground: new ParallaxLayer(1, groundW, s ^ GROUND_SALT, groundBuilder(s, snowy)),
       spill: new ParallaxLayer(1, facadeW, s, spillBuilder(s)),
       lampPools: new ParallaxLayer(1, groundW, s ^ GROUND_SALT, lampLightBuilder(s, 'pools')),
       lampHeads: new ParallaxLayer(1, groundW, s ^ GROUND_SALT, lampLightBuilder(s, 'heads')),
@@ -359,7 +371,9 @@ export class WalkScene implements Scene {
       this.shiba.root,
       this.leash.graphics,
     );
-    this.people = new StreetPeople(this.sim, this.actors, this.memory);
+    this.people = new StreetPeople(this.sim, this.actors, this.memory, (p, who, side) =>
+      this.snow?.print('shoe', p, who.dir, who.root.scale.y * who.look.size, side),
+    );
     this.finds = new FindsView(
       this.sim,
       this.actors,
@@ -372,6 +386,8 @@ export class WalkScene implements Scene {
         drop: (g, size) => this.owner.dropInBasket(g, size),
       },
       (dog, hard) => this.audio?.friendBell(dog, hard),
+      (p, { friend, shiba }, side) =>
+        this.snow?.print('paw', p, friend.facing, shiba.root.scale.y * PAW_PRINT, side),
     );
     this.gags = new GagView(this.sim, this.actors, this.shiba, this.finds.handOver, (s) =>
       this.audio?.gag(s),
@@ -386,6 +402,11 @@ export class WalkScene implements Scene {
       this.door.prompt,
       this.rain.front,
     );
+    if (this.snow) {
+      this.world.addChildAt(this.snow.ground, this.world.getChildIndex(this.rain.ground));
+      this.world.addChildAt(this.snow.back, this.world.getChildIndex(this.actors));
+      this.world.addChildAt(this.snow.front, this.world.getChildIndex(this.door.prompt));
+    }
 
     this.isTouch = opts.isTouch;
     this.hud = new Hud(opts.input, opts.isTouch);
@@ -428,6 +449,7 @@ export class WalkScene implements Scene {
     this.onSimEvent = opts.onSimEvent ?? null;
     this.root.addChild(
       this.sky,
+      ...(this.snow ? [this.snow.sky] : []),
       this.goldenSky,
       this.duskSky,
       this.rain.sky,
@@ -443,7 +465,10 @@ export class WalkScene implements Scene {
       `Shopping day! ${this.sim.list.length} things to buy · ${min} min till ${this.reason.shown}`,
       3.5,
     );
-    this.speak(this.fill(pick(this.voice.start)), 2.6);
+    this.speak(
+      this.sim.snowy ? this.line(this.voice.snow) : this.fill(pick(this.voice.start)),
+      2.6,
+    );
   }
 
   exit(): void {
@@ -522,6 +547,7 @@ export class WalkScene implements Scene {
       const phase = this.sim.visit?.phase;
       audio.update({
         rain: this.sim.weather.intensity,
+        snow: this.sim.snowy,
         inside: phase === 'inside' || phase === 'in',
         paused: this.paused,
         dt: frameDt,
@@ -560,6 +586,8 @@ export class WalkScene implements Scene {
       if (e.type === 'behaviorStart' && e.behavior === 'flop') {
         this.speak(this.line(this.voice.flop), 2);
       }
+      if (e.type === 'behaviorStart' && (e.behavior === 'zoomies' || e.behavior === 'snowDive'))
+        this.speak(this.line(this.voice[e.behavior]), 2);
       if (e.type === 'scream') this.trauma = Math.min(1, this.trauma + 0.3);
       if (e.type === 'leashSnap') {
         this.owner.snapJolt(e.shibaAhead, e.intensity);
@@ -583,6 +611,7 @@ export class WalkScene implements Scene {
     const anchorX = this.viewW * this.anchor;
     const cameraPx = this.cameraX * PX_PER_M;
     for (const layer of this.layers) layer.update(cameraPx, anchorX, this.viewW);
+    this.snow?.place(anchorX, cameraPx);
     this.applyLight();
 
     const ownerPx = ownerX * PX_PER_M;
@@ -690,6 +719,14 @@ export class WalkScene implements Scene {
         seed: this.sim.seed,
         dt: frameDt,
       });
+      this.snow?.update({
+        anchorX,
+        cameraPx,
+        viewW: this.viewW,
+        viewTop: 1080 - this.viewH,
+        ground: this.groundTint,
+        dt: frameDt,
+      });
       this.updateDust(frameDt);
       this.updateShake(frameDt);
       this.hud.update(this.sim, frameDt);
@@ -740,7 +777,8 @@ export class WalkScene implements Scene {
       when: this.daylight,
       clock: sim.time / sim.deadline,
     };
-    const l = lightAt(when, clock, sim.weather.intensity);
+    const l = lightAt(when, clock, sim.weather.intensity, sim.snowy);
+    this.groundTint = l.ground;
     this.goldenSky.alpha = l.goldenSky;
     this.duskSky.alpha = l.duskSky;
     this.goldenSky.visible = l.goldenSky > 0;
@@ -868,7 +906,9 @@ export class WalkScene implements Scene {
     this.shiba.setYawOverride(beat?.shibaYaw != null ? mirrorYaw(beat.shibaYaw) - outAngle : null);
     this.shiba.setDepthWalk(beat?.shibaWalk ?? 0);
     const sc = beat?.shibaScript;
-    this.shiba.setScript(sc ? { ...sc, look: (sc.look ?? 0) * wd } : this.gags.script);
+    this.shiba.setScript(
+      sc ? { ...sc, look: (sc.look ?? 0) * wd } : (this.gags.script ?? this.snow?.script ?? null),
+    );
 
     const walkers = [
       { root: this.owner.root, d: beat?.ownerDepth ?? 0, mask: this.door.ownerMask, z: 10 },
@@ -1516,6 +1556,7 @@ export class WalkScene implements Scene {
     this.vignette.width = width;
     this.vignette.height = height;
     this.rain.resize(width, height);
+    this.snow?.resize(width, height);
     this.haze.width = width + 60;
     this.haze.height = GROUND_Y;
     this.haze.x = -30; // (past the edges: the camera shakes)
@@ -1550,6 +1591,7 @@ export class WalkScene implements Scene {
     this.actors.addChild(next.root);
     this.owner = next;
     next.onFootfall = () => this.audio?.footfall('owner');
+    next.onStep = this.ownerStep;
     this.audio?.setOwner(id === 'samurai');
     this.ownerId = id;
     this.voice = VOICES[id];
@@ -1565,6 +1607,9 @@ export class WalkScene implements Scene {
     this.speak(this.line(this.voice.takeOver), 2);
     this.onOwnerChange?.(id);
   }
+
+  private readonly ownerStep = (p: Point, dir: number, side: number): void =>
+    this.snow?.print('shoe', p, dir, this.owner.root.scale.y, side);
 
   /** Debug: send a passer-by along. */
   debugPasserBy(): void {
@@ -1600,7 +1645,9 @@ export class WalkScene implements Scene {
     }
     return weather.start > time && weather.start !== Infinity
       ? `dry  shower in ${(weather.start - time).toFixed(0)}s`
-      : 'dry';
+      : this.sim.snowy
+        ? 'snow'
+        : 'dry';
   }
 
   debugInfo(): Record<string, string | number> {
