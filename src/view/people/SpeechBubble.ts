@@ -1,4 +1,5 @@
 import { Container, Graphics, Text } from 'pixi.js';
+import { smoothstep } from '@/core/math';
 import { Spring } from '@/core/Spring';
 import { BUBBLE, SPEECH_FONT, UI_FONT_SCALE } from '../palette';
 
@@ -54,6 +55,8 @@ export class SpeechBubble {
   /** `scale`: undoes the speaker's own size (and grows on phones). */
   update(scale: number, dt: number): void {
     this.left = Math.max(0, this.left - dt);
-    this.root.scale.set(this.pop.pop(this.left > 0 ? 1 : 0, dt) * scale);
+    const pop = this.pop.pop(this.left > 0 ? 1 : 0, dt);
+    this.root.scale.set(pop * scale);
+    this.root.alpha = smoothstep((pop - 0.12) / 0.4); // (closing, never a sliver left over)
   }
 }

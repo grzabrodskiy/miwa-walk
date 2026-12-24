@@ -14,6 +14,7 @@ import {
   armchair,
   bowl,
   cake,
+  cakeSlice,
   cakeStand,
   cup,
   diningTable,
@@ -227,19 +228,15 @@ export function buildHomePicture(o: {
     fig.draw({ ...pose, blink: life.eyesShut || blinkAt < 0 });
     // What's in her hand goes where her hand really is (it can't be stretched).
     held.clear();
-    if (life.hold && pose.reach) {
-      life.hold(held, fig.root.x + fig.reachHand.x, fig.root.y + fig.reachHand.y, t);
-      // A grip: the fingers close over the handle (drawn again, over it).
-      if (life.grip) {
-        fig.drawFist(held, fig.root.x + fig.reachHand.x, fig.root.y + fig.reachHand.y);
-        if (pose.reachOther)
-          fig.drawFist(held, fig.root.x + fig.otherHand.x, fig.root.y + fig.otherHand.y, true);
-      }
-    }
-    if (life.holdOther && pose.reachOther) {
-      const ox = fig.root.x + fig.otherHand.x;
-      const oy = fig.root.y + fig.otherHand.y;
-      life.holdOther(held, ox, oy, t);
+    // (In the figure's own frame: if it leans, so does whatever it's holding.)
+    held.position.copyFrom(fig.root.position);
+    held.rotation = fig.root.rotation;
+    life.hold?.(held, fig.reachHand.x, fig.reachHand.y);
+    if (life.grip) {
+      life.grip(held, fig.palmOf('reach'), fig.palmOf('other'));
+      // (The one nearer us last.)
+      if (pose.reachOther) fig.handOver(held, 'other');
+      if (!pose.palmUp) fig.handOver(held, 'reach');
     }
   };
   tick(0);
@@ -288,6 +285,7 @@ function stage(
       diningTable(props, front, 200, 390, -165);
       placeFig(-150, 0.45, 0.15, 0.3);
       hand(14, -248);
+      pose.palmUp = true;
       placeMiwa(85, 40, -1, { sit: 1, head: -0.5, ears: 0.45, tail: 0.6, wag: 1 }, Math.PI - 0.45);
       bowl(props, 150, 52);
       return {
@@ -339,6 +337,7 @@ function stage(
       knitting(props, 340, 22);
       placeFig(-230, 0.45, 0.15, 0.25);
       hand(14, -248);
+      pose.palmUp = true;
       placeMiwa(
         140,
         40,
@@ -366,12 +365,7 @@ function stage(
       shibaView.wearAtCollar(scarf);
       return {
         ...still,
-        hold: (g, x, y) => {
-          g.ellipse(x + 6, y - 4, 34, 8).fill(0xf8f4ea);
-          g.poly([x - 12, y - 7, x + 24, y - 7, x + 24, y - 30]).fill(0xf0d6a0);
-          g.rect(x - 12, y - 19, 36, 5).fill(0xfff3df);
-          g.circle(x + 18, y - 34, 4).fill(0xc9a0dc);
-        },
+        hold: cakeSlice,
       };
     }
     case 'teatime': {
@@ -384,6 +378,7 @@ function stage(
       placeFig(-235, 0.5, 0.12, 0.15, 26);
       pose.seat = { height: 132 };
       hand(34, -160);
+      pose.palmUp = true;
       pose.reachOther = { side: 1, x: 62, y: -236, amount: 1 };
       placeMiwa(
         285,
@@ -397,22 +392,18 @@ function stage(
         ...still,
         update: (t) => steam(t),
         hold: (g, x, y) => {
-          // The saucer on her palm, her thumb over its rim.
-          g.ellipse(x + 8, y + 6, 26, 6).fill(0xf8f4ea);
-          g.ellipse(x + 8, y + 5, 15, 3).fill({ color: 0xd8d0c0, alpha: 0.7 });
-          g.ellipse(x - 6, y + 4, 4.5, 3.4).fill(0xeee0c6);
+          // The saucer on the flat of her hand.
+          g.ellipse(x + 8, y - 3, 26, 6).fill(0xf8f4ea);
+          g.ellipse(x + 8, y - 4, 15, 3).fill({ color: 0xd8d0c0, alpha: 0.7 });
         },
-        holdOther: (g, x, y) => {
-          // The cup by its handle, pinched at her fingertips (the cup beyond them), her
-          // thumb over the handle.
-          const cx = x + 30;
-          const top = y + 18;
-          g.roundRect(cx - 13, top - 24, 26, 22, 7).fill(0xf8f4ea);
-          g.ellipse(cx, top - 23, 12, 3.5).fill(0xb07a4a);
-          g.moveTo(cx - 15 + 6 * Math.cos(Math.PI - 1.4), top - 14 + 6 * Math.sin(Math.PI - 1.4))
-            .arc(cx - 15, top - 14, 6, Math.PI - 1.4, Math.PI + 1.4, true)
-            .stroke({ width: 3, color: 0xf8f4ea });
-          g.ellipse(cx - 19, top - 17, 4, 3.2).fill(0xe2d3b6); // thumb
+        grip: (g, _, { x, y }) => {
+          // The cup by its handle, in her fingers; the cup beyond them.
+          const cx = x + 25;
+          g.moveTo(cx - 11, y - 8)
+            .bezierCurveTo(x - 3, y - 11, x - 3, y + 8, cx - 11, y + 5)
+            .stroke({ width: 3.4, color: 0xf8f4ea });
+          g.roundRect(cx - 13, y - 13, 26, 24, 7).fill(0xf8f4ea);
+          g.ellipse(cx, y - 12, 12, 3.5).fill(0xb07a4a);
         },
       };
     }
@@ -441,7 +432,7 @@ function stage(
       props.roundRect(-88, top - 12, 30, 8, 3).fill(0x3a3634); // inkstone
       placeFig(-190, 0.68, 0, 0.6, 26);
       pose.seat = { height: 62, kneel: true };
-      hand(118, -126, 1);
+      hand(106, -147, 1);
       placeMiwa(
         300,
         40,
@@ -451,12 +442,12 @@ function stage(
       );
       return {
         ...still,
-        hold: (g, x, y) => {
-          // Held upright, tip down on the paper.
-          g.moveTo(x + 2, y - 40)
-            .lineTo(x + 4, y + 8)
+        grip: (g, { x, y }) => {
+          // Held upright in his fingers, tip down on the paper.
+          g.moveTo(x - 1, y - 44)
+            .lineTo(x + 2, y + 14)
             .stroke({ width: 6, color: 0x8a6a3c, cap: 'round' })
-            .poly([x + 1, y + 6, x + 8, y + 6, x + 5, y + 22])
+            .poly([x - 2, y + 12, x + 6, y + 12, x + 3, y + 29])
             .fill(INK);
         },
       };
@@ -472,6 +463,7 @@ function stage(
       // who stands square to him, ready.
       placeFig(-170, 0.55, 0.15, 0.1);
       hand(12, -300);
+      pose.armOverCollar = true;
       pose.reachOther = { side: 1, x: 62, y: -318, amount: 1 };
       placeMiwa(170, 40, -1, { sit: 0, head: 0.1, ears: 0.45, tail: 0.8, wag: 0.6 });
       return still;
@@ -480,15 +472,16 @@ function stage(
       // Chudan no kamae: the bokken held at the belly, its tip up toward the eyes of an
       // opponent who is, today, a shiba.
       placeFig(-170, 0.55, 0.25, 0.05);
-      hand(6, -236);
-      pose.reachOther = { side: 1, x: 30, y: -256, amount: 1 };
+      hand(2, -236);
+      pose.reachOther = { side: 1, x: 58, y: -258, amount: 1 };
       placeMiwa(170, 40, -1, { sit: 0, head: -0.3, ears: 0.45, tail: 0.9, wag: 0 });
       return {
         ...still,
-        grip: true,
-        hold: (g, x, y) => {
-          g.moveTo(x - 18, y + 24)
-            .lineTo(x + 150, y - 100)
+        grip: (g, a, b) => {
+          const l = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+          const [dx, dy] = [(b.x - a.x) / l, (b.y - a.y) / l];
+          g.moveTo(a.x - dx * 24, a.y - dy * 24)
+            .lineTo(a.x + dx * 190, a.y + dy * 190)
             .stroke({ width: 9, color: 0xc49a62, cap: 'round' });
         },
       };
@@ -524,18 +517,23 @@ function stage(
         .fill(0x3d4a64);
       for (let i = 0; i < 6; i++) props.rect(262 + i * 13, -28, 2.5, 42).fill(0xc9c1b6);
       placeFig(-170, 0.45, 0.3, 0.15);
-      hand(-46, -212);
+      hand(-82, -226);
       placeMiwa(150, 40, 1, { sit: 1, head: -0.15, ears: 0.45, tail: 0.4, wag: 0.4 }, 0.6);
       return {
         ...still,
-        grip: true,
-        hold: (g, x, y) => {
-          g.moveTo(x + 2, y - 40)
-            .lineTo(x + 8, y + 240)
+        grip: (g, { x, y }) => {
+          // By the top of its handle: pale leather, a guard, then the bamboo.
+          g.moveTo(x + 2, y + 60)
+            .lineTo(x + 6, y + 228)
             .stroke({ width: 8, color: 0xd9c27a, cap: 'round' })
-            .moveTo(x + 1, y - 40)
-            .lineTo(x + 2, y + 18)
-            .stroke({ width: 10, color: 0xf2ead8, cap: 'round' });
+            .moveTo(x, y - 15)
+            .lineTo(x + 2, y + 62)
+            .stroke({ width: 12.5, color: 0xb3a382, cap: 'round' })
+            .moveTo(x, y - 15)
+            .lineTo(x + 2, y + 62)
+            .stroke({ width: 9.5, color: 0xf6efdf, cap: 'round' })
+            .roundRect(x - 11, y + 60, 26, 7, 3.5)
+            .fill(0x7a4f34);
         },
       };
     }

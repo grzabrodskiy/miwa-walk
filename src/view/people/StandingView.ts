@@ -265,7 +265,6 @@ export class StandingView {
         this.hop.impulse(330); // (jumping up and down)
       }
     }
-    const tip = look.greet === 'tip' ? up : 0;
     const bow = look.greet === 'bow' ? up : 0;
     const snap = look.greet === 'snap' ? up : 0;
     const wave = look.greet ? 0 : up;
@@ -302,7 +301,15 @@ export class StandingView {
     };
     const down = shape(hang, 1);
     const shelter = shape(UMBRELLA_ARM);
-    const holding = swing(shoulder, carry ? shape(carry, wide) : down, shelter, u);
+    const tip = look.greet === 'tip' ? up : 0;
+    const raise = Math.max(look.greet ? 0 : up, tip);
+    // (Something that takes two hands, with one of them wanted elsewhere: the other takes it.)
+    const alone = carry?.alone
+      ? Math.max(raise, smoothstep(this.pawK), smoothstep(clamp01(this.asking)), this.glove ? 1 : 0)
+      : 0;
+    let holding = carry ? shape(carry, wide) : down;
+    if (carry?.alone) holding = swing(shoulder, holding, shape(carry.alone, wide), alone);
+    holding = swing(shoulder, holding, shelter, u);
 
     // The other: helping with it, on a hip, or by their side, till there's a dog to wave at.
     const spare = carry?.other ?? (look.idle && look.idle !== 'hang' ? IDLE[look.idle] : null);
@@ -334,7 +341,6 @@ export class StandingView {
               wrist: { x: 80 + out + 13 * sweep, y: -384 + 4 * Math.abs(sweep) },
               aim: -Math.PI / 2 + 0.12 + 0.34 * sweep,
             };
-    const raise = Math.max(wave, tip);
     let free = swing(shoulder, rest, hello, raise);
     // A hand held out for the glove; with it back, up for a good look, then by their side.
     const { glove } = this;
@@ -355,7 +361,7 @@ export class StandingView {
     const low = this.crouch * taking;
 
     const fig = this.figure;
-    fig.hold[os] = u > 0.5 ? 'grip' : (carry?.pose ?? 'relaxed');
+    fig.hold[os] = u > 0.5 ? 'grip' : (((alone > 0.4 && carry?.alone) || carry)?.pose ?? 'relaxed');
     fig.hold[side] = spare && raise < 0.3 && u < 0.5 ? spare.pose : tip > 0.7 ? 'grip' : 'relaxed';
     if (glove || (this.cross && raise > 0.3)) fig.hold[side] = 'grip';
     if (taking > 0.3) fig.hold[side] = 'relaxed';
@@ -400,7 +406,7 @@ export class StandingView {
         reachOther: reachFor(os, holding, low),
       });
 
-    if (due) this.drawProps(u, os, wide, snap, flashing, flap, tip, low);
+    if (due) this.drawProps(u, os, wide, snap, flashing, flap, tip, low, alone);
     if (glove) this.placeGlove(glove, dt);
     if (this.biscuit) this.biscuit.position.copyFrom(fig.palm(side));
     if (glove && due) fig.drawArmOver(this.hands, side); // (fingers over it)
@@ -442,6 +448,7 @@ export class StandingView {
     flap: number,
     tip: number,
     low: number,
+    alone: number,
   ): void {
     const { look, side } = this.person;
     const { held } = look;
@@ -459,10 +466,15 @@ export class StandingView {
     if (held) {
       const carry = CARRY[held];
       const p = carry.at ? { x: os * carry.at[0] * wide, y: carry.at[1] } : palm;
+      if (carry.alone && alone > 0) {
+        const to = carry.alone.at;
+        p.x = lerp(p.x, to ? os * to[0] * wide : palm.x, alone);
+        p.y = lerp(p.y, to ? to[1] : palm.y, alone);
+      }
       if (held === 'camera')
         drawCamera(ware, lerp(p.y, HEAD_Y + 8 + (look.stoop ?? 0), snap), flash);
       else drawWare(this.wareBack, ware, held, { ...p, side: os, t: this.time, joy: this.joy });
-      if (carry.over) fig.drawArmOver(this.hands, os);
+      if (alone > 0.4 ? carry.alone?.over : carry.over) fig.drawArmOver(this.hands, os);
       if (carry.other && u < 0.9) fig.drawArmOver(this.hands, side);
     }
     if (tip > 0.6) fig.drawArmOver(this.hands, side);

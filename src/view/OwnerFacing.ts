@@ -3,7 +3,7 @@ import { createTwoBoneSolution, solveTwoBone } from '@/core/ik';
 import { clamp01, lerp, smoothstep } from '@/core/math';
 import type { ShopKind } from '@/sim/street';
 import { PALETTE } from './palette';
-import { drawHand } from './rig/hands';
+import { drawHand, type HandOptions, type HandPose } from './rig/hands';
 import { drawBasket, drawItem } from './shopItems';
 
 /** Most she'll lean (rad, from the ankles) toward a door she's holding. */
@@ -136,8 +136,12 @@ export interface FacingPose {
   holding?: ShopKind | null;
   /** The reaching hand is open, palm out (a wave), rather than a relaxed mitten. */
   openHand?: boolean;
+  /** The reaching hand lies flat under something (a plate, a saucer), not closed on it. */
+  palmUp?: boolean;
   /** How much the reaching arm bends across the picture (a wave), not back away from us. */
   elbowFlat?: boolean | number;
+  /** Seen from the front, the near arm's up in front of the collar too (fists at the chin). */
+  armOverCollar?: boolean;
   /** The other hand's target, when both are busy (a two-handed grip, a guard). */
   reachOther?: Reach | null;
   /**
@@ -154,12 +158,23 @@ export interface FacingPose {
   seat?: { height: number; kneel?: boolean };
 }
 
+/** The hand at FacingPose.reach, or the one at reachOther. */
+export type BusyHand = 'reach' | 'other';
+export interface Palm {
+  x: number;
+  y: number;
+  angle: number;
+}
+
 export class OwnerFacing {
   readonly root = new Container();
   /** Leash hand and mouth, in root space (updated by `draw`). */
   readonly leashHand = new Point();
   /** Where the reaching hand actually is (root space; for drawing what it holds). */
   readonly reachHand = new Point();
+  /** The busy hands as last drawn: to paint them again, over what's in them (handOver). */
+  private readonly busy: Partial<Record<BusyHand, { pose: HandPose; hand: HandOptions }>> = {};
+  private painting: BusyHand | null = null;
   /** Where the other hand is, when it reaches too (FacingPose.reachOther). */
   readonly otherHand = new Point();
   readonly mouth = new Point(0, HEAD_Y + 18);
@@ -264,8 +279,9 @@ export class OwnerFacing {
     if (tucked) {
       const a = this.armJoints;
       this.paintShoulder(g, a.sx, a.sy, a.ex, a.ey);
-    } else this.drawArm(g, near, false, p, ph, w, y0);
+    } else if (!p.armOverCollar) this.drawArm(g, near, false, p, ph, w, y0);
     this.drawNeckAndScarf(g, front, y0);
+    if (p.armOverCollar && !tucked) this.drawArm(g, near, false, p, ph, w, y0);
     // The head can lead the body (a glance along the shelf) and tip up or down. It's
     // drawn with its own turn, then the body's is put back.
     // Face on, never further round than three-quarters (past that a front face drawn on
@@ -313,7 +329,8 @@ export class OwnerFacing {
     const ty = r.x * s0 + r.y * c0;
     const th = (Math.max(-1, Math.min(1, p.turn ?? 0)) * Math.PI) / 2;
     const sx = r.side * this.shoulderX * Math.cos(th);
-    const sy = SHOULDER_Y + 8 + (p.crouch ?? 0); // (crouching, the shoulder's come down)
+    // (Crouching or sitting, the shoulder's come down.)
+    const sy = SHOULDER_Y + 8 + (p.seat ? -p.seat.height - HIP_Y : (p.crouch ?? 0));
     const span = Math.hypot(tx - sx, ty - sy);
     const excess = Math.max(0, span - (UPPER_ARM + FOREARM) * 0.97) * clamp01(r.amount);
     const lean = Math.max(-MAX_LEAN, Math.min(MAX_LEAN, (Math.sign(tx - sx) * excess) / -sy));
@@ -552,7 +569,10 @@ export class OwnerFacing {
       g.restore();
     }
     this.handOpen = !!(reach && reach === p.reach && p.openHand);
-    this.handGrips = side === p.leashSide || (reach !== null && reach.amount > 0.3);
+    this.painting = !reach ? null : reach === p.reach ? 'reach' : 'other';
+    this.handGrips =
+      !(this.painting === 'reach' && p.palmUp) &&
+      (side === p.leashSide || (reach !== null && reach.amount > 0.3));
     this.armJoints = { sx, sy, ex, ey };
     this.paintArm(g, sx, sy, ex, ey, hx, hy, isFar);
     this.handOpen = false;
@@ -613,7 +633,7 @@ export class OwnerFacing {
         .stroke({ width: thick, color: col });
     const at = this.restDir ?? { x: ux, y: uy };
     const side = Math.sign(sx) || 1;
-    drawHand(g, this.handOpen ? 'open' : this.handGrips ? 'grip' : 'relaxed', {
+    this.paintHand(g, {
       x: hx,
       y: hy,
       ux: at.x,
@@ -626,22 +646,29 @@ export class OwnerFacing {
     });
   }
 
+  /** Whichever way it's held just now. */
+  protected paintHand(g: Graphics, hand: HandOptions): void {
+    const pose = this.handOpen ? 'open' : this.handGrips ? 'grip' : 'relaxed';
+    if (this.painting) this.busy[this.painting] = { pose, hand };
+    drawHand(g, pose, hand);
+  }
+
+  /** The middle of a busy hand's palm (root space), and which way the hand points. */
+  palmOf(which: BusyHand): Palm {
+    const h = this.busy[which]?.hand;
+    if (!h) return { x: 0, y: 0, angle: 0 };
+    const l = Math.hypot(h.ux, h.uy) || 1;
+    const d = (10 * (h.scale ?? 1)) / l;
+    return { x: h.x + h.ux * d, y: h.y + h.uy * d, angle: Math.atan2(h.uy, h.ux) };
+  }
+
   /**
-   * The hand again, over something it grips (a stick drawn after the figure): at the
-   * hand point (x, y) in `g`'s space, as paintArm draws it.
+   * A busy hand again, the very same hand in the same place, over what it's holding (drawn
+   * after the figure, in its frame): its fingers close over it.
    */
-  drawFist(g: Graphics, x: number, y: number, isFar = false): void {
-    drawHand(g, 'grip', {
-      x,
-      y: y + 1,
-      ux: 0,
-      uy: 1,
-      thumb: isFar ? -1 : 1,
-      skin: isFar ? GLOVE_SHADE : GLOVE,
-      line: GLOVE_LINE,
-      scale: 0.98,
-      cuffed: true,
-    });
+  handOver(g: Graphics, which: BusyHand): void {
+    const b = this.busy[which];
+    if (b) drawHand(g, b.pose, b.hand);
   }
 
   protected drawTorso(g: Graphics, front: boolean, y0: number, turn: number): void {

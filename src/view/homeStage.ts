@@ -1,7 +1,7 @@
 import { type Container, Graphics, Text } from 'pixi.js';
 import type { Shiba } from '@/sim/Shiba';
 import type { NpcDogView } from './NpcDogView';
-import type { FacingPose, OwnerFacing } from './OwnerFacing';
+import type { FacingPose, OwnerFacing, Palm } from './OwnerFacing';
 import type { ShibaScript, ShibaView } from './ShibaView';
 
 export interface Actors {
@@ -14,12 +14,13 @@ export interface Actors {
 
 export interface Life {
   update(t: number, dt: number): void;
-  /** Draws what's in her reaching hand, at the hand (after the figure is posed). */
-  hold?: (g: Graphics, x: number, y: number, t: number) => void;
-  /** What's held is gripped (a sword's handle): the fists are drawn over it. */
-  grip?: boolean;
-  /** Drawn at the other hand (FacingPose.reachOther), which then closes over it. */
-  holdOther?: (g: Graphics, x: number, y: number, t: number) => void;
+  /** Draws what's in her reaching hand, at its wrist (after the figure is posed). */
+  hold?: (g: Graphics, x: number, y: number) => void;
+  /**
+   * Draws what's gripped (a sword, a cup's handle), through the palm of the reaching hand and
+   * maybe the other's: then both hands are drawn over it, fingers closed.
+   */
+  grip?: (g: Graphics, palm: Palm, other: Palm) => void;
   eyesShut: boolean;
   basketX: number;
   /** The shopping's in the picture even out of doors, or in the dojo. */
@@ -201,9 +202,30 @@ export function cup(g: Graphics, x: number, top: number): void {
   g.ellipse(x, top - 1, 20, 5).fill(0xf8f4ea);
   g.roundRect(x - 13, top - 24, 26, 22, 7).fill(0xf8f4ea);
   g.ellipse(x, top - 23, 12, 3.5).fill(0xb07a4a);
-  g.moveTo(x + 15 + 6 * Math.cos(-1.4), top - 14 + 6 * Math.sin(-1.4))
-    .arc(x + 15, top - 14, 6, -1.4, 1.4)
+  g.moveTo(x + 12, top - 20)
+    .bezierCurveTo(x + 23, top - 23, x + 23, top - 7, x + 11, top - 8)
     .stroke({ width: 3, color: 0xf8f4ea });
+}
+
+/** A slice of cake on its plate, on the flat of a hand at (x, y). */
+export function cakeSlice(g: Graphics, x: number, y: number): void {
+  g.ellipse(x + 6, y - 3, 34, 7).fill(0xf8f4ea);
+  g.ellipse(x + 6, y - 5, 26, 4.5).fill(0xe4dccb);
+  g.poly([x - 13, y - 28, x + 24, y - 28, x + 24, y - 7, x - 13, y - 7]).fill(0xf0d6a0);
+  g.rect(x - 13, y - 19, 37, 4).fill(0xfff3df);
+  // Icing, run a little way down the side.
+  g.roundRect(x - 14, y - 32, 39, 7, 3).fill(0xd9c4ea);
+  for (const [dx, h] of [
+    [-9, 6],
+    [1, 9],
+    [11, 5],
+    [19, 8],
+  ] as const)
+    g.roundRect(x + dx - 3, y - 29, 6, h, 3).fill(0xd9c4ea);
+  g.circle(x + 5, y - 35, 5)
+    .fill(0x8a6bab)
+    .circle(x + 3.5, y - 36.6, 1.4)
+    .fill(0xe8def2);
 }
 
 export function teapot(g: Graphics, x: number, top: number): void {

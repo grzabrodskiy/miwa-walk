@@ -2,7 +2,6 @@ import type { Graphics } from 'pixi.js';
 import { clamp, clamp01, lerp, smoothstep } from '@/core/math';
 import { COLLAR_Y, HEAD_Y, HEM_Y, OwnerFacing, SHOULDER_Y, orientedEllipse } from './OwnerFacing';
 import { PALETTE } from './palette';
-import { drawHand } from './rig/hands';
 
 const S = PALETTE.samurai;
 /** His landmarks (px above the ground) where they differ from hers. */
@@ -155,7 +154,7 @@ export class SamuraiFacing extends OwnerFacing {
     const fl = Math.hypot(hx - ex, hy - ey) || 1;
     const ux = (hx - ex) / fl;
     const uy = (hy - ey) / fl;
-    drawHand(g, this.handOpen ? 'open' : this.handGrips ? 'grip' : 'relaxed', {
+    this.paintHand(g, {
       x: hx,
       y: hy,
       ux,
@@ -243,19 +242,6 @@ export class SamuraiFacing extends OwnerFacing {
         .lineTo(kx - fwd * (r * 0.9 - 14 * t), ky - r * (0.6 - 0.9 * t))
         .stroke({ width: 1.6, color: S.pleat, cap: 'round' });
     }
-  }
-
-  override drawFist(g: Graphics, x: number, y: number, isFar = false): void {
-    drawHand(g, 'grip', {
-      x,
-      y: y + 1,
-      ux: 0,
-      uy: 1,
-      thumb: isFar ? -1 : 1,
-      skin: isFar ? S.skinFar : S.skin,
-      line: S.handLine,
-      scale: 1.2,
-    });
   }
 
   protected override drawProps(g: Graphics, front: boolean, y0: number, over: boolean): void {

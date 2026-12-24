@@ -19,6 +19,8 @@ export interface Carry extends ArmShape {
   over: boolean;
   /** The other arm's part, when it isn't waving. */
   other?: ArmShape;
+  /** With the other hand busy, how this one manages alone (`at`: in the palm, if not said). */
+  alone?: ArmShape & Pick<Carry, 'at' | 'over'>;
 }
 
 // The ways people hold things. On the flat of a hand, held out at the side…
@@ -62,8 +64,20 @@ export const CARRY: Record<Held, Carry> = {
   coffee: PALM,
   ramen: PALM,
   cheese: { ...PALM, wrist: [60, -250] },
-  crate: both([57, -213], [52, -262], [0, -214]),
-  teatray: both([60, -240], [49, -272], [0, -234]),
+  // (One-handed, on the hip in the crook of an arm.)
+  crate: {
+    ...both([57, -213], [52, -262], [0, -214]),
+    alone: {
+      wrist: [47, -211],
+      elbow: [65, -258],
+      aim: [-1, 0.16],
+      pose: 'relaxed',
+      at: [36, -214],
+      over: true,
+    },
+  },
+  // (One-handed, as a waiter does.)
+  teatray: { ...both([60, -240], [49, -272], [0, -234]), alone: PALM },
   camera: both([45, -268], [49, -232], [0, -268]),
   paintbrush: STICK,
   gelato: STICK,

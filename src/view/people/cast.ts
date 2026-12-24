@@ -797,7 +797,7 @@ const WALKERS: Record<WalkerRole, Dress> = {
     top: 0x8e9fb0,
     pattern: 'stripes',
     patternColor: 0xe9e4d4,
-    hem: SHIRT + 12,
+    hem: SHIRT + 26,
     legs: 0x4d5a72,
     shoe: 0xe6e1d6,
     footwear: 'trainers',

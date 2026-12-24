@@ -360,7 +360,7 @@ export class StandingFigure extends OwnerFacing {
   ): void {
     const { look } = this;
     const { X, Y, cx, k, panel } = b;
-    const y0 = Y(0);
+    const y0 = Y(WAIST_Y) - WAIST_Y; // (not from the hem: crouching, that gathers up)
     const { over, hem } = look;
     const buttons = (x: number, ys: readonly number[], color: number) => {
       for (const y of ys) g.circle(x, Y(y), 2.5).fill(color);

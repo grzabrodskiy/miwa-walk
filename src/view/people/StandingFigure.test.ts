@@ -1,5 +1,6 @@
 import { Point } from 'pixi.js';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { OwnerFacing } from '../OwnerFacing';
 import { STANDING_ROLES, standingAt } from './cast';
 import { StandingView } from './StandingView';
 
@@ -33,5 +34,59 @@ describe('shaking a paw', () => {
         }
       }
     }
+  });
+});
+
+describe('going down on their haunches', () => {
+  it("brings a jacket's shoulders down with the rest of them", () => {
+    for (const [who, person] of everyone()) {
+      const view = new StandingView(person, 1);
+      const figure = view['figure'];
+      const yoke = vi.spyOn(figure as unknown as { yoke: (...a: unknown[]) => void }, 'yoke');
+      view.takePaw(new Point(person.side * 42, -72));
+      for (let t = 0; t < 1.5; t += 1 / 60) view.update(person.side * 0.7, false, 1, 1 / 60);
+      for (const [, , , down] of yoke.mock.calls.slice(-2))
+        expect(down, who).toBeCloseTo(view['crouch'], 0);
+    }
+  });
+});
+
+describe('something that takes two hands', () => {
+  it('goes to one, without a jump, while the other waves or takes a paw', () => {
+    const both = everyone().filter(([, p]) => ['teatray', 'crate'].includes(p.look.held ?? ''));
+    expect(both.length).toBe(2);
+    for (const [who, person] of both)
+      for (const busy of ['wave', 'paw']) {
+        const view = new StandingView(person, 1);
+        const figure = view['figure'];
+        const other = -person.side as -1 | 1;
+        for (let i = 0; i < 30; i++) view.update(person.side * 0.7, false, 1, 1 / 60);
+        if (busy === 'wave') view.wave();
+        else view.takePaw(new Point(person.side * 42, -72));
+        let last = figure.palm(other);
+        for (let i = 0; i < 150; i++) {
+          if (busy === 'paw' && i === 90) view.takePaw(null);
+          view.update(person.side * 0.7, false, 1, 1 / 60);
+          const now = figure.palm(other);
+          expect(Math.hypot(now.x - last.x, now.y - last.y), `${who} ${busy}`).toBeLessThan(9);
+          last = now;
+        }
+      }
+  });
+});
+
+describe('sitting down', () => {
+  it('reaches from where the shoulder is, without tipping over', () => {
+    const fig = new OwnerFacing();
+    fig.draw({
+      view: 'front',
+      phase: 0,
+      walk: 0,
+      leashSide: -1,
+      blink: false,
+      seat: { height: 132 },
+      reach: { side: -1, x: 20, y: -160, amount: 1 },
+    });
+    expect(fig.root.rotation).toBe(0);
   });
 });

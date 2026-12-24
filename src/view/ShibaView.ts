@@ -884,7 +884,9 @@ export class ShibaView {
     const tell = shiba.phase !== 'tell' ? undefined : romp ? ROMP : TELL_GLYPHS[shiba.behavior];
     if (tell && this.onto && shiba.behavior === 'scent') this.showEmote('👃 ✨', 0xf2c46b, 0.1);
     else if (tell) this.showEmote(tell.glyph, tell.color, 0.1);
-    this.emote.scale.set(s.emote.pop(this.emoteTimer > 0 ? 1 : 0, dt));
+    const emote = s.emote.pop(this.emoteTimer > 0 ? 1 : 0, dt);
+    this.emote.scale.set(emote);
+    this.emote.alpha = smoothstep((emote - 0.12) / 0.4); // (closing, no speck left over)
     this.emote.y = EMOTE_Y + Math.sin(this.time * 6) * 3;
   }
 

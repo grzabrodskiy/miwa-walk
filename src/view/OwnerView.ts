@@ -1353,6 +1353,7 @@ export class OwnerView {
     this.speechTimer = Math.max(0, this.speechTimer - dt);
     const pop = this.speechPop.pop(this.speechTimer > 0 ? 1 : 0, dt);
     this.speech.scale.set(pop * this.speechScale);
+    this.speech.alpha = smoothstep((pop - 0.12) / 0.4); // (closing, never a sliver at her mouth)
     if (pop <= 0) return;
     // The bubble's origin is her mouth (tracked through the walk bob and head tilt), so it
     // pops out of her mouth and the tail always points there.

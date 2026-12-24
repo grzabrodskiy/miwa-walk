@@ -67,6 +67,8 @@ export class WalkerView {
   private readonly eye: Container;
   private readonly grin: Graphics;
   private readonly tie = new Graphics();
+  /** Kimono sleeves, if they've a pair. */
+  private readonly sleeves: { arm: Limb; g: Graphics; color: number; rim: number }[] = [];
   private readonly bag = new Graphics();
   private readonly cane = new Graphics();
   private readonly canopy = new Graphics();
@@ -183,25 +185,14 @@ export class WalkerView {
       this.farArm.end.addChild(this.farHand[pose]);
     }
     if (look.hanging)
-      for (const [arm, c] of [
+      for (const [arm, color] of [
         [this.nearArm, top],
         [this.farArm, shade(top, 0.18)],
-      ] as const)
-        // A kimono sleeve, a bag of cloth swinging under the forearm.
-        arm.lower.addChildAt(
-          new Graphics()
-            .moveTo(-4, 4)
-            .lineTo(58, 2)
-            .lineTo(56, look.hanging + 6)
-            .quadraticCurveTo(26, look.hanging + 14, 2, look.hanging - 4)
-            .closePath()
-            .fill(c)
-            .stroke({ width: 2, color: rim, join: 'round' })
-            .moveTo(57, 4)
-            .lineTo(55, look.hanging + 4)
-            .stroke({ width: 3.4, color: 0xfbf8f2 }),
-          0,
-        );
+      ] as const) {
+        const g = new Graphics();
+        arm.lower.addChildAt(g, 0);
+        this.sleeves.push({ arm, g, color, rim });
+      }
     this.nearLeg.root.addChild(this.nearShoe);
     this.farLeg.root.addChild(this.farShoe);
     for (const [shoe, color] of [
@@ -257,7 +248,8 @@ export class WalkerView {
   }
 
   wave(): void {
-    if (this.waveT < 0 && this.umbrella < 0.3) this.waveT = 0;
+    // (Arms full of boxes, a smile and a nod have to do.)
+    if (this.waveT < 0 && this.umbrella < 0.3 && this.look.held !== 'parcels') this.waveT = 0;
   }
 
   /**
@@ -367,10 +359,12 @@ export class WalkerView {
     }
 
     // Far arm: swings, waves at Miwa, or holds the umbrella up.
-    this.umbrella = damp(this.umbrella, raining ? 1 : 0, 4, dt);
+    // (No hand to spare for one, with a tower of boxes.)
+    const dry = raining && look.held !== 'parcels';
+    this.umbrella = damp(this.umbrella, dry ? 1 : 0, 4, dt);
     const u = smoothstep(clamp01(this.umbrella * 1.04 - 0.02));
-    // (With a stick in the other, this one keeps quietly to the side.)
-    const calm = look.held === 'cane' ? 0.3 : 1;
+    // (With a stick in the other, this one keeps quietly to the side; so does a wide sleeve.)
+    const calm = look.held === 'cane' ? 0.3 : look.hanging ? 0.4 : 1;
     const fa = Math.PI / 2 - calm * ARM_SWING * swing * (swing < 0 ? 0.38 : 1) + 0.05;
     const fe = calm * (0.22 + 0.35 * Math.max(0, swing));
     let hx = FAR_SHOULDER.x + Math.cos(fa) * UPPER_ARM + Math.cos(fa - fe) * FOREARM;
@@ -408,6 +402,7 @@ export class WalkerView {
       solveTwoBone(FAR_SHOULDER.x, FAR_SHOULDER.y, hx, hy, UPPER_ARM, FOREARM, -1, this.ik),
     );
     if (look.neck === 'tie') this.drawTie(p);
+    if (look.hanging) for (const s of this.sleeves) this.drawSleeve(s, look.hanging);
     this.canopy.clear();
     if (u > 0.02)
       drawUmbrella(
@@ -428,6 +423,27 @@ export class WalkerView {
     arm.upper.rotation = upper;
     arm.lower.position.set(at.x + Math.cos(upper) * UPPER_ARM, at.y + Math.sin(upper) * UPPER_ARM);
     arm.lower.rotation = upper - elbow;
+  }
+
+  /** A bag of cloth under the forearm. It hangs: with the arm down, along it, not out behind. */
+  private drawSleeve(s: (typeof this.sleeves)[number], deep: number): void {
+    const r = s.arm.lower.rotation;
+    // Partly held out square to the forearm (its cut), partly straight down (its weight).
+    const dx = deep * 0.7 * Math.sin(r);
+    const dy = deep * (0.5 + 0.7 * Math.cos(r));
+    s.g
+      .clear()
+      .moveTo(0, -6)
+      .lineTo(57, -6)
+      .lineTo(57 + dx, 2 + dy)
+      .quadraticCurveTo(30 + dx * 1.15, 6 + dy * 1.15, 6 + dx, 2 + dy)
+      .quadraticCurveTo(-6 + dx * 0.4, dy * 0.7, -8, 4)
+      .closePath()
+      .fill(s.color)
+      .stroke({ width: 2, color: s.rim, join: 'round' })
+      .moveTo(57, 0)
+      .lineTo(57 + dx, dy)
+      .stroke({ width: 3.4, color: 0xfbf8f2 });
   }
 
   /** Both forearms out flat under a tower of boxes, the top swaying a beat behind his steps. */

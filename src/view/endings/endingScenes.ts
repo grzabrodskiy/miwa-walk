@@ -6,7 +6,17 @@ import { TUNING } from '@/sim/tuning';
 import { FRIEND_LOOKS } from '../finds/FriendView';
 import { drawBall, drawGlove } from '../finds/findArt';
 import { drawMouthful } from '../gags/gagArt';
-import { type Actors, cup, direct, type Life, pawPrint, sideTable, still, zzz } from '../homeStage';
+import {
+  type Actors,
+  cakeSlice,
+  cup,
+  direct,
+  type Life,
+  pawPrint,
+  sideTable,
+  still,
+  zzz,
+} from '../homeStage';
 import { NpcDogView } from '../NpcDogView';
 import { SPEECH_FONT } from '../palette';
 import type { StandingPerson } from '../people/cast';
@@ -96,6 +106,7 @@ export function stageEnding(
       // The very person, their glove back in their hand; Miwa between them in her new scarf.
       placeFig(-235, 0.45, 0.15, 0.2);
       hand(14, -248);
+      pose.palmUp = true;
       placeMiwa(10, 46, 1, { sit: 1, head: -0.35, ears: 0.45, tail: 0.6, wag: 1 }, 0.5);
       shibaView.wearAtCollar(scarf(WOOL, CUFF));
       const guest = cast.visitor && new StandingView({ ...cast.visitor, side: -1 }, 3);
@@ -111,12 +122,7 @@ export function stageEnding(
         basketX: -350,
         update: (_, dt) => guest?.update(-0.9, false, 1, dt),
         // (They brought cake.)
-        hold: (g, x, y) => {
-          g.ellipse(x + 6, y - 4, 34, 8).fill(0xf8f4ea);
-          g.poly([x - 12, y - 7, x + 24, y - 7, x + 24, y - 30]).fill(0xf0d6a0);
-          g.rect(x - 12, y - 19, 36, 5).fill(0xfff3df);
-          g.circle(x + 18, y - 34, 4).fill(0xc9a0dc);
-        },
+        hold: cakeSlice,
       };
     }
     case 'bandits': {
@@ -124,17 +130,20 @@ export function stageEnding(
       poster(fx, 262, -322);
       placeFig(-150, 0.45, 0.2, 0.3);
       hand(20, -258);
+      pose.palmUp = true;
       placeMiwa(105, 44, -1, { sit: 1, head: -0.1, ears: 0.4, tail: 0.7, wag: 0.9 }, Math.PI - 0.5);
       shibaView.carry(drawMouthful(new Graphics(), cast.goods, 0.8));
       crumbs(front, 60, 48);
-      // (Her share, already bitten: at her fingertips.)
-      const share = drawMouthful(new Graphics(), cast.goods, 0.7);
-      share.scale.set(1.25);
-      fx.addChild(share);
-      return {
-        ...still,
-        hold: (_, x, y) => share.position.set(x + 8, y - 10),
+      // (Her share, already bitten: cheese on the flat of a hand, anything longer in a fist.)
+      const { goods } = cast;
+      const share = (g: Graphics, x: number, y: number) => {
+        g.save().transform(1.25, 0, 0, 1.25, x, y);
+        drawMouthful(g, goods, 0.7);
+        g.restore();
       };
+      if (goods === 'cheese') return { ...still, hold: (g, x, y) => share(g, x + 8, y - 10) };
+      pose.palmUp = false;
+      return { ...still, grip: (g, { x, y }) => share(g, x, y) };
     }
     case 'honest': {
       // The hamper's as big as she is. She's read the label.
@@ -153,10 +162,10 @@ export function stageEnding(
         ...still,
         basketX: -350,
         // The card that came with it: folded, a paw print on the front.
-        hold: (g, x, y) => {
-          g.poly([x - 6, y + 2, x + 34, y - 6, x + 28, y - 60, x - 12, y - 52]).fill(0xfffaf0);
-          g.poly([x - 6, y + 2, x - 14, y - 3, x - 20, y - 54, x - 12, y - 52]).fill(0xe2d9c6);
-          pawPrint(g, x + 10, y - 27, 0.75, 0x5f8a86);
+        grip: (g, { x, y }) => {
+          g.poly([x - 14, y + 8, x + 26, y, x + 20, y - 54, x - 20, y - 46]).fill(0xfffaf0);
+          g.poly([x - 14, y + 8, x - 22, y + 3, x - 28, y - 48, x - 20, y - 46]).fill(0xe2d9c6);
+          pawPrint(g, x + 2, y - 27, 0.7, 0x5f8a86);
         },
       };
     }
@@ -168,6 +177,7 @@ export function stageEnding(
       else portrait(fx, 266, -320, 0.74);
       placeFig(-250, 0.45, 0.25, -0.05);
       hand(30, -262);
+      pose.palmUp = true;
       placeMiwa(-60, 46, 1, { sit: 1, head: -0.35, ears: 0.45, tail: 0.6, wag: 1 }, 0.5);
       shibaView.wearAtThroat(rosette(), 8);
       const friend = pal(actors, LOST_PUPPY, 105, 40, begging(1.4));
@@ -197,6 +207,7 @@ export function stageEnding(
       dogBed(props, 120, 26);
       placeFig(-190, 0.55, 0.2, 0.42);
       hand(20, -252);
+      pose.palmUp = true;
       a.shiba.force('flop', 'active');
       placeMiwa(150, 22, -1, { sleep: true, ears: -0.6, tail: 0.1, wag: 0 });
       const puppy = pal(actors, LOST_PUPPY, 40, 40, { sleep: true, ears: -0.7, tail: 0.1 }, true);
@@ -225,13 +236,10 @@ export function stageEnding(
       const tin = drawTin(new Graphics());
       tin.position.set(126, 58);
       fx.addChild(tin);
-      const treat = drawTreat(new Graphics());
-      treat.scale.set(1.7);
-      fx.addChild(treat);
       return {
         ...still,
         basketX: -365,
-        hold: (_, x, y) => treat.position.set(x + 4, y - 12),
+        grip: biscuit,
       };
     }
     case 'party': {
@@ -242,14 +250,11 @@ export function stageEnding(
       placeMiwa(-45, 48, -1, begging(0.9), Math.PI - 0.5);
       const [x0, x1] = [130, 292];
       const pals = cast.pals.map((who, i) => pal(actors, who, i ? x1 : x0, i ? 30 : 38));
-      const treat = drawTreat(new Graphics());
-      treat.scale.set(1.7);
-      fx.addChild(treat);
       return {
         ...still,
         basketX: -365,
         update: (_, dt) => pals.forEach((p) => p(dt)),
-        hold: (_, x, y) => treat.position.set(x + 4, y - 12),
+        grip: biscuit,
       };
     }
     case 'dawdle': {
@@ -269,6 +274,15 @@ export function stageEnding(
     }
   }
 }
+
+/** A biscuit held up in a fist: across it, an end showing either side. */
+const biscuit: Life['grip'] = (g, { x, y, angle }) => {
+  const c = Math.cos(angle + Math.PI / 2) * 1.9;
+  const n = Math.sin(angle + Math.PI / 2) * 1.9;
+  g.save().transform(c, n, -n, c, x, y);
+  drawTreat(g);
+  g.restore();
+};
 
 /** Sitting nicely, eyes on the biscuit. */
 const begging = (wag: number): ShibaScript => ({ sit: 1, head: -0.5, ears: 0.45, tail: 0.5, wag });
