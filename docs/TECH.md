@@ -95,6 +95,11 @@ paying visit or by getting away, which bars the door (`barred`) and makes every 
 `view/people/DoorKeeper` is the shopkeeper in the doorway, with a `DoorView` of its own; a
 keeper who's already standing outside does the shouting instead. Numbers: `TUNING.theft`, `TUNING.finds`.
 
+Between walks: `sim/past.ts` is what the street remembers (`Past`) and how each event changes it
+(`learn`, pure). `app/StreetMemory` keeps it in localStorage and hands it to the next `WalkSim`,
+which works out who knows them (`regulars`, `fan`, `gloveWho`). `meetAgain` picks a street with
+those shops close by. A walk pinned with `?seed=` neither reads nor writes it; K stages one.
+
 ## The leash and tug-of-war physics
 
 Gameplay leash (`WalkSim.solveLeash`): an inextensible rope of length L

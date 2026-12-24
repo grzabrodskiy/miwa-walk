@@ -24,6 +24,8 @@ import { OptionsMenu, type MenuAction, type MenuChoice } from '@/view/OptionsMen
 import { PALETTE } from '@/view/palette';
 import { AlbumPanel } from '@/view/AlbumPanel';
 import { Album, deviceStorage } from './album';
+import { StreetMemory } from './StreetMemory';
+import { meetAgain, NO_PAST, type Past } from '@/sim/past';
 import { FRIEND_IDS } from '@/sim/Friend';
 import { FIND_KINDS } from '@/sim/Finds';
 import { GAG_IDS } from '@/sim/gags';
@@ -67,6 +69,14 @@ function save(key: string, value: string): void {
   }
 }
 
+/** Debug: what might have happened last time (K). */
+const PASTS: readonly { name: string; past: Past }[] = [
+  { name: 'ran off with cheese', past: { ...NO_PAST, owed: 'cheese' } },
+  { name: 'paid at the bakery', past: { ...NO_PAST, fond: 'bakery' } },
+  { name: 'gave the glove back', past: { ...NO_PAST, glove: { who: 1, how: 'returned' } } },
+  { name: 'kept the glove', past: { ...NO_PAST, glove: { who: 1, how: 'kept' } } },
+];
+
 /**
  * Composition root: renderer, fixed-step loop, input, scenes, debug tools.
  * Rendering runs at display rate; the sim runs at TUNING.sim.hz.
@@ -81,6 +91,9 @@ export class Game {
   private readonly menu = new OptionsMenu();
   private readonly album = new Album(deviceStorage());
   private readonly memory = new LineMemory(deviceStorage());
+  private readonly street = new StreetMemory(deviceStorage());
+  /** Debug: walk as if this had happened last time (null: as it really was). */
+  private staged: number | null = null;
   /** Debug: which friend that is, when it's one of those. */
   private nextFriend = 0;
   /** Debug: which surprise F puts down next. */
@@ -234,6 +247,11 @@ export class Game {
           label: () => `Ending: ${this.walk.nextEnding ?? 'as it comes'} (J)`,
           run: () => this.debugEnding(),
         },
+        {
+          label: () =>
+            `Last time: ${this.staged === null ? 'as it was' : PASTS[this.staged]!.name} (K)`,
+          run: () => this.debugPast(),
+        },
         { label: () => 'Win walk (=)', run: () => this.walk.debugFinish(true) },
         { label: () => 'Time up (-)', run: () => this.walk.debugFinish(false) },
       ]);
@@ -266,11 +284,30 @@ export class Game {
     this.startWalk(this.seed, !this.walk.sim.snowy);
   }
 
+  /**
+   * What the street remembers. (Not on a walk pinned by its seed: that's the same walk
+   * every time, and leaves nothing behind.)
+   */
+  private get past(): Past {
+    if (this.staged !== null) return PASTS[this.staged]!.past;
+    return this.flags.seedPinned ? NO_PAST : this.street.past;
+  }
+
+  /** Debug: this street again, as if something had happened there last time (cycles). */
+  private debugPast(): void {
+    const next = this.staged === null ? 0 : this.staged + 1;
+    this.staged = next < PASTS.length ? next : null;
+    this.startWalk(this.seed);
+  }
+
   /** A fresh walk: new seed, new street, new shopping list. */
   private startWalk(seed: number, snow = this.flags.snow ?? this.snowOdds): void {
-    this.seed = seed;
+    const { past } = this;
+    this.seed = seed = meetAgain(seed, past);
+    const remembers = this.staged === null && !this.flags.seedPinned;
     this.walk = new WalkScene({
       seed,
+      past,
       input: this.input,
       memory: this.memory,
       isTouch: this.isTouch,
@@ -295,7 +332,10 @@ export class Game {
       onOptions: () => {
         if (!this.menu.isOpen) this.openMenu(false);
       },
-      onSimEvent: (e) => this.haptics.onEvent(e),
+      onSimEvent: (e, sim) => {
+        this.haptics.onEvent(e);
+        if (remembers) this.street.onEvent(e, sim.gloveWho);
+      },
       reducedMotion: () => this.reducedMotion.matches,
       album: {
         has: (kind) => this.album.has(kind),
@@ -476,6 +516,9 @@ export class Game {
         return;
       case 'KeyJ':
         this.debugEnding();
+        return;
+      case 'KeyK':
+        this.debugPast();
         return;
       case 'KeyN':
         this.walk.debugLight();

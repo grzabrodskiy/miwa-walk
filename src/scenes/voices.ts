@@ -63,6 +63,13 @@ export interface Voice {
   paid: readonly string[];
   barred: readonly string[];
   snubbed: readonly string[];
+  /** Another walk: setting out owing a {shop}, or in its good books; and what comes of it. */
+  startOwed: readonly string[];
+  startFond: readonly string[];
+  settled: readonly string[];
+  saved: readonly string[];
+  /** Whoever got their glove back had a biscuit for her. */
+  metAgain: readonly string[];
   /** Two of her friends meet ({a} ran up to {b}) and start a game. */
   play: readonly string[];
   /** Her shiba friends: spotted, coming along, off home again. */
@@ -728,6 +735,55 @@ const WOMAN: Voice = {
     'We’d better not show our faces there!',
     'Keep walking. Look at the clouds.',
     'I think that’s our picture by the till…',
+  ],
+  startOwed: [
+    'We still owe the {shop}, Miwa. Let’s put it right!',
+    'Head down past the {shop}, Miwa. Or we could pay!',
+    'I dreamt about the {shop}. We really should pay.',
+    'If the {shop} waves, it may not be hello!',
+    'New day, Miwa! Shall we settle up at the {shop}?',
+    'I brought extra for the {shop}. Just in case.',
+    'The {shop} will know that tail anywhere!',
+    'Best behaviour today. The {shop} remembers!',
+  ],
+  startFond: [
+    'I bet the {shop} remembers you, Miwa!',
+    'The {shop} liked us last time. Let’s say hello!',
+    'Honest girls get treats. Shall we find the {shop}?',
+    'Someone at the {shop} has a soft spot for you!',
+    'Let’s see if the {shop} saved you something!',
+    'You’ve got a fan at the {shop}, Miwa!',
+    'Shopping day! And friends at the {shop}!',
+  ],
+  settled: [
+    'There! We can look them in the eye again!',
+    'That’s been on my mind all night!',
+    'All paid. You may wag again, Miwa.',
+    'They forgave you in about a second!',
+    'See? Saying sorry isn’t so bad!',
+    'Clean slate, clean paws!',
+    'I feel lighter! My purse does too!',
+    'Nobody can stay cross with you, can they?',
+  ],
+  saved: [
+    'They kept that just for you, Miwa!',
+    'See? Being honest is delicious!',
+    'You’ve got friends everywhere!',
+    'They remembered you! Of course they did!',
+    'And one for my pocket. How kind!',
+    'Good things come to good dogs!',
+    'That’s what paying gets you, Miwa!',
+    'I think you’re their favourite. Mine too!',
+  ],
+  metAgain: [
+    'They remembered you, Miwa!',
+    'A biscuit for a glove. Fair trade!',
+    'You’ve made a friend for life!',
+    'See what one kind thing can do?',
+    'What a catch! And what a friend!',
+    'They came out just to see you!',
+    'Everybody loves my clever girl!',
+    'I’m so proud I could burst!',
   ],
   snubbed: [
     'No treats for you. Word’s got round!',
@@ -1468,6 +1524,55 @@ const SAMURAI: Voice = {
     'We may not return there today.',
     'The gate remembers our faces.',
     'Eyes forward, Miwa. We are ghosts.',
+  ],
+  startOwed: [
+    'We owe the {shop} a debt, Miwa.',
+    'The {shop} remembers. So do I.',
+    'A debt walks behind us. It smells of the {shop}.',
+    'Today we may face the {shop} with honour.',
+    'I slept badly. The {shop} was in my dream.',
+    'The {shop} waits. Hold your tail with humility.',
+    'Pass the {shop} swiftly, or pay. Both take courage.',
+    'A warrior settles his bill at the {shop}.',
+  ],
+  startFond: [
+    'The {shop} speaks well of us, Miwa.',
+    'Honour opens doors. Try the {shop}.',
+    'We have an ally at the {shop}.',
+    'They will remember you at the {shop}.',
+    'A good name arrives before we do. Ask the {shop}.',
+    'The {shop} keeps a gift for honest paws.',
+    'Go gently today. We have friends at the {shop}.',
+  ],
+  settled: [
+    'The scales are level once more.',
+    'My sword feels lighter. So does my purse.',
+    'Forgiveness. The rarest dish.',
+    'We bowed. They bowed. You wagged.',
+    'The debt is dust, Miwa.',
+    'Honour returns, a day late.',
+    'They could not resist you. No one can.',
+    'Let the poets strike out that verse.',
+  ],
+  saved: [
+    'A gift, kept with patience.',
+    'Honesty tastes of this, Miwa.',
+    'They set it aside for you. We bow.',
+    'An honest name fills the bowl.',
+    'Loyal friends. Loyal snacks.',
+    'You are honoured in this house.',
+    'One for you. One for the road.',
+    'Remember this flavour. It is respect.',
+  ],
+  metAgain: [
+    'Kindness has a long memory.',
+    'A glove returned. A biscuit earned.',
+    'An ally, met again on the road.',
+    'You caught it like an arrow, Miwa.',
+    'They waited for you. Naturally.',
+    'A good deed walks home on its own.',
+    'They bow to you with a biscuit.',
+    'This is how legends are fed.',
   ],
   snubbed: [
     'Our name goes before us, Miwa.',

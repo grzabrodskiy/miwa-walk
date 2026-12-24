@@ -1015,7 +1015,7 @@ export function keeperOf(seed: number, chunk: number): StandingPerson {
   };
 }
 
-/** Whoever lost a glove, looking for it at `x`: a hand out on the side Miwa comes back from. */
+/** Whoever lost (or once lost) a glove, at `x` (the same `seed`, the same person): a hand out on the side Miwa comes back from. */
 export function gloveOwnerAt(seed: number, x: number): StandingPerson {
   const rng = new Rng(hash2(seed, 0x9107e));
   const role = rng.pick(['granny', 'grandpa', 'girl', 'boy', 'dandy'] as const);

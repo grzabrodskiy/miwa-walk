@@ -5,6 +5,7 @@ import { Birds } from './Birds';
 import { Cat, type CatTraits } from './Cat';
 import { hideFinds, inMouth, type Company, type FindKind, type ScentSpot } from './Finds';
 import { Friend, type FriendId } from './Friend';
+import { NO_PAST, type Past, type Regular, regularsOn } from './past';
 import { Play } from './Play';
 import { NpcDog, type Breed, type Temperament } from './NpcDog';
 import { Owner } from './Owner';
@@ -48,6 +49,8 @@ export interface WalkSimOptions {
   duration?: Duration;
   /** A snowy day or not; or how likely (0..1). Default TUNING.snow.chance. */
   snow?: boolean | number;
+  /** What the street remembers from earlier walks (past.ts). Default nothing. */
+  past?: Past;
 }
 
 export interface LeashState {
@@ -121,6 +124,13 @@ export class WalkSim {
   company: Company | null = null;
   /** Where whoever lost a glove is waiting, and whether they have it back. */
   readonly gloveOwner: { x: number; happy: boolean } | null;
+  /** Which one of the street's people that is (a seed: the same one as last time, if they know her). */
+  readonly gloveWho: number;
+  /** Whoever got their glove back on an earlier walk, out with a biscuit for her. */
+  readonly fan: { x: number; met: boolean } | null;
+  /** The shops (chunks) that know them from earlier walks, and how. */
+  readonly regulars: Map<number, Regular>;
+  readonly past: Past;
   private wasScreaming = false;
   /** Her shiba friends who are about today. */
   readonly friends: Friend[] = [];
@@ -293,8 +303,13 @@ export class WalkSim {
       if (this.cats.some(near) || this.dogs.some(near)) continue;
       this.birds.push(new Birds(this.birds.length, x, { count, tempting }));
     }
-    const lost = (opts.finds ?? true) ? hideFinds(opts.seed, this) : null;
+    this.past = opts.past ?? NO_PAST;
+    this.regulars = regularsOn(opts.seed, this.past);
+    this.gloveWho = this.past.glove?.who ?? opts.seed;
+    const { lost, fan } =
+      (opts.finds ?? true) ? hideFinds(opts.seed, this, this.past) : { lost: null, fan: null };
     this.gloveOwner = lost === null ? null : { x: lost, happy: false };
+    this.fan = fan === null ? null : { x: fan, met: false };
     for (const d of this.dogs) if (d.friend) this.friends.push(new Friend(d, d.friend));
   }
 
@@ -609,7 +624,8 @@ export class WalkSim {
     const forgiven = this.forgivenDoor === door.chunk;
     if (forgiven) this.forgivenDoor = null;
     // (With company, or something in her mouth, she'd follow you anywhere.)
-    const cheerful = this.company !== null || this.theft !== null;
+    // (And where they know her, she knows them: she's dying to go in.)
+    const cheerful = this.company !== null || this.theft !== null || this.regulars.has(door.chunk);
     // (A shiba friend sits and waits outside; a butterfly or a pigeon won't come in.)
     if (this.company && !inMouth(this.company.kind) && this.company.kind !== 'friend')
       this.partWith('left');
@@ -736,9 +752,19 @@ export class WalkSim {
             !v.paying;
           // (They'd have given her something, but word gets round.)
           const wary = this.barred.size > 0;
-          v.snubbed = wary && (v.fed || v.kind === 'pet');
+          // (And some have known her since before today.)
+          const knows = this.regulars.get(v.chunk);
+          if (knows === 'owed') {
+            v.regular = 'owed';
+            v.fed = false;
+          } else if (knows === 'fond' && !wary && !v.paying && !inMouth(this.company?.kind)) {
+            v.regular = 'fond';
+            v.fed = true;
+          }
+          v.snubbed = wary && !v.regular && (v.fed || v.kind === 'pet');
           v.fed &&= !wary;
-          v.gift = v.snubbed ? 'browse' : this.shopGift(v.kind);
+          v.gift = v.snubbed || v.regular === 'owed' ? 'browse' : this.shopGift(v.kind);
+          if (v.regular === 'fond') this.pocketTreats(TUNING.past.savedTreats);
           if (v.fed) {
             shiba.mood = Math.min(1, shiba.mood + S.fedMood);
             shiba.bond = Math.min(100, shiba.bond + S.fedBond);
@@ -758,7 +784,7 @@ export class WalkSim {
           v.gag = this.rollGag(v);
           v.stolen = v.gag !== null && STOLEN.has(v.gag) && v.kind === gagShop(v.gag);
           v.buying = needed && !v.soldOut && !v.stolen;
-          v.pace = v.gag ? 'gag' : needed || v.fed ? 'buying' : 'looking';
+          v.pace = v.gag ? 'gag' : needed || v.fed || v.regular ? 'buying' : 'looking';
           if (v.eager) {
             shiba.mood = Math.min(1, shiba.mood + S.eagerMood);
             shiba.bond = Math.min(100, shiba.bond + S.eagerBond);
@@ -781,11 +807,15 @@ export class WalkSim {
           this.events.push({
             type: 'shopExit',
             kind: v.kind,
+            chunk: v.chunk,
             gift: v.gift ?? 'browse',
             fed: v.fed === true,
             gag: v.gag ?? null,
             snubbed: v.snubbed === true,
+            regular: v.regular,
           });
+          if (v.regular) this.regulars.delete(v.chunk);
+          if (v.regular === 'owed') shiba.delight(TUNING.past.settleMood, TUNING.past.settleBond);
           this.visit = null;
           shiba.force('trot');
           if (v.paying) this.settle('paid');
@@ -843,8 +873,9 @@ export class WalkSim {
     if (this.nextGag) gag = this.nextGag;
     else if (!v.fed && !v.soldOut && !v.paying && !inMouth(this.company?.kind) && left.length) {
       gag = left[Math.floor(pick * left.length)]!;
+      // (Where she's done it before, they've got their eye on her.)
       const does = STOLEN.has(gag)
-        ? this.theftRng.chance(TUNING.theft.chance)
+        ? this.theftRng.chance(TUNING.theft.chance) && v.regular !== 'owed'
         : roll < TUNING.shops.gagChance;
       if (!does) gag = null;
     }
@@ -1236,6 +1267,7 @@ export class WalkSim {
       }
     }
     this.stepFriends(dt);
+    this.stepFan();
     if (!company || this.visit) return;
     if (company.friend?.state !== 'playing') company.t += dt; // (they'll be back when they've played)
     const { kind } = company;
@@ -1254,6 +1286,18 @@ export class WalkSim {
       this.partWith('kept');
     } else if (!inMouth(kind) && this.weather.raining) this.partWith('left');
     else if (company.t >= company.stay) this.partWith('done');
+  }
+
+  /** Somebody who hasn't forgotten: a biscuit as she comes by, if she'll take it. */
+  private stepFan(): void {
+    const { fan, shiba } = this;
+    const P = TUNING.past;
+    if (!fan || fan.met || this.visit || shiba.misbehaving) return;
+    if (inMouth(this.company?.kind) || this.theft) return;
+    if (Math.abs(shiba.x - fan.x) > P.fanReach) return;
+    fan.met = true;
+    shiba.delight(P.fanMood, P.fanBond);
+    this.events.push({ type: 'metAgain' });
   }
 
   /** Her friends about their business, and playing when two of them meet. */
@@ -1511,6 +1555,8 @@ export interface ShopVisit {
   paying?: boolean;
   /** She'd have been fed, if they hadn't heard about her. */
   snubbed?: boolean;
+  /** They know them from an earlier walk: settling up, or something saved for her. */
+  regular?: Regular;
   /** Which sort of visit it is: how long they're inside (TUNING.shops.insideTime). */
   pace?: keyof typeof TUNING.shops.insideTime;
   /** She asked to go in (pulled for the door): extra happy about it. */

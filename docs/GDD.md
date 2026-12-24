@@ -405,6 +405,21 @@ that the director fills based on day, weather and time of day.
   - The end card says which you did, and each way has its own ending.
   - Whoever's been robbed shouts compliments ("Stop that beautiful thief!", "This noble wolf
     took my cheese!"): nobody can be cross with Miwa for long.
+- **A street that remembers** (built): what you chose is still there on the next walk, in how
+  people behave, never as a score or a list. It lasts until it's put right or given back, and
+  the shops concerned are always within the first 48 m. Setting out, the owner mentions it.
+  - *Ran without paying*: the shopkeeper's at the door, fist up, as Miwa comes by. No
+    titbits there, and an eye on her (she can't steal). **Go in and settle up** (a visit, on
+    the list or not) and it's all forgiven, with a bit of her trust; or walk on, and they'll
+    remember next time too.
+  - *Went back and paid*: the shopkeeper's at the door, beaming. Something saved for Miwa, and a
+    treat for your pocket (not on a day you've robbed somebody else).
+  - *Gave the glove back*: the same person's out on the street with a biscuit, and tosses it to
+    her as she passes. (No lost glove that day: they've both on.)
+  - *Kept the glove*: the same person's lost the other one now. A second chance.
+  - Miwa never balks at the door of a shop that knows her.
+  - Won by the basic bot (150 streets, the same ones each time): 68% with nothing to remember, 65% owing a shop
+    (whether it settles up or not), 73% with a shop that's saved her something (its own streets).
 - **Scent spots**: lamp posts, hydrants, bushes. These are already placed in
   the graybox street.
 - **Weather**: light and heavy rain (cover seeking, puddles, shaking off; when it starts the owner takes it cheerfully ("Ooh, rain! Umbrella time.") and Miwa pulls a 😖 face, and when it stops she says something bright and Miwa answers 😄),

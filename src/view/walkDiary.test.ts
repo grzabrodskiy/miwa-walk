@@ -23,7 +23,10 @@ describe('the walk diary and its story', () => {
     d.record({ type: 'heldFirm' }, sim);
     d.record({ type: 'call', success: false, chance: 0.4 }, sim);
     d.record({ type: 'praise', bondGain: 2 }, sim);
-    d.record({ type: 'shopExit', kind: 'cafe', gift: 'coffee', fed: true, gag: null }, sim);
+    d.record(
+      { type: 'shopExit', chunk: 1, kind: 'cafe', gift: 'coffee', fed: true, gag: null },
+      sim,
+    );
     d.record({ type: 'soldOut', kind: 'books' }, sim);
     expect([d.chases, d.held, d.calls, d.callsAnswered]).toEqual([1, 1, 2, 1]);
     expect(d.fedAt).toEqual(['cafe']);

@@ -1,0 +1,45 @@
+import { learn, NO_PAST, type Past } from '@/sim/past';
+import { SHOP_KINDS } from '@/sim/street';
+import type { SimEvent } from '@/sim/types';
+
+const KEY = 'shiba-walk.street';
+
+/**
+ * What the street remembers from walk to walk (sim/past.ts), kept on this device only; with
+ * storage blocked, till the page closes. Written as things happen: a walk given up on
+ * halfway counts too.
+ */
+export class StreetMemory {
+  past: Past;
+
+  constructor(private readonly storage: Pick<Storage, 'getItem' | 'setItem'> | null) {
+    this.past = this.read();
+  }
+
+  onEvent(e: SimEvent, gloveWho: number): void {
+    const next = learn(this.past, e, gloveWho);
+    if (next === this.past) return;
+    this.past = next;
+    try {
+      this.storage?.setItem(KEY, JSON.stringify(next));
+    } catch {
+      // (full or blocked: remembered for this visit only)
+    }
+  }
+
+  private read(): Past {
+    try {
+      const raw = JSON.parse(this.storage?.getItem(KEY) ?? 'null') as Partial<Past> | null;
+      const shop = (kind: unknown) => SHOP_KINDS.find((k) => k === kind) ?? null;
+      const { who, how } = raw?.glove ?? {};
+      return {
+        owed: shop(raw?.owed),
+        fond: shop(raw?.fond),
+        glove:
+          typeof who === 'number' && (how === 'returned' || how === 'kept') ? { who, how } : null,
+      };
+    } catch {
+      return NO_PAST; // (blocked, or not something we wrote)
+    }
+  }
+}

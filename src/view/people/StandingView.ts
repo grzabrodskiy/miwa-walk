@@ -4,6 +4,7 @@ import { Spring } from '@/core/Spring';
 import { HEAD_Y, type Reach } from '../OwnerFacing';
 import type { StandingPerson } from './cast';
 import { drawGlove, GLOVE_TIP } from '../finds/findArt';
+import { drawTreat } from '../treatArt';
 import { headRoom } from './face';
 import { drawUmbrella } from './props';
 import { SpeechBubble } from './SpeechBubble';
@@ -30,6 +31,8 @@ const WATCH_M = 3.6;
 const DELIGHT_M = 2.2;
 /** With the glove back: held up to look at for this long (s), then down by their side. */
 const ADMIRE_S = 2.6;
+/** The biscuit in their hand (figure px): as big as it looks flying to Miwa. */
+const BISCUIT_SIZE = 1.5;
 
 /**
  * Somebody standing outside a shop, facing the street: they get on with what they're
@@ -66,6 +69,8 @@ export class StandingView {
   private wanted = false;
   /** Their glove, once they have it back: dangling from that hand by its fingertips. */
   private glove: { g: Graphics; t: number; dir: 1 | -1; size: number } | null = null;
+  /** A biscuit for Miwa, in that hand till it's tossed to her. */
+  private biscuit: Graphics | null = null;
   private readonly dangle = new Spring(0, 60, 5);
   private readonly hop = new Spring(0, 320, 15);
   private readonly start = new Spring(0, 160, 13);
@@ -119,6 +124,24 @@ export class StandingView {
   /** Hold a hand out: that's their glove she's got. */
   askFor(wanted: boolean): void {
     this.wanted = wanted;
+  }
+
+  /** They've brought her a biscuit. */
+  bringBiscuit(): void {
+    this.biscuit = drawTreat(new Graphics());
+    this.biscuit.scale.set(BISCUIT_SIZE);
+    this.body.addChildAt(this.biscuit, this.body.getChildIndex(this.hands));
+  }
+
+  /** …and there it goes: where from (global), or null if they haven't one. */
+  tossBiscuit(out: Pixel): Pixel | null {
+    if (!this.biscuit) return null;
+    this.biscuit.toGlobal({ x: 0, y: 0 }, out);
+    this.biscuit.destroy();
+    this.biscuit = null;
+    this.wanted = false;
+    if (this.child) this.hop.impulse(330);
+    return out;
   }
 
   /**
@@ -312,6 +335,7 @@ export class StandingView {
 
     if (due) this.drawProps(u, os, wide, snap, flashing, flap, tip);
     if (glove) this.placeGlove(glove, dt);
+    if (this.biscuit) this.biscuit.position.copyFrom(fig.palm(side));
     if (glove && due) fig.drawArmOver(this.hands, side); // (fingers over it)
 
     // A bow folds them forward: from the front, everything above the waist comes down.

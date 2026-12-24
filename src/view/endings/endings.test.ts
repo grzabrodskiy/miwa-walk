@@ -15,7 +15,7 @@ function after(events: SimEvent[], won = true, mood: 'happy' | 'okay' | 'grumpy'
   return endingsOf(d, { won, mood });
 }
 const took: SimEvent[] = [
-  { type: 'shopExit', kind: 'cheese', gift: 'browse', fed: false, gag: 'cheese' },
+  { type: 'shopExit', chunk: 1, kind: 'cheese', gift: 'browse', fed: false, gag: 'cheese' },
   { type: 'theft', kind: 'cheese', chunk: 4, needed: true },
 ];
 const settled = (how: 'paid' | 'away'): SimEvent => ({

@@ -64,6 +64,9 @@ export class WalkDiary {
   game: readonly [FriendId, FriendId] | null = null;
   gloveBack = false;
   gloveKept = false;
+  /** Remembered from an earlier walk: the shop they settled up with; a biscuit from a friend. */
+  settled: ShopKind | null = null;
+  metAgain = false;
   /** Something she walked out of a shop with, and how that ended (null: it hasn't). */
   theft: { what: GagId; how: 'paid' | 'away' | null } | null = null;
   private lastX: number;
@@ -162,6 +165,7 @@ export class WalkDiary {
         break;
       case 'shopExit':
         if (e.fed) this.fedAt.push(e.kind);
+        if (e.regular === 'owed') this.settled = e.kind;
         if (e.gag) this.gags.push(e.gag);
         break;
       case 'soldOut':
@@ -181,6 +185,9 @@ export class WalkDiary {
       case 'findEnd':
         if (e.how === 'returned') this.gloveBack = true;
         if (e.how === 'kept') this.gloveKept = true;
+        break;
+      case 'metAgain':
+        this.metAgain = true;
         break;
       case 'theft':
         this.theft = { what: this.gags.pop()!, how: null };
@@ -366,6 +373,9 @@ export function writeStory(d: WalkDiary, f: WalkFacts): WalkStory {
         : `She stole ${goods} and you made a run for it. The whole street knows.`,
     );
   }
+  if (d.settled)
+    add(8, `You settled up at the ${SHOP_ITEMS[d.settled].shop} for last time. All forgiven.`);
+  if (d.metAgain) add(8, 'Whoever got their glove back had a biscuit waiting for her.');
   if (d.gags.length) add(7, GAG_STORIES[d.gags[d.gags.length - 1]!]);
   if (d.fedAt.length) {
     const where = SHOP_ITEMS[d.fedAt[0]!].shop;

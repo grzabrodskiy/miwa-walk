@@ -4,6 +4,7 @@ import type { Cat } from './Cat';
 import { FRIEND_IDS, type Friend } from './Friend';
 import { NpcDog } from './NpcDog';
 import { clearOfDoors } from './street';
+import type { Past } from './past';
 import { TUNING } from './tuning';
 
 const F = TUNING.finds;
@@ -61,9 +62,14 @@ interface Street {
 /**
  * Hides the walk's surprises, at most one of each (but several friends), from their own random stream (so
  * nothing else the seed decides moves). Returns where whoever lost the glove is looking for
- * it, a little before the post it's at (null: no glove today).
+ * it, a little before the post it's at (null: no glove today), and where whoever got theirs
+ * back on an earlier walk is out hoping to see her.
  */
-export function hideFinds(seed: number, street: Street): number | null {
+export function hideFinds(
+  seed: number,
+  street: Street,
+  past: Past,
+): { lost: number | null; fan: number | null } {
   const rng = new Rng(seed ^ 0xf17d5);
   const { scentSpots, cats, birds } = street;
 
@@ -78,22 +84,26 @@ export function hideFinds(seed: number, street: Street): number | null {
   // At the posts: some of the fresh ones, in the walk's own order.
   // (No butterflies in the snow.)
   const bag = shuffled(rng, AT_A_POST).filter((k) => !(street.snowy && k === 'butterfly'));
-  const gloveOwner = dropGlove(seed, street);
+  // (With both their gloves on, they've none to lose; one down, they're sure to lose the other.)
+  const before = past.glove?.how;
+  const chance = before === 'returned' ? 0 : before === 'kept' ? 1 : F.gloveChance;
+  const lost = dropGlove(seed, street, chance);
+  const fan = before === 'returned' ? seatFan(seed, street) : null;
   for (const spot of scentSpots) {
     if (!spot.fresh || spot.find || !rng.chance(F.atPostChance)) continue;
     const kind = bag.shift();
     if (!kind) break;
     spot.find = kind;
   }
-  return gloveOwner;
+  return { lost, fan };
 }
 
 /**
  * Somebody's glove, some days, at the first post with room for them to be looking for it a
  * little way back (so you've met them by the time she finds it): where they are.
  */
-function dropGlove(seed: number, street: Street): number | null {
-  if (!new Rng(seed ^ 0x61073).chance(F.gloveChance)) return null;
+function dropGlove(seed: number, street: Street, chance: number): number | null {
+  if (!new Rng(seed ^ 0x61073).chance(chance)) return null;
   const { scentSpots, cats, dogs, birds } = street;
   const busy = [...cats, ...dogs, ...birds].map((o) => o.x);
   const [from, to] = F.gloveWithin;
@@ -102,6 +112,21 @@ function dropGlove(seed: number, street: Street): number | null {
     const x = clearSpot(seed, spot.x, busy, scentSpots);
     if (x === null) continue;
     spot.find = 'glove';
+    return x;
+  }
+  return null;
+}
+
+/** Somewhere with room to stand, early on; or nowhere, today. */
+function seatFan(seed: number, street: Street): number | null {
+  const { scentSpots, cats, dogs, birds } = street;
+  const busy = [...cats, ...dogs, ...birds].map((o) => o.x);
+  const [from, to] = TUNING.past.fanWithin;
+  const at = new Rng(seed ^ 0xfa9).range(from, to);
+  for (let d = 0; d <= to - from; d += 0.5) {
+    const x = clearOfDoors(seed, from + ((at - from + d) % (to - from)), 0.3);
+    if (x === null || busy.some((b) => Math.abs(b - x) < F.gloveOwnerRoom)) continue;
+    if (scentSpots.some((p) => Math.abs(p.x - x) < 0.6)) continue;
     return x;
   }
   return null;

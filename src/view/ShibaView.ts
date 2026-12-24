@@ -898,6 +898,9 @@ export class ShibaView {
         // Ears up at the rustle of the pocket; the "♥" comes with the catch (catchTreat).
         this.springs.ears.impulse(3);
         break;
+      case 'metAgain':
+        this.springs.ears.impulse(3); // (and so does this)
+        break;
       case 'heldFirm':
         this.springs.body.impulse(-1.5);
         break;

@@ -2,6 +2,7 @@ import type { GagId } from './gags';
 import type { FindKind } from './Finds';
 import type { FriendId } from './Friend';
 import type { DogReply } from './NpcDog';
+import type { Regular } from './past';
 import type { ShopKind } from './street';
 
 /** One fixed tick of player intent. Produced by the input layer, consumed by the sim. */
@@ -146,11 +147,16 @@ export type SimEvent =
   | {
       type: 'shopExit';
       kind: ShopKind;
+      chunk: number;
       gift: ShopGift;
       fed: boolean;
       gag: GagId | null;
       snubbed?: boolean;
+      /** They knew them from last time: settled up, or given what they'd saved for her. */
+      regular?: Regular;
     }
+  /** Whoever got their glove back on an earlier walk: a biscuit for Miwa. */
+  | { type: 'metAgain' }
   /** Out with something unpaid for in her mouth (`needed`: it's what you came for). */
   | { type: 'theft'; kind: ShopKind; chunk: number; needed: boolean }
   /** …and you went back and paid, or got away with it. */

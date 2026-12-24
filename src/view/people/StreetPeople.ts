@@ -39,6 +39,9 @@ const PATIENCE_S = 1.6;
 const ASK_M = 2.9;
 /** Whoever lost the glove, among the buildings' people. */
 const GLOVE_OWNER = -999;
+/** Whoever got theirs back on an earlier walk. */
+const FAN = -998;
+const FAN_WAVE_S = 0.9;
 
 export interface PeopleFrame {
   anchorX: number;
@@ -84,6 +87,8 @@ export class StreetPeople {
   private readonly rng: Rng;
   private readonly busy: readonly number[];
   private quiet = 0;
+  /** Till they wave, once Miwa has her biscuit (s). */
+  private fanWaves = 0;
   private waiting: { who: Someone; text: string; left: number } | null = null;
 
   constructor(
@@ -94,8 +99,8 @@ export class StreetPeople {
     private readonly onStep: ((p: Point, who: WalkerView, side: 1 | -1) => void) | null = null,
   ) {
     this.rng = new Rng(hash2(sim.seed, 0x9e091e));
-    const lost = sim.gloveOwner ? [sim.gloveOwner] : [];
-    this.busy = [...sim.cats, ...sim.dogs, ...lost].map((a) => a.x);
+    const known = [sim.gloveOwner, sim.fan].filter((p) => p !== null);
+    this.busy = [...sim.cats, ...sim.dogs, ...known].map((a) => a.x);
     this.nextWalker = this.rng.range(5, 10);
   }
 
@@ -112,6 +117,7 @@ export class StreetPeople {
     else if (e.type === 'behaviorStart' && (e.behavior === 'zoomies' || e.behavior === 'snowDive'))
       this.nearestSays('snow', 5);
     else if (e.type === 'heldFirm') this.nearestSays('held', 5);
+    else if (e.type === 'metAgain') this.fanWaves = FAN_WAVE_S;
     else if (e.type === 'findEnd' && e.how === 'returned') {
       const s = this.standing.get(GLOVE_OWNER);
       if (!s) return;
@@ -124,8 +130,17 @@ export class StreetPeople {
       s.greeted = true;
       this.quiet = Math.min(this.quiet, 0.5);
       this.say(s, e.type === 'theft' ? 'stolen' : e.how);
+    } else if (e.type === 'shopExit' && e.regular === 'owed' && this.keeperOut(e.chunk)) {
+      const s = this.standing.get(e.chunk)!;
+      s.view.cross = false;
+      s.view.wave();
+      s.greeted = true;
+      this.say(s, 'settled');
     }
   }
+
+  /** The biscuit's away: where from (global), if whoever brought it is about. */
+  tossBiscuit = (out: Point): Point | null => this.standing.get(FAN)?.view.tossBiscuit(out) ?? null;
 
   /** Whoever keeps this shop is standing out in front of it. */
   keeperOut = (chunk: number): boolean => this.standing.get(chunk)?.role === 'keeper';
@@ -143,6 +158,7 @@ export class StreetPeople {
     const right = left + f.viewW / PX_PER_M;
     this.placeStanding(f, left, right);
     this.minding();
+    if (this.fanWaves > 0 && (this.fanWaves -= f.dt) <= 0) this.standing.get(FAN)?.view.wave();
     this.placeWalker(f, left, right);
     this.speak(f);
   }
@@ -174,9 +190,13 @@ export class StreetPeople {
       if (this.standing.has(i)) continue;
       this.stand(i, standingAt(this.sim.seed, i, this.busy), left, right);
     }
-    const { gloveOwner } = this.sim;
+    const { gloveOwner, fan, gloveWho } = this.sim;
     if (gloveOwner && !this.standing.has(GLOVE_OWNER))
-      this.stand(GLOVE_OWNER, gloveOwnerAt(this.sim.seed, gloveOwner.x), left, right);
+      this.stand(GLOVE_OWNER, gloveOwnerAt(gloveWho, gloveOwner.x), left, right);
+    if (fan && !this.standing.has(FAN)) {
+      this.stand(FAN, gloveOwnerAt(gloveWho, fan.x), left, right);
+      if (!fan.met) this.standing.get(FAN)?.view.bringBiscuit();
+    }
     const raining = this.sim.weather.intensity > 0.2;
     for (const s of this.standing.values()) {
       put(s.view.root, f, s.x, STAND_LANE);
@@ -184,8 +204,12 @@ export class StreetPeople {
       if (f.dt > 0) s.view.update(d, raining, f.textScale, f.dt);
       if (s === this.standing.get(GLOVE_OWNER))
         s.view.askFor(this.sim.company?.kind === 'glove' && d !== null && Math.abs(d) < ASK_M);
-      // (Somebody looking for a glove speaks up sooner: Miwa may well have it.)
-      const within = s === this.standing.get(GLOVE_OWNER) ? HELLO_M + 1 : HELLO_M;
+      if (fan && s === this.standing.get(FAN))
+        s.view.askFor(!fan.met && d !== null && Math.abs(d) < ASK_M);
+      // (Somebody looking for a glove speaks up sooner: Miwa may well have it. So does
+      // somebody who's been hoping to see her.)
+      const eager = s === this.standing.get(GLOVE_OWNER) || s === this.standing.get(FAN);
+      const within = eager ? HELLO_M + 1 : HELLO_M;
       if (d !== null && !s.greeted && Math.abs(d) < within) this.greet(s);
     }
   }
@@ -260,7 +284,23 @@ export class StreetPeople {
   private greet(s: Someone): void {
     s.greeted = true;
     if (s === this.standing.get(GLOVE_OWNER) && !this.sim.gloveOwner!.happy) {
-      this.say(s, 'lost');
+      this.say(s, this.sim.past.glove?.how === 'kept' ? 'lostAgain' : 'lost');
+      return;
+    }
+    if (s === this.standing.get(FAN)) {
+      this.say(s, 'again');
+      return;
+    }
+    // A shop that remembers them.
+    const how =
+      s.role === 'keeper' && s.view instanceof StandingView
+        ? this.sim.regulars.get(s.view.person.chunk)
+        : undefined;
+    if (how === 'owed' || (how === 'fond' && !this.sim.barred.size)) {
+      const view = s.view as StandingView;
+      view.cross = how === 'owed';
+      view.wave();
+      this.say(s, how);
       return;
     }
     // Word gets round.

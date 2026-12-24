@@ -8,10 +8,11 @@ import { clamp, clamp01, damp, lerp, smoothstep } from '@/core/math';
 import type { InputManager } from '@/input/InputManager';
 import { TUNING, type Duration } from '@/sim/tuning';
 import { createSnapshot, type BehaviorId, type InputFrame, type SimEvent } from '@/sim/types';
+import type { Past } from '@/sim/past';
 import { WalkSim } from '@/sim/WalkSim';
 import { itemName, itemPhrase, SHOP_ITEMS } from '@/view/shopItems';
 import { drawTreat } from '@/view/treatArt';
-import { type ShopKind, doorAt, FACADE_CHUNK_M, GROUND_SALT } from '@/sim/street';
+import { type ShopKind, doorAt, FACADE_CHUNK_M, GROUND_SALT, shopAt } from '@/sim/street';
 import { BirdView } from '@/view/BirdView';
 import { CatView } from '@/view/CatView';
 import type { Activity } from '@/view/homePicture';
@@ -82,12 +83,14 @@ export interface WalkSceneOptions {
   duration?: Duration;
   /** A snowy day or not, or how likely (default: see TUNING.snow). */
   snow?: boolean | number;
+  /** What the street remembers from earlier walks (sim/past.ts). */
+  past?: Past;
   /** The options button was pressed: open the options screen (else: hand over). */
   onOptions?: () => void;
   /** The game's sound (the scene feeds it events, footfalls and where things are). */
   audio?: GameAudio;
   /** Every sim event, for the app's own listeners (vibration). */
-  onSimEvent?: (e: SimEvent) => void;
+  onSimEvent?: (e: SimEvent, sim: WalkSim) => void;
   /** Full screen (the app owns the DOM side); a message to show if it can't be done. */
   fullscreen?: { toggle: () => string | null; isOn: () => boolean };
   /** The player's system asks for reduced motion: no camera shake. */
@@ -221,7 +224,7 @@ export class WalkScene implements Scene {
   /** Built for a touch screen (buttons without key hints). */
   readonly isTouch: boolean;
   private readonly hud: Hud;
-  private readonly onSimEvent: ((e: SimEvent) => void) | null;
+  private readonly onSimEvent: ((e: SimEvent, sim: WalkSim) => void) | null;
   private readonly audio: GameAudio | null;
   /** The options screen is up over this walk (no street sounds start). */
   paused = false;
@@ -259,7 +262,11 @@ export class WalkScene implements Scene {
     h: number;
     spin: number;
   } | null = null;
+  /** Somebody on the street is tossing her one. */
+  private biscuitDue = false;
   private readonly treatPt = new Point();
+  /** Shops that remember them, already pointed out. */
+  private readonly pointedOut = new Set<number>();
   private readonly collar = new Point();
   private readonly handleTmp = new Point();
   /** What's in her basket, in the order she bought it. */
@@ -295,7 +302,12 @@ export class WalkScene implements Scene {
   private readonly cover = { x0: 0, x1: 0, y: 0 };
 
   constructor(opts: WalkSceneOptions) {
-    this.sim = new WalkSim({ seed: opts.seed, duration: opts.duration, snow: opts.snow });
+    this.sim = new WalkSim({
+      seed: opts.seed,
+      duration: opts.duration,
+      snow: opts.snow,
+      past: opts.past,
+    });
     const { snowy } = this.sim;
     this.snow = snowy ? new SnowView(this.sim, this.shiba, () => this.audio?.snowPomf()) : null;
     this.dust = new Dust(snowy ? SNOW : undefined);
@@ -479,10 +491,40 @@ export class WalkScene implements Scene {
       `Shopping day! ${this.sim.list.length} things to buy · ${min} min till ${this.reason.shown}`,
       3.5,
     );
-    this.speak(
-      this.sim.snowy ? this.line(this.voice.snow) : this.fill(pick(this.voice.start)),
-      2.6,
-    );
+    this.speak(this.openingLine(), 2.6);
+  }
+
+  /** What she says setting out: what happened last time comes first. */
+  private openingLine(): string {
+    const { past, snowy } = this.sim;
+    const { voice } = this;
+    const shop = past.owed ?? past.fond;
+    if (shop)
+      return this.line(past.owed ? voice.startOwed : voice.startFond).replace(
+        '{shop}',
+        SHOP_ITEMS[shop].shop,
+      );
+    return snowy ? this.line(voice.snow) : this.fill(pick(voice.start));
+  }
+
+  /** Coming up to a shop that remembers them: what it's about. */
+  private pointOutRegulars(): void {
+    const { sim } = this;
+    if (sim.visit || sim.theft) return;
+    for (const [chunk, how] of sim.regulars) {
+      if (this.pointedOut.has(chunk) || Math.abs(doorAt(sim.seed, chunk).x - sim.shiba.x) > 2.6)
+        continue;
+      if (how === 'fond' && sim.barred.size) continue;
+      this.pointedOut.add(chunk);
+      const { shop } = SHOP_ITEMS[shopAt(sim.seed, chunk).kind];
+      this.hud.toast(
+        how === 'owed'
+          ? `The ${shop} remembers last time. ▲ Go in to settle up`
+          : `The ${shop} has something for Miwa ▲`,
+        4.5,
+        3,
+      );
+    }
   }
 
   exit(): void {
@@ -511,7 +553,7 @@ export class WalkScene implements Scene {
     if (!id) return null;
     const lost = sim.gloveOwner;
     const cast: EndingCast = {
-      visitor: id === 'thanks' ? gloveOwnerAt(sim.seed, lost?.x ?? 0) : null,
+      visitor: id === 'thanks' ? gloveOwnerAt(sim.gloveWho, lost?.x ?? 0) : null,
       pals: diary.game ?? ['kuro', 'mochi'],
       goods: diary.theft?.what ?? 'cheese',
     };
@@ -595,7 +637,7 @@ export class WalkScene implements Scene {
     }
     for (const e of this.sim.drainEvents()) {
       this.diary.record(e, this.sim);
-      this.onSimEvent?.(e);
+      this.onSimEvent?.(e, this.sim);
       audio?.onEvent(e);
       this.hud.onEvent(e);
       this.shiba.onEvent(e);
@@ -675,6 +717,7 @@ export class WalkScene implements Scene {
       textScale: this.owner.speechScale,
       dt: frameDt,
     });
+    this.pointOutRegulars();
     this.keeper.update({
       anchorX,
       cameraPx,
@@ -1143,7 +1186,10 @@ export class WalkScene implements Scene {
       p.y += TREAT_MOUTH_BELOW_NOSE;
       return p;
     };
-    if (this.owner.takeTreatToss(this.actors, this.treatPt)) {
+    const gift = this.biscuitDue ? this.people.tossBiscuit(this.treatPt) : null;
+    this.biscuitDue = false;
+    if (gift) this.actors.toLocal(gift, undefined, this.treatPt);
+    if (gift || this.owner.takeTreatToss(this.actors, this.treatPt)) {
       const { x: x0, y: y0 } = this.treatPt;
       const to = mouth();
       const d = Math.hypot(to.x - x0, to.y - y0);
@@ -1192,11 +1238,21 @@ export class WalkScene implements Scene {
     if (e.type === 'bought') this.boughtThisVisit = e.kind; // (ticked off as they come out)
     if (e.type === 'soldOut') this.soldOutThisVisit = e.kind;
     if (e.type === 'shopExit') {
+      if (e.regular) this.foundAt = this.sim.time; // (that's the news, not her mood)
       const bought = this.boughtThisVisit;
       const soldOut = this.soldOutThisVisit;
       this.boughtThisVisit = this.soldOutThisVisit = null;
       // Somebody in there fed Miwa: she says so (after the shopping line, if there is one).
-      const fedLine = e.fed ? this.line(this.voice.fed[e.kind] ?? this.voice.fedAny) : null;
+      // (Or it's what they'd saved for her; or they've just put last time right.)
+      const { fed, fedAny, saved, settled } = this.voice;
+      const fedLine =
+        e.regular === 'owed'
+          ? this.line(settled)
+          : e.regular === 'fond'
+            ? this.line(saved)
+            : e.fed
+              ? this.line(fed[e.kind] ?? fedAny)
+              : null;
       if (this.sim.won && !this.hud.winVisible) {
         this.speak(this.fill(this.line(this.voice.done)), 2.4);
         this.winDelay = 1.8; // let her line land, then the card
@@ -1229,19 +1285,25 @@ export class WalkScene implements Scene {
         ? `${itemName(bought, this.sim.seed, this.ownerId)} in the basket · ${left > 0 ? `${left} to go` : 'list done!'}`
         : soldOut
           ? `No ${itemPhrase(soldOut, this.sim.seed, this.ownerId)} here · another ${SHOP_ITEMS[soldOut].shop} will have it`
-          : e.fed && e.gift === 'browse'
+          : (e.fed || e.regular) && e.gift === 'browse'
             ? null
             : e.snubbed
               ? 'They’ve heard about Miwa: nothing for her here today'
               : SHOP_TOASTS[e.gift];
       const toast = [
         gift,
-        e.fed ? 'Miwa got a little treat (mood ↑)' : null,
+        e.regular === 'owed'
+          ? 'last time’s paid for too (trust ↑)'
+          : e.regular === 'fond'
+            ? 'they’d saved Miwa a treat, and one for you'
+            : e.fed
+              ? 'Miwa got a little treat (mood ↑)'
+              : null,
         this.lastVisitEager ? 'she asked to go in (mood ↑)' : null,
       ]
         .filter(Boolean)
         .join(' · ');
-      this.hud.toast(toast, 2.6);
+      this.hud.toast(toast, e.regular ? 3.5 : 2.6, e.regular ? 2.5 : 0);
     }
     if (e.type === 'theft')
       this.hud.toast('Not paid for! ▲ Go back and pay, or run for it', 5, 3.5);
@@ -1344,6 +1406,12 @@ export class WalkScene implements Scene {
         const back = this.sim.gloveOwner && this.sim.gloveOwner.x < e.x ? '◀' : '▶';
         this.hud.toast(`Take it back ${back}, or walk on and it’s Miwa’s to keep`, 5, 3.5);
       }
+    }
+    if (e.type === 'metAgain') {
+      this.foundAt = this.sim.time;
+      this.biscuitDue = true;
+      this.nextLine = { text: this.line(this.voice.metAgain), wait: 2 }; // (hello first)
+      this.hud.toast('They haven’t forgotten the glove: a biscuit for Miwa (mood ↑)', 3, 2);
     }
     if (e.type === 'friendsMeet') {
       const line = this.line(this.voice.play);

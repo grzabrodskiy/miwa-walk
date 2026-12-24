@@ -437,6 +437,26 @@ export const TUNING = {
    * away with it (what you came for, too): she's thrilled, but that shop won't have her back,
    * and word gets round: no more titbits or free treats in any of them today.
    */
+  /** What the street remembers from the walks before (sim/past.ts). */
+  past: {
+    /** The shops that know them are on this first stretch of the street (m), if `tries` find one. */
+    within: 48,
+    tries: 300,
+    /** Settling up for last time: she trusts you more (less than for going straight back). */
+    settleBond: 8,
+    settleMood: 0.05,
+    /** What the shop they paid has saved for her, on top of a titbit: treats for the bag. */
+    savedTreats: 1,
+    /**
+     * Whoever got their glove back is out somewhere here (m), and tosses her a biscuit once
+     * she's this close (m) and not up to anything.
+     */
+    fanWithin: [12, 34] as const,
+    fanReach: 1.5,
+    fanMood: 0.2,
+    fanBond: 6,
+  },
+
   theft: {
     /** How often, in a shop where she does that and nobody's fed her (once a walk). */
     chance: 0.85,

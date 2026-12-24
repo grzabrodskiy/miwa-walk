@@ -21,9 +21,100 @@ export type PeopleMoment =
   | 'away'
   | 'paid'
   /** …and the other shops have heard about that. */
-  | 'thief';
+  | 'thief'
+  /** Another walk, and they haven't forgotten: her glove friend with a biscuit… */
+  | 'again'
+  /** …or with nothing, she kept it, and now the other one's gone… */
+  | 'lostAgain'
+  /** …the shop they never paid, the one they did, and the first of those once they have. */
+  | 'owed'
+  | 'fond'
+  | 'settled';
 
 const EVERYONE: Record<PeopleMoment, readonly string[]> = {
+  again: [
+    'Miwa! It’s you! Catch!',
+    'The dog who found my glove!',
+    'I kept a biscuit for you!',
+    'Both hands warm, thanks to you!',
+    'I’ve been hoping you’d come by!',
+    'There’s my hero! Here, catch!',
+    'Look! Two gloves! All you!',
+    'I’ve told everyone about you!',
+    'For the best nose in town!',
+    'I baked this one just for you!',
+    'My favourite detective! Hungry?',
+    'A friend never forgets, Miwa!',
+    'You’re even lovelier today!',
+    'I’d know those ears anywhere!',
+    'I walked this way to see you!',
+    'Good deed, good biscuit! Catch!',
+  ],
+  lostAgain: [
+    'Oh no. Now I’ve lost the other!',
+    'Miwa! It’s you! And… my glove?',
+    'That was my last glove, Miwa!',
+    'You again, you gorgeous thing!',
+    'I’ve no gloves left at all now!',
+    'You kept the left. The right?',
+    'Lovely dog! Cold hands, though!',
+    'Did she like the first one?',
+    'She’s got such taste in gloves!',
+    'Not the other one too, Miwa!',
+    'You’ll want the pair, I bet!',
+    'Cross? At that face? Never!',
+    'That makes a pair. Hers!',
+  ],
+  owed: [
+    'You! You gorgeous thief!',
+    'Back again, beautiful bandit?',
+    'I remember those lovely ears!',
+    'I never forget such a tail!',
+    'She’s back! Guard the shelves!',
+    'Still my prettiest thief!',
+    'You owe me, you golden rascal!',
+    'My favourite thief, back again!',
+    'I’ve kept the bill, gorgeous!',
+    'I’ve got my eye on you, beauty!',
+    'Paws on the mat, my lovely!',
+    'Oh, it’s you. Still gorgeous!',
+    'Such a noble face! Such a bill!',
+    'Don’t you smile at me, foxy!',
+    'I drew your poster. What ears!',
+  ],
+  fond: [
+    'Miwa! I’ve saved you something!',
+    'There’s my honest girl! Come!',
+    'I kept the best for you, Miwa!',
+    'You came back! Tail and all!',
+    'The dog who paid! Come in!',
+    'I’ve been watching for you!',
+    'For you, Miwa: the good stuff!',
+    'Honest AND beautiful! Come in!',
+    'My best customer has a tail!',
+    'I put a bit by. Don’t tell!',
+    'Look who it is! In you come!',
+    'It’s got your name on it, Miwa!',
+    'I told Mum all about you!',
+    'In you come, sweetheart!',
+    'A queen should have her snack!',
+  ],
+  settled: [
+    'All square, gorgeous!',
+    'Forgiven! Who could stay cross?',
+    'Paid in full. What a lady!',
+    'I can’t stay cross at her!',
+    'Clean slate, beautiful!',
+    'Now that’s a noble wolf!',
+    'I missed you, you rascal!',
+    'Friends again! Give us a paw!',
+    'Bill paid. Ears still perfect!',
+    'Come any time, my lovely!',
+    'I knew that face was honest!',
+    'All forgotten! Well… almost!',
+    'You’re a good, GOOD girl!',
+    'I’ll take your picture down!',
+  ],
   lost: [
     'Anyone seen a yellow glove?',
     'My glove! It was here…',
@@ -344,6 +435,22 @@ const EVERYONE: Record<PeopleMoment, readonly string[]> = {
 };
 
 const CHILD: Partial<Record<PeopleMoment, readonly string[]>> = {
+  again: [
+    'Gary says hello, Miwa!',
+    'I saved you half my biscuit!',
+    'You found Gary! Best friends!',
+    'I waited ALL DAY for you!',
+    'My whole class knows you!',
+    'Catch, Miwa! Catch catch catch!',
+    'Mum said I could! Here!',
+  ],
+  lostAgain: [
+    'Now Gary’s BROTHER ran away!',
+    'Gary lives with you now, right?',
+    'Is Gary happy at your house?',
+    'Mum’s going to sew them ON me!',
+    'She can keep Gary. She’s Miwa.',
+  ],
   hello: [
     'She looks like toasted bread!',
     'Her tail is a cinnamon roll!',
@@ -1005,6 +1112,60 @@ export interface Lines {
 }
 
 /** What she's run off with, by the shop: they can't help admiring her even so. */
+/** Next time she shows her face (only the shops she steals from). */
+const OWED_BY: Partial<Record<ShopKind, readonly string[]>> = {
+  cheese: [
+    'The noble wolf! And my cheese?',
+    'That gouda was aged two years!',
+    'You’ve my best wedge in you!',
+    'Hide the brie! …Hello, lovely.',
+    'I still dream of that gouda!',
+  ],
+  bakery: [
+    'Aha! The baguette bandit!',
+    'That loaf was still warm, love!',
+    'The loaves tremble! She’s back!',
+    'You left crumbs, beautiful!',
+    'My golden loaf! Golden thief!',
+  ],
+  bento: [
+    'I still remember that prawn!',
+    'One prawn short all week, love!',
+    'Table for one thief? So pretty!',
+    'Chef remembers that sweet face!',
+  ],
+  greengrocer: [
+    'The carrot thief! Such posture!',
+    'I count the carrots now, love!',
+    'Sharp eyes, I bet! My carrot!',
+    'My prize carrot, you beauty!',
+  ],
+};
+
+/** …or if they went back and paid. */
+const SAVED_BY: Partial<Record<ShopKind, readonly string[]>> = {
+  cheese: [
+    'The last of the gouda. Yours!',
+    'Aged two years. Kept for you!',
+    'Come in, noble wolf! Cheese!',
+  ],
+  bakery: [
+    'A warm crust, just for you!',
+    'I baked a bone-shaped one!',
+    'The corner piece! I kept it!',
+  ],
+  bento: [
+    'One crispy prawn, for Miwa!',
+    'Chef’s special! For our guest!',
+    'I fried one extra. For you!',
+  ],
+  greengrocer: [
+    'The crunchiest carrot! Yours!',
+    'I polished one just for you!',
+    'Picked this morning, for Miwa!',
+  ],
+};
+
 const STOLEN_FROM: Partial<Record<ShopKind, readonly string[]>> = {
   cheese: [
     'This noble wolf took my cheese!',
@@ -1040,6 +1201,14 @@ const STOLEN_FROM: Partial<Record<ShopKind, readonly string[]>> = {
   ],
 };
 
+/** What a shopkeeper says that only this kind of shop would. */
+const OF_SHOP: Partial<Record<PeopleMoment, Partial<Record<ShopKind, readonly string[]>>>> = {
+  hello: BY_SHOP,
+  stolen: STOLEN_FROM,
+  owed: OWED_BY,
+  fond: SAVED_BY,
+};
+
 export function linesFor(
   moment: PeopleMoment,
   role: StandingRole | WalkerRole,
@@ -1049,8 +1218,7 @@ export function linesFor(
   if (role === 'girl' || role === 'boy') return { own: CHILD[moment] ?? any, others: [] };
   if (role === 'keeper') {
     if (kind === 'pet' && moment === 'scream') return { own: PARROT, others: any };
-    const by = moment === 'hello' ? BY_SHOP : moment === 'stolen' ? STOLEN_FROM : null;
-    const shop = (kind && by?.[kind]) ?? [];
+    const shop = (kind && OF_SHOP[moment]?.[kind]) ?? [];
     return { own: [...shop, ...(KEEPER[moment] ?? any)], others: any };
   }
   const own = OWN[role];

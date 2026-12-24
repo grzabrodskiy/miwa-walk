@@ -154,6 +154,9 @@ export class GameAudio {
       case 'treat':
         S.treat(e, shiba);
         break;
+      case 'metAgain':
+        S.treat(e, shiba);
+        break;
       case 'treatEmpty':
         S.treatEmpty(e);
         break;
