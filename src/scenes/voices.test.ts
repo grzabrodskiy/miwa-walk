@@ -41,6 +41,7 @@ describe('owner voices', () => {
         const filled = line
           .replace('{item}', '“Little Women”')
           .replace('{shop}', 'tea house')
+          .replace('{keeper}', 'greengrocer')
           .replace('{min}', '30')
           .replaceAll(/{[ab]}/g, 'Kinako')
           .replace('{reason}', "Grandma's visit");

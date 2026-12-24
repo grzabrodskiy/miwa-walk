@@ -3,6 +3,16 @@ import type { OwnerId } from '@/scenes/voices';
 import type { ShopKind } from '@/sim/street';
 import { shade } from './palette';
 
+/** Whoever keeps that kind of shop ("the baker"): it's people who remember, not shops. */
+export const shopkeeper = (kind: ShopKind): string =>
+  KEEPERS[kind] ?? `${SHOP_ITEMS[kind].shop} owner`;
+const KEEPERS: Partial<Record<ShopKind, string>> = {
+  cheese: 'cheesemonger',
+  bakery: 'baker',
+  bento: 'bento chef',
+  greengrocer: 'greengrocer',
+};
+
 /**
  * What she buys at each kind of shop: its name on the shopping list and a small
  * picture of it (the name says exactly what's in the picture), drawn standing in the

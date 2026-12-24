@@ -5,7 +5,7 @@ import type { ShopKind } from '@/sim/street';
 
 /**
  * What each owner says, by moment. Placeholders: {item} (the thing bought), {shop}
- * (that kind of shop), {min} (minutes), {reason} (what they must be home for, as said
+ * (that kind of shop), {keeper} (whoever keeps it), {min} (minutes), {reason} (what they must be home for, as said
  * to Miwa: "your nap"). Nobody repeats a line while there's another to say (LineMemory).
  */
 export interface Voice {
@@ -737,22 +737,22 @@ const WOMAN: Voice = {
     'I think that’s our picture by the till…',
   ],
   startOwed: [
-    'We still owe the {shop}, Miwa. Let’s put it right!',
+    'We still owe the {keeper}, Miwa. Let’s put it right!',
     'Head down past the {shop}, Miwa. Or we could pay!',
-    'I dreamt about the {shop}. We really should pay.',
-    'If the {shop} waves, it may not be hello!',
+    'I dreamt about the {keeper}. We really should pay.',
+    'If the {keeper} waves, it may not be hello!',
     'New day, Miwa! Shall we settle up at the {shop}?',
-    'I brought extra for the {shop}. Just in case.',
-    'The {shop} will know that tail anywhere!',
-    'Best behaviour today. The {shop} remembers!',
+    'I brought extra for the {keeper}. Just in case.',
+    'The {keeper} will know that tail anywhere!',
+    'Best behaviour today. The {keeper} remembers!',
   ],
   startFond: [
-    'I bet the {shop} remembers you, Miwa!',
-    'The {shop} liked us last time. Let’s say hello!',
+    'I bet the {keeper} remembers you, Miwa!',
+    'The {keeper} liked us last time. Let’s say hello!',
     'Honest girls get treats. Shall we find the {shop}?',
     'Someone at the {shop} has a soft spot for you!',
-    'Let’s see if the {shop} saved you something!',
-    'You’ve got a fan at the {shop}, Miwa!',
+    'Let’s see if the {keeper} saved you something!',
+    'The {keeper} is your biggest fan, Miwa!',
     'Shopping day! And friends at the {shop}!',
   ],
   settled: [
@@ -1526,22 +1526,22 @@ const SAMURAI: Voice = {
     'Eyes forward, Miwa. We are ghosts.',
   ],
   startOwed: [
-    'We owe the {shop} a debt, Miwa.',
-    'The {shop} remembers. So do I.',
+    'We owe the {keeper} a debt, Miwa.',
+    'The {keeper} remembers. So do I.',
     'A debt walks behind us. It smells of the {shop}.',
-    'Today we may face the {shop} with honour.',
-    'I slept badly. The {shop} was in my dream.',
-    'The {shop} waits. Hold your tail with humility.',
+    'Today we may face the {keeper} with honour.',
+    'I slept badly. The {keeper} was in my dream.',
+    'The {keeper} waits. Hold your tail with humility.',
     'Pass the {shop} swiftly, or pay. Both take courage.',
     'A warrior settles his bill at the {shop}.',
   ],
   startFond: [
-    'The {shop} speaks well of us, Miwa.',
+    'The {keeper} speaks well of us, Miwa.',
     'Honour opens doors. Try the {shop}.',
-    'We have an ally at the {shop}.',
-    'They will remember you at the {shop}.',
-    'A good name arrives before we do. Ask the {shop}.',
-    'The {shop} keeps a gift for honest paws.',
+    'The {keeper} is our ally.',
+    'The {keeper} will remember you, Miwa.',
+    'A good name arrives before we do. Ask the {keeper}.',
+    'The {keeper} keeps a gift for honest paws.',
     'Go gently today. We have friends at the {shop}.',
   ],
   settled: [

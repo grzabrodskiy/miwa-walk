@@ -10,7 +10,7 @@ import { TUNING, type Duration } from '@/sim/tuning';
 import { createSnapshot, type BehaviorId, type InputFrame, type SimEvent } from '@/sim/types';
 import type { Past } from '@/sim/past';
 import { WalkSim } from '@/sim/WalkSim';
-import { itemName, itemPhrase, SHOP_ITEMS } from '@/view/shopItems';
+import { itemName, itemPhrase, SHOP_ITEMS, shopkeeper } from '@/view/shopItems';
 import { drawTreat } from '@/view/treatArt';
 import { type ShopKind, doorAt, FACADE_CHUNK_M, GROUND_SALT, shopAt } from '@/sim/street';
 import { BirdView } from '@/view/BirdView';
@@ -500,10 +500,9 @@ export class WalkScene implements Scene {
     const { voice } = this;
     const shop = past.owed ?? past.fond;
     if (shop)
-      return this.line(past.owed ? voice.startOwed : voice.startFond).replace(
-        '{shop}',
-        SHOP_ITEMS[shop].shop,
-      );
+      return this.line(past.owed ? voice.startOwed : voice.startFond)
+        .replace('{shop}', SHOP_ITEMS[shop].shop)
+        .replace('{keeper}', shopkeeper(shop));
     return snowy ? this.line(voice.snow) : this.fill(pick(voice.start));
   }
 
@@ -516,11 +515,11 @@ export class WalkScene implements Scene {
         continue;
       if (how === 'fond' && sim.barred.size) continue;
       this.pointedOut.add(chunk);
-      const { shop } = SHOP_ITEMS[shopAt(sim.seed, chunk).kind];
+      const keeper = shopkeeper(shopAt(sim.seed, chunk).kind);
       this.hud.toast(
         how === 'owed'
-          ? `The ${shop} remembers last time. ▲ Go in to settle up`
-          : `The ${shop} has something for Miwa ▲`,
+          ? `The ${keeper} remembers last time. ▲ Go in to settle up`
+          : `The ${keeper} has something for Miwa ▲`,
         4.5,
         3,
       );
