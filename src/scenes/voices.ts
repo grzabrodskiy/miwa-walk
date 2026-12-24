@@ -57,6 +57,12 @@ export interface Voice {
   /** What she turned up, when you let her; the glove's back. */
   finds: Readonly<Record<Exclude<FindKind, 'friend'>, readonly string[]>>;
   gloveBack: readonly string[];
+  gloveKept: readonly string[];
+  /** Got away with it; paid up; not welcome there; and none too welcome anywhere else. */
+  away: readonly string[];
+  paid: readonly string[];
+  barred: readonly string[];
+  snubbed: readonly string[];
   /** Two of her friends meet ({a} ran up to {b}) and start a game. */
   play: readonly string[];
   /** Her shiba friends: spotted, coming along, off home again. */
@@ -282,9 +288,9 @@ const WOMAN: Voice = {
   },
   gags: {
     baguette: [
-      'Miwa! That baguette was for dinner!',
-      'Paid for that one too. Enjoy it!',
-      'That is bigger than you are!',
+      'Miwa! We haven’t paid for that baguette!',
+      'That baguette isn’t ours, Miwa!',
+      'Um, Miwa? The baguette?',
     ],
     foam: [
       'You’ve got a foam moustache, Miwa!',
@@ -337,9 +343,9 @@ const WOMAN: Voice = {
       'Who’s been digging in the pots?',
     ],
     prawn: [
-      'Is that a fried prawn?! Miwa!',
-      'That bento’s one prawn short now.',
-      'Fast paws! The chef never saw you.',
+      'Is that a fried prawn?! We didn’t buy that!',
+      'Miwa! That prawn isn’t paid for!',
+      'Oh no. Whose prawn is that?',
     ],
     noodle: [
       'You’ve got noodles, Miwa. Slurp!',
@@ -352,9 +358,9 @@ const WOMAN: Voice = {
       'I heard that squeak all over the shop!',
     ],
     carrot: [
-      'A carrot? Healthy choice, Miwa!',
-      'Crunchy! I’ve paid for it, don’t worry.',
-      'That’s one of your five a day!',
+      'Miwa! We haven’t paid for that carrot!',
+      'A carrot heist? Really, Miwa?',
+      'That carrot isn’t ours, missy!',
     ],
     pistachio: [
       'You licked the pistachio, Miwa!',
@@ -372,9 +378,9 @@ const WOMAN: Voice = {
       'They asked if you do weddings!',
     ],
     cheese: [
-      'That’s a whole wedge, Miwa!',
-      'You found the cheese. Of course.',
-      'Cheese thief! Good taste, though.',
+      'That’s a whole wedge! We haven’t paid!',
+      'Miwa! That cheese isn’t ours!',
+      'You found the cheese. We didn’t buy it!',
     ],
   },
   fed: {
@@ -405,9 +411,9 @@ const WOMAN: Voice = {
   fedAny: ['Somebody spoiled you in there!'],
   finds: {
     glove: [
-      'Somebody lost a glove! Let’s find them.',
-      'A glove! Clever nose, Miwa!',
-      'Whose glove is that? You carry it!',
+      'A yellow glove! Somebody was looking for that…',
+      'That’s the lost glove! Take it back, or keep it?',
+      'Clever nose! They’re just back that way.',
     ],
     biscuits: [
       'A whole bag of biscuits! Well sniffed!',
@@ -436,6 +442,27 @@ const WOMAN: Voice = {
     ],
   },
   gloveBack: ['You’re a hero, Miwa!', 'Case closed, detective!', 'You made somebody’s day!'],
+  gloveKept: [
+    'All right, it’s yours now, Miwa!',
+    'Finders keepers, then!',
+    'Your very own glove. You goose!',
+  ],
+  away: [
+    'Run, Miwa! Oh, we’re terrible!',
+    'We got away with it! Shh!',
+    'I can’t believe we did that!',
+  ],
+  paid: [
+    'There. All paid for!',
+    'Now it tastes even better, doesn’t it?',
+    'Good girl. Honest paws!',
+  ],
+  barred: ['Not that one, Miwa. They remember us!', 'We’d better not show our faces there!'],
+  snubbed: [
+    'No treats for you. Word’s got round!',
+    'They’ve heard about you, Miwa!',
+    'They were watching you the whole time!',
+  ],
   play: [
     '{a} and {b}! Best friends!',
     'Oh, {a} came all this way for {b}!',
@@ -748,9 +775,9 @@ const SAMURAI: Voice = {
   },
   gags: {
     baguette: [
-      'You carry a fine sword, Miwa.',
-      'The baguette has fallen in battle.',
-      'Your blade is… edible.',
+      'Miwa. That baguette is unpaid.',
+      'You carry a stolen sword, Miwa.',
+      'The baker’s bread is not ours.',
     ],
     foam: [
       'The moustache of an old master.',
@@ -803,9 +830,9 @@ const SAMURAI: Voice = {
       'You dug well. Too well.',
     ],
     prawn: [
-      'Swift hands? No. Swift jaws.',
-      'The prawn did not see you coming.',
-      'A raid on the bento. Bold.',
+      'Miwa. We did not pay for that prawn.',
+      'A stolen prawn weighs heavy.',
+      'The chef will count his prawns.',
     ],
     noodle: ['So. You can slurp noodles.', 'One long noodle. One long life.', 'Slurp with honour.'],
     duck: [
@@ -813,7 +840,11 @@ const SAMURAI: Voice = {
       'One squeaky duck. One.',
       'It talks too much, that duck.',
     ],
-    carrot: ['The carrot is plunder now.', 'Fuel of horses. And of Miwa.', 'A crisp victory.'],
+    carrot: [
+      'Miwa. That carrot is not paid for.',
+      'A stolen carrot. Consider your path.',
+      'The carrot is not ours, Miwa.',
+    ],
     pistachio: [
       'Green war paint. Fearsome.',
       'The gelato fought back, I see.',
@@ -830,9 +861,9 @@ const SAMURAI: Voice = {
       'A duet to stir the troops.',
     ],
     cheese: [
-      'The gouda has been liberated.',
-      'A wedge. Well aimed.',
-      'Patience made it. You ate it.',
+      'Miwa. That cheese is not paid for.',
+      'A whole wedge. The honour of our house!',
+      'A cheese taken is a debt owed.',
     ],
   },
   fed: {
@@ -851,9 +882,9 @@ const SAMURAI: Voice = {
   fedAny: ['Somebody spoiled you in there.'],
   finds: {
     glove: [
-      'A lost gauntlet. We shall return it.',
-      'Honour demands we find the owner.',
-      'Carry it with care, Miwa.',
+      'The lost glove. Its owner is behind us.',
+      'Return it, Miwa? Or claim it?',
+      'A glove. Someone back there is cold.',
     ],
     biscuits: [
       'Spoils of war! Well scouted.',
@@ -881,6 +912,23 @@ const SAMURAI: Voice = {
     'A debt of honour, repaid.',
     'Well done. The hand is warm again.',
     'Kindness is the greater victory.',
+  ],
+  gloveKept: [
+    'So be it. The glove is yours.',
+    'A trophy. We shall not speak of it.',
+    'You have chosen, little one.',
+  ],
+  away: [
+    'A swift retreat. Tell no one.',
+    'We fled. The poets will be kind.',
+    'Today we are bandits, Miwa.',
+  ],
+  paid: ['The debt is settled.', 'Honour restored. Eat in peace.', 'We walk with heads high.'],
+  barred: ['That door is closed to bandits.', 'We may not return there today.'],
+  snubbed: [
+    'Our name goes before us, Miwa.',
+    'No gifts for bandits.',
+    'They guard their shelves from us.',
   ],
   play: [
     '{a} challenges {b}. An honourable duel!',

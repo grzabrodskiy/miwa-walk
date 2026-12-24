@@ -184,6 +184,11 @@ export class GameAudio {
         if (ev.how === 'returned') S.praise(e);
         else if (ev.kind === 'pigeon') S.flutter(e, shiba);
         break;
+      case 'theftEnd':
+        if (ev.how === 'paid') S.praise(e);
+        else S.boof(e, shiba);
+        break;
+      case 'doorBarred':
       case 'doorRefused':
       case 'shopBalk':
         S.grumble(e, shiba);

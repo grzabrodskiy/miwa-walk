@@ -88,6 +88,13 @@ part (pure functions of time), `view/gags/GagView` puts things on her (`ShibaVie
 `wear`, `stickOnSide`) and ends them on the street. Anything handed over lands in the
 basket (`OwnerView.dropInBasket`).
 
+Either/or moments: `Finds.dropGlove` puts the glove and its owner down, and `stepFinds`
+settles it by where Miwa's got to with it (`findEnd`: `returned` or `kept`). A theft is a gag
+in `gags.STOLEN`: `WalkSim.theft` is set as they come out, and it ends (`theftEnd`) with a
+paying visit or by getting away, which bars the door (`barred`) and makes every shop wary.
+`view/people/DoorKeeper` is the shopkeeper in the doorway, with a `DoorView` of its own; a
+keeper who's already standing outside does the shouting instead. Numbers: `TUNING.theft`, `TUNING.finds`.
+
 ## The leash and tug-of-war physics
 
 Gameplay leash (`WalkSim.solveLeash`): an inextensible rope of length L

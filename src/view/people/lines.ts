@@ -13,7 +13,15 @@ export type PeopleMoment =
   | 'snow'
   /** Looking for a glove; and Miwa's just brought it back. */
   | 'lost'
-  | 'thanks';
+  | 'thanks'
+  /** …and everybody's heard. */
+  | 'hero'
+  /** The shop she's stolen from: hey! Off she goes with it, or it's been paid for. */
+  | 'stolen'
+  | 'away'
+  | 'paid'
+  /** …and the other shops have heard about that. */
+  | 'thief';
 
 const EVERYONE: Record<PeopleMoment, readonly string[]> = {
   lost: [
@@ -31,6 +39,44 @@ const EVERYONE: Record<PeopleMoment, readonly string[]> = {
     'Best detective in town!',
     'Oh, you wonderful dog!',
     'Not even chewed! Thank you!',
+  ],
+  hero: [
+    'That’s her! The glove dog!',
+    'You found the glove! Bravo!',
+    'The whole street’s heard, Miwa!',
+    'Make way for the detective!',
+    'I’ve lost a sock, you know…',
+    'Our hero! Good as gold!',
+  ],
+  stolen: [
+    'Hey! That’s not paid for!',
+    'Stop that dog! …Please?',
+    'Ahem! Forgetting something?',
+    'Oi! Little orange bandit!',
+    'Come back with that!',
+    'I saw that, young lady!',
+  ],
+  away: [
+    'And don’t come back!',
+    'I’ll remember those ears!',
+    'Bandit! Adorable bandit!',
+    'I’m telling the whole street!',
+    'Not in my shop again!',
+  ],
+  paid: [
+    'All square! Bless you both!',
+    'An honest dog! Well, nearly.',
+    'Now that’s good manners!',
+    'She may come back any time!',
+    'Thank you! Enjoy it, Miwa!',
+  ],
+  thief: [
+    'I’m watching you, Miwa.',
+    'Paws where I can see them!',
+    'I’ve heard about you, bandit.',
+    'Hide the sausages. It’s her.',
+    'No free samples today, missy!',
+    'Word gets round, you know.',
   ],
   hello: [
     'That tail deserves a medal!',

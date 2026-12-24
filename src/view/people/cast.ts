@@ -991,13 +991,37 @@ export function standingAt(
   return { chunk, x, role, kind, look, side };
 }
 
-/** Whoever lost a glove, waiting at `x` with a hand out on the side Miwa's coming from. */
+/** Whoever keeps the shop in building `chunk`, at its door. */
+export function keeperOf(seed: number, chunk: number): StandingPerson {
+  const out = standingAt(seed, chunk);
+  const { x } = doorAt(seed, chunk);
+  const { kind } = shopAt(seed, chunk);
+  // (If they're out in front already, that's who it is.)
+  if (out?.role === 'keeper') return { ...out, x };
+  const rng = new Rng(hash2(seed ^ 0xcee9e5, chunk));
+  const look: Look = {
+    hair: rng.pick(HAIRS),
+    ...KEEPERS[kind],
+    skin: rng.pick(SKINS),
+    umbrella: rng.pick(UMBRELLAS),
+  };
+  return {
+    chunk,
+    x,
+    role: 'keeper',
+    kind,
+    look,
+    side: facadeLayout(seed, chunk).doorLeft ? 1 : -1,
+  };
+}
+
+/** Whoever lost a glove, looking for it at `x`: a hand out on the side Miwa comes back from. */
 export function gloveOwnerAt(seed: number, x: number): StandingPerson {
   const rng = new Rng(hash2(seed, 0x9107e));
   const role = rng.pick(['granny', 'grandpa', 'girl', 'boy', 'dandy'] as const);
   const look: Look = { ...PUBLIC[role], skin: rng.pick(SKINS), umbrella: rng.pick(UMBRELLAS) };
   const chunk = Math.floor(x / FACADE_CHUNK_M);
-  return { chunk, x, role, kind: shopAt(seed, chunk).kind, look, side: -1 };
+  return { chunk, x, role, kind: shopAt(seed, chunk).kind, look, side: 1 };
 }
 
 /** The n-th passer-by of the walk. */

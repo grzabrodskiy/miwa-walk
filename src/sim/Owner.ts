@@ -40,6 +40,8 @@ export class Owner {
 
   /** How well the ground takes her stride (1: dry pavement; less in snow). */
   footing = 1;
+  /** Making a run for it (TUNING.theft). */
+  hurry = 1;
 
   /** `shibaX`: where Miwa is (out of breath, the owner follows her instead of you). */
   updateIntent(dt: number, input: InputFrame, shibaX: number | null = null): void {
@@ -58,7 +60,7 @@ export class Owner {
       // (Tired, she walks slower: keeping your strength up is keeping your pace.)
       const tired = lerp(O.tiredWalkMul, 1, clamp01(this.strengthRatio / O.tiredBelow));
       const spent = this.exhausted ? O.exhaustedWalkMul : 1;
-      const speed = input.move * O.walkSpeed * this.footing * tired * spent;
+      const speed = input.move * O.walkSpeed * this.footing * this.hurry * tired * spent;
       this.velocity = approach(this.velocity, speed, O.accel * dt);
     }
 

@@ -930,6 +930,11 @@ export class ShibaView {
       }
       case 'findEnd':
         if (e.how === 'returned') this.answer('♥', PALETTE.ui.treat, 1.4);
+        else if (e.how === 'kept') this.showEmote('♪', 0xf2c46b, 1.6);
+        break;
+      case 'theftEnd':
+        if (e.how === 'paid') this.answer('♥', PALETTE.ui.treat, 1.4);
+        else this.showEmote('♪♪', 0xf2c46b, 1.8);
         break;
       case 'greetSniff':
         this.showEmote('♡', 0xe9a3c3, 1.4);

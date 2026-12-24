@@ -113,6 +113,9 @@ export class StandingView {
     this.hops = 0;
   }
 
+  /** Not pleased with her: a frown, and a fist in the air instead of a wave. */
+  cross = false;
+
   /** Hold a hand out: that's their glove she's got. */
   askFor(wanted: boolean): void {
     this.wanted = wanted;
@@ -240,11 +243,17 @@ export class StandingView {
             wrist: { x: 56, y: this.brim - 20 * liftOff(this.greetT) },
             aim: Math.atan2(-0.5, -0.86),
           }
-        : {
-            elbow: { x: 76 + out * 0.8, y: -322 },
-            wrist: { x: 80 + out + 13 * sweep, y: -384 + 4 * Math.abs(sweep) },
-            aim: -Math.PI / 2 + 0.12 + 0.34 * sweep,
-          };
+        : this.cross
+          ? {
+              elbow: { x: 70, y: -304 },
+              wrist: { x: 60 + 5 * sweep, y: -364 + 9 * Math.abs(sweep) },
+              aim: -Math.PI / 2 - 0.1 + 0.1 * sweep,
+            }
+          : {
+              elbow: { x: 76 + out * 0.8, y: -322 },
+              wrist: { x: 80 + out + 13 * sweep, y: -384 + 4 * Math.abs(sweep) },
+              aim: -Math.PI / 2 + 0.12 + 0.34 * sweep,
+            };
     const raise = Math.max(wave, tip);
     let free = swing(shoulder, rest, hello, raise);
     // A hand held out for the glove; with it back, up for a good look, then by their side.
@@ -262,9 +271,11 @@ export class StandingView {
     const fig = this.figure;
     fig.hold[os] = u > 0.5 ? 'grip' : (carry?.pose ?? 'relaxed');
     fig.hold[side] = spare && raise < 0.3 && u < 0.5 ? spare.pose : tip > 0.7 ? 'grip' : 'relaxed';
-    if (glove) fig.hold[side] = 'grip';
+    if (glove || (this.cross && raise > 0.3)) fig.hold[side] = 'grip';
     fig.expression.joy =
       Math.max(this.joy * 0.9, up * 0.9, glove && glove.t < 4 ? 1 : 0) * (snap > 0 ? 0.5 : 1);
+    fig.expression.cross = this.cross ? 1 : 0;
+    if (this.cross) fig.expression.joy = up * (0.55 + 0.45 * Math.sin(this.greetT * 9)); // (shouting)
     fig.expression.hatLift = tip * 20 * liftOff(this.greetT);
     const flap = clamp01(Math.abs(this.flutter.update(0, dt)) * 2);
     fig.expression.petHop = 16 * flap + 3 * Math.max(0, Math.sin(t * 2.2)) ** 6;
@@ -291,7 +302,7 @@ export class StandingView {
         look: this.look * 0.6 * (1 - snap),
         nod: nod + beat + bow * 1.9,
         reach: reachFor(side, free),
-        openHand: wave > 0.25,
+        openHand: wave > 0.25 && !this.cross,
         elbowFlat: 1,
         leashSide: side,
         blink: this.blinkClock < 0 || bow > 0.7,

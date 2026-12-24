@@ -37,6 +37,8 @@ export interface Expression {
   blink: boolean;
   /** 0 = a small smile, 1 = delighted: mouth open, brows up. */
   joy: number;
+  /** 1 = cross: brows down in the middle, and a frown (or a shout, `joy` for how loud). */
+  cross?: number;
   /** The hat's been lifted this far off (px). */
   hatLift: number;
   /** A passenger's little hops (px). */
@@ -352,8 +354,10 @@ function features(g: Graphics, look: Look, v: Turned, y: number, e: Expression, 
     const inner = -Math.sign(ex);
     // Brows.
     const bushy = face.brows === 'bushy';
-    g.moveTo(x - 6.5 * k, y - 13.5 - lift - (inner < 0 ? 0 : 0.6))
-      .quadraticCurveTo(x, y - 16.5 - lift, x + 6.5 * k, y - 13.5 - lift - (inner < 0 ? 0.6 : 0))
+    const cross = e.cross ?? 0;
+    const at = (end: number) => (end === inner ? 4.4 * cross : -0.6 - 2.2 * cross);
+    g.moveTo(x - 6.5 * k, y - 13.5 - lift + at(-1))
+      .quadraticCurveTo(x, y - 16.5 - lift + 3 * cross, x + 6.5 * k, y - 13.5 - lift + at(1))
       .stroke({
         width: bushy ? 4.6 : face.brows === 'thin' ? 1.6 : 2.4,
         color: browCol,
@@ -442,6 +446,18 @@ function mouth(g: Graphics, look: Look, v: Turned, y: number, e: Expression): vo
   const mx = v.x(0, 23);
   const w = 8.2 * (0.6 + 0.4 * v.c);
   const my = y + 15;
+  if (e.cross) {
+    // A frown; or, open, a shout.
+    if (e.joy < 0.12)
+      g.moveTo(mx - w * 0.9, my + 5)
+        .quadraticCurveTo(mx, my - 1.5, mx + w * 0.9, my + 5)
+        .stroke({ width: 2.3, color: LIP, cap: 'round' });
+    else
+      g.ellipse(mx, my + 5, w * 0.72, 3 + 4.5 * e.joy)
+        .fill(MOUTH)
+        .stroke({ width: 1.8, color: LIP });
+    return;
+  }
   const grin = face.mouth === 'gap' ? Math.max(0.55, e.joy) : e.joy;
   if (grin < 0.12) {
     const skew = face.mouth === 'smirk' ? 2.6 : 0;

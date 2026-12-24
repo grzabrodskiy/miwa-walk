@@ -1698,7 +1698,7 @@ describe('WalkSim', () => {
     });
 
     it('a shop can be out of what you need: that shop stays out, the next one has it', () => {
-      /** Visit door `i` (a bakery) and report what came of it. */
+      /** Visit door `i` (a flower shop: nothing there for Miwa to run off with) and report what came of it. */
       const visit = (sim: WalkSim, i: number) => {
         const door = doorAt(sim.seed, i).x;
         sim.owner.x = sim.owner.prevX = door - 0.3;
@@ -1713,22 +1713,22 @@ describe('WalkSim', () => {
       };
       let soldOutSeen = 0;
       for (let seed = 1; seed <= 30; seed++) {
-        const sim = walk({ seed, list: ['bakery', 'books'], shopWhims: false });
+        const sim = walk({ seed, list: ['flowers', 'books'], shopWhims: false });
         sim.cats.length = 0;
         sim.dogs.length = 0;
         sim.birds.length = 0;
         sim.weather.start = Infinity;
-        const bakeries: number[] = [];
-        for (let i = 2; bakeries.length < 2; i++)
-          if (shopAt(seed, i).kind === 'bakery') bakeries.push(i);
-        const first = visit(sim, bakeries[0]!);
+        const florists: number[] = [];
+        for (let i = 2; florists.length < 2; i++)
+          if (shopAt(seed, i).kind === 'flowers') florists.push(i);
+        const first = visit(sim, florists[0]!);
         if (first === 'bought') continue;
         soldOutSeen++;
         expect(first).toBe('out');
-        expect(sim.needs('bakery')).toBe(true); // not ticked off
-        expect(visit(sim, bakeries[0]!)).toBe('out'); // still out
-        expect(visit(sim, bakeries[1]!)).toBe('bought'); // never out twice for one thing
-        expect(sim.needs('bakery')).toBe(false);
+        expect(sim.needs('flowers')).toBe(true); // not ticked off
+        expect(visit(sim, florists[0]!)).toBe('out'); // still out
+        expect(visit(sim, florists[1]!)).toBe('bought'); // never out twice for one thing
+        expect(sim.needs('flowers')).toBe(false);
       }
       expect(soldOutSeen).toBeGreaterThan(1); // ~20% of 30 walks
       expect(soldOutSeen).toBeLessThan(15);

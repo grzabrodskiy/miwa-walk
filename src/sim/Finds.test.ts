@@ -246,33 +246,53 @@ describe('surprises', () => {
     for (const id of FRIEND_IDS) expect(met.get(id)! / each).toBeCloseTo(1, 0);
   });
 
-  it('the glove goes back to whoever lost it, for a thank-you', () => {
-    let tried = 0;
-    for (let seed = 1; seed < 400 && tried < 5; seed++) {
-      const sim = new WalkSim({ seed, shopWhims: false, deadline: 1e6 });
+  /** Miwa with a glove she's just found, on five streets where somebody's lost one. */
+  function* withGlove(): Generator<WalkSim> {
+    for (let seed = 1, tried = 0; tried < 5; seed++) {
+      const sim = new WalkSim({ seed, shopWhims: false, deadline: 1e6, snow: false });
       const post = sim.scentSpots.find((s) => s.find === 'glove');
-      if (!post) {
-        expect(sim.gloveOwner).toBeNull();
-        continue;
-      }
+      expect(sim.gloveOwner === null).toBe(!post);
+      if (!post) continue;
       tried++;
-      // Far enough on that they're not on screen yet, close enough to carry it to.
-      const ahead = sim.gloveOwner!.x - post.x;
-      expect(ahead).toBeGreaterThanOrEqual(F.gloveOwnerAhead[0]);
-      expect(ahead).toBeLessThan(F.gloveOwnerAhead[1] + 3);
+      // Back the way they came: passed already, off screen by now, close enough to go back to.
+      const back = post.x - sim.gloveOwner!.x;
+      expect(back).toBeGreaterThanOrEqual(F.gloveOwnerBack[0]);
+      expect(back).toBeLessThan(F.gloveOwnerBack[1] + 3);
+      expect(sim.gloveOwner!.x).toBeGreaterThan(0);
       sim.weather.step = () => {};
       sim.cats.length = sim.dogs.length = sim.birds.length = 0;
       sim.friends.length = 0;
       sim.shiba.x = sim.shiba.prevX = post.x - 2.6;
       sim.owner.x = sim.owner.prevX = sim.shiba.x - 1.3;
       walk(sim, has('find'));
-      const had = sim.treats;
-      const seen = walk(sim, has('findEnd'), undefined, 40);
+      expect(sim.company?.kind).toBe('glove');
+      yield sim;
+    }
+  }
+
+  it('the glove can go back to whoever lost it: treats, and a lot of trust', () => {
+    for (const sim of withGlove()) {
+      const { treats } = sim;
+      const { bond } = sim.shiba;
+      const seen = walk(sim, has('findEnd'), () => ({ move: -1 }), 40);
       expect(ended(seen)).toMatchObject({ kind: 'glove', how: 'returned' });
       expect(sim.gloveOwner!.happy).toBe(true);
-      expect(sim.treats).toBe(had + 1);
+      expect(sim.treats).toBe(Math.min(TUNING.shops.treatsMax, treats + F.gloveThanks));
+      expect(sim.shiba.bond).toBeGreaterThan(bond + 10);
     }
-    expect(tried).toBe(5);
+  });
+
+  it('…or walk on, and it’s hers: a happier Miwa, and no thanks', () => {
+    for (const sim of withGlove()) {
+      const { treats } = sim;
+      const { bond, mood } = sim.shiba;
+      const seen = walk(sim, has('findEnd'), () => ({ move: 1 }), 40);
+      expect(ended(seen)).toMatchObject({ kind: 'glove', how: 'kept' });
+      expect(sim.gloveOwner!.happy).toBe(false);
+      expect(sim.treats).toBe(treats);
+      expect(sim.shiba.bond).toBeLessThan(bond + 1);
+      expect(sim.shiba.mood).toBeGreaterThan(Math.min(0.95, mood + F.keepMood * 0.5));
+    }
   });
 
   it('hides a few on every street, never two alike, and moves nothing else', () => {

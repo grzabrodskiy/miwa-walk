@@ -1,7 +1,7 @@
 import { type Container, Graphics, Point } from 'pixi.js';
 import { clamp, clamp01, damp, lerp, smoothstep } from '@/core/math';
 import type { FindKind } from '@/sim/Finds';
-import type { SimEvent } from '@/sim/types';
+import type { FindEnd, SimEvent } from '@/sim/types';
 import type { WalkSim } from '@/sim/WalkSim';
 import { drawPigeon, WHITE_PIGEON } from '../BirdView';
 import { laneScale, laneY, PX_PER_M } from '../projection';
@@ -197,7 +197,7 @@ export class FindsView {
     }
   }
 
-  private gone(kind: FindKind, how: 'done' | 'returned' | 'dropped' | 'left'): void {
+  private gone(kind: FindKind, how: FindEnd): void {
     if (!this.f) return;
     if (this.butterfly) this.butterfly.leaving = Math.max(0, this.butterfly.leaving);
     if (this.pigeon) this.pigeon.leaving = Math.max(0, this.pigeon.leaving);
@@ -238,7 +238,7 @@ export class FindsView {
           });
         },
       });
-    } else if (how === 'done')
+    } else if (how === 'done' || how === 'kept')
       this.fly(g, from, this.basket, { T: 0.65, h: 125, spin: -0.25, keep: true });
     else {
       const { shiba } = this.sim;

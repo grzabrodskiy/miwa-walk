@@ -74,7 +74,7 @@ describe('shop gags', () => {
 
   it('not with her mouth full', () => {
     const sim = street(5);
-    sim.company = { kind: 'ball', t: -1e6, stay: 1 };
+    sim.company = { kind: 'ball', t: -1e6, stay: 1, from: 0 };
     for (let i = 1; i <= 8; i++) expect(visit(sim, i).exit.gag).toBeNull();
   });
 });

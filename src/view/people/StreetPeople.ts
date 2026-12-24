@@ -63,6 +63,8 @@ interface Someone {
   bubble: SpeechBubble;
 }
 
+/** What Miwa's done today gets talked about this often: every shopkeeper's heard of a theft. */
+const HERO_TALK = 0.6;
 /** On a snowy day this many hellos are about that. */
 const SNOW_TALK = 0.5;
 
@@ -115,8 +117,18 @@ export class StreetPeople {
       if (!s) return;
       this.quiet = Math.min(this.quiet, 0.7); // (it has to reach them first)
       this.say(s, 'thanks');
+    } else if ((e.type === 'theft' || e.type === 'theftEnd') && this.keeperOut(e.chunk)) {
+      const s = this.standing.get(e.chunk)!;
+      s.view.cross = !(e.type === 'theftEnd' && e.how === 'paid');
+      s.view.wave();
+      s.greeted = true;
+      this.quiet = Math.min(this.quiet, 0.5);
+      this.say(s, e.type === 'theft' ? 'stolen' : e.how);
     }
   }
+
+  /** Whoever keeps this shop is standing out in front of it. */
+  keeperOut = (chunk: number): boolean => this.standing.get(chunk)?.role === 'keeper';
 
   /** Where whoever lost the glove has a hand out (global), if they're about. */
   gloveHand = (out: Point): Point | null =>
@@ -249,6 +261,17 @@ export class StreetPeople {
     s.greeted = true;
     if (s === this.standing.get(GLOVE_OWNER) && !this.sim.gloveOwner!.happy) {
       this.say(s, 'lost');
+      return;
+    }
+    // Word gets round.
+    if (this.sim.barred.size && s.role === 'keeper') {
+      if (s.view instanceof StandingView) s.view.cross = true;
+      this.say(s, 'thief');
+      return;
+    }
+    if (this.sim.gloveOwner?.happy && this.rng.chance(HERO_TALK)) {
+      s.view.wave();
+      this.say(s, 'hero');
       return;
     }
     const mood = this.sim.shiba.moodState;

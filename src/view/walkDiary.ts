@@ -63,6 +63,9 @@ export class WalkDiary {
   /** The last two of them to have a game together. */
   game: readonly [FriendId, FriendId] | null = null;
   gloveBack = false;
+  gloveKept = false;
+  /** Something she walked out of a shop with, and how that ended (null: it hasn't). */
+  theft: { what: GagId; how: 'paid' | 'away' | null } | null = null;
   private lastX: number;
   private sampleT = 0;
 
@@ -177,6 +180,13 @@ export class WalkDiary {
         break;
       case 'findEnd':
         if (e.how === 'returned') this.gloveBack = true;
+        if (e.how === 'kept') this.gloveKept = true;
+        break;
+      case 'theft':
+        this.theft = { what: this.gags.pop()!, how: null };
+        break;
+      case 'theftEnd':
+        if (this.theft) this.theft.how = e.how;
         break;
       case 'moodShift':
         if (e.state === 'happy') this.smiles++;
@@ -268,6 +278,13 @@ const GAG_STORIES: Record<GagId, string> = {
   cheese: 'She made off with a wedge of cheese.',
 };
 
+const STOLEN_GOODS: Partial<Record<GagId, string>> = {
+  cheese: 'a wedge of cheese',
+  baguette: 'a whole baguette',
+  prawn: 'a fried prawn',
+  carrot: 'a carrot',
+};
+
 /** What the walk came to, in words, for the end card. */
 export interface WalkStory {
   /** A stamp for the walk ("A model walk"). */
@@ -328,14 +345,26 @@ export function writeStory(d: WalkDiary, f: WalkFacts): WalkStory {
     add(
       9,
       best === 'glove' && d.gloveBack
-        ? 'She found a lost glove and took it back to its owner. Hero!'
-        : best === 'friend' && d.friends.length
-          ? friendStory(d.friends)
-          : FIND_STORIES[best],
+        ? 'She found a lost glove, and you went all the way back to return it. Hero!'
+        : best === 'glove' && d.gloveKept
+          ? 'She found somebody’s lost glove and kept it. It’s her favourite thing now.'
+          : best === 'friend' && d.friends.length
+            ? friendStory(d.friends)
+            : FIND_STORIES[best],
     );
   if (d.game) {
     const [a, b] = d.game;
     add(8, `${friendName(a)} and ${friendName(b)} played chase up and down the street.`);
+  }
+  if (d.theft) {
+    const { what, how } = d.theft;
+    const goods = STOLEN_GOODS[what] ?? 'something';
+    add(
+      10,
+      how === 'paid'
+        ? `She walked out with ${goods}, and you went back and paid.`
+        : `She stole ${goods} and you made a run for it. The whole street knows.`,
+    );
   }
   if (d.gags.length) add(7, GAG_STORIES[d.gags[d.gags.length - 1]!]);
   if (d.fedAt.length) {

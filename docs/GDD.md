@@ -79,8 +79,8 @@ counts down in story minutes in the bottom-left corner (on phones, along the top
 minutes left. Each walk's limit is fitted to its own list (the walk to the furthest
 shop it needs, the next one along where one is sold out, plus a visit per shop,
 plus the same time to spare on every walk, rounded to 5 story minutes), so a decent
-walk finishes close to the limit. Target on Normal: 60–70% of walks make it. Bots (150 walks each,
-passive / basic / skilled): Short 41 / 67 / 97%, Normal 39 / 70 / 98%, Long 33 / 66 / 100%.
+walk finishes close to the limit. Target on Normal: 60–70% of walks make it. The basic bot (200 to 400
+walks each): Short 64%, Normal 63%, Long 68%; on Normal, the same whichever way it chooses in the either/or moments.
 (Basic calls her off but has no answer to a door she refuses; skilled gives a treat there.) In time: "Great
 job, Miwa! Right on time for your nap." Out of time: "It's time to go home. We'll
 finish the shopping another day." Either way the **end card** fills most of the
@@ -357,8 +357,7 @@ that the director fills based on day, weather and time of day.
   have her way every time and you'll meet about two. Calling her off is a little quicker,
   but then you never find out. Each can be seen coming, and at a post her tell sparkles
   (👃 ✨).
-  - At the foot of a post she wants to read: a **lost glove** (she carries it to whoever
-    lost it, further along, who holds out a hand, takes it, and gives you a biscuit for her), a **bag of biscuits** (one more
+  - At the foot of a post she wants to read: a **lost glove** (see Either, or), a **bag of biscuits** (one more
     treat for you), a **tennis ball** (carried like treasure, then dropped in your basket),
     or a **butterfly** (it sits on her nose, then dances along ahead of her).
   - A cat that doesn't run has a **box of kittens**: let her go and look, and up they pop.
@@ -380,6 +379,20 @@ that the director fills based on day, weather and time of day.
     and refuses no doors: as good as a treat. A treat or the scream makes her drop what's
     in her mouth; the scream or the rain sends the butterfly and the pigeon off (a
     shiba friend stays, and screams along).
+- **Either, or**: moments with two good answers, and you can't have both. No menus: you
+  choose by where you walk. About seven walks in ten have one, some have two, and people
+  on the street treat you accordingly for the rest of the walk.
+  - **The lost glove** (70% of walks have one lying about): first you pass somebody looking
+    for it; 13 to 19 m further on Miwa finds it. **Take it back** (some twenty seconds) and
+    they give you two treats, Miwa trusts you a lot more, and people greet her as a hero.
+    **Walk on** and it's her toy: a much happier Miwa, and no thanks.
+  - **Not paid for**: once a walk she may stroll out of a shop with a wedge of cheese, a
+    baguette, a fried prawn or a carrot (if nobody fed her in there). Whoever keeps the shop is
+    at the door at once, a fist in the air. **Go back in and pay** (another visit) and she
+    trusts you more. **Run for it** (you're quicker till you're 4.5 m off) and she's thrilled, and
+    you have what you came for; but that shop won't have you back, no other shop gives her a titbit or
+    you treats today, and the shopkeepers have all heard.
+  - The end card says which you did.
 - **Scent spots**: lamp posts, hydrants, bushes. These are already placed in
   the graybox street.
 - **Weather**: light and heavy rain (cover seeking, puddles, shaking off; when it starts the owner takes it cheerfully ("Ooh, rain! Umbrella time.") and Miwa pulls a 😖 face, and when it stops she says something bright and Miwa answers 😄),
@@ -444,7 +457,7 @@ cream (patisserie), pistachio gelato, mud with a trail of paw prints (garden); p
 sneezed off (flowers). Worn till the next shop: a daisy behind the ear (flowers), reading
 glasses (books), a sticky note (stationery). Things she does: nose prints on the glass
 (patisserie), a nap (tea house, and a yawn outside), howling along (records). Each at most
-once a walk, and they change nothing but the fun. The owner's line on the way out is always
+once a walk, and they change nothing but the fun (except the four she hasn't paid for: see Either, or). The owner's line on the way out is always
 about what you just saw; after an ordinary visit it only mentions what anybody could have
 seen (sniffing, staring, sitting nicely). An ordinary visit takes about 12 s all told, one
 with a moment about 14.

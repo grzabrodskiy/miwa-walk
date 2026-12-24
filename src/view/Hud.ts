@@ -170,6 +170,7 @@ export class Hud {
   private greetHintShown = false;
   private rainHintShown = false;
   private snowHintShown = false;
+  private toastKept = 0;
   private flash = 0;
   private width = 1920;
   private toastScale = 1;
@@ -550,6 +551,7 @@ export class Hud {
     this.updateList(sim, frameDt);
 
     this.toastTime = Math.max(0, this.toastTime - frameDt);
+    this.toastKept = Math.max(0, this.toastKept - frameDt);
     this.toastText.alpha = clamp01(this.toastTime * 2);
 
     const fsOn = this.fullscreen?.isOn() ?? false;
@@ -897,7 +899,10 @@ export class Hud {
     return this.winShown;
   }
 
-  toast(text: string, seconds = 1.8): void {
+  /** `keep`: news that matters: nothing else takes its place for this long (s). */
+  toast(text: string, seconds = 1.8, keep = 0): void {
+    if (this.toastKept > 0 && keep <= 0) return;
+    this.toastKept = keep;
     this.toastText.text = text;
     this.toastTime = seconds;
     this.fitToast();

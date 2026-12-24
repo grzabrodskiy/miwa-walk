@@ -92,6 +92,8 @@ export class GagView {
   private muddy = 0;
   private lastInside = -1;
   private noteT = 0;
+  /** What she's stolen is what they came for. */
+  private wanted = false;
   private readonly bits: Bit[] = [];
   private readonly floaters: Floater[] = [];
   private readonly marks: Mark[] = [];
@@ -111,6 +113,12 @@ export class GagView {
 
   onEvent(e: SimEvent): void {
     if (e.type === 'shopExit' && this.id) this.outT = 0;
+    // Got away with it, and it's what they came for: into the basket, not into Miwa.
+    if (e.type === 'theft') this.wanted = e.needed;
+    if (e.type === 'theftEnd') {
+      if (e.how === 'away' && this.wanted) this.handOver();
+      this.wanted = false;
+    }
     // Something else wants her mouth: this is over.
     if (e.type === 'scream' || e.type === 'treat' || (e.type === 'find' && this.outT >= 0))
       this.cutShort();
@@ -136,7 +144,8 @@ export class GagView {
     const v = this.sim.visit;
     if (v?.phase === 'inside') this.inside(v.t, v.gag ?? null);
     else this.lastInside = -1;
-    if (this.outT >= 0 && !v) this.outside((this.outT += f.dt));
+    // (Not a bite till it's settled whose it is.)
+    if (this.outT >= 0 && !v && !this.sim.theft) this.outside((this.outT += f.dt));
     this.redraw();
     this.stepBits();
     this.stepFloaters();

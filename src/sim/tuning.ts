@@ -343,14 +343,24 @@ export const TUNING = {
     kittensHeel: 12,
     /**
      * What she carries, or who's with her, stays this long (s): meanwhile no whims, no
-     * distractions, no refusing doors. (The glove: until it's handed back.)
+     * distractions, no refusing doors. (The glove: until it's handed back or hers.)
      */
-    stay: { ball: 15, butterfly: 14, pigeon: 14, friend: 20, glove: 60 },
-    /** Whoever lost the glove waits this far on (m), and gets it back within `reach`. */
-    gloveOwnerAhead: [11, 17] as const,
+    stay: { ball: 15, butterfly: 14, pigeon: 14, friend: 20, glove: Infinity },
+    /**
+     * Either, or: a glove lies at one of the first posts, this often, and whoever lost it is
+     * back the way you came, this far (m). They get it back within `reach`, for treats and a
+     * lot of trust; carry it `keepAfter` (m) further from them and it's Miwa's toy.
+     */
+    gloveChance: 0.7,
+    gloveWithin: [17, 75] as const,
+    gloveOwnerBack: [13, 19] as const,
+    gloveThanks: 2,
+    gloveBond: 14,
+    keepAfter: 7,
+    keepMood: 0.25,
     gloveOwnerRoom: 1.6,
     reach: 0.98,
-    /** Biscuits in the bag; a thank-you for the glove (treats, up to shops.treatsMax). */
+    /** Biscuits in the bag (treats, up to shops.treatsMax). */
     treats: 1,
     /** She stands this far from the cat's box (m from its middle). */
     boxGap: 0.9,
@@ -419,6 +429,23 @@ export const TUNING = {
       mood: 0.05,
       bond: 0.5,
     },
+  },
+
+  /**
+   * Either, or: Miwa walks out of a shop with something nobody's paid for. Back in and pay
+   * (it costs the time, and she trusts you more for it), or get `awayAt` (m) from the door and
+   * away with it (what you came for, too): she's thrilled, but that shop won't have her back,
+   * and word gets round: no more titbits or free treats in any of them today.
+   */
+  theft: {
+    /** How often, in a shop where she does that and nobody's fed her (once a walk). */
+    chance: 0.85,
+    awayAt: 4.5,
+    /** Making a run for it: the owner's this much quicker till they're away. */
+    hurry: 1.25,
+    awayMood: 0.3,
+    paidMood: 0.05,
+    paidBond: 14,
   },
 
   /**
@@ -609,7 +636,7 @@ export const TUNING = {
   deadline: {
     pace: 1.5,
     perShop: 16,
-    spare: 125,
+    spare: 115,
     roundTo: 5,
     secondsPerMinute: 7,
     warnAt: [10, 5],

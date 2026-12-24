@@ -18,6 +18,7 @@ import type { Activity } from '@/view/homePicture';
 import { friendName, WalkDiary } from '@/view/walkDiary';
 import { BALK_TURN_S, doorBeat, DOORSTEP, INSIDE_BEATS, insideClock } from '@/view/doorChoreo';
 import { DoorView } from '@/view/DoorView';
+import { DoorKeeper } from '@/view/people/DoorKeeper';
 import { RainView } from '@/view/RainView';
 import { SNOW } from '@/view/snowArt';
 import { PAW_PRINT, SnowView } from '@/view/SnowView';
@@ -186,6 +187,10 @@ export class WalkScene implements Scene {
   /** On a snowy day. */
   private readonly snow: SnowView | null;
   private readonly door = new DoorView();
+  /** Whoever comes to the door after them when Miwa hasn't paid. */
+  private readonly keeper: DoorKeeper;
+  /** On its way into the basket (s left): what they made off with. */
+  private loot: { kind: ShopKind; left: number } | null = null;
   private doorStepPhase = 0;
   private doorWalk = 0;
   /** Where she was on the doorway walk last frame (m along it; NaN: not on it). */
@@ -261,6 +266,7 @@ export class WalkScene implements Scene {
   private voice: Voice;
   /** What's been said lately (by anyone), so nobody repeats themselves. */
   private readonly memory: LineMemory;
+  private doorLight = { facade: 0xffffff, glass: 1, rooms: 0xffffff, actors: 0xffffff };
   private winDelay = 0;
   /** A second line she says once the first has landed (seconds to wait). */
   private nextLine: { text: string; wait: number } | null = null;
@@ -374,6 +380,8 @@ export class WalkScene implements Scene {
     this.people = new StreetPeople(this.sim, this.actors, this.memory, (p, who, side) =>
       this.snow?.print('shoe', p, who.dir, who.root.scale.y * who.look.size, side),
     );
+    this.keeper = new DoorKeeper(this.sim, this.actors, this.memory, this.people.keeperOut);
+    this.actors.addChild(this.keeper.panel);
     this.finds = new FindsView(
       this.sim,
       this.actors,
@@ -393,6 +401,7 @@ export class WalkScene implements Scene {
       this.audio?.gag(s),
     );
     this.world.addChild(
+      this.keeper.door.root,
       this.door.root,
       this.rain.ground,
       lit.spill.container,
@@ -400,6 +409,7 @@ export class WalkScene implements Scene {
       this.actors,
       lit.lampHeads.container,
       this.door.prompt,
+      this.keeper.bubble.root,
       this.rain.front,
     );
     if (this.snow) {
@@ -560,6 +570,7 @@ export class WalkScene implements Scene {
       this.hud.onEvent(e);
       this.shiba.onEvent(e);
       this.people.onEvent(e);
+      this.keeper.onEvent(e);
       this.gags.onEvent(e);
       this.finds.onEvent(e);
       this.findLine(e);
@@ -634,6 +645,19 @@ export class WalkScene implements Scene {
       textScale: this.owner.speechScale,
       dt: frameDt,
     });
+    this.keeper.update({
+      anchorX,
+      cameraPx,
+      light: this.doorLight,
+      textScale: this.owner.speechScale,
+      ownerTalking: this.owner.talking,
+      dt: frameDt,
+    });
+    if (this.loot && (this.loot.left -= frameDt) <= 0) {
+      this.basket.push(this.loot.kind);
+      this.owner.setBasket(this.basket, this.sim.seed);
+      this.loot = null;
+    }
     // Leash runs just behind Miwa: it reads as clipped to the collar ring on her far side
     // instead of cutting across her body.
     this.leash.graphics.zIndex = this.shiba.root.zIndex - 0.5;
@@ -807,6 +831,7 @@ export class WalkScene implements Scene {
     this.haze.tint = l.hazeColor;
     this.rooms.container.tint = l.rooms;
     this.door.setLight(l.facade, l.glass, l.rooms);
+    this.doorLight = l;
     this.actorTint = l.actors;
     this.leash.graphics.tint = this.dust.container.tint = this.treat.tint = l.actors;
   }
@@ -848,11 +873,15 @@ export class WalkScene implements Scene {
     // How things stand at this door (what to do about it is the toast's job).
     const label = !near
       ? null
-      : near.chunk === sim.refusedDoorChunk
-        ? "✕ Miwa won't go in here"
-        : !sim.willComeIn
-          ? "✕ Miwa won't come in right now"
-          : `▲ Enter ${shopFor(this.sim.seed, near.chunk).name}`;
+      : sim.barred.has(near.chunk)
+        ? '✕ Not welcome here today'
+        : near.chunk === sim.refusedDoorChunk
+          ? "✕ Miwa won't go in here"
+          : !sim.willComeIn
+            ? "✕ Miwa won't come in right now"
+            : sim.theft?.chunk === near.chunk
+              ? '▲ Go back in and pay'
+              : `▲ Enter ${shopFor(this.sim.seed, near.chunk).name}`;
     if (frameDt > 0) this.door.update(beat?.door ?? 0, beat?.lit ?? 0, label, frameDt);
     // Inside, the beats assume the window is to the right; mirror them if it's left.
     const wd = this.door.windowDir;
@@ -1148,6 +1177,8 @@ export class WalkScene implements Scene {
           .replace('{shop}', SHOP_ITEMS[soldOut].shop);
         this.speak(line, 2.6);
         if (fedLine) this.nextLine = { text: fedLine, wait: 2.8 };
+      } else if (e.snubbed) {
+        this.speak(this.line(this.voice.snubbed), 2.4);
       } else if (fedLine) {
         this.speak(fedLine, 2.2);
       } else {
@@ -1163,7 +1194,9 @@ export class WalkScene implements Scene {
           ? `No ${itemPhrase(soldOut, this.sim.seed, this.ownerId)} here · another ${SHOP_ITEMS[soldOut].shop} will have it`
           : e.fed && e.gift === 'browse'
             ? null
-            : SHOP_TOASTS[e.gift];
+            : e.snubbed
+              ? 'They’ve heard about Miwa: nothing for her here today'
+              : SHOP_TOASTS[e.gift];
       const toast = [
         gift,
         e.fed ? 'Miwa got a little treat (mood ↑)' : null,
@@ -1172,6 +1205,24 @@ export class WalkScene implements Scene {
         .filter(Boolean)
         .join(' · ');
       this.hud.toast(toast, 2.6);
+    }
+    if (e.type === 'theft')
+      this.hud.toast('Not paid for! ▲ Go back and pay, or run for it', 5, 3.5);
+    if (e.type === 'theft' || e.type === 'theftEnd') this.foundAt = this.sim.time;
+    if (e.type === 'theftEnd' && e.how === 'away') {
+      const got = this.boughtThisVisit;
+      this.boughtThisVisit = null;
+      if (got) this.loot = { kind: got, left: 0.65 };
+      if (!this.sim.won) this.speak(this.line(this.voice.away), 2.4);
+      this.hud.toast('Away! But word gets round: no shop treats today', 4, 3);
+    }
+    if (e.type === 'theftEnd' && e.how === 'paid') {
+      if (!this.sim.won) this.speak(this.line(this.voice.paid), 2.4);
+      this.hud.toast('All paid for. Miwa trusts you more', 3, 2);
+    }
+    if (e.type === 'doorBarred') {
+      this.speak(this.line(this.voice.barred));
+      this.hud.toast('They haven’t forgotten. Try another shop', 2.4);
     }
     if (e.type === 'shopPull') {
       this.speak(this.line(this.voice.pull));
@@ -1223,6 +1274,7 @@ export class WalkScene implements Scene {
    * line waits for Miwa's verdict (the reaction that follows dogSpotted).
    */
   private animalLine(e: SimEvent): void {
+    if (this.sim.theft) return; // (no stopping to chat on the run)
     const say = (key: AnimalLine) => this.speak(this.line(this.voice.animals[key]), 2);
     if (e.type === 'kittensSpotted') say('kittens');
     if (e.type === 'catSpotted') say(e.ignored ? 'catIgnored' : 'cat');
@@ -1251,15 +1303,28 @@ export class WalkScene implements Scene {
           ? this.voice.friends[e.friend ?? 'kuro'].along
           : this.voice.finds[e.kind];
       this.speak(this.line(lines), 2.4);
+      if (e.kind === 'glove') {
+        const back = this.sim.gloveOwner && this.sim.gloveOwner.x < e.x ? '◀' : '▶';
+        this.hud.toast(`Take it back ${back}, or walk on and it’s Miwa’s to keep`, 5, 3.5);
+      }
     }
     if (e.type === 'friendsMeet') {
       const line = this.line(this.voice.play);
       this.speak(line.replace('{a}', friendName(e.guest)).replace('{b}', friendName(e.host)), 2.4);
     }
     if (e.type !== 'findEnd') return;
-    if (e.how === 'returned')
+    this.foundAt = this.sim.time;
+    if (e.how === 'returned') {
       this.nextLine = { text: this.line(this.voice.gloveBack), wait: 2.4 }; // (thanks first)
-    else if (e.friend && e.how === 'done')
+      this.hud.toast(
+        `${TUNING.finds.gloveThanks} treats for a thank-you. Miwa trusts you more`,
+        3,
+        2,
+      );
+    } else if (e.how === 'kept') {
+      this.speak(this.line(this.voice.gloveKept), 2.4);
+      this.hud.toast('The glove is Miwa’s now. She’s thrilled', 2.6, 2);
+    } else if (e.friend && e.how === 'done')
       this.speak(this.line(this.voice.friends[e.friend].bye), 2.2);
   }
 

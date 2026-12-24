@@ -70,7 +70,7 @@ export type TreatKind = 'lure' | 'reward' | 'snack';
 export type Feeling =
   'love' | 'curious' | 'excited' | 'ignore' | 'wary' | 'startled' | 'wet' | 'nope';
 
-export type FindEnd = 'done' | 'returned' | 'dropped' | 'left';
+export type FindEnd = 'done' | 'returned' | 'kept' | 'dropped' | 'left';
 
 /** Sim -> presentation messages (audio, VFX, HUD toasts, analytics). */
 export type SimEvent =
@@ -108,7 +108,7 @@ export type SimEvent =
   | { type: 'kittensSpotted'; id: number }
   /**
    * What she had with her has gone: it stayed its time (`done`), the glove's back with
-   * whoever lost it (`returned`), she let go of it for a treat or a scream (`dropped`), or
+   * whoever lost it (`returned`) or hers for good (`kept`), she let go of it for a treat or a scream (`dropped`), or
    * it took fright, or they went indoors (`left`).
    */
   | { type: 'findEnd'; kind: FindKind; how: FindEnd; friend?: FriendId }
@@ -142,7 +142,21 @@ export type SimEvent =
   | { type: 'shopEnter'; kind: ShopKind }
   /** `fed`: somebody in there gave Miwa a little something (a café, restaurant or pet shop). */
   /** `gag`: …or she got up to something. */
-  | { type: 'shopExit'; kind: ShopKind; gift: ShopGift; fed: boolean; gag: GagId | null }
+  /** `snubbed`: they'd have given her something, if they hadn't heard about the last shop. */
+  | {
+      type: 'shopExit';
+      kind: ShopKind;
+      gift: ShopGift;
+      fed: boolean;
+      gag: GagId | null;
+      snubbed?: boolean;
+    }
+  /** Out with something unpaid for in her mouth (`needed`: it's what you came for). */
+  | { type: 'theft'; kind: ShopKind; chunk: number; needed: boolean }
+  /** …and you went back and paid, or got away with it. */
+  | { type: 'theftEnd'; kind: ShopKind; chunk: number; how: 'paid' | 'away' }
+  /** Enter at the shop she stole from: not today. */
+  | { type: 'doorBarred'; kind: ShopKind }
   /** Tried to go in, but Miwa is busy with something (sort her out first). */
   | { type: 'enterBlocked'; behavior: BehaviorId }
   /**
