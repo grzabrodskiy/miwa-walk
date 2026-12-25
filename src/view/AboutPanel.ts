@@ -14,7 +14,7 @@ const STORY = [
     'shiba scream.',
   'Miwa Walk is a cozy game about taking her into town. You have a shopping list, a ' +
     'deadline and a dog with her own plans. You can’t steer her: you read her, wait for ' +
-    'her, call her back, tempt her with a treat, or hold firm when a cat appears. Get it ' +
+    'her, praise her, tempt her with a treat, or hold firm when a cat appears. Get it ' +
     'right and she trusts you a little more.',
 ];
 
@@ -23,14 +23,14 @@ const howTo = (touch: boolean): string[] =>
   touch
     ? [
         'Hold ▶ to walk, ◀ to walk back, or hold the street on either side of you. Let go to stop and wait: often the right call.',
-        'Call when she winds up to something (ears up, a "!"), and when she’s good, to praise her.',
+        'When she winds up to something (ears up, a "!"), let her have it, or offer a treat. When she’s good, praise her: she’ll stick by you.',
         'Stand still before she bolts at a cat and you hold her. Walk on to pull her along: slow, tiring, and she’ll sulk.',
         'Treats lure her, reward her, or talk her into a shop.',
         'At a shop door: tap Enter or the door, or swipe up, to go in.',
       ]
     : [
         'Hold → or D to walk; ← or A walks back. Let go to stop and wait: often the right call.',
-        'Call (C) when she winds up to something (ears up, a "!"), and when she’s good, to praise her.',
+        'When she winds up to something (ears up, a "!"), let her have it, or offer a treat. When she’s good, praise her (C): she’ll stick by you.',
         'Stand still before she bolts at a cat and you hold her. Walk on to pull her along: slow, tiring, and she’ll sulk.',
         'Treats (Space) lure her, reward her, or talk her into a shop.',
         'At a shop door: ↑, W or E, or click the door, to go in. F: full screen. M: sound. O or Esc: options.',

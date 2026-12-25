@@ -12,7 +12,6 @@ export const STRIP_H = 104;
 const SETTLE_S = 0.12;
 const COLORS: Record<Choice['act'], number> = {
   stay: 0xb9d3e6,
-  call: 0x8fc6a8,
   treat: U.treat,
   enter: 0xf2c46b,
   scream: 0xa77bc8,

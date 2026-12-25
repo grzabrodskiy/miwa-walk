@@ -8,7 +8,7 @@ import type { WalkSim } from '@/sim/WalkSim';
  */
 export interface Choice {
   /** Which control it is (its colour): `stay` is doing nothing, or walking. */
-  act: 'stay' | 'call' | 'treat' | 'enter' | 'scream' | 'pet';
+  act: 'stay' | 'treat' | 'enter' | 'scream' | 'pet';
   title: string;
   /** What you get. */
   gain: string;
@@ -43,7 +43,7 @@ export function choicesFor(sim: WalkSim): Choice[] | null {
   const { shiba, visit } = sim;
   if (visit) return visit.phase === 'balk' ? atDoor(sim) : null;
   const door = sim.doorNearby;
-  if (!shiba.callable) {
+  if (!shiba.misbehaving || shiba.sweet) {
     if (shiba.behavior === 'trot' && door && door.chunk === sim.refusedDoorChunk)
       return atDoor(sim);
     const tempting = shiba.behavior === 'trot' ? temptationAhead(sim) : null;
@@ -52,7 +52,7 @@ export function choicesFor(sim: WalkSim): Choice[] | null {
     if (sim.canPet && sim.petCounts && !door && sim.owner.standTime > STAND_S) return [pet(sim)];
     return null;
   }
-  return [stay(sim), call(sim), treat(sim, `works for ${minutes(sim, shiba.treatFocus)}`)];
+  return [stay(sim), treat(sim, `works for ${minutes(sim, shiba.treatFocus)}`)];
 }
 
 /** Standing this long (s) before a stroke is suggested. */
@@ -85,9 +85,12 @@ function ahead(sim: WalkSim, what: string): Choice[] {
     {
       act: 'scream',
       title: 'Scream',
-      gain: what === 'Cat' ? 'scares it off' : 'scares them off',
-      cost: 'tires her ears',
-      off: !shiba.canScream,
+      ...(shiba.canScream
+        ? {
+            gain: what === 'Cat' ? 'scares it off' : 'scares them off',
+            cost: `no breath for ${minutes(sim, TUNING.scream.cooldown)}`,
+          }
+        : { gain: 'out of breath', cost: `${minutes(sim, shiba.screamCooldown)} yet`, off: true }),
     },
     treat(sim, `eyes on you ${minutes(sim, shiba.treatFocus)}`),
   ];
@@ -97,7 +100,7 @@ function pet(sim: WalkSim): Choice {
   return {
     act: 'pet',
     title: 'Pet her',
-    gain: sim.shiba.moodState === 'grumpy' ? 'may cheer her up' : 'happier, hears you better',
+    gain: sim.shiba.moodState === 'grumpy' ? 'may cheer her up' : 'happier, trusts you more',
     cost: minutes(sim, TUNING.pet.forS + PET_FUSS_S),
   };
 }
@@ -124,16 +127,6 @@ function stay(sim: WalkSim): Choice {
     title: joy ? 'Let her' : 'Wait',
     gain: joy ?? PASSES[behavior] ?? 'she gives up',
     cost: minutes(sim, shiba.waitLeft),
-  };
-}
-
-function call({ shiba }: WalkSim): Choice {
-  const nagging = shiba.heed < TUNING.voice.nagBelow;
-  return {
-    act: 'call',
-    title: 'Call',
-    gain: odds(shiba.callChance),
-    cost: nagging ? 'annoys her' : 'tires her ears',
   };
 }
 

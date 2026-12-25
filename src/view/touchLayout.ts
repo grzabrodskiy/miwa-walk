@@ -19,7 +19,7 @@ export interface Circle {
   y: number;
   r: number;
 }
-export type TouchButton = 'treat' | 'call' | 'scream' | 'enter';
+export type TouchButton = 'treat' | 'praise' | 'scream' | 'enter';
 
 export interface TouchLayout {
   /** The walking pad: centre, size, and where back turns into forward. */
@@ -35,12 +35,12 @@ export interface TouchLayout {
 
 /**
  * The buttons, from the bottom-right corner in to their centres (px): an even square, all
- * one size. Treat and Call are under the resting thumb; Enter (only there at a door) and
+ * one size. Treat and Praise are under the resting thumb; Enter (only there at a door) and
  * Scream a short reach up.
  */
 const BUTTONS: Record<TouchButton, Circle> = {
   treat: { x: 31, y: 31, r: 31 },
-  call: { x: 106, y: 31, r: 31 },
+  praise: { x: 106, y: 31, r: 31 },
   enter: { x: 106, y: 106, r: 31 },
   scream: { x: 31, y: 106, r: 31 },
 };
@@ -68,7 +68,7 @@ export function touchLayout(
   const at = (b: Circle): Circle => ({ x: right - u(b.x), y: bottom - u(b.y), r: u(b.r) });
   const buttons = {
     treat: at(BUTTONS.treat),
-    call: at(BUTTONS.call),
+    praise: at(BUTTONS.praise),
     enter: at(BUTTONS.enter),
     scream: at(BUTTONS.scream),
   };

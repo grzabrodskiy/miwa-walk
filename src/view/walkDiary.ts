@@ -29,8 +29,6 @@ export class WalkDiary {
   greeted = 0;
   yappy: Breed[] = [];
   barks = 0;
-  calls = 0;
-  callsAnswered = 0;
   praise = 0;
   treats = 0;
   sniffs = 0;
@@ -141,13 +139,7 @@ export class WalkDiary {
       case 'dogBark':
         this.barks++;
         break;
-      case 'call':
-        this.calls++;
-        if (e.success) this.callsAnswered++;
-        break;
       case 'praise':
-        this.calls++;
-        this.callsAnswered++;
         this.praise++;
         break;
       case 'treat':
@@ -531,11 +523,7 @@ export function writeStory(d: WalkDiary, f: WalkFacts): WalkStory {
     const k = d.soldOut[0]!;
     add(3, `The ${SHOP_ITEMS[k].shop} was out of what you needed.`);
   }
-  if (d.calls >= 3)
-    add(
-      3,
-      `She came when called ${d.callsAnswered} time${d.callsAnswered === 1 ? '' : 's'} out of ${d.calls}.`,
-    );
+  if (d.praise >= 3) add(3, `You told her what a good girl she is ${times(d.praise)}.`);
   if (d.choir) add(6, 'She screamed, and the other dogs joined in. What a choir!');
   else if (d.screams) add(4, `She let out the shiba scream ${times(d.screams)}.`);
   if (d.birdsFlushed >= 2) add(2, `She scattered the pigeons ${times(d.birdsFlushed)}.`);

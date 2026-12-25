@@ -21,7 +21,7 @@ describe('what you can do about her', () => {
   it('is only up while there’s something to decide', () => {
     const sim = start();
     expect(choicesFor(sim)).toBeNull();
-    expect(during(sim, 'sniff')).toHaveLength(3);
+    expect(during(sim, 'sniff')).toHaveLength(2);
   });
 
   it('gives every choice something gained and something paid', () => {
@@ -38,21 +38,29 @@ describe('what you can do about her', () => {
     expect(during(start(), 'plant')[0]!.gain).not.toContain('happier');
   });
 
-  it('tells the truth about a call: a fresh one is worth more than the third in a row', () => {
+  it('tells the truth about a scream: scares it off; out of breath, how long yet', () => {
     const sim = start();
-    sim.shiba.force('sniff', 'tell');
-    expect(choicesFor(sim)![1]!.gain).toBe('likely works');
-    sim.shiba.heeds(-0.8);
-    expect(choicesFor(sim)![1]).toMatchObject({ gain: 'rarely works', cost: 'annoys her' });
+    sim.spawnCat(6, { tempting: true, runsBack: false });
+    sim.step(1 / 60, { ...EMPTY_INPUT });
+    expect(choicesFor(sim)![1]).toMatchObject({
+      gain: 'scares it off',
+      cost: 'no breath for 2 min',
+    });
+    sim.shiba.screamCooldown = 7;
+    expect(choicesFor(sim)![1]).toMatchObject({
+      gain: 'out of breath',
+      cost: '1 min yet',
+      off: true,
+    });
   });
 
   it('counts the treats, down to the last', () => {
     const sim = start();
-    expect(during(sim, 'plant')[2]!.cost).toBe(`1 of your ${sim.treats}`);
+    expect(during(sim, 'plant')[1]!.cost).toBe(`1 of your ${sim.treats}`);
     sim.treats = 1;
-    expect(during(sim, 'plant')[2]!.cost).toBe('your last');
+    expect(during(sim, 'plant')[1]!.cost).toBe('your last');
     sim.treats = 0;
-    expect(during(sim, 'plant')[2]!.off).toBe(true);
+    expect(during(sim, 'plant')[1]!.off).toBe(true);
   });
 
   it('the minutes it says are about the minutes it takes', () => {
@@ -68,11 +76,11 @@ describe('what you can do about her', () => {
 
   it('says how long a treat lasts, and it’s less the fuller she is', () => {
     const sim = start();
-    expect(during(sim, 'plant')[2]!.gain).toBe('works for 2 min');
+    expect(during(sim, 'plant')[1]!.gain).toBe('works for 2 min');
     sim.shiba.appetite = 0.5;
-    expect(during(sim, 'plant')[2]!.gain).toBe('works for 1 min');
+    expect(during(sim, 'plant')[1]!.gain).toBe('works for 1 min');
     sim.shiba.appetite = 0;
-    expect(during(sim, 'plant')[2]!.gain).toBe('works for ½ min');
+    expect(during(sim, 'plant')[1]!.gain).toBe('works for ½ min');
   });
 
   it('a cat she hasn’t seen: scream, treat or chance it; nothing to say once she’s seen it', () => {

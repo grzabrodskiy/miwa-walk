@@ -12,8 +12,9 @@ import type { Guess, WishId } from '@/sim/Wish';
 export interface Voice {
   /** Taking over the leash (the player switched owners). */
   takeOver: readonly string[];
+  /** She's dug in, or off her own way: come along (for all the good it does). */
   call: readonly string[];
-  /** Called too often: she's stopped listening, and they know it. */
+  /** …and she's still at it: she isn't listening, and they know it. */
   nag: readonly string[];
   praise: readonly string[];
   treat: Readonly<Record<'lure' | 'reward' | 'snack', readonly string[]>>;
@@ -160,7 +161,7 @@ const WOMAN: Voice = {
     'So proud of you!',
     'Clever clogs!',
     'That’s my girl!',
-    'You listened! You actually listened!',
+    'Look at you, being so good!',
     'Gold star, Miwa!',
     'You’re a marvel!',
     'Oh, you superstar!',
@@ -169,7 +170,7 @@ const WOMAN: Voice = {
   ],
   treat: {
     lure: ['Treat, Miwa!', 'Look what I have!', 'Ooh, what’s this, Miwa?', 'Biscuit beats that!'],
-    reward: ['Here you go!', 'You earned this one!', 'That’s for listening!', 'Good choice, Miwa!'],
+    reward: ['Here you go!', 'You earned this one!', 'That’s for being you!', 'Good choice, Miwa!'],
     snack: ['Snack time!', 'Just because I love you.', 'One for you, Miwa.', 'Catch!'],
   },
   start: [
@@ -1238,7 +1239,7 @@ const SAMURAI: Voice = {
     'You listen like still water.',
     'The dojo would bow to you.',
     'Well done. I say it rarely. I say it often.',
-    'One word, and you come. This is trust.',
+    'No word was needed. This is trust.',
     'A thousand practices. One perfect moment.',
   ],
   treat: {

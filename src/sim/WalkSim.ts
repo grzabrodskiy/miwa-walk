@@ -240,7 +240,7 @@ export class WalkSim {
   /** When she last got a treat. */
   private treatAt = -Infinity;
   /** Buffered presses (s left): they act as soon as they can (TUNING.inputBuffer). */
-  private readonly buffered = { call: 0, enter: 0, pet: 0 };
+  private readonly buffered = { praise: 0, enter: 0, pet: 0 };
   /** The door that was pressed, for a buffered Enter (null: the nearest). */
   private wantedDoor: number | null = null;
   /** The door she refused, after you've been to another shop: she'll go in this time. */
@@ -481,8 +481,8 @@ export class WalkSim {
         return phase !== undefined || !owner.exhausted; // (out of breath, Miwa leads)
       case 'treat':
         return this.treats > 0 && this.treatCooldown <= 0 && !this.pet?.given; // (hands full)
-      case 'call':
-        return !phase && shiba.canVoice;
+      case 'praise':
+        return !phase && shiba.canPraise;
       case 'scream':
         return !phase && shiba.canScream;
       case 'pet':
@@ -564,14 +564,14 @@ export class WalkSim {
     owner.updateIntent(dt, input, shiba.x);
     const buf = this.buffered;
     const win = TUNING.inputBuffer;
-    buf.call = input.callPressed ? win : Math.max(0, buf.call - dt);
+    buf.praise = input.praisePressed ? win : Math.max(0, buf.praise - dt);
     buf.enter = input.enterPressed ? win : Math.max(0, buf.enter - dt);
     buf.pet = input.petPressed ? win : Math.max(0, buf.pet - dt);
     if (buf.pet > 0 && this.askToPet()) buf.pet = 0;
     if (input.enterPressed) this.wantedDoor = input.enterDoor ?? null;
-    if (buf.call > 0 && shiba.canVoice) {
-      buf.call = 0;
-      shiba.voice(this.time);
+    if (buf.praise > 0 && shiba.canPraise) {
+      buf.praise = 0;
+      shiba.praise();
     }
     if (input.treatPressed && !this.pet?.given) {
       const door = this.doorNearby;
@@ -582,12 +582,8 @@ export class WalkSim {
         this.giveTreat();
       }
     }
-    if (input.screamPressed && shiba.scream()) {
-      const { wish } = this;
-      const longed = wish?.id === 'howl' && wish.level > 0 && !wish.granted;
-      if (!longed) shiba.deafen();
-      if (!this.company?.friend) this.partWith(inMouth(this.company?.kind) ? 'dropped' : 'left');
-    }
+    if (input.screamPressed && shiba.scream() && !this.company?.friend)
+      this.partWith(inMouth(this.company?.kind) ? 'dropped' : 'left');
     // Walking up to another shop's door: come back to the one she refused, and she'll go.
     if (this.refusedDoor !== null) {
       const near = this.doorNearby;
@@ -764,7 +760,7 @@ export class WalkSim {
     const { owner, shiba, leash } = this;
     const S = TUNING.shops;
     v.t += dt;
-    this.buffered.call = this.buffered.enter = this.buffered.pet = 0; // (not saved for after)
+    this.buffered.praise = this.buffered.enter = this.buffered.pet = 0; // (not saved for after)
     shiba.phaseDuration = Math.max(shiba.phaseDuration, shiba.phaseTime + 1); // no new whims
     // Owner: to the door, walking like a person: a normal pace, then a firm stop over the
     // last step, landing on the door exactly. Miwa: just behind her, then in after her.
@@ -1268,7 +1264,7 @@ export class WalkSim {
     this.paw = { chunk, x, side, given: false, t: 0 };
     this.shiba.fixate(x + side * gap, 'paw');
     this.shiba.lookX = x;
-    this.shiba.sweet = chunk === null; // (for you: who'd call her off that?)
+    this.shiba.sweet = chunk === null; // (for you: that's worth a word)
   }
 
   /** Debug hook: she'll give her paw to the next person she comes to, whoever it is. */
@@ -1286,7 +1282,7 @@ export class WalkSim {
     if (!paw) return;
     const K = TUNING.paw;
     if (shiba.behavior !== 'paw') {
-      this.paw = null; // (called on, or something came up)
+      this.paw = null; // (walked on, or something came up)
       return;
     }
     if (paw.chunk === null && this.pressing !== 0) {
@@ -1427,7 +1423,6 @@ export class WalkSim {
         const fresh = this.petCounts;
         if (fresh) {
           shiba.delight(K.mood, K.bond);
-          shiba.heeds(TUNING.voice.petHeed);
           this.petCountsAt = time + K.rest;
         }
         this.events.push({ type: 'petted', fresh });
@@ -1684,7 +1679,7 @@ export class WalkSim {
 
   /**
    * Rain: she runs for the nearest awning and sits tight until it stops. Pulled
-   * out (call, treat, walked on), she tries again after a beat while it's still pouring.
+   * out (treat, walked on), she tries again after a beat while it's still pouring.
    */
   private stepRain(dt: number): void {
     const { weather, shiba } = this;
@@ -1775,7 +1770,7 @@ export class WalkSim {
         dog.answered = true;
         // Shibas don't take that lying down: she screams back, or is at least startled.
         const screams = this.dogRng.chance(D.screamBackChance) && !shiba.absorbed;
-        if (!(screams && shiba.scream())) this.react('startled');
+        if (!(screams && shiba.scream(TUNING.scream.answerCooldown))) this.react('startled');
       }
     }
     this.stepNeedy();
@@ -1783,7 +1778,7 @@ export class WalkSim {
     const dog = this.greeting;
     if (!dog) return;
     if (shiba.behavior !== 'greet') {
-      this.greeting = null; // finished, called off, lured or pulled away
+      this.greeting = null; // finished, lured or pulled away
       // (Said hello properly? Then they're coming too.)
       if (dog.friend && shiba.recoverKind === 'content' && !this.company)
         this.found(dog.lost ? 'puppy' : 'friend', dog);
@@ -2058,7 +2053,7 @@ export class WalkSim {
     const cat = this.chasing;
     if (!cat) return;
     if (shiba.behavior !== 'chase') {
-      this.chasing = null; // called off, lured or pulled out of it
+      this.chasing = null; // lured or pulled out of it
     } else if (cat.state === 'gone') {
       // Gone, but not forgotten: she keeps straining after it for a while.
       shiba.strainAfter(Math.sign(cat.x - shiba.x) || shiba.facing, TUNING.cats.lingerAfter);
@@ -2081,7 +2076,7 @@ export class WalkSim {
     const birds = this.chasingBirds;
     if (!birds) return;
     if (shiba.behavior !== 'chase') {
-      this.chasingBirds = null; // called off, lured or pulled out of it
+      this.chasingBirds = null; // lured or pulled out of it
     } else if (
       birds.state === 'gone' ||
       (birds.state === 'flying' && birds.flyTime > B.giveUpAfter)
@@ -2299,4 +2294,4 @@ export function rollList(seed: number, count: number = TUNING.durations.normal.c
 }
 
 /** What the player can do; each has its button. */
-export type Verb = 'walk' | 'call' | 'treat' | 'scream' | 'enter' | 'pet';
+export type Verb = 'walk' | 'praise' | 'treat' | 'scream' | 'enter' | 'pet';

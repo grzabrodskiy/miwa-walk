@@ -147,12 +147,8 @@ export class GameAudio {
       case 'scream':
         S.scream(e, shiba, ev.duration);
         break;
-      case 'call':
-        S.call(e, owner, this.samurai);
-        if (ev.success) S.yip(e, shiba, 0.55);
-        break;
       case 'praise':
-        S.call(e, owner, this.samurai);
+        S.whistle(e, owner, this.samurai);
         S.praise(e);
         S.yip(e, shiba, 0.5);
         break;

@@ -135,8 +135,8 @@ describe('a lost puppy', () => {
     expect(sim.tagalong).toBeNull();
   });
 
-  it('coming along, she gets Miwa playing: a bow first; let them, or call her off it', () => {
-    for (const call of [false, true]) {
+  it('coming along, she gets Miwa playing: a bow first; let them, or tempt her off it', () => {
+    for (const lure of [false, true]) {
       const sim = found();
       walk(sim, has('findEnd'));
       const seen = walk(sim, has('playBow'));
@@ -148,10 +148,13 @@ describe('a lost puppy', () => {
       let raced = 0;
       const after = walk(sim, has('behaviorEnd'), (s) => {
         raced = Math.max(raced, Math.abs(pup.velocity));
-        return { move: 0, callPressed: call && s.tick % 80 === 0 };
+        return { move: 0, treatPressed: lure && s.tick % 80 === 0 };
       });
       const end = after.find((e) => e.type === 'behaviorEnd')!;
-      if (call && end.reason === 'called') continue;
+      if (lure) {
+        expect(end.reason).toBe('treat');
+        continue;
+      }
       expect(end.reason).toBe('finished');
       expect(sim.shiba.mood).toBeGreaterThan(mood);
       expect(raced).toBeGreaterThan(1.5);

@@ -27,7 +27,7 @@ patience, while your own strength drains as the walk goes on.
   straw sandals, and a katana through his ochre obi. He talks like The Art of
   War ("The best battle is the one never fought." as a dog goes by; "Swift as
   the wind, Miwa!") and is plainly soft on Miwa: when she's good (praised,
-  comes when called, lets an animal pass) he gives her a slight bow. His walk
+  lets an animal pass) he gives her a slight bow. His walk
   is squeezed in before his training, so the clock counts down to shodo
   practice, kumite, kata training and the like, and the book on his list is
   one of his (The Art of War, Hagakure, Go Rin no Sho…). The rest of the list
@@ -59,7 +59,7 @@ patience, while your own strength drains as the walk goes on.
 ## 3. Core loops
 
 **Moment to moment (seconds):** read her intent from the tell, then respond
-with the right verb (wait, call, treat, or walk on). Spend strength and
+with the right verb (wait, treat, scream, or walk on). Spend strength and
 treats wisely and keep moving.
 
 **Walk (2–5 min, built as the M1 loop):** a **shopping list** of six things, each
@@ -80,10 +80,10 @@ minutes left. Each walk's limit is fitted to its own list (the walk to the furth
 shop it needs, the next one along where one is sold out, plus a visit per shop,
 plus the same time to spare on every walk, rounded to 5 story minutes), so a decent
 walk finishes close to the limit. Target: a typical player wins about half the time, on all three lengths. The bot that
-stands in for one (150 walks each: Short 60%, Normal 48%, Long 54%) takes 0.7 to 1.7 s to react, lets her have four in ten
-of the things she loves, calls once, gives a treat at a door she refuses, praises her half the time it's due, strokes her about
-once a minute and dawdles a little. On Normal, careful play (calls only while she's listening, praise when it's due, treats at doors) wins nearly always,
-ignoring her at that same pace (walking on whatever she does) about 15%. In time: "Great
+stands in for one (150 walks each: Short 52%, Normal 53%, Long 54%) takes 0.7 to 1.7 s to react, lets her have four in ten
+of the things she loves, waits out the rest, gives a treat at a door she refuses, praises her half the time it's due, strokes her about
+once a minute and dawdles a little. On Normal, careful play (praise when it's due, treats where they count) wins over 80%,
+ignoring her at that same pace (walking on whatever she does) about 14%. In time: "Great
 job, Miwa! Right on time for your nap." Out of time: "It's time to go home. We'll
 finish the shopping another day." Either way the **end card** fills most of the
 screen (the play HUD steps aside):
@@ -122,8 +122,8 @@ screen (the play HUD steps aside):
 
 Bond (her trust in you) is never shown as a number, in the HUD or on the card. It
 resets each walk and only moves a little, so a score would mean nothing; it works
-quietly through her mood and how often she comes when called.
-- The walk in numbers: metres walked, minutes taken, shops visited, came when called,
+quietly through her mood and how much trouble she makes.
+- The walk in numbers: metres walked, minutes taken, shops visited, times praised,
   treats, times you held firm, cats chased, dogs met.
 
 **Photos and Miwa's album** (built): twelve kinds of moment are photographed by
@@ -157,8 +157,8 @@ One action layer; keyboard and touch from day one, gamepad later.
 | Verb    | Keyboard   | Touch         | Notes                                                                                |
 | ------- | ---------- | ------------- | ------------------------------------------------------------------------------------ |
 | Walk    | hold → / D | hold ▶ (◀ back) or the street | Releasing = stop and wait. Waiting is often the right call, and it holds her when she bolts. Walking on against her pulls her along (§6). |
-| Scream  | S          | Scream button | Miwa stops dead and does the shiba scream. Scares off cats and pigeons ahead; costs a quarter of her attention (she can't hear you over herself), never her mood; 4 s cooldown. |
-| Voice   | C          | Call button   | "Come on!" when she misbehaves; says Praise when she has earned it (§6).               |
+| Scream  | S          | Scream button | Miwa stops dead and does the shiba scream. Scares off cats and pigeons ahead; never costs her mood (she loves it), but it's 15 s till she has the breath for another. |
+| Praise  | C          | Praise button | "Good girl!" Only when she has earned it (§6), and grey till then.                     |
 | Treat   | Space / T  | Treat button  | Effect depends on timing (see §6). A second press within 1 s is a double tap and isn't given. |
 | Enter   | W / ↑ / E / Enter | Enter button | At a shop door: pop in (also swipe up, or tap / click the door). See §8. |
 | Pet     | ↓          | press Miwa    | Standing still. Hold to go on. No button on screen: she's the button (a click works too). |
@@ -166,7 +166,7 @@ One action layer; keyboard and touch from day one, gamepad later.
 
 **On phones** information goes along the top and the bottom corners belong to the
 thumbs. Left: a back/forward pad (slide across to change direction; straying off it is fine).
-Right: Treat and Call under the thumb, Enter and Scream above them, all
+Right: Treat and Praise under the thumb, Enter and Scream above them, all
 the same size. Buttons are about 60 real pixels across on every phone, a near miss
 never sets her walking, and everything keeps clear of the notch, corners and home bar.
 Holding the street works too, with a finger or a mouse: they walk toward it (left of the owner
@@ -176,12 +176,11 @@ lights up its button.
 One rule for every control, on every device: it's always there, bright when pressing it would
 do something and grey (and dead) when it wouldn't. Enter: a door they can go in now (not one
 Miwa's refused, nor while she's busy). Scream: when she's got her breath back. Treat: when
-there's one left and she's done with the last. Call: when there's something to call her off, or
-praise due. Walking: unless the owner's out of breath and Miwa leads. In a shop everything's
+there's one left and she's done with the last. Praise: when she's earned it. Walking: unless the owner's out of breath and Miwa leads. In a shop everything's
 grey, except Treat and walking at a door Miwa balks at, and walking as they come out.
 
 Every input is buffered so taps are never lost: a press that can't act yet
-(a call still on cooldown, Enter just before you reach the door) waits up to 0.18 s and acts as soon as it can. Keys are bound by
+(praise still on cooldown, Enter just before you reach the door) waits up to 0.18 s and acts as soon as it can. Keys are bound by
 physical position, and all controls will be remappable.
 
 On phones that can vibrate (Android), the leash buzzes when it snaps taut, when
@@ -204,7 +203,7 @@ A two-layer stamina model:
   early one.
 - **Exhausted** at 0 strength: it isn't the end of anything, but Miwa leads,
   **her way: back the way you came**. You can't hold her back, and the
-  walk controls do nothing: the owner follows her at a slack lead (call and
+  walk controls do nothing: the owner follows her at a slack lead (praise and
   treats still work). Going along with her costs no strength, but it costs
   ground and time: you're in charge again once you've caught your breath (at
   least 35 strength back, about ten seconds). Brute force has a price.
@@ -227,10 +226,10 @@ walk, or straight away with "New walk now".
 ### State
 
 - **Bond** (0–100, persists between walks): how much she trusts you. It raises
-  how often calls succeed and raises her baseline mood.
+  her baseline mood, and the more of it there is the less she takes it into her head to wander off.
 - **Mood** (0–1, per walk): how you treat her, and it changes how she handles.
   It drifts slowly toward a baseline (set by bond), so the way
-  you've handled her lingers. Up: treats, praise, a successful call, a finished
+  you've handled her lingers. Up: treats, praise, a finished
   sniff, greeting a dog, sharing the umbrella, shop visits (pet shop most, then
   cafés and food places), being fed a titbit in a shop, going in when she asked to.
   Down: **dragging her through a strike** (walking her on while she's dug in),
@@ -242,11 +241,10 @@ walk, or straight away with "New walk now".
   The words are shiba words (breed descriptions call them aloof, cat-like and
   stubborn, with the famous shiba smile):
   - **Smiley** (from 0.7): ears up, head high, tail going. Her own whims come
-    ×0.6 as often, strikes last ×0.7 as long and break with ×0.7 the pulling,
-    and calls are +15%.
+    ×0.6 as often, strikes last ×0.7 as long and break with ×0.7 the pulling.
   - **Aloof**: as tuned.
   - **Stubborn** (below 0.3): ears back, head low, no wag. Whims ×1.5, strikes
-    ×1.4 longer and ×1.5 harder to pull out of, calls −15%. She balks at doors far
+    ×1.4 longer and ×1.5 harder to pull out of. She balks at doors far
     more (×2.2 at mood 0, ×0.25 at mood 1) and rarely asks to go in.
     Leaving a state takes 0.06 more (no flicker). The HUD shows a bar with two
     notches at the thresholds and the state's word; the end screen says how she was.
@@ -263,9 +261,8 @@ walk, or straight away with "New walk now".
 
 Each behavior runs as **tell → active → recover**. The tell is a readable
 wind-up of 0.5–1.2 s (ears, head turn, body lean, plus an optional emote
-glyph). **Calling during the tell is the skill shot.** The recover is a beat
-(about 1 s) where she shows how she took the ending, trotting along: called
-back, a glance up at you and a "♪"; pulled out of it, chin up and away
+glyph). The tell is the time to decide: let her, treat her, or stand firm. The recover is a beat
+(about 1 s) where she shows how she took the ending, trotting along: pulled out of it, chin up and away
 ("hmph"); let her finish a sniff, a greet or a post, a contented "😋"; the cat
 or the shop got away, a deflated "…"; up from a plant or a flop, a shake.
 Nothing new sets her off during it, so strikes never chain back to back.
@@ -278,19 +275,19 @@ stalk, then let go of walk. Keep walking and she drags you along after it.
 | Behavior                    | What happens                                                                                                                                                                                                                                              | Counterplay                                                                                                                                                                                                                                                                                                                                                            |
 | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Trot                        | Walks along at her preferred spot ahead of you                                                                                                                                                                                                            | Praise it                                                                                                                                                                                                                                                                                                                                                              |
-| Pull ahead                  | Excited. Drags the pair faster than walking pace                                                                                                                                                                                                          | Call                                                                                                                                                                                                                                                                                                                                                                   |
-| Sniff                       | Stops dead at a spot for a few seconds                                                                                                                                                                                                                    | Wait (mood ↑) or call                                                                                                                                                                                                                                                                                                                                                  |
-| **Plant** (sit-down strike) | Full stop: she sits down, chin up, ears back. Very heavy; if dragged she skids along on her bottom                                                                                                                                                        | Wait, call, treat. Dragging works but is very costly                                                                                                                                                                                                                                                                                                                   |
-| Pull back / go other way    | Turns around toward something, or toward home                                                                                                                                                                                                             | Call, treat                                                                                                                                                                                                                                                                                                                                                            |
+| Pull ahead                  | Excited. Drags the pair faster than walking pace                                                                                                                                                                                                          | Wait or treat                                                                                                                                                                                                                                                                                                                                                                   |
+| Sniff                       | Stops dead at a spot for a few seconds                                                                                                                                                                                                                    | Wait (mood ↑) or treat                                                                                                                                                                                                                                                                                                                                                  |
+| **Plant** (sit-down strike) | Full stop: she sits down, chin up, ears back. Very heavy; if dragged she skids along on her bottom                                                                                                                                                        | Wait or treat. Dragging works but is very costly                                                                                                                                                                                                                                                                                                                   |
+| Pull back / go other way    | Turns around toward something, or toward home                                                                                                                                                                                                             | Wait or treat                                                                                                                                                                                                                                                                                                                                                            |
 | Lured                       | Follows a treat eagerly                                                                                                                                                                                                                                   | —                                                                                                                                                                                                                                                                                                                                                                      |
 | **Flop**                    | Tired and fed up (late in a walk, worse when grumpy), she sinks (😩) and lies flat on the pavement: belly down, front legs out, hind legs splayed. The heaviest anchor, and pulling barely dents it. The owner reacts                                         | A treat gets her up; or wait her out (4–7 s)                                                                                                                                                                                                                                                                                                                           |
 | **Scent spot**              | Some lamp posts and hydrants carry a fresh scent (faint wisps rise off the foot of the post). Coming up to one, her nose goes up (👃) and she trots over to read it, nose down at the post. The owner comments. At most one every 15 s, never in the rain | Let her finish (she has to reach it: keep walking up) for a mood boost; or Call to move on                                                                                                                                                                                                                                                                             |
-| Chase                       | Spots a cat ahead: stalks (crouch, "!!"), then sprints all out (3.4 m/s, ×2.3 anchor) until the cat bolts, and keeps straining after it for 3 s once it's gone                                                                                            | Call during the stalk, stand still, treat                                                                                                                                                                                                                                                                                                                                    |
-| Greet dog / snub            | Friendly dog: ears up, "♡", pulls over to sniff (mood and bond ↑ if allowed). Or a nose-up "hmph"                                                                                                                                                         | Wait (pays off) or call her on                                                                                                                                                                                                                                                                                                                                         |
-| Take cover                  | Rain: "brr!", ears flat, runs for the nearest awning (within 7 m) and sits tight until it stops; shakes off after                                                                                                                                         | Share your umbrella (walk up to her: ♡, bond ↑, she heels under it); call, treat or walk her out (she retries)                                                                                                                                                                                                                                                          |
-| Snow zoomies                | Snowy days only: a play-bow at the snow ("❄!!"), then flat out to and fro on the leash, powder flying. The first comes soon after setting out, then something every 17–30 s (never at a shop door) | Let her play it out for a happier Miwa (mood, bond ↑); or Call, treat or walk on |
+| Chase                       | Spots a cat ahead: stalks (crouch, "!!"), then sprints all out (3.4 m/s, ×2.3 anchor) until the cat bolts, and keeps straining after it for 3 s once it's gone                                                                                            | Scream before she sees it, stand still, treat                                                                                                                                                                                                                                                                                                                                    |
+| Greet dog / snub            | Friendly dog: ears up, "♡", pulls over to sniff (mood and bond ↑ if allowed). Or a nose-up "hmph"                                                                                                                                                         | Wait (pays off) or walk on                                                                                                                                                                                                                                                                                                                                         |
+| Take cover                  | Rain: "brr!", ears flat, runs for the nearest awning (within 7 m) and sits tight until it stops; shakes off after                                                                                                                                         | Share your umbrella (walk up to her: ♡, bond ↑, she heels under it); treat or walk her out (she retries)                                                                                                                                                                                                                                                          |
+| Snow zoomies                | Snowy days only: a play-bow at the snow ("❄!!"), then flat out to and fro on the leash, powder flying. The first comes soon after setting out, then something every 17–30 s (never at a shop door) | Let her play it out for a happier Miwa (mood, bond ↑); or treat or walk on |
 | Snow dive                   | Snowy days only: crouches, ears up, staring at the snow ("❄?"), then pounces in nose first and ploughs along. Comes up with a white nose, and shakes it off later | As above |
-| Wants in                    | Passing a pet shop (70%) or a food place (35%): "♡!", ears up, she pulls for the door and sits there, tail going                                                                                                                                          | Go in (▲): she's delighted (mood, bond ↑); or call or walk her on. She doesn't ask twice for the same door                                                                                                                                                                                                                                                              |
+| Wants in                    | Passing a pet shop (70%) or a food place (35%): "♡!", ears up, she pulls for the door and sits there, tail going                                                                                                                                          | Go in (▲): she's delighted (mood, bond ↑); or walk her on. She doesn't ask twice for the same door                                                                                                                                                                                                                                                              |
 | Won't go in                 | At the door of a quieter shop (books, flowers… 35%): plants, turns away from it, "nope"                                                                                                                                                                   | A treat coaxes her in; walk on (or wait 5 s) and the errand's off. Once you've walked on, her mind's made up: that door is a no (the sign says so) until you've been to another shop's door; come back after that and she goes in. Or offer a treat right there: she may reconsider on the spot (about even odds, better when she's happy), or eat it and still say no |
 | _Shiba scream (M2)_         | Dragged too much while grumpy. Passers-by stare                                                                                                                                                                                                            | Stop pulling                                                                                                                                                                                                                                                                                                                                                           |
 | _Snatch food (M4)_          | Grabs café crumbs                                                                                                                                                                                                                                         | "Leave it!" said at the right time                                                                                                                                                                                                                                                                                                                                     |
@@ -300,25 +297,22 @@ stalk, then let go of walk. Keep walking and she drags you along after it.
 
 - **The choices** (`view/choices.ts`, `ChoiceStrip`): while she's up to something, or won't go in at a door, what you can do is
   up at the top of the screen, side by side, each with what you get (+) and what it costs (−), read off the sim: "Let her + happier − 1 min",
-  "Call + likely works − tires her ears", "Treat + works − 1 of your 3". Gone as soon as there's nothing to decide.
+  "Treat + works − 1 of your 3". Gone as soon as there's nothing to decide.
   Walking on while she hangs back turns the first card into "Drag her + she gives in, slowly − strength, her mood".
   Also before she's seen a cat or pigeons ahead (walk on, scream or treat): you see them from 6.6 m, the camera glides
   1.6 m up the street, and she notices about 3 s later (`TUNING.sight`), so there's time to choose. And a stroke when you stand with her
   and she hasn't had one lately ("+ happier, hears you better − ½ min").
-- The ring round a button is what's left of what it costs: Call, her attention; Treat, a piece for each one you
+- The ring round a button is what's left of what it costs: Treat, a piece for each one you
   have; Scream, her breath.
 - Every choice is consequential and obvious: each verb has a cost or a limit, an effect of its own, and a sign of both on
   screen. No free, unlimited verb does a scarce one's job.
-- **Call** is free but spends **her attention** (`Shiba.heed`), the ring round the Call button. Each call takes about a third,
-  come or not; it starts to come back after 3 s of quiet, all of it in about half a minute. Chance = (base + bond + mood + mood
-  state + tell bonus − her resolve) × attention, so the first call is worth making and the third is noise.
-  The tell bonus is big (+40%): calling as she winds up is the skill shot.
-  - _Nagging_ (a call with little attention left, and she doesn't come): "bla bla…", her ears turn away, the ring goes mauve, and her mood drops.
-  - She didn't come: a line says why (dug in, too late, tuned out) and what would work.
-  - Called back, she trots at heel for 3 s (a treat: 12 s).
-  - Attention also comes back with a treat (half of it), a stroke (a quarter) and praise (a fifth).
-- **Praise** is the same button, which says so when it's due: for 5 s after she comes when called, lets an animal by or gives
-  her paw (while she's giving it, too: it's never a call then), or once she's trotted nicely for 12 s. Mood, trust and attention go up. Praise she hasn't earned isn't on offer.
+- **Praise** is free, but she has to earn it: it's there for 5 s after she comes along by herself (you waited, or let her have
+  her fun), lets an animal by or gives her paw (while she's giving it, too), or once she's trotted nicely for 12 s. She's
+  happier, trusts you more, and proud of it she sticks at heel for 4 s (no whims). Dragged along, she's earned nothing.
+  The button pops and lights up when it's due.
+- There is no Call. (There was: a free press that worked by luck, with an attention meter to stop you mashing it. It wasn't
+  much of a choice; without it you let her, wait, drag her or spend a treat.) The owners still say "Miwa, come!" when she digs in,
+  for all the good it does.
 - **Treat** timing matters:
   - _Lure_: given mid-misbehavior. Works immediately, **no bond gained**
     (it's a bribe).
@@ -350,7 +344,7 @@ that the director fills based on day, weather and time of day.
   running from far away, which is a way to clear the road ahead.
 - **Pigeons** (built): a flock of 3–5 pecking out on the pavement toward the
   curb, bobbing for crumbs and hopping about. 70% of the time she lunges ("!!",
-  the cat chase's crouch tell, same counterplay: call or stand still), otherwise she
+  the cat chase's crouch tell, same counterplay: scream first, or stand still), otherwise she
   can't be bothered. They take off when she, or the owner, gets within 1.6 m
   (or at a scream), each a beat after the last, and climb away off the top of
   the screen; she gives up half a second after they're airborne, so the cost
@@ -387,7 +381,7 @@ that the director fills based on day, weather and time of day.
 - **Wildlife**: pigeons (café, post office) and squirrels (park).
 - **Food**: crumbs, a dropped ice cream.
 - **Surprises**: what saying yes to Miwa can turn up. At most one of each a walk; let her
-  have her way every time and you'll meet about two. Calling her off is a little quicker,
+  have her way every time and you'll meet about two. Luring her off is a little quicker,
   but then you never find out. Each can be seen coming, and at a post her tell sparkles
   (👃 ✨).
   - At the foot of a post she wants to read: a **lost glove** (see Either, or), a **bag of biscuits** (one more
@@ -430,7 +424,7 @@ that the director fills based on day, weather and time of day.
     **Walk her home** and she tears off to sit by her child: Miwa trusts you far more, you get a
     treat, and the street talks of nothing else. **Walk on** and (once you've rung her people) she's with you for the
     day: a happier Miwa, and a puppy who trots behind, waits outside the shops, and every half a minute or so
-    bows and gets Miwa tearing about. Let them play it out and she's happier still, or call her on and save the
+    bows and gets Miwa tearing about. Let them play it out and she's happier still, or walk on and save the
     time. Change your mind, and going back takes her home after all.
   - **A dog too shy to come out** (a third of walks): two eyes behind a planter of lavender. Miwa sits down
     a step away and looks at you. **Share a treat** and out it hops, nose to nose, and
@@ -456,12 +450,12 @@ that the director fills based on day, weather and time of day.
   Granted: a big lift in mood and trust, and she walks at heel for 10 s. A wrong guess (a treat, a stroke, a scream, praise)
   gets "…no", a line, and another look soon after; it costs nothing. The end card always tells you what it was. She keeps it to herself in the rain,
   with company or something in her mouth, and mostly while there's something else to look at. Won by the basic bot
-  (150 to 300 walks each, before calls cost her attention): 66% never working it out; Normal 76% if it does.
+  (150 to 300 walks each, measured with an earlier build): 66% never working it out; Normal 76% if it does.
 - **She gives people her paw** (built; the real Miwa does, strangers included). Anybody standing outside a shop
   may get it, about three a walk, far oftener when she's happy: ears up and a "🐾", over she goes, sits down in
   front of them and holds up a paw. They crouch down, take it and shake it, and have something to say.
-  **Let them** (she won't be dragged off, you wait behind her) and she's happier and trusts you more; or call
-  her on, or go into a shop, and save the few seconds. Stand about for four seconds yourself and you get one too, a pat
+  **Let them** (she won't be dragged off, you wait behind her) and she's happier and trusts you more; or treat
+  her along, or go into a shop, and save the few seconds. Stand about for four seconds yourself and you get one too, a pat
   on the knee.
 - **A street that remembers** (built): what you chose is still there on the next walk, in how
   people behave, never as a score or a list. It lasts until it's put right or given back, and
@@ -646,7 +640,7 @@ events, footfalls reported by the rigs, and per-frame weather.
 - **Miwa's voice:** a happy yip when she comes, a "boof" when she's content,
   a snort for "hmph", a whine when the cat gets away, a grumble for "nope",
   sniffing, the shake-off, and the shiba scream: raspy, warbling bursts with cracks and a gasp between them (it ducks the music).
-- **Owner:** a two-note whistle to call (lower for him), a chime on praise,
+- **Owner:** a two-note whistle (lower for him) and a chime on praise,
   breathless puffs when exhausted, the umbrella opening.
 - **The street:** cats meow with their bubbles and give a startled "mrrOW!" as they bolt, dogs
   bark (yappy or deep), birds chirp and flutter off, shop doors have a bell,

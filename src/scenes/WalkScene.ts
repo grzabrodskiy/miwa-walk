@@ -236,6 +236,8 @@ export class WalkScene implements Scene {
   private readonly prev = createSnapshot();
   private readonly curr = createSnapshot();
   private cameraX = 0;
+  /** They've said their piece about how long she's been at it. */
+  private coaxed = true;
   /** …which is where it follows them to, and how far ahead of that it's looking (m). */
   private follow = 0;
   private peek = 0;
@@ -664,6 +666,12 @@ export class WalkScene implements Scene {
         dt: frameDt,
       });
     }
+    const { shiba: dog } = this.sim;
+    if (!STUBBORN.has(dog.behavior) || this.sim.visit) this.coaxed = true;
+    else if (!this.coaxed && dog.phase === 'active' && dog.phaseTime > STILL_AT_IT_S) {
+      this.coaxed = true;
+      this.speak(this.line(this.voice.nag), 2);
+    }
     for (const e of this.sim.drainEvents()) {
       this.diary.record(e, this.sim);
       this.onSimEvent?.(e, this.sim);
@@ -704,6 +712,11 @@ export class WalkScene implements Scene {
           2,
         );
       if (e.type === 'ownerExhausted') this.speak(this.line(this.voice.ledBack), 2);
+      // (Digging in, or off her own way: you'd say something, for all the good it does.)
+      if (e.type === 'behaviorStart' && !this.sim.visit && STUBBORN.has(e.behavior)) {
+        this.speak(this.line(this.voice.call), 1.8);
+        this.coaxed = false;
+      }
       if (e.type === 'behaviorStart' && e.behavior === 'flop') {
         this.speak(this.line(this.voice.flop), 2);
       }
@@ -1570,7 +1583,7 @@ export class WalkScene implements Scene {
     if (e.type === 'shopPull') {
       this.speak(this.line(this.voice.pull));
       this.hud.toast(
-        `Miwa wants into ${shopFor(this.sim.seed, e.chunk).name}! ▲ go in, or call her on`,
+        `Miwa wants into ${shopFor(this.sim.seed, e.chunk).name}! ▲ go in, or walk on`,
         2.6,
       );
     }
@@ -1673,7 +1686,7 @@ export class WalkScene implements Scene {
     }
     if (e.type === 'playBow' && this.sim.tagalong?.dog.id === e.id && !this.rompHint) {
       this.rompHint = true;
-      this.hud.toast('Kinako wants to play! Let them, for a happier Miwa, or call her on', 3.2, 1);
+      this.hud.toast('Kinako wants to play! Let them, for a happier Miwa, or walk on', 3.2, 1);
     }
   }
 
@@ -1763,19 +1776,16 @@ export class WalkScene implements Scene {
 
   /** The owner's spoken verbs get her speech bubble (Miwa answers in hers). */
   private ownerSpeech(e: SimEvent): void {
-    if (e.type === 'call')
-      this.speak(this.line(e.why === 'nagged' ? this.voice.nag : this.voice.call));
-    else if (e.type === 'praise') this.speak(this.line(this.voice.praise));
+    if (e.type === 'praise') this.speak(this.line(this.voice.praise));
     else if (e.type === 'treat') {
       this.speak(this.line(this.voice.treat[e.kind]));
       this.owner.tossTreat();
     }
-    // The samurai bows to her when she's been good: praised, came when called, or let
+    // The samurai bows to her when she's been good: praised, or let
     // a cat, birds or a dog go by.
     if (this.ownerId !== 'samurai') return;
     const good =
       e.type === 'praise' ||
-      (e.type === 'call' && e.success) ||
       ((e.type === 'catSpotted' || e.type === 'birdsSpotted') && e.ignored) ||
       (e.type === 'reaction' && this.dogPending && e.feeling === 'ignore');
     if (good) this.owner.bow();
@@ -2202,6 +2212,9 @@ const PUSH_HAND_MIN_X = 22;
  * The doorway walk in metres: the sidewalk up to the doorstep, then through the door
  * to just inside (seen end-on, so a short way on screen). Her steps follow it.
  */
+/** Whims there's no other line for; and still at it after this long (s), a word more. */
+const STUBBORN: ReadonlySet<BehaviorId> = new Set(['plant', 'pullBack', 'pullAhead', 'sniff']);
+const STILL_AT_IT_S = 3.2;
 /** How far the camera looks ahead for a cat or pigeons Miwa hasn't seen (m). */
 const PEEK_M = 1.6;
 const DOORWAY_OUTSIDE_M = 0.8;

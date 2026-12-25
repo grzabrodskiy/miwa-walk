@@ -95,7 +95,7 @@ export const TUNING = {
   },
 
   /**
-   * Input buffer (s): a press that can't act yet (call on cooldown,
+   * Input buffer (s): a press that can't act yet (praise on cooldown,
    * Enter just before the door's in range) is held this long and acts as soon
    * as it can, so a slightly early tap is never lost.
    */
@@ -104,53 +104,32 @@ export const TUNING = {
   /**
    * Her mood, read as three states (Happy from happyAt, Grumpy below grumpyAt; leaving a
    * state takes `hysteresis` more, so she doesn't flicker between them). By state:
-   * `odds` scales how often a whim takes her, `length` how long a strike lasts, `resolve`
-   * how much pulling it takes to break one, and `call` is added to the call chance.
+   * `odds` scales how often a whim takes her, `length` how long a strike lasts, and
+   * `resolve` how much pulling it takes to break one.
    */
   mood: {
     happyAt: 0.7,
     grumpyAt: 0.3,
     hysteresis: 0.06,
-    happy: { odds: 0.6, length: 0.7, resolve: 0.7, call: 0.15 },
-    okay: { odds: 1, length: 1, resolve: 1, call: 0 },
-    grumpy: { odds: 1.5, length: 1.4, resolve: 1.5, call: -0.15 },
+    happy: { odds: 0.6, length: 0.7, resolve: 0.7 },
+    okay: { odds: 1, length: 1, resolve: 1 },
+    grumpy: { odds: 1.5, length: 1.4, resolve: 1.5 },
   },
 
   /**
-   * Your voice. Every call spends some of her attention (`Shiba.heed`, 0..1), and it only comes
-   * back while you're quiet: one call she hears, three in a row are noise. A treat wins her for
-   * longer, every time, but there are few of those.
+   * Praise: only when she's earned it. It makes her proud: happier, more trusting, and she
+   * sticks close for a bit.
    */
-  voice: {
+  praise: {
     cooldown: 1.2,
-    callBase: 0.25,
-    callBondWeight: 0.4,
-    callMoodWeight: 0.25,
-    /** Calling during the tell, the moment she's easiest to redirect. */
-    callTellBonus: 0.4,
-    callResolvePenalty: 0.3,
-    /** How much of all that is left once she's tuned you out altogether. */
-    tunedOut: 0.08,
-    /** Attention a call takes, come or not. */
-    callCost: 0.36,
-    /** After a call, quiet this long (s) before any comes back, then this much a second. */
-    quiet: 3,
-    recover: 0.04,
-    /** Called with less than this left, it's nagging: she's crosser for it. */
-    nagBelow: 0.4,
-    nagMood: 0.04,
-    /** What wins some back. */
-    treatHeed: 0.5,
-    petHeed: 0.25,
-    praiseHeed: 0.2,
-    /** Called back: she trots at heel this long (s), no new whims. (A treat: `treat.focusTime`.) */
-    heelTime: 3,
-    /** Praise means something when she's earned it: this long (s) after she has… */
-    praiseFor: 5,
+    /** It's fresh this long (s) after she's come along by herself, let an animal be, given her paw… */
+    freshFor: 5,
     /** …or once she's trotted along nicely for this long (s). */
     goodAfter: 12,
-    praiseBond: 1,
-    praiseMood: 0.05,
+    bond: 1.5,
+    mood: 0.06,
+    /** At heel this long (s), no new whims. (A treat: `treats.focusTime`.) */
+    heel: 4,
   },
 
   /**
@@ -520,7 +499,7 @@ export const TUNING = {
     /** Room to sit by herself: to the other animals, and to a post (m). */
     room: 7,
     roomAtPost: 2,
-    /** Missed or called away from, she's still there if you come back from this far (m). */
+    /** Missed or drawn away from, she's still there if you come back from this far (m). */
     again: 5,
     /** Home: this near (m) she's off to whoever it is, and sits down this far from them. */
     reach: 2.4,
@@ -661,7 +640,7 @@ export const TUNING = {
 
   /**
    * Snowy days: the street's white from the start, no rain, and Miwa's in heaven. Let her
-   * play it out and she's happier for it; call her on, or walk on, as with any whim.
+   * play it out and she's happier for it; or walk on, as with any whim.
    */
   snow: {
     /** How many walks are snowy: usually, and in the winter months (the app says which). */
@@ -811,12 +790,10 @@ export const TUNING = {
   /** The shiba scream, on command: she plants and yells. */
   scream: {
     duration: 1.4,
-    cooldown: 4,
-    /**
-     * She can't hear you over herself: attention a scream you ask for takes (she loves it, so
-     * never her mood). Free when it's her secret wish, or she's answering a dog.
-     */
-    heed: 0.25,
+    /** Till she's got her breath back (s): long, so it's for the right cat. */
+    cooldown: 15,
+    /** …after answering a yappy dog: she wasn't asked, and it doesn't take so much. */
+    answerCooldown: 4,
     /** Leash resistance while screaming: she digs in. */
     anchor: 2.2,
     /** How fast she brakes to a stop (m/s²). */
@@ -859,8 +836,8 @@ export const TUNING = {
    */
   deadline: {
     pace: 1.5,
-    perShop: 15,
-    spare: 52,
+    perShop: 16.5,
+    spare: 50,
     roundTo: 5,
     secondsPerMinute: 7,
     warnAt: [10, 5],

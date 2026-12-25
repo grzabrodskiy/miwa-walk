@@ -4,10 +4,10 @@ import { ACTIONS, DEFAULT_BINDINGS, InputManager } from './InputManager';
 describe('InputManager', () => {
   it('latches a tap until the next sample', () => {
     const input = new InputManager();
-    input.press('call', 'key:KeyC');
-    input.release('call', 'key:KeyC');
-    expect(input.sample().callPressed).toBe(true);
-    expect(input.sample().callPressed).toBe(false);
+    input.press('praise', 'key:KeyC');
+    input.release('praise', 'key:KeyC');
+    expect(input.sample().praisePressed).toBe(true);
+    expect(input.sample().praisePressed).toBe(false);
   });
 
   it('keeps an action held while any source holds it', () => {

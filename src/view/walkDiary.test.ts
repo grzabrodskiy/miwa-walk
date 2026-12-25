@@ -21,14 +21,13 @@ describe('the walk diary and its story', () => {
     const d = new WalkDiary(sim);
     d.record({ type: 'behaviorStart', behavior: 'chase' }, sim);
     d.record({ type: 'heldFirm' }, sim);
-    d.record({ type: 'call', success: false, chance: 0.4, why: 'late' }, sim);
     d.record({ type: 'praise', bondGain: 2 }, sim);
     d.record(
       { type: 'shopExit', chunk: 1, kind: 'cafe', gift: 'coffee', fed: true, gag: null },
       sim,
     );
     d.record({ type: 'soldOut', kind: 'books' }, sim);
-    expect([d.chases, d.held, d.calls, d.callsAnswered]).toEqual([1, 1, 2, 1]);
+    expect([d.chases, d.held, d.praise]).toEqual([1, 1, 1]);
     expect(d.fedAt).toEqual(['cafe']);
     expect(d.soldOut).toEqual(['books']);
   });
@@ -79,13 +78,12 @@ describe('the walk diary and its story', () => {
     d.fedAt = ['cafe'];
     d.showers = 1;
     d.umbrella = 1;
-    d.calls = 4;
-    d.callsAnswered = 2;
+    d.praise = 4;
     const s = writeStory(d, facts({ spare: 0 }));
     expect(s.story).toMatch(/gave chase three times, and you held her once/);
     expect(s.story).toMatch(/flopped flat on the pavement twice/);
     expect(s.story).toMatch(/slipped Miwa a little something/);
-    expect(s.story).not.toMatch(/shower|called/); // (only the top three)
+    expect(s.story).not.toMatch(/shower|good girl/); // (only the top three)
     expect(s.story).not.toMatch(/\d/);
     expect(s.subtitle).toBe("Home just in time for Miwa's playdate.");
     expect(s.verdict).toBe('A lively walk');

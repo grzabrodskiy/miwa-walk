@@ -397,8 +397,8 @@ export function treatEmpty(e: AudioEngine): void {
 
 // ------------------------------------------------------------------ the owner
 
-/** Calling her: a two-note whistle (hers bright, his lower and plainer). */
-export function call(e: AudioEngine, pan: number, samurai: boolean): void {
+/** Good girl: a two-note whistle (hers bright, his lower and plainer). */
+export function whistle(e: AudioEngine, pan: number, samurai: boolean): void {
   const base = samurai ? 1180 : 1500;
   e.tone({ f0: base, f1: base * 1.32, dur: 0.16, gain: 0.08, pan, vib: [6, 8] });
   e.tone({ f0: base * 1.12, f1: base * 1.5, dur: 0.2, gain: 0.08, pan, at: 0.2, vib: [6, 8] });

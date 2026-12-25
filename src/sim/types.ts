@@ -10,7 +10,7 @@ import type { Guess, WishId } from './Wish';
 export interface InputFrame {
   /** Walk direction: 1 = on along the street, -1 = back toward home, 0 = stand. */
   move: -1 | 0 | 1;
-  callPressed: boolean;
+  praisePressed: boolean;
   treatPressed: boolean;
   screamPressed: boolean;
   /** Go into the shop whose door she's standing at. */
@@ -24,7 +24,7 @@ export interface InputFrame {
 
 export const EMPTY_INPUT: Readonly<InputFrame> = Object.freeze({
   move: 0,
-  callPressed: false,
+  praisePressed: false,
   treatPressed: false,
   screamPressed: false,
   enterPressed: false,
@@ -56,14 +56,12 @@ export type BehaviorId =
 /** Every non-trivial behavior has a readable wind-up ("tell") before it takes effect. */
 export type BehaviorPhase = 'tell' | 'active';
 
-/** Why a call got nowhere. */
-export type CallMiss = 'nagged' | 'dugIn' | 'late' | 'cheek';
-export type EndReason = 'finished' | 'called' | 'treat' | 'pulled' | 'held';
+export type EndReason = 'finished' | 'treat' | 'pulled' | 'held';
 
 /**
- * The recover beat after a misbehaviour, by how it ended: called back (`proud`: a
- * glance up, a wag), pulled out of it (`huff`), let her finish something she enjoys
+ * The recover beat after a misbehaviour, by how it ended: pulled out of it (`huff`), let her finish something she enjoys
  * (`content`), the thing got away (`deflated`), or getting up from a strike (`shake`).
+ * Or being praised (`proud`: a glance up, a wag).
  */
 export type RecoverKind = 'proud' | 'huff' | 'content' | 'deflated' | 'shake';
 
@@ -158,8 +156,6 @@ export type SimEvent =
   /** A strike's over: how she takes it, for a beat (see RecoverKind). */
   | { type: 'recover'; kind: RecoverKind; behavior: BehaviorId }
   | { type: 'behaviorEnd'; behavior: BehaviorId; reason: EndReason }
-  /** `why` (she didn't come): fed up of being called, dug in, or already well into it. */
-  | { type: 'call'; success: boolean; chance: number; why: CallMiss | null }
   | { type: 'praise'; bondGain: number }
   /** Her mood crossed into a new state. */
   | { type: 'moodShift'; state: MoodState; from: MoodState }

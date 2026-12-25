@@ -11,7 +11,7 @@ import {
 import { clamp01, damp, lerp } from '@/core/math';
 import type { Action, InputManager } from '@/input/InputManager';
 import { TUNING } from '@/sim/tuning';
-import type { MoodState, SimEvent, CallMiss } from '@/sim/types';
+import type { MoodState, SimEvent } from '@/sim/types';
 import type { Verb, WalkSim } from '@/sim/WalkSim';
 import { PALETTE, UI_FONT, UI_FONT_SCALE } from './palette';
 import { buildEndCard, type EndCard, type EndCardOptions, END_H, END_W, moodWord } from './EndCard';
@@ -74,7 +74,7 @@ interface ButtonSpec {
 
 const BUTTONS: ButtonSpec[] = [
   { action: 'enter', title: 'Enter', key: 'W / ↑', color: 0xf2c46b },
-  { action: 'call', title: 'Call', key: 'C', color: 0x8fc6a8 },
+  { action: 'praise', title: 'Praise', key: 'C', color: 0x8fc6a8 },
   { action: 'treat', title: 'Treat', key: 'Space', color: U.treat },
   { action: 'scream', title: 'Scream', key: 'S', color: 0xa77bc8 },
 ];
@@ -92,9 +92,9 @@ export class Hud {
   private padShown = '';
   private readonly buttonZone = new Container();
   private touch: TouchLayout | null = null;
-  /** Her attention as the Call button shows it (0..1). */
-  private heedShown = 1;
   private praiseHintShown = false;
+  /** She's just earned some praise: the button gives a pop (1 → 0). */
+  private praisePop = 0;
   /** Edges to keep out of (HUD units). */
   private insets: Insets = NO_INSETS;
   private readonly panel = new Graphics();
@@ -593,33 +593,41 @@ export class Hud {
     const visiting = sim.visit !== null;
     const wentIn = visiting && !this.visiting;
     this.visiting = visiting;
+    this.praisePop = damp(this.praisePop, 0, 5, frameDt);
+    if (sim.allows('praise') && !this.praiseHintShown && this.toastTime <= 0 && !this.choices.up) {
+      this.praiseHintShown = true; // (once: the first time she's earned it)
+      this.toast(`Good girl! ${this.key('Praise', 'C')} her now and she’ll stick by you`, 2.6);
+    }
     for (const b of this.buttons) {
       const { action } = b.spec;
       const on = sim.allows(action);
       if (action === 'enter' && wentIn) b.lit = LIT_S;
+      if (on && !b.on && action === 'praise') this.praisePop = 1; // (she's earned it!)
       b.on = on;
       b.lit = Math.max(0, b.lit - frameDt);
       const down = b.lit > 0 || (on && this.input.isDown(action));
       b.c.alpha = down ? 1 : damp(b.c.alpha, on ? 1 : OFF_ALPHA, 10, frameDt);
       b.c.cursor = on ? 'pointer' : 'default';
-      b.ring.scale.set(down ? 0.92 : 1);
+      const pop = action === 'praise' ? 0.22 * this.praisePop : 0;
+      const size = (down ? 0.92 : 1) + pop;
+      b.ring.scale.set(size);
       b.cost.position.copyFrom(b.c.position);
-      b.cost.scale.set(b.c.scale.x * (down ? 0.92 : 1));
-      b.glow.scale.set(down ? 0.92 : 1);
-      b.glow.alpha = down ? 1 : damp(b.glow.alpha, 0, 12, frameDt);
+      b.cost.scale.set(b.c.scale.x * size);
+      b.glow.scale.set(size);
+      b.glow.alpha = down ? 1 : Math.max(pop * 3, damp(b.glow.alpha, 0, 12, frameDt));
     }
-    this.showCosts(sim, frameDt);
+    this.showCosts(sim);
     const walks = sim.allows('walk');
     this.drawPad(walks);
     this.pad.alpha = damp(this.pad.alpha, walks ? 1 : OFF_ALPHA, 10, frameDt);
   }
 
   /**
-   * The ring round a button is what's left of what it costs. Call: her attention (calls eat it;
-   * quiet, a treat, a stroke or a word of praise fills it up). Treat: a piece for each one in
-   * your pocket. Scream: her breath.
+   * The ring round a button is what's left of what it costs. Treat: a piece for each one in
+   * your pocket. Scream: her breath. Praise costs nothing, but she has to have earned it: the
+   * ring's there when she has.
    */
-  private showCosts(sim: WalkSim, dt: number): void {
+  private showCosts(sim: WalkSim): void {
     const { shiba } = sim;
     for (const b of this.buttons) {
       const { action } = b.spec;
@@ -627,21 +635,13 @@ export class Hud {
         const n = Math.max(TUNING.shops.treatsMax, sim.treats);
         // (Dimmer while she's full: the next one won't go as far.)
         const full = shiba.treatFocus < TUNING.treats.focusTime * 0.75;
-        const color = full ? HEED_LOW : b.spec.color;
+        const color = full ? RING_LOW : b.spec.color;
         this.drawRing(b, `${sim.treats}/${n}${full}`, sim.treats / n, color, n);
       } else if (action === 'scream') {
         const breath = 1 - clamp01(shiba.screamCooldown / TUNING.scream.cooldown);
         this.drawRing(b, breath.toFixed(2), breath, b.spec.color);
-      } else if (action === 'call') {
-        // When she's earned it, the button says Praise instead. (Pressed, it keeps the word it
-        // was pressed for while it's lit.)
-        const praise = !shiba.callable && (shiba.praiseDue || shiba.behavior === 'wish');
-        const word = praise ? 'Praise' : 'Call';
-        if (b.title.text !== word && b.lit <= 0) b.title.text = word;
-        this.heedShown = damp(this.heedShown, shiba.heed, 9, dt);
-        const tired = shiba.heed < TUNING.voice.nagBelow;
-        const color = tired ? HEED_LOW : b.spec.color;
-        this.drawRing(b, `${this.heedShown.toFixed(2)}${tired}`, this.heedShown, color);
+      } else if (action === 'praise') {
+        this.drawRing(b, `${b.on}`, b.on ? 1 : 0, b.spec.color);
       }
     }
   }
@@ -702,7 +702,7 @@ export class Hud {
         break;
       case 'moodShift':
         if (e.state === 'happy')
-          this.toast('Shiba smile! Miwa listens better and makes less trouble', 2.6);
+          this.toast('Shiba smile! Miwa makes less trouble and refuses fewer doors', 2.6);
         else if (e.state === 'grumpy')
           this.toast(
             "Miwa's gone stubborn: she'll dig in. Praise, treats and sniffs win her round",
@@ -710,36 +710,14 @@ export class Hud {
           );
         else if (e.from === 'grumpy') this.toast('Miwa is coming round', 1.8);
         break;
-      case 'call':
-        if (e.why) this.toast(this.whyNot(e.why), e.why === 'cheek' ? 1.4 : 2.4);
-        else if (!this.praiseHintShown) {
-          this.praiseHintShown = true;
-          this.toast(`She came! ${this.key('Praise', 'C')} her now and she’ll listen better`, 2.6);
-        }
-        break;
       case 'praise':
-        if (e.bondGain > 0) this.toast('Praise! She’s listening better', 1.4);
+        if (e.bondGain > 0) this.toast('Praise! She’s proud: she’ll stick by you for a bit', 1.8);
         break;
       case 'bought':
         // The tick lands with a pop (the scene's toast says what it was).
         this.tickKind = e.kind;
         this.tickPop = 1;
         break;
-    }
-  }
-
-  /** She didn't come: why, and what would work. */
-  private whyNot(why: CallMiss): string {
-    const treat = this.key('Treat', 'Space');
-    switch (why) {
-      case 'nagged':
-        return `She’s tuned you out. Give it a rest, or a ${treat}`;
-      case 'dugIn':
-        return 'She’s dug in: calling won’t shift her';
-      case 'late':
-        return 'Too late, she’s well into it. Call sooner, as she perks up';
-      case 'cheek':
-        return 'She heard you. She’s thinking about it';
     }
   }
 
@@ -1171,7 +1149,7 @@ export class Hud {
 
 const DONE = 0x8fc6a8;
 /** Her attention, running out: a dusty mauve (she's tuning you out). */
-const HEED_LOW = 0xb88aa6;
+const RING_LOW = 0xb88aa6;
 /** Running low on time: warm amber… */
 const HURRY = 0xf2b544;
 /** …and nearly out: the warning red of her "AAAA!" (asked for; otherwise red is hers). */
@@ -1193,8 +1171,7 @@ const LIST_H =
 const LIST_FOLDED_H = 42;
 /** What says a button was used. (Enter: they set off for the door.) */
 const USED: Partial<Record<SimEvent['type'], Action>> = {
-  call: 'call',
-  praise: 'call',
+  praise: 'praise',
   treat: 'treat',
   treatShared: 'treat',
   scream: 'scream',

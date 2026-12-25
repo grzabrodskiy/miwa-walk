@@ -46,7 +46,7 @@ Run the dev server and check in the browser at /?debug&seed=42. Debug keys:
   legs), then show the pictures for review.
 - Difficulty: a typical player should win about 50% (set by the user). Short and Long walks
   are the same difficulty, only fewer or more errands. Re-check after tuning.
-- The player's verbs (call, treat, and stopping or walking on) and Miwa's mood must visibly change outcomes.
+- The player's verbs (praise, treat, scream, petting, and stopping or walking on) and Miwa's mood must visibly change outcomes.
 - **Every choice is consequential and obvious.** Each thing the player can do has a cost or a limit, an effect of its own,
   and a sign on screen of both, so choosing is a real decision. No free, unlimited verb does a scarce one's job.
 - Keep the HUD minimal. The owners' lines are upbeat and specific.

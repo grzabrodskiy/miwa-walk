@@ -23,7 +23,7 @@ export interface MotionContext {
 
 export interface BehaviorDef {
   id: BehaviorId;
-  /** Cooperative behaviors don't fight the owner; the rest can be called off, lured or pulled out of. */
+  /** Cooperative behaviors don't fight the owner; the rest can be waited out, lured or pulled out of. */
   cooperative: boolean;
   /** Seconds of readable anticipation before the behavior takes effect. */
   tell: number;
@@ -178,7 +178,7 @@ export const BEHAVIORS: Record<BehaviorId, BehaviorDef> = {
     cooperative: false,
     // Tell: ears flat, a shiver, "brr!". Then she trots to the awning and sits tight.
     tell: 0.7,
-    // A cap only: it ends when the rain stops (or you call / lure / drag her out).
+    // A cap only: it ends when the rain stops (or you lure / drag her out).
     duration: [90, 90],
     anchor: 2.4,
     resolve: 0.8,
@@ -191,7 +191,7 @@ export const BEHAVIORS: Record<BehaviorId, BehaviorDef> = {
     id: 'shopPull',
     cooperative: false,
     // Tell: ears up, nose to the door, tail going. Then she pulls for it and waits there,
-    // tail wagging, until you go in (Enter), call or walk her on, or she gives up.
+    // tail wagging, until you go in (Enter), walk her on, or she gives up.
     tell: 0.5,
     duration: [5, 5],
     anchor: 1.6,
@@ -249,7 +249,7 @@ export const BEHAVIORS: Record<BehaviorId, BehaviorDef> = {
   },
   pet: {
     id: 'pet',
-    // You asked, and she's coming: nothing to call her off.
+    // You asked, and she's coming: nothing naughty about it.
     cooperative: true,
     // Tell: ears soft, "♡?", or (she'll duck) ears back, "…?": a treat now wins her round.
     tell: 0.4,

@@ -77,6 +77,7 @@ describe('her secret wish', () => {
     const sim = wishing('howl');
     sim.step(DT, on({ screamPressed: true })); // (before she's shown you anything: just a scream)
     until(sim, () => sim.wish!.level === 1, 1);
+    sim.shiba.screamCooldown = 0; // (she's got her breath back)
     sim.drainEvents();
     sim.step(DT, on({ screamPressed: true }));
     expect(granted(sim.drainEvents())).toBe(false);

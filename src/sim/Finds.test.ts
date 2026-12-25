@@ -64,16 +64,14 @@ describe('surprises', () => {
     expect(sim.shiba.mood).toBeGreaterThan(mood);
   });
 
-  it.each(FIND_KINDS)('calling her off means missing it: %s', (kind) => {
+  it.each(FIND_KINDS)('luring her off means missing it: %s', (kind) => {
     const sim = street(kind);
-    // (Call until she comes; she always has a chance to refuse.)
-    const seen = walk(
-      sim,
-      (es) => es.some((e) => e.type === 'behaviorEnd') || has('find')(es),
-      (s) => ({ callPressed: s.shiba.misbehaving && s.shiba.phase === 'tell' && s.tick % 5 === 0 }),
-    );
-    const called = seen.some((e) => e.type === 'behaviorEnd' && e.reason === 'called');
-    if (called) {
+    const seen = walk(sim, has('behaviorEnd'), (s) => ({
+      treatPressed: s.shiba.misbehaving && s.shiba.phase === 'tell',
+    }));
+    const lured = seen.some((e) => e.type === 'behaviorEnd' && e.reason === 'treat');
+    expect(lured).toBe(true);
+    if (lured) {
       const later = walk(sim, has('find'), undefined, 4);
       expect(has('find')(later)).toBe(false);
     }
