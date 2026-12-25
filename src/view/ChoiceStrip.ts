@@ -39,6 +39,8 @@ export class ChoiceStrip {
   private shown = '';
   private wantedFor = 0;
   private on = 0;
+  /** What's up, for whoever has to read it: `key` is the same however the numbers go. */
+  reading: { key: string; text: string } | null = null;
   /** Width at scale 1. */
   private width = 0;
 
@@ -59,6 +61,13 @@ export class ChoiceStrip {
     const want = this.wantedFor > SETTLE_S;
     this.on = damp(this.on, want ? 1 : 0, want ? 16 : 12, dt);
     if (choices && want) this.fill(choices);
+    this.reading =
+      choices && want && choices.length > 1 // (just the one: nothing to decide in a hurry)
+        ? {
+            key: choices.map((c) => c.title).join('|'),
+            text: choices.map((c) => `${c.title} ${c.gain} ${c.cost}`).join(' '),
+          }
+        : null;
     this.root.visible = this.on > 0.01;
     if (!this.root.visible) return;
     this.root.alpha = clamp01(this.on * 1.15);

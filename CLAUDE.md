@@ -49,4 +49,6 @@ Run the dev server and check in the browser at /?debug&seed=42. Debug keys:
 - The player's verbs (praise, treat, scream, petting, and stopping or walking on) and Miwa's mood must visibly change outcomes.
 - **Every choice is consequential and obvious.** Each thing the player can do has a cost or a limit, an effect of its own,
   and a sign on screen of both, so choosing is a real decision. No free, unlimited verb does a scarce one's job.
+- **Intuitive first.** Anything special on the street says what it is and what to do about it, the obvious action always works
+  (never luck), and text stays up long enough to read.
 - Keep the HUD minimal. The owners' lines are upbeat and specific.

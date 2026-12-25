@@ -1,3 +1,4 @@
+import { readTime } from '../reading';
 import { Container, Graphics, Text } from 'pixi.js';
 import { smoothstep } from '@/core/math';
 import { Spring } from '@/core/Spring';
@@ -45,7 +46,7 @@ export class SpeechBubble {
       .fill(BG);
     this.text.position.set(0, -h / 2 - 14);
     if (this.left <= 0) this.pop.impulse(8);
-    this.left = seconds;
+    this.left = Math.max(seconds, readTime(text));
   }
 
   hush(): void {

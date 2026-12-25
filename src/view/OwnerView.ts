@@ -1,3 +1,4 @@
+import { readTime } from './reading';
 import { Container, Graphics, Point, Text, type PointData } from 'pixi.js';
 import { createTwoBoneSolution, solveTwoBone } from '@/core/ik';
 import { clamp, clamp01, damp, lerp, sign, smoothstep } from '@/core/math';
@@ -1398,7 +1399,7 @@ export class OwnerView {
   say(text: string, seconds = 1.4): void {
     this.speechText.text = text;
     if (this.speechTimer <= 0) this.speechPop.impulse(8);
-    this.speechTimer = seconds;
+    this.speechTimer = Math.max(seconds, readTime(text));
   }
 
   /** In the middle of saying something. */

@@ -88,6 +88,15 @@ export interface LeashState {
  */
 const BREEDS = Object.keys(TUNING.dogs.breeds) as Breed[];
 
+/** Something along the street worth stopping for, and where it is (m). */
+export interface Special {
+  kind: 'glove' | 'biscuits' | 'ball' | 'butterfly' | 'kittens' | 'puppy' | 'shy';
+  x: number;
+}
+const LYING = ['glove', 'biscuits', 'ball', 'butterfly'] as const;
+const isLying = (kind: string): kind is (typeof LYING)[number] =>
+  (LYING as readonly string[]).includes(kind);
+
 export class WalkSim {
   readonly rng: Rng;
   readonly owner = new Owner();
@@ -223,6 +232,8 @@ export class WalkSim {
   theft: { kind: ShopKind; chunk: number; x: number; needed: boolean } | null = null;
   /** The shops that won't have her back today. */
   readonly barred = new Set<number>();
+  /** She's been sent to have a look at something since you last stopped. */
+  private stoppedFor = false;
   private readonly theftRng: Rng;
   private readonly soldOutKinds = new Set<ShopKind>();
   /** Whether somebody in a shop feeds Miwa: its own stream. */
@@ -424,8 +435,11 @@ export class WalkSim {
    * lie at one). Returns false if there's no such post.
    */
   spawnFind(kind: FindKind, who: FriendId = 'kuro'): boolean {
-    if (kind === 'kittens') this.spawnCat(2.9).kittens = true;
-    else if (kind === 'pigeon') this.spawnBirds(2.9).rider = true;
+    if (kind === 'kittens') {
+      const cat = this.spawnCat(2.9);
+      cat.x = cat.prevX = clearOfDoors(this.seed, cat.x, TUNING.finds.boxHalf, 5) ?? cat.x;
+      cat.kittens = true;
+    } else if (kind === 'pigeon') this.spawnBirds(2.9).rider = true;
     else if (kind === 'friend' || kind === 'puppy') {
       const dog = this.spawnDog(2.9, 'friendly', 'collie');
       dog.friend = kind === 'puppy' ? LOST_PUPPY : who;
@@ -604,6 +618,7 @@ export class WalkSim {
     shiba.heading = owner.exhausted ? this.ledHeading : owner.heading;
     this.stepRain(dt);
     if (this.visit) return; // just started an errand: the visit takes over next tick
+    this.stopFor();
     this.perceive(dt);
     this.perceiveShops();
     this.perceiveScents();
@@ -1085,13 +1100,95 @@ export class WalkSim {
       spot.read = true; // (noticed: she reads it now, or lets it go)
       // (Something lying there is worth a look however lately she read one.)
       if ((this.time - this.lastScentAt < K.rest && !spot.find) || shiba.focused) return;
-      this.reading = spot;
-      this.noseTime = 0;
-      this.lastScentAt = this.time;
-      shiba.fixate(spot.x - shiba.heading * K.noseGap, 'scent');
-      this.events.push({ type: 'scentSpotted', x: spot.x, find: spot.find });
+      this.goToRead(spot);
       return;
     }
+  }
+
+  private goToRead(spot: ScentSpot): void {
+    const { shiba } = this;
+    spot.read = true;
+    this.reading = spot;
+    this.noseTime = 0;
+    this.lastScentAt = this.time;
+    const side = Math.sign(spot.x - shiba.x) || shiba.heading;
+    shiba.fixate(spot.x - side * TUNING.scent.noseGap, 'scent');
+    this.events.push({ type: 'scentSpotted', x: spot.x, find: spot.find });
+  }
+
+  private goToKittens(cat: Cat): void {
+    const { shiba } = this;
+    cat.noticed = true;
+    const side = Math.sign(cat.x - shiba.x) || shiba.heading;
+    shiba.fixate(cat.x - side * TUNING.finds.boxGap, 'greet');
+    shiba.lookX = cat.x;
+    this.visiting = cat;
+    this.events.push({ type: 'kittensSpotted', id: cat.id });
+    this.react('curious');
+  }
+
+  /** Lost, or too shy to come out: somebody who needs her. */
+  private goToHelp(dog: NpcDog): void {
+    const { shiba } = this;
+    dog.noticed = true;
+    const alone = dog.lost ? 'lost' : 'shy';
+    this.events.push({ type: 'dogSpotted', id: dog.id, temperament: dog.temperament, alone });
+    shiba.fixate(dog.noseSpot(shiba.x), 'greet');
+    shiba.lookX = dog.x;
+    this.greeting = dog;
+    this.shyWait = 0;
+    this.react('curious');
+  }
+
+  /** Whatever's worth stopping for close by, if Miwa's free to go and see. */
+  private specials(): { it: Special; go: () => void }[] {
+    const { shiba } = this;
+    if (this.visit || this.theft || this.company || this.won || this.timeUp) return [];
+    if (shiba.behavior !== 'trot' || shiba.absorbed) return [];
+    const all: { it: Special; go: () => void }[] = [];
+    for (const spot of this.scentSpots)
+      if (spot.find && !spot.found && !this.weather.raining && isLying(spot.find))
+        all.push({ it: { kind: spot.find, x: spot.x }, go: () => this.goToRead(spot) });
+    for (const cat of this.cats)
+      if (cat.kittens && !cat.kittensOut && !cat.kittensHid)
+        all.push({ it: { kind: 'kittens', x: cat.x }, go: () => this.goToKittens(cat) });
+    for (const dog of this.dogs)
+      if ((dog.lost || dog.shy) && dog.treatAt === null)
+        all.push({
+          it: { kind: dog.lost ? 'puppy' : 'shy', x: dog.x },
+          go: () => this.goToHelp(dog),
+        });
+    const far = (s: { it: Special }) => Math.abs(s.it.x - shiba.x);
+    return all.filter((s) => far(s) < TUNING.finds.tellFrom).sort((a, b) => far(a) - far(b));
+  }
+
+  /** Something worth stopping for: stand still by it, and Miwa goes to it. */
+  get special(): Special | null {
+    return this.specials()[0]?.it ?? null;
+  }
+
+  /** Where to take what she's found, till that's settled. */
+  get takeBack(): { kind: 'glove' | 'puppy'; x: number } | null {
+    const { company, pupOwner, gloveOwner } = this;
+    if (this.visit) return null;
+    if (company?.kind === 'puppy' && pupOwner && !pupOwner.happy)
+      return { kind: 'puppy', x: pupOwner.x };
+    if (company?.kind === 'glove' && gloveOwner && !gloveOwner.happy)
+      return { kind: 'glove', x: gloveOwner.x };
+    return null;
+  }
+
+  /** You've stopped by something special: over she goes, whatever else she had in mind. Once a stop. */
+  private stopFor(): void {
+    const { owner, shiba } = this;
+    const F = TUNING.finds;
+    if (this.pressing !== 0) this.stoppedFor = false;
+    if (this.stoppedFor || owner.standTime < F.standFor || this.pet || this.paw) return;
+    if (shiba.recovering || shiba.screaming) return;
+    const near = this.specials()[0];
+    if (!near || Math.abs(near.it.x - owner.x) > F.standWithin) return;
+    this.stoppedFor = true;
+    near.go();
   }
 
   /** Returns and clears events produced since the last call. */
@@ -1127,15 +1224,11 @@ export class WalkSim {
       if (cat.state !== 'sitting' || cat.noticed) continue;
       const ahead = (cat.x - shiba.x) * shiba.heading;
       if (this.sees(cat, ahead, TUNING.cats.perceive, dt)) {
-        cat.noticed = true;
         if (cat.kittens && !cat.kittensHid && !shiba.focused) {
-          shiba.fixate(cat.x - shiba.heading * TUNING.finds.boxGap, 'greet');
-          shiba.lookX = cat.x;
-          this.visiting = cat;
-          this.events.push({ type: 'kittensSpotted', id: cat.id });
-          this.react('curious');
+          this.goToKittens(cat);
           return;
         }
+        cat.noticed = true;
         // (Just had a treat: she only has eyes for your pocket.)
         const tempting = cat.traits.tempting && !shiba.focused && !cat.kittens;
         if (tempting) {
@@ -1172,16 +1265,12 @@ export class WalkSim {
       // Somebody who needs her: that beats a treat, if she isn't seeing to somebody already.
       const alone = dog.lost ? 'lost' : dog.shy ? 'shy' : undefined;
       if (alone && shiba.absorbed) continue;
-      dog.noticed = true;
-      this.events.push({ type: 'dogSpotted', id: dog.id, temperament: dog.temperament, alone });
       if (alone) {
-        shiba.fixate(dog.noseSpot(shiba.x), 'greet');
-        shiba.lookX = dog.x;
-        this.greeting = dog;
-        this.shyWait = 0;
-        this.react('curious');
+        this.goToHelp(dog);
         return;
       }
+      dog.noticed = true;
+      this.events.push({ type: 'dogSpotted', id: dog.id, temperament: dog.temperament });
       if (dog.temperament === 'friendly') {
         const D = TUNING.dogs;
         const like =

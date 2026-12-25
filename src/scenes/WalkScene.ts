@@ -2,6 +2,7 @@ import type { GameAudio } from '@/audio/GameAudio';
 import type { LineMemory } from '@/view/LineMemory';
 import { GagView } from '@/view/gags/GagView';
 import { FindsView } from '@/view/finds/FindsView';
+import { Signpost } from '@/view/finds/Signpost';
 import type { NpcDog } from '@/sim/NpcDog';
 import { Container, Graphics, Point, Rectangle, Sprite, type Texture } from 'pixi.js';
 import { clamp, clamp01, damp, lerp, smoothstep } from '@/core/math';
@@ -211,7 +212,7 @@ export class WalkScene implements Scene {
    * nose spot she's heading for (m), and once it's over, where she was and how far over
    * (0..1) when she started back out.
    */
-  private greetVeer: { spot: number; leftX: number | null; k: number } | null = null;
+  private greetVeer: { spot: number; leftX: number | null; k: number; lane: number } | null = null;
   private lastDoorSide = 0;
   private lastVisitEager = false;
   /** Inside a shop: sideways offset toward the window (px) and a facing override. */
@@ -236,6 +237,10 @@ export class WalkScene implements Scene {
   private readonly prev = createSnapshot();
   private readonly curr = createSnapshot();
   private cameraX = 0;
+  /** What's worth stopping for, and where to take what she's found. */
+  private readonly signpost = new Signpost();
+  /** They've been told there's something to look out for. */
+  private lostHint = false;
   /** They've said their piece about how long she's been at it. */
   private coaxed = true;
   /** …which is where it follows them to, and how far ahead of that it's looking (m). */
@@ -418,6 +423,8 @@ export class WalkScene implements Scene {
     );
     this.keeper = new DoorKeeper(this.sim, this.actors, this.memory, this.people.keeperOut);
     this.actors.addChild(this.keeper.panel);
+    this.signpost.root.zIndex = 60; // (over whoever's about)
+    this.actors.addChild(this.signpost.root);
     this.finds = new FindsView(
       this.sim,
       this.actors,
@@ -735,7 +742,8 @@ export class WalkScene implements Scene {
     // Owner and Miwa share one walking line on the sidewalk, but Miwa veers over to a
     // tied-up dog's line to say hello (or they'd sniff past each other on parallel lines).
     const ownerLane = WALK_LANE;
-    const shibaLane = lerp(WALK_LANE, GREET_LANE, this.greetVeerAt(shibaX));
+    const veer = this.greetVeerAt(shibaX);
+    const shibaLane = lerp(WALK_LANE, this.greetVeer?.lane ?? GREET_LANE, veer);
 
     // Camera: owner stays near her anchor; a small look-toward-shiba keeps both framed.
     const lookAhead = clamp((shibaX - ownerX) * 0.2, -0.35, 0.35);
@@ -781,6 +789,8 @@ export class WalkScene implements Scene {
       dt: frameDt,
     });
     this.pointOutRegulars();
+    this.signpost.update(this.sim, anchorX - cameraPx, this.viewW, this.owner.speechScale, frameDt);
+    this.pointOutLost();
     this.keeper.update({
       anchorX,
       cameraPx,
@@ -1400,16 +1410,17 @@ export class WalkScene implements Scene {
   private greetVeerAt(shibaX: number): number {
     const sh = this.sim.shiba;
     const { paw } = this.sim;
+    const toBox = this.sim.cats.some((c) => c.kittens && c.x === sh.lookX);
     const greeting =
       sh.phase === 'active' &&
       sh.targetX !== null &&
       (sh.behavior === 'greet'
-        ? this.sim.dogs.some((d) => d.x === sh.lookX)
+        ? this.sim.dogs.some((d) => d.x === sh.lookX) || toBox
         : sh.behavior === 'paw' && paw !== null && paw.chunk !== null);
     let v = this.greetVeer;
     if (greeting) {
       if (!v || v.leftX !== null || v.spot !== sh.targetX)
-        v = { spot: sh.targetX!, leftX: null, k: 0 };
+        v = { spot: sh.targetX!, leftX: null, k: 0, lane: toBox ? 0 : GREET_LANE };
       // (Never further back out than she was: a greet picked up mid-way carries on.)
       const k = smoothstep(clamp01(1 - Math.abs(shibaX - v.spot) / GREET_VEER_IN_M));
       v.k = Math.max(v.k, k);
@@ -1563,7 +1574,7 @@ export class WalkScene implements Scene {
       this.hud.toast(toast, e.regular ? 3.5 : 2.6, e.regular ? 2.5 : 0);
     }
     if (e.type === 'theft')
-      this.hud.toast('Not paid for! ▲ Go back and pay, or run for it', 5, 3.5);
+      this.hud.toast('Miwa’s walked out with something! It isn’t paid for', 3, 3);
     if (e.type === 'theft' || e.type === 'theftEnd') this.foundAt = this.sim.time;
     if (e.type === 'theftEnd' && e.how === 'away') {
       const got = this.boughtThisVisit;
@@ -1614,7 +1625,7 @@ export class WalkScene implements Scene {
   private clockEvent(e: SimEvent): void {
     if (e.type === 'timeWarn') {
       this.speak(this.fill(this.line(this.voice.warn), e.minutesLeft), 2.2);
-      this.hud.toast(`${e.minutesLeft} minutes till ${this.reason.shown}`, 2);
+      this.hud.toast(`${e.minutesLeft} minutes till ${this.reason.shown}`, 2, 1);
     }
     if (e.type === 'timeUp') {
       this.speak(this.fill(this.line(this.voice.timeUp)), 3);
@@ -1652,18 +1663,8 @@ export class WalkScene implements Scene {
   /** …and about the ones who need a little help. */
   private needyLine(e: SimEvent): void {
     const { voice } = this;
-    const treat = `Treat${this.isTouch ? '' : ' (Space)'}`;
     if (e.type === 'shyWaiting') {
       this.dogViews.get(e.id)?.onWaited();
-      this.hud.toast(
-        e.left === 0
-          ? 'Too shy to come out, and there’s nothing left in your pocket'
-          : e.left === 1
-            ? `Too shy to come out. ${treat}: give it your last one? Or walk on`
-            : `Too shy to come out. ${treat}: share one? Or walk on`,
-        5,
-        3.5,
-      );
     }
     if (e.type === 'treatShared') {
       this.foundAt = this.sim.time;
@@ -1700,14 +1701,6 @@ export class WalkScene implements Scene {
           ? this.voice.friends[e.friend ?? 'kuro'].along
           : this.voice.finds[e.kind];
       this.speak(this.line(lines), 2.4);
-      if (e.kind === 'glove') {
-        const back = this.sim.gloveOwner && this.sim.gloveOwner.x < e.x ? '◀' : '▶';
-        this.hud.toast(`Take it back ${back}, or walk on and it’s Miwa’s to keep`, 5, 3.5);
-      }
-      if (e.kind === 'puppy') {
-        const back = this.sim.pupOwner && this.sim.pupOwner.x < e.x ? '◀' : '▶';
-        this.hud.toast(`Walk Kinako home ${back}, or walk on and she’ll come along today`, 5, 3.5);
-      }
     }
     if (e.type === 'metAgain') {
       this.foundAt = this.sim.time;
@@ -1748,6 +1741,33 @@ export class WalkScene implements Scene {
       this.hud.toast('The glove is Miwa’s now. She’s thrilled', 2.6, 2);
     } else if (e.friend && e.how === 'done')
       this.speak(this.line(this.voice.friends[e.friend].bye), 2.2);
+  }
+
+  /** Going by whoever's lost their glove, or their puppy: what they'd like, and which way. */
+  private pointOutLost(): void {
+    const { sim } = this;
+    if (this.lostHint || sim.company || sim.visit) return;
+    const near = (o: { x: number; happy: boolean } | null) =>
+      o && !o.happy && Math.abs(o.x - sim.owner.x) < 2 ? o : null;
+    const pup = near(sim.pupOwner) && sim.dogs.find((d) => d.lost);
+    const glove =
+      near(sim.gloveOwner) && sim.scentSpots.find((p) => p.find === 'glove' && !p.found);
+    const it = pup || glove;
+    if (!it) return;
+    this.lostHint = true;
+    const way = it.x > sim.owner.x ? '▶' : '◀';
+    this.hud.toast(
+      pup
+        ? `They’ve lost their puppy! Look out for her ${way}`
+        : `They’ve lost a glove! Look out for it ${way}`,
+      3.5,
+      1,
+    );
+  }
+
+  /** The choice on screen, for whoever has to read it. */
+  get reading(): { key: string; text: string } | null {
+    return this.hud.reading;
   }
 
   /** In a shop (going in, inside, or still in the doorway coming out). */
@@ -1811,8 +1831,12 @@ export class WalkScene implements Scene {
         this.actors.addChild(view.root);
       }
       place(view.root, sx, CAT_LANE);
-      view.root.tint = this.actorTint;
       view.root.zIndex = 10 + CAT_LANE * 10;
+      if (cat.kittens) {
+        view.root.y = BOX_Y; // (against the wall, well out of everybody's way)
+        view.root.zIndex = 10;
+      }
+      view.root.tint = this.actorTint;
       const toMiwa = this.sim.shiba.x - cat.x;
       if (frameDt > 0) view.update(cat, Math.abs(toMiwa), frameDt, toMiwa);
     }
@@ -2321,6 +2345,8 @@ function strokeAt(t: number): { on: boolean; k: number; lift: number } {
 const ASK_EVERY_S = 2.4;
 /** Cats and tied-up dogs sit by the building line, just behind the walkers. */
 const CAT_LANE = 0.15;
+/** A box of kittens is tucked in at the foot of the wall: room for everybody to walk by. */
+const BOX_Y = GROUND_Y + 20;
 /**
  * A tossed treat: flight time (s, plus a little per px, capped), the lob's height (px,
  * plus a little per px), how far over it turns, and where it's caught: just ahead of

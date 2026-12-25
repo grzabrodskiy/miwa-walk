@@ -13,6 +13,7 @@ import type { Action, InputManager } from '@/input/InputManager';
 import { TUNING } from '@/sim/tuning';
 import type { MoodState, SimEvent } from '@/sim/types';
 import type { Verb, WalkSim } from '@/sim/WalkSim';
+import { Notes } from './reading';
 import { PALETTE, UI_FONT, UI_FONT_SCALE } from './palette';
 import { buildEndCard, type EndCard, type EndCardOptions, END_H, END_W, moodWord } from './EndCard';
 import { drawItem, itemName } from './shopItems';
@@ -30,7 +31,7 @@ import {
   type TouchLayout,
 } from './touchLayout';
 import { ChoiceStrip, STRIP_H } from './ChoiceStrip';
-import { choicesFor } from './choices';
+import { choicesFor, type Choice } from './choices';
 import { polaroid, polaroidHeight } from './photos/polaroid';
 import type { WalkDiary } from './walkDiary';
 import type { OwnerId } from '@/scenes/voices';
@@ -168,7 +169,9 @@ export class Hud {
   }[] = [];
 
   private shownStrength: number = TUNING.owner.maxStrength;
-  private toastTime = 0;
+  private readonly notes = new Notes();
+  private readonly toastBg = new Graphics();
+  private toastBox = '';
   /** What you can do about her right now, and what each costs. */
   private readonly choices = new ChoiceStrip();
   /** Where the toast goes (its y), and how far the strip has moved it down (0..1). */
@@ -182,7 +185,6 @@ export class Hud {
   private duckHintShown = false;
   /** How long they've stood about, and she'd have let you stroke her (s). */
   private idle = 0;
-  private toastKept = 0;
   private flash = 0;
   private width = 1920;
   private toastScale = 1;
@@ -332,6 +334,7 @@ export class Hud {
       this.optionsButton,
       this.fsButton,
       this.clockPill,
+      this.toastBg,
       this.toastText,
       this.choices.root,
       this.win,
@@ -569,22 +572,21 @@ export class Hud {
     this.updateMood(sim.shiba.mood, sim.shiba.moodState, frameDt);
     this.updateList(sim, frameDt);
 
-    this.toastTime = Math.max(0, this.toastTime - frameDt);
-    this.toastKept = Math.max(0, this.toastKept - frameDt);
-    this.toastText.alpha = clamp01(this.toastTime * 2);
+    this.notes.update(frameDt, this.crowded);
     this.placeChoices(sim, frameDt);
+    this.placeToast();
 
     const fsOn = this.fullscreen?.isOn() ?? false;
     if (fsOn !== this.fsShown) this.drawFullscreenIcon(fsOn);
 
     const atDoor = sim.doorNearby !== null;
-    if (atDoor && this.isTouch && !this.doorHintShown && this.toastTime <= 0) {
+    if (atDoor && this.isTouch && !this.doorHintShown && !this.notes.showing) {
       this.doorHintShown = true; // (once: the first door you reach on a phone)
       this.toast('At a door: tap it, or Enter, to go in', 2.6);
     }
     // (Once, standing about with nothing else going on, and only till you've tried it.)
     this.idle = sim.allows('pet') && !atDoor ? this.idle + frameDt : 0;
-    if (this.idle > PET_HINT_S && !this.petHintShown && !petted && this.toastTime <= 0) {
+    if (this.idle > PET_HINT_S && !this.petHintShown && !petted && !this.notes.showing) {
       this.petHintShown = true;
       this.toast(this.isTouch ? 'Tap Miwa to pet her' : 'Click Miwa (or press ↓) to pet her', 3, 3);
     }
@@ -594,7 +596,7 @@ export class Hud {
     const wentIn = visiting && !this.visiting;
     this.visiting = visiting;
     this.praisePop = damp(this.praisePop, 0, 5, frameDt);
-    if (sim.allows('praise') && !this.praiseHintShown && this.toastTime <= 0 && !this.choices.up) {
+    if (sim.allows('praise') && !this.praiseHintShown && !this.notes.showing && !this.choices.up) {
       this.praiseHintShown = true; // (once: the first time she's earned it)
       this.toast(`Good girl! ${this.key('Praise', 'C')} her now and she’ll stick by you`, 2.6);
     }
@@ -682,11 +684,11 @@ export class Hud {
         this.toast('Sharing the umbrella: she sticks close now', 2.4);
         break;
       case 'ownerExhausted':
-        this.toast('Out of breath! Miwa takes you back the way you came till you recover', 2.8);
+        this.toast('Out of breath! Miwa takes you back the way you came till you recover', 2.8, 1);
         this.flash = 1;
         break;
       case 'treatEmpty':
-        this.toast('Out of treats — the pet shop has more');
+        this.toast('Out of treats: the pet shop has more', 1.8, 1);
         break;
       case 'treat':
         this.toast(
@@ -941,13 +943,55 @@ export class Hud {
     return this.winShown;
   }
 
-  /** `keep`: news that matters: nothing else takes its place for this long (s). */
+  /** At least `seconds`, and long enough to read. `keep` (> 0): news that matters: it'll wait its turn. */
   toast(text: string, seconds = 1.8, keep = 0): void {
-    if (this.toastKept > 0 && keep <= 0) return;
-    this.toastKept = keep;
-    this.toastText.text = text;
-    this.toastTime = seconds;
-    this.fitToast();
+    this.notes.add(text, seconds, keep > 0);
+  }
+
+  /** On a phone, no room for small talk with the choices up. */
+  private get crowded(): boolean {
+    return this.isTouch && this.choices.up && !this.notes.keep;
+  }
+
+  /** The message, on a panel like the choices' so it reads against any shopfront. */
+  private placeToast(): void {
+    const { toastText: t, toastBg: bg, notes } = this;
+    t.alpha = notes.alpha * (this.isTouch && !notes.keep ? 1 - this.toastLow : 1);
+    bg.visible = t.alpha > 0.01;
+    bg.alpha = t.alpha;
+    if (!bg.visible) return;
+    if (t.text !== notes.text) {
+      t.text = notes.text;
+      this.fitToast();
+    }
+    const [w, h] = [t.width + 44 * this.toastScale, t.height + 16 * this.toastScale];
+    const box = `${Math.round(w)}×${Math.round(h)}`;
+    if (box !== this.toastBox) {
+      this.toastBox = box;
+      bg.clear()
+        .roundRect(-w / 2, 0, w, h, 14)
+        .fill({ color: U.panel, alpha: 0.82 });
+    }
+    bg.position.set(t.x, t.y - t.anchor.y * t.height - 8 * this.toastScale);
+  }
+
+  /** The choice up, for whoever has to read it. */
+  get reading(): { key: string; text: string } | null {
+    return this.choices.reading;
+  }
+
+  /** The choices, and which key does it (a phone's buttons say so themselves). */
+  private choicesNow(sim: WalkSim): Choice[] | null {
+    const choices = choicesFor(sim);
+    return (
+      choices?.map((c) => {
+        if (c.off || c.act === 'stay') return c;
+        if (c.act === 'pet')
+          return { ...c, title: this.isTouch ? 'Tap Miwa: pet her' : 'Pet her (↓)' };
+        const { key } = BUTTONS.find((b) => b.action === c.act)!;
+        return { ...c, title: this.key(c.title, key) };
+      }) ?? null
+    );
   }
 
   /** The choices take the toast's place, and any toast moves down under them. */
@@ -956,12 +1000,10 @@ export class Hud {
     const s = this.toastScale;
     const over = this.winShown || sim.won || sim.timeUp;
     const big = s * (this.isTouch ? 1.55 : 1); // (small print, on a phone)
-    choices.update(over ? null : choicesFor(sim), big, this.toastMaxW, dt);
+    choices.update(over ? null : this.choicesNow(sim), big, this.toastMaxW, dt);
     choices.root.position.set(t.x, this.toastY - t.anchor.y * 60 * s);
     this.toastLow = damp(this.toastLow, choices.up ? 1 : 0, 14, dt);
-    t.y = this.toastY + this.toastLow * (STRIP_H * choices.root.scale.y + 14 * s);
-    // (No room for both on a phone: only news that matters stays.)
-    if (this.isTouch && this.toastKept <= 0) t.alpha *= 1 - this.toastLow;
+    t.y = this.toastY + this.toastLow * (STRIP_H * choices.root.scale.y + 22 * s);
   }
 
   /** One line if it fits (shrinking a little if need be), else wrapped. */

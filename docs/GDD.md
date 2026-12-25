@@ -80,7 +80,7 @@ minutes left. Each walk's limit is fitted to its own list (the walk to the furth
 shop it needs, the next one along where one is sold out, plus a visit per shop,
 plus the same time to spare on every walk, rounded to 5 story minutes), so a decent
 walk finishes close to the limit. Target: a typical player wins about half the time, on all three lengths. The bot that
-stands in for one (150 walks each: Short 52%, Normal 53%, Long 54%) takes 0.7 to 1.7 s to react, lets her have four in ten
+stands in for one (150 walks each: Short, Normal and Long 52%) takes 0.7 to 1.7 s to react, lets her have four in ten
 of the things she loves, waits out the rest, gives a treat at a door she refuses, praises her half the time it's due, strokes her about
 once a minute and dawdles a little. On Normal, careful play (praise when it's due, treats where they count) wins over 80%,
 ignoring her at that same pace (walking on whatever she does) about 14%. In time: "Great
@@ -296,12 +296,19 @@ stalk, then let go of walk. Keep walking and she drags you along after it.
 ### How the verbs interact
 
 - **The choices** (`view/choices.ts`, `ChoiceStrip`): while she's up to something, or won't go in at a door, what you can do is
-  up at the top of the screen, side by side, each with what you get (+) and what it costs (−), read off the sim: "Let her + happier − 1 min",
-  "Treat + works − 1 of your 3". Gone as soon as there's nothing to decide.
+  up at the top of the screen, side by side, each with what you get (+) and what it costs (−), read off the sim: "Stand still: let her sniff + happier − 1 min",
+  "Treat (Space) + works for 2 min − 1 of your 3". The titles say what to do, with the key. Gone as soon as there's nothing to decide.
   Walking on while she hangs back turns the first card into "Drag her + she gives in, slowly − strength, her mood".
   Also before she's seen a cat or pigeons ahead (walk on, scream or treat): you see them from 6.6 m, the camera glides
   1.6 m up the street, and she notices about 3 s later (`TUNING.sight`), so there's time to choose. And a stroke when you stand with her
-  and she hasn't had one lately ("+ happier, hears you better − ½ min").
+  and she hasn't had one lately ("+ happier, trusts you more − ½ min").
+  With somebody's glove or puppy, or something that isn't paid for, both ways are up till it's settled, with arrows and how long it takes.
+- **Time to read** (`view/reading.ts`): the first two times a choice comes up the walk slows to a fifth till you've had time to
+  read it (6 s at most; remembered on the device). Messages stay up as long as they take to read, and wait for each other.
+- **Something special? Stand still** (`WalkSim.special`): by a surprise, a lost puppy, the kittens or a shy dog, stopping for half a
+  second within 2.7 m sends Miwa over, whatever else she had in mind. A sign over it says what it is and to stand still
+  (`view/finds/Signpost`). Walking on is a no. Once she has a glove or a puppy, the sign is over whoever's missing it, or at the edge of
+  the screen, pointing, with how far. Nothing you can see may need luck or guesswork to get.
 - The ring round a button is what's left of what it costs: Treat, a piece for each one you
   have; Scream, her breath.
 - Every choice is consequential and obvious: each verb has a cost or a limit, an effect of its own, and a sign of both on
@@ -387,7 +394,7 @@ that the director fills based on day, weather and time of day.
   - At the foot of a post she wants to read: a **lost glove** (see Either, or), a **bag of biscuits** (one more
     treat for you), a **tennis ball** (carried like treasure, then dropped in your basket),
     or a **butterfly** (it sits on her nose, then dances along ahead of her).
-  - A cat that doesn't run has a **box of kittens**: let her go and look, and up they pop.
+  - A cat that doesn't run has a **box of kittens**: let her go and look, and up they pop. (Against the wall, never across a doorway: she won't move for you.)
     She walks at heel after, still thinking about them.
   - Let her lunge at the pigeons with the **white one** among them, and it comes back to
     ride on her back.

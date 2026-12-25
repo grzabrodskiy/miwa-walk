@@ -64,6 +64,24 @@ interface Street {
 }
 
 /**
+ * Gives cat `first` a box of kittens, or the next one along with room for it: out of everybody's
+ * way in at the doors (she won't budge for you, as other cats do), and clear of the rest.
+ */
+function homeKittens(seed: number, street: Street, first: number): void {
+  const { cats, dogs, birds, scentSpots } = street;
+  for (let i = 0; i < cats.length; i++) {
+    const cat = cats[(first + i) % cats.length]!;
+    const x = clearOfDoors(seed, cat.x, F.boxHalf);
+    if (x === null) continue;
+    if (scentSpots.some((p) => Math.abs(p.x - x) < F.boxRoomAtPost)) continue;
+    if ([...dogs, ...birds].some((o) => Math.abs(o.x - x) < F.boxRoom)) continue;
+    cat.x = cat.prevX = x;
+    cat.kittens = true;
+    return;
+  }
+}
+
+/**
  * Hides the walk's surprises, at most one of each (but several friends), from their own random stream (so
  * nothing else the seed decides moves). Returns where whoever lost the glove is looking for
  * it, a little before the post it's at (null: no glove today), where whoever got theirs
@@ -79,7 +97,7 @@ export function hideFinds(
 
   // A cat with a box of kittens, dogs who know her, a pigeon with ideas.
   if (rng.chance(F.kittensChance) && cats.length)
-    cats[rng.int(0, Math.min(F.among, cats.length) - 1)]!.kittens = true;
+    homeKittens(seed, street, rng.int(0, Math.min(F.among, cats.length) - 1));
   // (One thing lost a day; and whoever's glove she kept is sure to lose the other.)
   const before = past.glove?.how;
   const pupRng = new Rng(seed ^ 0x9099);

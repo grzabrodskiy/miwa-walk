@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { FIND_KINDS, type FindKind } from './Finds';
 import { type Friend, FRIEND_IDS, type FriendId } from './Friend';
-import { streetProp, GROUND_CHUNK_M } from './street';
+import { clearOfDoors, GROUND_CHUNK_M, streetProp } from './street';
 import { TUNING } from './tuning';
 import { EMPTY_INPUT, type InputFrame, type SimEvent } from './types';
 import { WalkSim } from './WalkSim';
@@ -312,10 +312,73 @@ describe('surprises', () => {
       const pup = sim.dogs.find((d) => d.lost)?.x ?? Infinity;
       const birds = (s: WalkSim) => s.birds.filter((b) => Math.abs(b.x - pup) >= TUNING.puppy.room);
       const layout = (s: WalkSim) =>
-        [s.cats, s.dogs.filter((d) => !d.friend), birds(s)].map((l) => l.map((o) => o.x));
+        [
+          // (But for the cat with the kittens, who's moved her box out of the doorway.)
+          s.cats.filter((_, i) => !sim.cats[i]!.kittens),
+          s.dogs.filter((d) => !d.friend),
+          birds(s),
+        ].map((l) => l.map((o) => o.x));
       expect(layout(sim)).toEqual(layout(plain));
       expect(sim.list).toEqual(plain.list);
     }
     expect(total / 200).toBeGreaterThan(3);
+  });
+
+  it('never puts the kittens’ box in the way of a door, a post or anybody else', () => {
+    let boxes = 0;
+    for (let seed = 1; seed <= 300; seed++) {
+      const sim = new WalkSim({ seed });
+      const cat = sim.cats.find((c) => c.kittens);
+      if (!cat) continue;
+      boxes++;
+      expect(clearOfDoors(seed, cat.x, TUNING.finds.boxHalf, 0)).toBe(cat.x);
+      expect(cat.prevX).toBe(cat.x);
+      for (const p of [...sim.scentSpots, ...sim.people])
+        expect(Math.abs(p.x - cat.x)).toBeGreaterThan(TUNING.finds.boxHalf);
+    }
+    expect(boxes / 300).toBeGreaterThan(TUNING.finds.kittensChance - 0.08);
+  });
+
+  it.each(['glove', 'biscuits', 'ball', 'butterfly', 'kittens', 'puppy'] as const)(
+    'stand still by it and she goes, even past it with other things on her mind: %s',
+    (kind) => {
+      const sim = street(kind);
+      sim.weather.step = () => {}; // (dry)
+      // (She'd let it go: the post read, the dog or the cat looked at already.)
+      for (const p of sim.scentSpots) if (p.find) p.read = true;
+      for (const o of [...sim.cats, ...sim.dogs]) o.noticed = true;
+      expect(walk(sim, () => sim.special !== null, undefined, 8)).toBeDefined();
+      expect(sim.special).toMatchObject({ kind });
+      const { x } = sim.special!;
+      const by = walk(
+        sim,
+        () => sim.shiba.x > x + 0.6,
+        () => ({ move: 1 }),
+        10,
+      );
+      expect(has('find')(by)).toBe(false); // (walking on is a no)
+      const seen = walk(sim, has('find'), () => ({ move: 0 }), 12);
+      expect(seen).toContainEqual(expect.objectContaining({ type: 'find', kind }));
+      expect(sim.special).toBeNull();
+    },
+  );
+
+  it('asks once a stop: lured off it, she isn’t sent straight back', () => {
+    const sim = street('ball');
+    sim.weather.step = () => {};
+    walk(sim, has('scentSpotted'), () => ({ move: 1 }), 8);
+    walk(
+      sim,
+      () => false,
+      () => ({ move: 0, treatPressed: sim.shiba.behavior === 'scent' }),
+      0.8,
+    );
+    const seen = walk(
+      sim,
+      () => false,
+      () => ({ move: 0 }),
+      1,
+    );
+    expect(seen.filter((e) => e.type === 'scentSpotted').length).toBeLessThanOrEqual(1);
   });
 });

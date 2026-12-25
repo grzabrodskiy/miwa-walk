@@ -132,4 +132,34 @@ describe('what you can do about her', () => {
     expect(cat.noticed).toBe(true);
     expect(shown).toBeGreaterThan(2.5);
   });
+
+  it('says what to do, not just what for: a box of kittens', () => {
+    const sim = start();
+    sim.spawnFind('kittens');
+    for (let i = 0; i < 60 * 6 && sim.shiba.behavior !== 'greet'; i++)
+      sim.step(1 / 60, { ...EMPTY_INPUT, move: 1 });
+    expect(choicesFor(sim)![0]).toMatchObject({
+      title: 'Stand still: let her say hello',
+      gain: 'kittens! much happier',
+    });
+  });
+
+  it('with somebody’s puppy: which way is home, which way isn’t, and how long it takes', () => {
+    const sim = start();
+    sim.weather.step = () => {};
+    sim.spawnFind('puppy');
+    for (let i = 0; i < 60 * 12 && !sim.company; i++)
+      sim.step(1 / 60, { ...EMPTY_INPUT, move: sim.shiba.misbehaving ? 0 : 1 });
+    expect(sim.takeBack).toMatchObject({ kind: 'puppy' });
+    const [home, on] = choicesFor(sim)!;
+    expect(home!.title).toBe('◀ Take Kinako home');
+    expect(on!.title).toBe('▶ Walk on: she comes too');
+    const said = parseInt(home!.cost);
+    for (let i = 0; i < 60 * 4; i++) sim.step(1 / 60, { ...EMPTY_INPUT, move: -1 });
+    expect(parseInt(choicesFor(sim)![0]!.cost)).toBeLessThanOrEqual(said);
+    for (let i = 0; i < 60 * 30 && sim.takeBack; i++)
+      sim.step(1 / 60, { ...EMPTY_INPUT, move: -1 });
+    expect(sim.pupOwner!.happy).toBe(true);
+    expect(sim.takeBack).toBeNull();
+  });
 });

@@ -329,6 +329,16 @@ export const TUNING = {
     atPostChance: 0.4,
     /** Chance one of the walk's first `among` cats or flocks is special. */
     kittensChance: 0.5,
+    /** Half the room she and her box take up: never across a doorway (m). */
+    boxHalf: 0.5,
+    /** …and the room there is to a lamp post or hydrant, and to a tied-up dog or pigeons (m). */
+    boxRoomAtPost: 0.8,
+    boxRoom: 3,
+    /** You're told about something special this far off (m), … */
+    tellFrom: 4.6,
+    /** …and stand still this long (s) within this far of it (m), and she goes over. */
+    standFor: 0.5,
+    standWithin: 2.7,
     /**
      * How often at least one shiba friend is about, at least two, three, all four. The first
      * sits within the first range (m), the rest within the second: walks get that far.
