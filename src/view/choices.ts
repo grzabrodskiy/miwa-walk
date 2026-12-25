@@ -61,7 +61,8 @@ export function choicesFor(sim: WalkSim): Choice[] | null {
     const tempting = shiba.behavior === 'trot' ? temptationAhead(sim) : null;
     if (tempting) return ahead(sim, tempting);
     // (Standing about with her: a stroke, if it's been a while.)
-    if (sim.canPet && sim.petCounts && !door && sim.owner.standTime > STAND_S) return [pet(sim)];
+    if (sim.canPet && sim.petCounts && !door && !sim.special && sim.owner.standTime > STAND_S)
+      return [pet(sim)];
     return null;
   }
   return [stay(sim), treat(sim, `works for ${minutes(sim, shiba.treatFocus)}`)];

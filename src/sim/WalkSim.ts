@@ -91,6 +91,8 @@ const BREEDS = Object.keys(TUNING.dogs.breeds) as Breed[];
 /** Something along the street worth stopping for, and where it is (m). */
 export interface Special {
   kind: 'glove' | 'biscuits' | 'ball' | 'butterfly' | 'kittens' | 'puppy' | 'shy';
+  /** Hiding from a scream: not just now. */
+  hiding?: boolean;
   x: number;
 }
 const LYING = ['glove', 'biscuits', 'ball', 'butterfly'] as const;
@@ -232,8 +234,8 @@ export class WalkSim {
   theft: { kind: ShopKind; chunk: number; x: number; needed: boolean } | null = null;
   /** The shops that won't have her back today. */
   readonly barred = new Set<number>();
-  /** She's been sent to have a look at something since you last stopped. */
-  private stoppedFor = false;
+  /** When she was last sent to have a look at something, this stop (its `standTime`). */
+  private askedAt: number | null = null;
   private readonly theftRng: Rng;
   private readonly soldOutKinds = new Set<ShopKind>();
   /** Whether somebody in a shop feeds Miwa: its own stream. */
@@ -251,7 +253,7 @@ export class WalkSim {
   /** When she last got a treat. */
   private treatAt = -Infinity;
   /** Buffered presses (s left): they act as soon as they can (TUNING.inputBuffer). */
-  private readonly buffered = { praise: 0, enter: 0, pet: 0 };
+  private readonly buffered = { praise: 0, enter: 0, pet: 0, see: 0 };
   /** The door that was pressed, for a buffered Enter (null: the nearest). */
   private wantedDoor: number | null = null;
   /** The door she refused, after you've been to another shop: she'll go in this time. */
@@ -582,6 +584,7 @@ export class WalkSim {
     buf.enter = input.enterPressed ? win : Math.max(0, buf.enter - dt);
     buf.pet = input.petPressed ? win : Math.max(0, buf.pet - dt);
     if (buf.pet > 0 && this.askToPet()) buf.pet = 0;
+    buf.see = input.seePressed ? win : Math.max(0, buf.see - dt);
     if (input.enterPressed) this.wantedDoor = input.enterDoor ?? null;
     if (buf.praise > 0 && shiba.canPraise) {
       buf.praise = 0;
@@ -775,7 +778,7 @@ export class WalkSim {
     const { owner, shiba, leash } = this;
     const S = TUNING.shops;
     v.t += dt;
-    this.buffered.praise = this.buffered.enter = this.buffered.pet = 0; // (not saved for after)
+    for (const k of ['praise', 'enter', 'pet', 'see'] as const) this.buffered[k] = 0; // (not saved for after)
     shiba.phaseDuration = Math.max(shiba.phaseDuration, shiba.phaseTime + 1); // no new whims
     // Owner: to the door, walking like a person: a normal pace, then a firm stop over the
     // last step, landing on the door exactly. Miwa: just behind her, then in after her.
@@ -1143,16 +1146,24 @@ export class WalkSim {
   /** Whatever's worth stopping for close by, if Miwa's free to go and see. */
   private specials(): { it: Special; go: () => void }[] {
     const { shiba } = this;
-    if (this.visit || this.theft || this.company || this.won || this.timeUp) return [];
-    if (shiba.behavior !== 'trot' || shiba.absorbed) return [];
+    if (this.visit || this.theft || this.won || this.timeUp) return [];
+    if (shiba.behavior !== 'trot') return [];
     const all: { it: Special; go: () => void }[] = [];
-    for (const spot of this.scentSpots)
+    for (const cat of this.cats)
+      if (cat.kittens && !cat.kittensOut)
+        all.push({
+          it: { kind: 'kittens', x: cat.x, hiding: cat.kittensHid },
+          go: () => this.goToKittens(cat),
+        });
+    // (Anybody can look at kittens. But she can't pick up one thing while seeing to another,
+    // or in the middle of a game; a friend who's just along for the walk can go home.)
+    const { company } = this;
+    const free = !company || company.kind === 'butterfly' || company.kind === 'friend';
+    const spots = free && !this.play ? this.scentSpots : [];
+    for (const spot of spots)
       if (spot.find && !spot.found && !this.weather.raining && isLying(spot.find))
         all.push({ it: { kind: spot.find, x: spot.x }, go: () => this.goToRead(spot) });
-    for (const cat of this.cats)
-      if (cat.kittens && !cat.kittensOut && !cat.kittensHid)
-        all.push({ it: { kind: 'kittens', x: cat.x }, go: () => this.goToKittens(cat) });
-    for (const dog of this.dogs)
+    for (const dog of free && !this.play ? this.dogs : [])
       if ((dog.lost || dog.shy) && dog.treatAt === null)
         all.push({
           it: { kind: dog.lost ? 'puppy' : 'shy', x: dog.x },
@@ -1178,16 +1189,27 @@ export class WalkSim {
     return null;
   }
 
-  /** You've stopped by something special: over she goes, whatever else she had in mind. Once a stop. */
+  /** Near enough to it to stop: she can get there on her leash. */
+  inReach(it: Special): boolean {
+    return Math.abs(it.x - this.owner.x) <= TUNING.finds.standWithin;
+  }
+
+  /**
+   * You've stopped by something special, or pressed it: over she goes, whatever else she had in
+   * mind. (Something came up on the way? Still standing there, she tries again in a while.)
+   */
   private stopFor(): void {
-    const { owner, shiba } = this;
+    const { owner, shiba, buffered } = this;
     const F = TUNING.finds;
-    if (this.pressing !== 0) this.stoppedFor = false;
-    if (this.stoppedFor || owner.standTime < F.standFor || this.pet || this.paw) return;
+    if (this.pressing !== 0) this.askedAt = null;
+    const since = this.askedAt === null ? F.standFor : this.askedAt + F.standAgain;
+    const stopped = owner.standTime >= since;
+    if (!(stopped || buffered.see > 0) || this.pet || this.paw) return;
     if (shiba.recovering || shiba.screaming) return;
-    const near = this.specials()[0];
-    if (!near || Math.abs(near.it.x - owner.x) > F.standWithin) return;
-    this.stoppedFor = true;
+    const near = this.specials().find(({ it }) => !it.hiding && this.inReach(it));
+    if (!near) return;
+    this.askedAt = owner.standTime;
+    buffered.see = 0;
     near.go();
   }
 
@@ -2107,6 +2129,7 @@ export class WalkSim {
     if (kind === 'biscuits') this.pocketTreats();
     else if (kind === 'kittens') shiba.heelLeft = Math.max(shiba.heelLeft, F.kittensHeel);
     else {
+      this.partWith('done'); // (whoever was along)
       this.company = { kind, t: 0, stay: F.stay[kind], friend, from: shiba.x };
       shiba.absorbed = true;
       if (friend) friend.state = 'along';

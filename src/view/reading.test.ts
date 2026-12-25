@@ -35,17 +35,28 @@ describe('messages', () => {
     expect(n.text).toBe('Kinako’s home!'); // (the pigeon's long gone)
   });
 
-  it('time stands still for one there is no room for, unless that is a while', () => {
+  it('waits while there is something else to read, then has its full time', () => {
     const n = new Notes();
     n.add(LONG, 1, false);
     for (let i = 0; i < 120; i++) n.update(1 / 60, true);
     expect(until(n, () => !n.showing)).toBeGreaterThan(readTime(LONG) - 0.05);
-    n.add(LONG, 1, false);
-    until(n, () => !n.showing, true);
+    // (Nearly read already: that'll do.)
+    n.add(LONG, 1, true);
+    for (let t = 0; t < readTime(LONG) * 0.8; t += 1 / 60) n.update(1 / 60);
+    n.update(1 / 60, true);
     expect(n.showing).toBe(false);
+  });
+
+  it('kept waiting, small talk is soon dropped and news much later; news goes first', () => {
+    const n = new Notes();
+    n.add(LONG, 1, false);
+    expect(until(n, () => !n.showing, true)).toBeLessThan(4);
     n.add(LONG, 1, false);
     n.add('Kinako’s home!', 1, true);
     n.update(1 / 60, true);
     expect(n.text).toBe('Kinako’s home!');
+    const t = until(n, () => !n.showing, true);
+    expect(t).toBeGreaterThan(8);
+    expect(t).toBeLessThan(20);
   });
 });

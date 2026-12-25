@@ -40,6 +40,7 @@ export class KittenBox {
       const peek = 7 * Math.max(0, Math.sin(t * 1.3 + i * 2.1)) ** 4;
       const target = hid ? HID : up && this.out > k.wait ? UP - bob(t, i) : DOWN - peek;
       const y = k.rise.update(target, dt);
+      k.g.visible = y < HID - 6; // (right down in the box: nothing pokes out underneath)
       k.g.y = -BOX.h - 1 + y;
       const look = clamp(toMiwa * 1.6, -1, 1) * (up ? 1 : 0.4);
       const blink = (t * 0.6 + i * 0.37) % 1.4 < 0.05;

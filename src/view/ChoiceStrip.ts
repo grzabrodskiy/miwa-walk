@@ -1,6 +1,7 @@
 import { Container, Graphics, Text } from 'pixi.js';
 import { clamp01, damp } from '@/core/math';
 import type { Choice } from './choices';
+import { messageBox } from './messageBox';
 import { PALETTE, UI_FONT, UI_FONT_SCALE } from './palette';
 
 const U = PALETTE.ui;
@@ -48,9 +49,9 @@ export class ChoiceStrip {
     this.root.addChild(this.chips);
   }
 
-  /** Up (or on its way), so other messages keep below it. */
+  /** Up (or on its way), so other messages wait. */
   get up(): boolean {
-    return this.on > 0.5;
+    return this.wantedFor > 0 || this.on > 0.1;
   }
 
   /** `scale`: the HUD's; `room`: the width there is for it. */
@@ -80,11 +81,8 @@ export class ChoiceStrip {
         text(c.off ? c.cost : `− ${c.cost}`, 22, U.textDim, '600'),
       ];
       const w = Math.max(150, ...lines.map((l) => l.width)) + PAD_X * 2;
-      const bg = new Graphics()
-        .roundRect(0, 0, w, STRIP_H, 14)
-        .fill({ color: U.panel, alpha: 0.88 })
-        .roundRect(0, 0, w, STRIP_H, 14)
-        .stroke({ width: 2, color, alpha: 0.7 });
+      const bg = new Graphics();
+      messageBox(bg, 0, 0, w, STRIP_H);
       chip.addChild(bg, ...lines);
       lines.forEach((l, i) => l.position.set(w / 2, [8, 41, 69][i]!));
       chip.x = x;

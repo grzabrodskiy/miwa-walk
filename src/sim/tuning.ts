@@ -339,6 +339,8 @@ export const TUNING = {
     /** …and stand still this long (s) within this far of it (m), and she goes over. */
     standFor: 0.5,
     standWithin: 2.7,
+    /** Called away on the way there: still standing, she tries again this much later (s). */
+    standAgain: 4,
     /**
      * How often at least one shiba friend is about, at least two, three, all four. The first
      * sits within the first range (m), the rest within the second: walks get that far.
@@ -355,6 +357,8 @@ export const TUNING = {
     /** Nose to the ground this long (s) before she turns it up; kittens take their time. */
     noseFor: 1.3,
     kittensAfter: 1.1,
+    /** A scream sends the kittens down into their box for this long (s). */
+    kittensHide: 10,
     /** Every find cheers her up and brings you closer; kittens most of all. */
     mood: 0.12,
     bond: 1.5,

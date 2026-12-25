@@ -20,6 +20,8 @@ export interface InputFrame {
   /** Miwa was pressed: stroke her; and still is (you carry on for as long as you like). */
   petPressed?: boolean;
   petHeld?: boolean;
+  /** Something special (or its sign) was pressed: over Miwa goes. */
+  seePressed?: boolean;
 }
 
 export const EMPTY_INPUT: Readonly<InputFrame> = Object.freeze({

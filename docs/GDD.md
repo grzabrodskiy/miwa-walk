@@ -304,9 +304,12 @@ stalk, then let go of walk. Keep walking and she drags you along after it.
   and she hasn't had one lately ("+ happier, trusts you more − ½ min").
   With somebody's glove or puppy, or something that isn't paid for, both ways are up till it's settled, with arrows and how long it takes.
 - **Time to read** (`view/reading.ts`): the walk never slows down for you to read (it did, and it looked like a bug). Messages stay up as long as they take to read, and wait for each other.
+- **One thing to read at a time**: a choice, a sign over something, or a message, never two. Choices and signs win; a message waits its turn
+  in the same place (small talk is dropped after 3 s, news after 12 s). All of them, and the signs on doors, are the same box: dark, thin gold edge.
 - **Something special? Stand still** (`WalkSim.special`): by a surprise, a lost puppy, the kittens or a shy dog, stopping for half a
-  second within 2.7 m sends Miwa over, whatever else she had in mind. A sign over it says what it is and to stand still
-  (`view/finds/Signpost`). Walking on is a no. Once she has a glove or a puppy, the sign is over whoever's missing it, or at the edge of
+  second within 2.7 m sends Miwa over, whatever else she had in mind. A sign over it says what it is and the very next thing to do
+  from where you are (`view/finds/Signpost`): walk up to it, stand still, or go back to it. Pressing it or its sign works too. Called away on
+  the way, she tries again after 4 s if you're still there. Kittens she'll see whoever's with her; for anything else a friend goes home. Walking on is a no. Once she has a glove or a puppy, the sign is over whoever's missing it, or at the edge of
   the screen, pointing, with how far. Nothing you can see may need luck or guesswork to get.
 - The ring round a button is what's left of what it costs: Treat, a piece for each one you
   have; Scream, her breath.
@@ -393,7 +396,7 @@ that the director fills based on day, weather and time of day.
   - At the foot of a post she wants to read: a **lost glove** (see Either, or), a **bag of biscuits** (one more
     treat for you), a **tennis ball** (carried like treasure, then dropped in your basket),
     or a **butterfly** (it sits on her nose, then dances along ahead of her).
-  - A cat that doesn't run has a **box of kittens**: let her go and look, and up they pop. (Against the wall, never across a doorway: she won't move for you.)
+  - A cat that doesn't run has a **box of kittens**: let her go and look, and up they pop. (Against the wall, never across a doorway: she won't move for you.) A scream sends the kittens down for 10 s; the sign says so.
     She walks at heel after, still thinking about them.
   - Let her lunge at the pigeons with the **white one** among them, and it comes back to
     ride on her back.

@@ -14,6 +14,7 @@ import { TUNING } from '@/sim/tuning';
 import type { MoodState, SimEvent } from '@/sim/types';
 import type { Verb, WalkSim } from '@/sim/WalkSim';
 import { Notes } from './reading';
+import { messageBox } from './messageBox';
 import { PALETTE, UI_FONT, UI_FONT_SCALE } from './palette';
 import { buildEndCard, type EndCard, type EndCardOptions, END_H, END_W, moodWord } from './EndCard';
 import { drawItem, itemName } from './shopItems';
@@ -30,7 +31,7 @@ import {
   touchLayout,
   type TouchLayout,
 } from './touchLayout';
-import { ChoiceStrip, STRIP_H } from './ChoiceStrip';
+import { ChoiceStrip } from './ChoiceStrip';
 import { choicesFor, type Choice } from './choices';
 import { polaroid, polaroidHeight } from './photos/polaroid';
 import type { WalkDiary } from './walkDiary';
@@ -153,7 +154,7 @@ export class Hud {
   private winShown = false;
   /** Called when the player asks for a new walk from the win card. */
   onNewWalk: (() => void) | null = null;
-  private readonly toastText = label('', 40, U.text, '600');
+  private readonly toastText = label('', 26, U.text, '600');
   private visiting = false;
   private readonly buttons: {
     c: Container;
@@ -174,9 +175,11 @@ export class Hud {
   private toastBox = '';
   /** What you can do about her right now, and what each costs. */
   private readonly choices = new ChoiceStrip();
-  /** Where the toast goes (its y), and how far the strip has moved it down (0..1). */
+  /** Where the toast goes (its y); and gone for now, for a choice or a sign (0..1). */
   private toastY = 0;
-  private toastLow = 0;
+  private away = 0;
+  /** A sign's up over something on the street (set by the scene). */
+  signUp = false;
   private holdHintShown = false;
   private doorHintShown = false;
   /** It's a snowy day. */
@@ -208,13 +211,14 @@ export class Hud {
       if (this.pressDoor(e)) return;
       const local = this.root.toLocal(e.global);
       swipes.set(e.pointerId, { x: local.x, y: local.y, at: e.timeStamp, done: false });
-      const onHer = this.hitMiwa?.(e.global) ?? false;
       const walk = (this.streetSide?.(e.global) ?? 1) < 0 ? 'walkBack' : 'walk';
-      input.press(onHer ? 'pet' : walk, `pointer:${e.pointerId}`);
+      const what = this.hitMiwa?.(e.global) ? 'pet' : this.hitSpecial?.(e.global) ? 'see' : walk;
+      input.press(what, `pointer:${e.pointerId}`);
     };
     const holdMove = (e: FederatedPointerEvent) => {
       if (e.pointerType === 'mouse')
-        this.walkArea.cursor = this.hitMiwa?.(e.global) ? 'pointer' : 'default';
+        this.walkArea.cursor =
+          this.hitMiwa?.(e.global) || this.hitSpecial?.(e.global) ? 'pointer' : 'default';
       const s = swipes.get(e.pointerId);
       if (!s || s.done) return;
       const p = this.root.toLocal(e.global); // (HUD units, like this.height)
@@ -294,14 +298,6 @@ export class Hud {
 
     this.toastText.anchor.set(0.5);
     this.toastText.alpha = 0;
-    // A soft shadow so the script reads against bright shopfronts and sky.
-    this.toastText.style.dropShadow = {
-      color: 0x1b1d21,
-      alpha: 0.7,
-      blur: 6,
-      distance: 2,
-      angle: Math.PI / 2,
-    };
 
     this.root.addChild(this.walkArea);
     if (isTouch) this.addPad();
@@ -352,6 +348,8 @@ export class Hud {
   hitDoor: ((global: PointData) => number | 'busy' | null) | null = null;
   /** Set by the scene: is this on Miwa, when pressing her would do something? */
   hitMiwa: ((global: PointData) => boolean) | null = null;
+  /** Is this point on something special close by, or its sign? */
+  hitSpecial: ((global: PointData) => boolean) | null = null;
   /** Set by the scene: which way walks toward a point on the street. */
   streetSide: ((global: PointData) => -1 | 1) | null = null;
 
@@ -459,7 +457,8 @@ export class Hud {
       this.clockPill.position.set(x0 + (buttonsW + 12 + more) * ui, y0);
     }
     // Toasts grow less (they're long), and wrap rather than run off a narrow screen.
-    const toastUi = Math.min(ui, 1.25);
+    // (About the size of the choices' print.)
+    const toastUi = Math.min(ui, 1.25) * (this.isTouch ? 1.25 : 1);
     this.toastScale = toastUi;
     this.toastText.style.align = 'center';
     // Between the two top cards when there's room (wide screens), else below them.
@@ -948,15 +947,20 @@ export class Hud {
     this.notes.add(text, seconds, keep > 0);
   }
 
-  /** On a phone, no room for small talk with the choices up. */
+  /** The choices are up. */
+  get choosing(): boolean {
+    return this.choices.up;
+  }
+
+  /** One thing to read at a time: with a choice or a sign up, messages wait. */
   private get crowded(): boolean {
-    return this.isTouch && this.choices.up && !this.notes.keep;
+    return this.choices.up || this.signUp;
   }
 
   /** The message, on a panel like the choices' so it reads against any shopfront. */
   private placeToast(): void {
     const { toastText: t, toastBg: bg, notes } = this;
-    t.alpha = notes.alpha * (this.isTouch && !notes.keep ? 1 - this.toastLow : 1);
+    t.alpha = notes.alpha * (1 - this.away);
     bg.visible = t.alpha > 0.01;
     bg.alpha = t.alpha;
     if (!bg.visible) return;
@@ -968,9 +972,7 @@ export class Hud {
     const box = `${Math.round(w)}×${Math.round(h)}`;
     if (box !== this.toastBox) {
       this.toastBox = box;
-      bg.clear()
-        .roundRect(-w / 2, 0, w, h, 14)
-        .fill({ color: U.panel, alpha: 0.82 });
+      messageBox(bg.clear(), -w / 2, 0, w, h);
     }
     bg.position.set(t.x, t.y - t.anchor.y * t.height - 8 * this.toastScale);
   }
@@ -989,16 +991,15 @@ export class Hud {
     );
   }
 
-  /** The choices take the toast's place, and any toast moves down under them. */
+  /** The choices take the toast's place: never both. */
   private placeChoices(sim: WalkSim, dt: number): void {
     const { choices, toastText: t } = this;
     const s = this.toastScale;
     const over = this.winShown || sim.won || sim.timeUp;
-    const big = s * (this.isTouch ? 1.55 : 1); // (small print, on a phone)
+    const big = s * (this.isTouch ? 1.24 : 1); // (small print, on a phone)
     choices.update(over ? null : this.choicesNow(sim), big, this.toastMaxW, dt);
     choices.root.position.set(t.x, this.toastY - t.anchor.y * 60 * s);
-    this.toastLow = damp(this.toastLow, choices.up ? 1 : 0, 14, dt);
-    t.y = this.toastY + this.toastLow * (STRIP_H * choices.root.scale.y + 22 * s);
+    this.away = damp(this.away, this.crowded ? 1 : 0, 24, dt);
   }
 
   /** One line if it fits (shrinking a little if need be), else wrapped. */
@@ -1013,7 +1014,8 @@ export class Hud {
     } else {
       t.scale.set(floor);
       t.style.wordWrap = true;
-      t.style.wordWrapWidth = this.toastMaxW / floor;
+      // (Two lines about as long as each other, not a word left over on the second.)
+      t.style.wordWrapWidth = Math.min(this.toastMaxW / floor, Math.max(natural * 0.6, 420));
     }
   }
 

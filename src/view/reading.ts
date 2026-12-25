@@ -4,13 +4,17 @@ export const readTime = (text: string): number => 1.2 + text.length / 15;
 interface Note {
   text: string;
   seconds: number;
-  /** News that matters: it waits its turn, however long that is. */
+  /** News that matters: it waits its turn. */
   keep: boolean;
   waited: number;
 }
 
 /** Chatter that's waited this long (s) isn't news any more. */
 const STALE_S = 3;
+/** …and even news that matters is history after this (s). */
+const OLD_S = 12;
+/** Taken down before this much of it was up: it's had no chance to be read, so it starts again. */
+const READ = 0.7;
 const FADE_IN_S = 0.15;
 const FADE_OUT_S = 0.5;
 
@@ -22,6 +26,7 @@ export class Notes {
   text = '';
   keep = false;
   private left = 0;
+  private full = 0;
   private age = 0;
   private hiddenFor = 0;
   private next: Note[] = [];
@@ -43,15 +48,21 @@ export class Notes {
     else this.next = [...this.next.filter((n) => n.keep), note];
   }
 
-  /** `hidden`: there's no room for small talk now, so it isn't being read. */
+  /** `hidden`: there's something else to read (a choice, a sign): one thing at a time, so it waits. */
   update(dt: number, hidden = false): void {
     for (const n of this.next) n.waited += dt;
-    this.next = this.next.filter((n) => n.keep || n.waited < STALE_S);
-    if (hidden && !this.keep && this.showing) {
+    this.next = this.next.filter((n) => n.waited < (n.keep ? OLD_S : STALE_S));
+    if (hidden) {
+      if (!this.showing) return;
       this.hiddenFor += dt;
-      if (this.next[0]?.keep) this.show(this.next.shift()!);
-      else if (this.hiddenFor > STALE_S) this.left = 0;
+      if (!this.keep && this.next[0]?.keep) this.show(this.next.shift()!);
+      else if (this.hiddenFor > (this.keep ? OLD_S : STALE_S) || this.left < this.full * (1 - READ))
+        this.left = 0;
       return;
+    }
+    if (this.hiddenFor > 0) {
+      this.hiddenFor = this.age = 0;
+      this.left = this.full;
     }
     this.age += dt;
     this.left = Math.max(0, this.left - dt);
@@ -61,7 +72,7 @@ export class Notes {
   private show(n: Note): void {
     this.text = n.text;
     this.keep = n.keep;
-    this.left = n.seconds;
+    this.left = this.full = n.seconds;
     this.age = 0;
     this.hiddenFor = 0;
   }

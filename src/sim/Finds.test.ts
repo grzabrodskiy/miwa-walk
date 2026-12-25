@@ -48,6 +48,14 @@ function walk(
   }
   return seen;
 }
+/** To within reach of what the sign's about, either way along the street. */
+const upTo = (sim: WalkSim) =>
+  walk(
+    sim,
+    () => sim.special !== null && sim.inReach(sim.special),
+    () => ({ move: sim.special && sim.special.x < sim.owner.x ? -1 : 1 }),
+    20,
+  );
 const has = (type: SimEvent['type']) => (es: SimEvent[]) => es.some((e) => e.type === type);
 const ended = (es: SimEvent[]) => es.find((e) => e.type === 'findEnd');
 
@@ -187,7 +195,7 @@ describe('surprises', () => {
     }
   });
 
-  it('the kittens stay put, and hide for good from a scream', () => {
+  it('the kittens stay put, and hide from a scream; a while later she can go and see', () => {
     const sim = street('kittens');
     const cat = sim.cats[0]!;
     const x = cat.x;
@@ -200,6 +208,9 @@ describe('surprises', () => {
     expect(cat.x).toBe(x);
     expect(cat.kittensHid).toBe(true);
     expect(cat.kittensOut).toBe(false);
+    walk(sim, () => sim.special?.hiding === false, undefined, F.kittensHide + 8);
+    upTo(sim);
+    expect(has('find')(walk(sim, has('find'), () => ({ move: 0 }), 12))).toBe(true);
   });
 
   it.each(FRIEND_IDS)('%s trots just ahead of her, never through her, then goes home', (who) => {
@@ -363,7 +374,40 @@ describe('surprises', () => {
     },
   );
 
-  it('asks once a stop: lured off it, she isn’t sent straight back', () => {
+  it('a friend along or not, she’ll look at the kittens; for a glove, the friend goes home', () => {
+    for (const kind of ['kittens', 'glove'] as const) {
+      const sim = street('friend', 'mochi');
+      sim.weather.step = () => {};
+      walk(sim, has('find'));
+      expect(sim.company?.kind).toBe('friend');
+      sim.spawnFind(kind);
+      for (const o of sim.cats) o.noticed = true;
+      upTo(sim);
+      expect(sim.special).toMatchObject({ kind });
+      const seen = walk(
+        sim,
+        (es) => es.some((e) => e.type === 'find' && e.kind === kind),
+        () => ({ move: 0 }),
+        12,
+      );
+      expect(seen).toContainEqual(expect.objectContaining({ type: 'find', kind }));
+      expect(sim.company?.kind).toBe(kind === 'glove' ? 'glove' : 'friend');
+    }
+  });
+
+  it('pressed, she goes at once; from too far, she waits till you’re closer', () => {
+    const sim = street('kittens');
+    sim.cats[0]!.noticed = true;
+    walk(sim, () => sim.special !== null, undefined, 8);
+    expect(sim.inReach(sim.special!)).toBe(false);
+    const press = { move: 0, seePressed: true } as const;
+    expect(has('kittensSpotted')(walk(sim, has('kittensSpotted'), () => press, 1))).toBe(false);
+    upTo(sim);
+    sim.step(DT, { ...EMPTY_INPUT, ...press });
+    expect(has('kittensSpotted')(sim.drainEvents())).toBe(true);
+  });
+
+  it('lured off it, she isn’t sent straight back; still standing there, she tries again in a while', () => {
     const sim = street('ball');
     sim.weather.step = () => {};
     walk(sim, has('scentSpotted'), () => ({ move: 1 }), 8);
@@ -380,5 +424,7 @@ describe('surprises', () => {
       1,
     );
     expect(seen.filter((e) => e.type === 'scentSpotted').length).toBeLessThanOrEqual(1);
+    upTo(sim);
+    expect(has('find')(walk(sim, has('find'), () => ({ move: 0 }), 30))).toBe(true);
   });
 });

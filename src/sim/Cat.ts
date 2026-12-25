@@ -29,9 +29,9 @@ export class Cat {
   warned = false;
   /** She has kittens in a box: she won't leave them, and Miwa may come and look. */
   kittens = false;
-  /** The kittens have come up to see Miwa; or a scream sent them down for good. */
+  /** The kittens have come up to see Miwa; or a scream's sent them down, for this long yet (s). */
   kittensOut = false;
-  kittensHid = false;
+  hideLeft = 0;
 
   constructor(
     readonly id: number,
@@ -41,9 +41,13 @@ export class Cat {
     this.prevX = x;
   }
 
+  get kittensHid(): boolean {
+    return this.hideLeft > 0;
+  }
+
   /** Bolts directly away from `fromX` (a scream, from afar). Returns true if it started running. */
   scare(fromX: number): boolean {
-    if (this.kittens) this.kittensHid = true;
+    if (this.kittens) this.hideLeft = TUNING.finds.kittensHide;
     if (this.state !== 'sitting' || this.kittens) return false;
     this.state = 'fleeing';
     this.dir = this.x >= fromX ? 1 : -1;
@@ -63,7 +67,10 @@ export class Cat {
   step(dt: number, dogX: number, ownerX: number): boolean {
     this.prevX = this.x;
     if (this.state === 'sitting') {
-      if (this.kittens) return false;
+      if (this.kittens) {
+        this.hideLeft = Math.max(0, this.hideLeft - dt);
+        return false;
+      }
       if (Math.abs(dogX - this.x) >= K.fleeRadius) return false;
       this.scare(dogX);
       if (this.traits.runsBack) this.dir = -this.dir as 1 | -1; // dart back past her

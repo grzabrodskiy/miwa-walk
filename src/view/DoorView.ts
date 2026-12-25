@@ -1,6 +1,7 @@
 import { Container, Graphics, Text, type PointData } from 'pixi.js';
 import { clamp01, lerp, smoothstep } from '@/core/math';
 import { Spring } from '@/core/Spring';
+import { messageBox } from './messageBox';
 import { PALETTE, shade, UI_FONT, UI_FONT_SCALE } from './palette';
 import { GROUND_Y } from './projection';
 import {
@@ -159,12 +160,7 @@ export class DoorView {
     if (promptLabel && this.promptText.text !== promptLabel) {
       this.promptText.text = promptLabel;
       const w = this.promptText.width + 30;
-      this.promptBg
-        .clear()
-        .roundRect(-w / 2, -22, w, 44, 18)
-        .fill({ color: PALETTE.ui.panel, alpha: 0.9 })
-        .poly([-8, 20, 8, 20, 0, 32])
-        .fill({ color: PALETTE.ui.panel, alpha: 0.9 });
+      messageBox(this.promptBg.clear(), -w / 2, -22, w, 44, 11);
     }
     const p = this.promptPop.pop(promptLabel ? 1 : 0, dt);
     this.prompt.scale.set(Math.max(0, p) * this.promptScale);

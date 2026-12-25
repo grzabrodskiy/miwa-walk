@@ -500,6 +500,11 @@ export class WalkScene implements Scene {
       const px = this.shiba.root.worldTransform.d;
       return this.shiba.hit(g, opts.isTouch ? Math.max(0, THUMB_PX / px / 2 - 80) : 0);
     };
+    // Press something special, or its sign, and she goes and sees (from too far: up to it you walk).
+    this.hud.hitSpecial = (g) => {
+      const it = this.sim.special;
+      return it !== null && !it.hiding && this.sim.inReach(it) && this.signpost.hit(g);
+    };
     // Press the street and they walk toward your finger.
     this.hud.streetSide = (g) => {
       const { root } = this.owner;
@@ -798,6 +803,7 @@ export class WalkScene implements Scene {
       this.isTouch,
       frameDt,
     );
+    this.hud.signUp = this.signpost.telling;
     this.pointOutLost();
     this.keeper.update({
       anchorX,
@@ -1049,9 +1055,11 @@ export class WalkScene implements Scene {
         : near.chunk === sim.refusedDoorChunk
           ? "✕ Miwa won't go in here"
           : !sim.willComeIn
-            ? "✕ Miwa won't come in right now"
+            ? this.hud.choosing
+              ? null // (the choices say what she's up to)
+              : "✕ Miwa won't come in right now"
             : sim.theft?.chunk === near.chunk
-              ? '▲ Go back in and pay'
+              ? '▲ Pay here'
               : `▲ Enter ${shopFor(this.sim.seed, near.chunk).name}`;
     if (frameDt > 0) this.door.update(beat?.door ?? 0, beat?.lit ?? 0, label, frameDt);
     // Inside, the beats assume the window is to the right; mirror them if it's left.
@@ -1584,8 +1592,6 @@ export class WalkScene implements Scene {
         .join(' · ');
       this.hud.toast(toast, e.regular ? 3.5 : 2.6, e.regular ? 2.5 : 0);
     }
-    if (e.type === 'theft')
-      this.hud.toast('Miwa’s walked out with something! It isn’t paid for', 3);
     if (e.type === 'theft' || e.type === 'theftEnd') this.foundAt = this.sim.time;
     if (e.type === 'theftEnd' && e.how === 'away') {
       this.nextLine = null; // (old news: there's a line for this)
@@ -1605,16 +1611,11 @@ export class WalkScene implements Scene {
     }
     if (e.type === 'shopPull') {
       this.speak(this.line(this.voice.pull));
-      this.hud.toast(
-        `Miwa wants into ${shopFor(this.sim.seed, e.chunk).name}! ▲ go in, or walk on`,
-        2.6,
-      );
     }
     // Two jobs, two places: the label on the door says how things stand ("won't go in
     // here"); the toast up top, when something happens, says what you can do about it.
     if (e.type === 'shopBalk') {
       this.speak(this.line(this.voice.balk));
-      this.hud.toast('Miwa won’t go in here', 2);
     }
     if (e.type === 'shopGiveUp') {
       this.speak(this.line(this.voice.giveUp));
@@ -1699,7 +1700,7 @@ export class WalkScene implements Scene {
     }
     if (e.type === 'playBow' && this.sim.tagalong?.dog.id === e.id && !this.rompHint) {
       this.rompHint = true;
-      this.hud.toast('Kinako wants to play! Let them, for a happier Miwa, or walk on', 3.2, 1);
+      this.hud.toast('Kinako wants to play! Let them, for a happier Miwa, or walk on', 3.2);
     }
   }
 
