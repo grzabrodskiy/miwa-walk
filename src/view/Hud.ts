@@ -29,6 +29,8 @@ import {
   touchLayout,
   type TouchLayout,
 } from './touchLayout';
+import { ChoiceStrip, STRIP_H } from './ChoiceStrip';
+import { choicesFor } from './choices';
 import { polaroid, polaroidHeight } from './photos/polaroid';
 import type { WalkDiary } from './walkDiary';
 import type { OwnerId } from '@/scenes/voices';
@@ -90,10 +92,8 @@ export class Hud {
   private padShown = '';
   private readonly buttonZone = new Container();
   private touch: TouchLayout | null = null;
-  /** Her attention as the Call button shows it (0..1), and as last drawn. */
+  /** Her attention as the Call button shows it (0..1). */
   private heedShown = 1;
-  private heedDrawn = -1;
-  private heedTired = false;
   private praiseHintShown = false;
   /** Edges to keep out of (HUD units). */
   private insets: Insets = NO_INSETS;
@@ -158,7 +158,8 @@ export class Hud {
     c: Container;
     spec: ButtonSpec;
     ring: Graphics;
-    ear: Graphics;
+    cost: Graphics;
+    costKey: string;
     glow: Graphics;
     title: Text;
     /** Pressing it would do something; and how much longer it's lit from being used (s). */
@@ -168,21 +169,19 @@ export class Hud {
 
   private shownStrength: number = TUNING.owner.maxStrength;
   private toastTime = 0;
-  private catHintShown = false;
-  private flopHintShown = false;
-  private scentHintShown = false;
+  /** What you can do about her right now, and what each costs. */
+  private readonly choices = new ChoiceStrip();
+  /** Where the toast goes (its y), and how far the strip has moved it down (0..1). */
+  private toastY = 0;
+  private toastLow = 0;
   private holdHintShown = false;
   private doorHintShown = false;
-  private greetHintShown = false;
-  private rainHintShown = false;
   /** It's a snowy day. */
   snowy = false;
-  private pawHintShown = false;
   private petHintShown = false;
   private duckHintShown = false;
   /** How long they've stood about, and she'd have let you stroke her (s). */
   private idle = 0;
-  private snowHintShown = false;
   private toastKept = 0;
   private flash = 0;
   private width = 1920;
@@ -334,6 +333,7 @@ export class Hud {
       this.fsButton,
       this.clockPill,
       this.toastText,
+      this.choices.root,
       this.win,
     );
 
@@ -479,6 +479,7 @@ export class Hud {
       this.toastText.position.set(width / 2, cards + 60 * toastUi);
       this.toastText.anchor.y = 0.5;
     }
+    this.toastY = this.toastText.y;
     this.fitToast();
     this.listKey = ''; // re-lay out the list
     if (this.winShown) this.placeWin();
@@ -571,6 +572,7 @@ export class Hud {
     this.toastTime = Math.max(0, this.toastTime - frameDt);
     this.toastKept = Math.max(0, this.toastKept - frameDt);
     this.toastText.alpha = clamp01(this.toastTime * 2);
+    this.placeChoices(sim, frameDt);
 
     const fsOn = this.fullscreen?.isOn() ?? false;
     if (fsOn !== this.fsShown) this.drawFullscreenIcon(fsOn);
@@ -601,41 +603,62 @@ export class Hud {
       b.c.alpha = down ? 1 : damp(b.c.alpha, on ? 1 : OFF_ALPHA, 10, frameDt);
       b.c.cursor = on ? 'pointer' : 'default';
       b.ring.scale.set(down ? 0.92 : 1);
-      b.ear.position.copyFrom(b.c.position);
-      b.ear.scale.set(b.c.scale.x * (down ? 0.92 : 1));
+      b.cost.position.copyFrom(b.c.position);
+      b.cost.scale.set(b.c.scale.x * (down ? 0.92 : 1));
       b.glow.scale.set(down ? 0.92 : 1);
       b.glow.alpha = down ? 1 : damp(b.glow.alpha, 0, 12, frameDt);
     }
-    this.showHeed(sim, frameDt);
+    this.showCosts(sim, frameDt);
     const walks = sim.allows('walk');
     this.drawPad(walks);
     this.pad.alpha = damp(this.pad.alpha, walks ? 1 : OFF_ALPHA, 10, frameDt);
   }
 
   /**
-   * The Call button's ring is her attention: calls eat it, quiet (or a treat, a stroke, a word
-   * of praise) fills it up again. When she's earned it, the button says Praise instead.
+   * The ring round a button is what's left of what it costs. Call: her attention (calls eat it;
+   * quiet, a treat, a stroke or a word of praise fills it up). Treat: a piece for each one in
+   * your pocket. Scream: her breath.
    */
-  private showHeed(sim: WalkSim, dt: number): void {
-    const b = this.buttons.find((x) => x.spec.action === 'call')!;
+  private showCosts(sim: WalkSim, dt: number): void {
     const { shiba } = sim;
-    const praise = !shiba.callable && (shiba.praiseDue || shiba.behavior === 'wish');
-    // (Pressed, it keeps the word it was pressed for while it's lit.)
-    const word = praise ? 'Praise' : 'Call';
-    if (b.title.text !== word && b.lit <= 0) b.title.text = word;
-    const was = this.heedShown;
-    this.heedShown = damp(was, shiba.heed, 9, dt);
-    const tired = shiba.heed < TUNING.voice.nagBelow;
-    if (Math.abs(this.heedShown - this.heedDrawn) < 0.004 && tired === this.heedTired) return;
-    this.heedDrawn = this.heedShown;
-    this.heedTired = tired;
-    b.ear.clear();
-    if (this.heedShown < 0.015) return;
-    const from = -Math.PI / 2;
-    b.ear
-      .moveTo(0, -BUTTON_R)
-      .arc(0, 0, BUTTON_R, from, from + Math.PI * 2 * Math.min(0.9999, this.heedShown))
-      .stroke({ width: 5, color: tired ? HEED_LOW : b.spec.color, cap: 'round' });
+    for (const b of this.buttons) {
+      const { action } = b.spec;
+      if (action === 'treat') {
+        const n = Math.max(TUNING.shops.treatsMax, sim.treats);
+        this.drawRing(b, `${sim.treats}/${n}`, sim.treats / n, b.spec.color, n);
+      } else if (action === 'scream') {
+        const breath = 1 - clamp01(shiba.screamCooldown / TUNING.scream.cooldown);
+        this.drawRing(b, breath.toFixed(2), breath, b.spec.color);
+      } else if (action === 'call') {
+        // When she's earned it, the button says Praise instead. (Pressed, it keeps the word it
+        // was pressed for while it's lit.)
+        const praise = !shiba.callable && (shiba.praiseDue || shiba.behavior === 'wish');
+        const word = praise ? 'Praise' : 'Call';
+        if (b.title.text !== word && b.lit <= 0) b.title.text = word;
+        this.heedShown = damp(this.heedShown, shiba.heed, 9, dt);
+        const tired = shiba.heed < TUNING.voice.nagBelow;
+        const color = tired ? HEED_LOW : b.spec.color;
+        this.drawRing(b, `${this.heedShown.toFixed(2)}${tired}`, this.heedShown, color);
+      }
+    }
+  }
+
+  /** So much (0..1) of a button's ring, in `parts` pieces; drawn again only when `key` changes. */
+  private drawRing(b: Hud['buttons'][number], key: string, k: number, color: number, parts = 1) {
+    if (b.costKey === key) return;
+    b.costKey = key;
+    const g = b.cost.clear();
+    if (k < 0.015) return;
+    const turn = Math.PI * 2;
+    const gap = parts > 1 ? 0.2 : 0;
+    const pieces = parts > 1 ? Math.round(k * parts) : 1;
+    const each = parts > 1 ? turn / parts : turn * Math.min(0.9999, k);
+    for (let i = 0; i < pieces; i++) {
+      const from = -Math.PI / 2 + i * each + gap / 2;
+      g.moveTo(Math.cos(from) * BUTTON_R, Math.sin(from) * BUTTON_R)
+        .arc(0, 0, BUTTON_R, from, from + each - gap)
+        .stroke({ width: 5, color, cap: 'round' });
+    }
   }
 
   onEvent(e: SimEvent): void {
@@ -643,69 +666,11 @@ export class Hud {
     const used = USED[e.type];
     for (const b of this.buttons) if (b.spec.action === used) b.lit = LIT_S;
     switch (e.type) {
-      case 'behaviorStart':
-        if (e.behavior === 'flop' && !this.flopHintShown) {
-          this.flopHintShown = true;
-          this.toast(
-            `The flop! She's too heavy to pull: a ${this.key('Treat', 'Space')}, or wait her out`,
-            3,
-          );
-        }
-        break;
       case 'heldFirm':
         if (!this.holdHintShown) {
           this.holdHintShown = true;
           this.toast("Held her! Stand still before she bolts and she can't run off", 2.8);
         } else this.toast('Held her!', 1.2);
-        break;
-      case 'scentSpotted':
-        if (!this.scentHintShown) {
-          this.scentHintShown = true;
-          this.toast(
-            `A fresh scent! Let her finish for a happier Miwa, or ${this.key('Call', 'C')} to move on`,
-            3,
-          );
-        }
-        break;
-      case 'catSpotted':
-        if (!e.ignored && !this.catHintShown) {
-          this.catHintShown = true;
-          this.toast(
-            `A cat! ${this.key('Call', 'C')} while she stalks, or stand still before she bolts to hold her`,
-            3.2,
-          );
-        }
-        break;
-      case 'dogSpotted':
-        if (e.temperament === 'friendly' && !e.alone && !this.greetHintShown) {
-          this.greetHintShown = true;
-          this.toast('A friendly dog. Let her say hi for a happier Miwa, or call her on', 3);
-        }
-        break;
-      case 'rainStart':
-        if (!this.rainHintShown) {
-          this.rainHintShown = true;
-          this.toast('Rain! Miwa runs for an awning. Walk up to her to share your umbrella', 3);
-        }
-        break;
-      case 'behaviorTell':
-        if (
-          this.snowy &&
-          (e.behavior === 'zoomies' || e.behavior === 'snowDive') &&
-          !this.snowHintShown
-        ) {
-          this.snowHintShown = true;
-          this.toast(
-            `Snow! Let her play for a happier Miwa, or ${this.key('Call', 'C')} to move on`,
-            3.2,
-          );
-        }
-        break;
-      case 'pawGiven':
-        if (!this.pawHintShown && e.chunk !== null) {
-          this.pawHintShown = true;
-          this.toast('Miwa gives people her paw. Let them shake it: it makes her day', 3);
-        }
         break;
       case 'petted':
         petted = true;
@@ -725,7 +690,7 @@ export class Hud {
           e.kind === 'reward'
             ? 'Good girl! Eyes on your pocket now'
             : e.kind === 'lure'
-              ? 'Treat! For a bit she ignores cats, dogs, everything'
+              ? `Treat! For a bit she ignores everything · ${e.left} left`
               : 'Snack time: eyes on your pocket for a bit',
           2,
         );
@@ -765,7 +730,7 @@ export class Hud {
       case 'nagged':
         return `She’s tuned you out. Give it a rest, or a ${treat}`;
       case 'dugIn':
-        return `She’s dug in. A ${treat} would do it, or wait`;
+        return 'She’s dug in: calling won’t shift her';
       case 'late':
         return 'Too late, she’s well into it. Call sooner, as she perks up';
       case 'cheek':
@@ -1002,6 +967,20 @@ export class Hud {
     this.fitToast();
   }
 
+  /** The choices take the toast's place, and any toast moves down under them. */
+  private placeChoices(sim: WalkSim, dt: number): void {
+    const { choices, toastText: t } = this;
+    const s = this.toastScale;
+    const over = this.winShown || sim.won || sim.timeUp;
+    const big = s * (this.isTouch ? 1.55 : 1); // (small print, on a phone)
+    choices.update(over ? null : choicesFor(sim), big, this.toastMaxW, dt);
+    choices.root.position.set(t.x, this.toastY - t.anchor.y * 60 * s);
+    this.toastLow = damp(this.toastLow, choices.up ? 1 : 0, 14, dt);
+    t.y = this.toastY + this.toastLow * (STRIP_H * choices.root.scale.y + 14 * s);
+    // (No room for both on a phone: only news that matters stays.)
+    if (this.isTouch && this.toastKept <= 0) t.alpha *= 1 - this.toastLow;
+  }
+
   /** One line if it fits (shrinking a little if need be), else wrapped. */
   private fitToast(): void {
     const t = this.toastText;
@@ -1146,7 +1125,7 @@ export class Hud {
       .circle(0, 0, BUTTON_R)
       .fill({ color: U.button, alpha: 0.85 })
       .circle(0, 0, BUTTON_R)
-      .stroke({ width: 3, color: spec.color, alpha: spec.action === 'call' ? 0.22 : 1 });
+      .stroke({ width: 3, color: spec.color, alpha: spec.action === 'enter' ? 1 : 0.22 });
     const title = label(spec.title, 19, U.text, '600');
     title.style.fontFamily = KEY_FONT;
     title.style.fontWeight = '700';
@@ -1158,7 +1137,7 @@ export class Hud {
     // Lit in its own colour while it's pressed.
     const glow = new Graphics().circle(0, 0, BUTTON_R - 1).fill({ color: spec.color, alpha: 0.6 });
     glow.alpha = 0;
-    const ear = new Graphics(); // (Call: how well she's listening)
+    const cost = new Graphics(); // (what's left of what it costs: see showCosts)
     c.addChild(ring, glow, title);
     if (!isTouch) {
       const key = label(spec.key, 12, U.textDim, '600');
@@ -1169,7 +1148,7 @@ export class Hud {
       c.addChild(key);
     }
     const source = (e: FederatedPointerEvent) => `pointer:${e.pointerId}:${spec.action}`;
-    const b = { c, spec, ring, glow, ear, title, on: true, lit: 0 };
+    const b = { c, spec, ring, glow, cost, costKey: '', title, on: true, lit: 0 };
     c.on('pointerdown', (e) => {
       e.stopPropagation();
       if (b.on) this.input.press(spec.action, source(e));
@@ -1179,8 +1158,8 @@ export class Hud {
     c.on('pointerupoutside', up);
     c.on('pointercancel', up);
     // (Not in the button: it's there to be read while that's grey, too.)
-    ear.eventMode = 'none';
-    this.root.addChild(c, ear);
+    cost.eventMode = 'none';
+    this.root.addChild(c, cost);
     return b;
   }
 }

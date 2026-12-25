@@ -1555,10 +1555,9 @@ export class WalkScene implements Scene {
     }
     // Two jobs, two places: the label on the door says how things stand ("won't go in
     // here"); the toast up top, when something happens, says what you can do about it.
-    const treatKey = this.isTouch ? '' : ' (Space)';
     if (e.type === 'shopBalk') {
       this.speak(this.line(this.voice.balk));
-      this.hud.toast(`Miwa won't go in. A treat${treatKey} might change her mind, or walk on`, 3);
+      this.hud.toast('Miwa won’t go in here', 2);
     }
     if (e.type === 'shopGiveUp') {
       this.speak(this.line(this.voice.giveUp));
@@ -1567,9 +1566,7 @@ export class WalkScene implements Scene {
     if (e.type === 'doorRefused') {
       this.speak(this.line(this.voice.refused));
       this.hud.toast(
-        e.treat
-          ? 'She ate the treat… and still says no. Try another shop first'
-          : `Not this door. A treat${treatKey} might change her mind`,
+        e.treat ? 'She ate the treat… and still says no. Try another shop first' : 'Not this door',
         2.6,
       );
     }

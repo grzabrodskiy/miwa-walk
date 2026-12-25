@@ -79,10 +79,11 @@ counts down in story minutes in the bottom-left corner (on phones, along the top
 minutes left. Each walk's limit is fitted to its own list (the walk to the furthest
 shop it needs, the next one along where one is sold out, plus a visit per shop,
 plus the same time to spare on every walk, rounded to 5 story minutes), so a decent
-walk finishes close to the limit. Target on Normal: 60–70% of walks make it. The basic bot (150 to 225
-walks each): Short 65%, Normal 65%, Long 61%. It calls once each time she's naughty, then waits. On Normal, mashing Call
-or never calling wins about 55%, one call and praise when it's due 75%, treats where they count 94%.
-(Basic calls her off but has no answer to a door she refuses; skilled gives a treat there.) In time: "Great
+walk finishes close to the limit. Target: a typical player wins about half the time, on all three lengths. The bot that
+stands in for one (150 walks each: Short 55%, Normal 48%, Long 51%) takes 0.7 to 1.7 s to react, lets her have four in ten
+of the things she loves, calls once, gives a treat at a door she refuses, praises her half the time it's due, strokes her about
+once a minute and dawdles a little. On Normal, careful play (calls only while she's listening, praise when it's due, treats at doors) wins about 95%,
+mashing Call without treats about a third. In time: "Great
 job, Miwa! Right on time for your nap." Out of time: "It's time to go home. We'll
 finish the shopping another day." Either way the **end card** fills most of the
 screen (the play HUD steps aside):
@@ -297,6 +298,11 @@ stalk, then let go of walk. Keep walking and she drags you along after it.
 
 ### How the verbs interact
 
+- **The choices** (`view/choices.ts`, `ChoiceStrip`): while she's up to something, or won't go in at a door, what you can do is
+  up at the top of the screen, side by side, each with what you get (+) and what it costs (−), read off the sim: "Let her + happier − 1 min",
+  "Call + likely works − tires her ears", "Treat + works − 1 of your 3". Gone as soon as there's nothing to decide.
+- The ring round a button is what's left of what it costs: Call, her attention; Treat, a piece for each one you
+  have; Scream, her breath.
 - Every choice is consequential and obvious: each verb has a cost or a limit, an effect of its own, and a sign of both on
   screen. No free, unlimited verb does a scarce one's job.
 - **Call** is free but spends **her attention** (`Shiba.heed`), the ring round the Call button. Each call takes about a third,

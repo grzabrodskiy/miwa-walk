@@ -2141,15 +2141,26 @@ export class WalkSim {
    */
   private treatPersuades(door: { chunk: number; kind: ShopKind }): boolean {
     this.giveTreat();
-    const S = TUNING.shops;
-    const p = S.reconsiderChance * lerp(S.reconsiderMood[0], S.reconsiderMood[1], this.shiba.mood);
-    if (!this.shopRng.chance(Math.min(0.95, p))) {
+    if (!this.shopRng.chance(this.persuadeChance(this.shiba.mood))) {
       this.events.push({ type: 'doorRefused', kind: door.kind, treat: true });
       return false;
     }
     this.refusedDoor = null;
     this.events.push({ type: 'reconsidered', kind: door.kind });
     return true;
+  }
+
+  private persuadeChance(mood: number): number {
+    const S = TUNING.shops;
+    return Math.min(
+      0.95,
+      S.reconsiderChance * lerp(S.reconsiderMood[0], S.reconsiderMood[1], mood),
+    );
+  }
+
+  /** How likely a treat is to get her through the door she's refused (it cheers her up, too). */
+  get treatPersuadeChance(): number {
+    return this.persuadeChance(Math.min(1, this.shiba.mood + TUNING.treats.mood));
   }
 
   /** Seconds until another treat can be given (she's still on the last one). */

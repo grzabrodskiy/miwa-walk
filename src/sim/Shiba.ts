@@ -344,7 +344,8 @@ export class Shiba {
     this.emit({ type: 'praise', bondGain });
   }
 
-  private call(time: number): void {
+  /** How likely she is to come if you called her now. */
+  get callChance(): number {
     const odds =
       V.callBase +
       (this.bond / 100) * V.callBondWeight +
@@ -352,7 +353,20 @@ export class Shiba {
       (this.phase === 'tell' ? V.callTellBonus : 0) +
       M[this.moodState].call -
       this.resolve * V.callResolvePenalty;
-    const chance = clamp(odds, 0.05, 0.95) * lerp(V.tunedOut, 1, this.heed);
+    return clamp(odds, 0.05, 0.95) * lerp(V.tunedOut, 1, this.heed);
+  }
+
+  /** About how long (s) till she's done with this by herself. */
+  get waitLeft(): number {
+    if (this.phase === 'active') return Math.max(0, this.phaseDuration - this.phaseTime);
+    const [least, most] = this.def.duration;
+    const whim = SELECTABLE_BEHAVIORS.includes(this.behavior);
+    const lasts = ((least + most) / 2) * (whim ? M[this.moodState].length : 1);
+    return this.def.tell - this.phaseTime + lasts;
+  }
+
+  private call(time: number): void {
+    const chance = this.callChance;
     const success = this.rng.chance(chance);
     const nagged = this.heed < V.nagBelow;
     this.heeds(-V.callCost);

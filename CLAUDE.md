@@ -44,7 +44,7 @@ Run the dev server and check in the browser at /?debug&seed=42. Debug keys:
   both owners, not stills at hand-picked angles.
 - Art fixes: check every body part close up (face, hands, legs, feet, the dogs'
   legs), then show the pictures for review.
-- Difficulty: Normal should be won 60–70% by a basic player. Short and Long walks
+- Difficulty: a typical player should win about 50% (set by the user). Short and Long walks
   are the same difficulty, only fewer or more errands. Re-check after tuning.
 - The player's verbs (call, treat, and stopping or walking on) and Miwa's mood must visibly change outcomes.
 - **Every choice is consequential and obvious.** Each thing the player can do has a cost or a limit, an effect of its own,

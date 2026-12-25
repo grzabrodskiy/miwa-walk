@@ -831,13 +831,13 @@ export const TUNING = {
    * list: walking to the furthest shop on it at `pace` m/s plus `perShop` s a visit, and
    * `spare` s for Miwa. (A set amount, not a share: a door she refuses costs as much on a
    * short walk as on a long one, and that's what keeps the three lengths equally hard.)
-   * A decent walk finishes close to the limit (most make it, some don't). It's shown in story minutes rounded to `roundTo` (the clock runs at
+   * A typical player makes it about half the time. It's shown in story minutes rounded to `roundTo` (the clock runs at
    * whatever speed makes that fit). Warnings at these many story minutes left.
    */
   deadline: {
     pace: 1.5,
     perShop: 16,
-    spare: 132,
+    spare: 52,
     roundTo: 5,
     secondsPerMinute: 7,
     warnAt: [10, 5],
@@ -858,7 +858,7 @@ export const TUNING = {
    * Walk durations (picked on the options screen): only how long the list is. The
    * difficulty is the same on all three: the deadline is fitted to the list with the
    * same time to spare (TUNING.deadline.spare), animals turn up just as often per metre, and
-   * Miwa is the same dog. Normal is tuned so most walks finish close to the limit.
+   * Miwa is the same dog. Tuned so a typical player wins about half.
    */
   durations: {
     short: { count: 4 },
