@@ -15,6 +15,8 @@ const COLORS: Record<Choice['act'], number> = {
   call: 0x8fc6a8,
   treat: U.treat,
   enter: 0xf2c46b,
+  scream: 0xa77bc8,
+  pet: 0xe7a9b8,
 };
 
 const text = (s: string, size: number, color: number, weight: '600' | '700') => {

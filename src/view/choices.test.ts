@@ -65,4 +65,36 @@ describe('what you can do about her', () => {
     expect(sim.shiba.behavior).not.toBe('plant');
     expect(Math.abs(before - sim.minutesLeft - said)).toBeLessThan(0.75);
   });
+
+  it('says how long a treat lasts, and it’s less the fuller she is', () => {
+    const sim = start();
+    expect(during(sim, 'plant')[2]!.gain).toBe('works for 2 min');
+    sim.shiba.appetite = 0.5;
+    expect(during(sim, 'plant')[2]!.gain).toBe('works for 1 min');
+    sim.shiba.appetite = 0;
+    expect(during(sim, 'plant')[2]!.gain).toBe('works for ½ min');
+  });
+
+  it('a cat she hasn’t seen: scream, treat or chance it; nothing to say once she’s seen it', () => {
+    const sim = start();
+    const cat = sim.spawnCat(5, { tempting: true, runsBack: false });
+    expect(choicesFor(sim)!.map((c) => c.title)).toEqual(['Cat ahead: walk on', 'Scream', 'Treat']);
+    cat.noticed = true;
+    expect(choicesFor(sim)).toBeNull();
+  });
+
+  it('offers a stroke when you stand with her, till she’s had one; it takes as long as it says', () => {
+    const sim = start();
+    for (let i = 0; i < 90; i++) sim.step(1 / 60, { ...EMPTY_INPUT });
+    const card = choicesFor(sim)![0]!;
+    expect(card).toMatchObject({ act: 'pet', cost: '½ min' });
+    const before = sim.minutesLeft;
+    sim.shiba.mood = 0.9;
+    sim.shiba.moodState = 'happy';
+    sim.step(1 / 60, { ...EMPTY_INPUT, petPressed: true });
+    while (sim.pet) sim.step(1 / 60, { ...EMPTY_INPUT });
+    expect(before - sim.minutesLeft).toBeGreaterThan(0.25);
+    expect(before - sim.minutesLeft).toBeLessThan(0.85);
+    expect(choicesFor(sim)).toBeNull();
+  });
 });

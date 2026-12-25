@@ -61,6 +61,8 @@ export class Shiba {
   heelLeft = 0;
   /** After a treat: eyes on your pocket, ignoring every distraction, for this long (s). */
   focusLeft = 0;
+  /** How much she fancies a treat (0..1): full up, one doesn't hold her for long. */
+  appetite = 1;
   /** She has something in her mouth, or somebody with her: nothing else matters. */
   absorbed = false;
   /** There's snow about: she's a different dog. */
@@ -157,6 +159,7 @@ export class Shiba {
     this.recoverLeft = Math.max(0, this.recoverLeft - dt);
     this.heelLeft = Math.max(0, this.heelLeft - dt);
     this.focusLeft = Math.max(0, this.focusLeft - dt);
+    this.appetite = clamp01(this.appetite + TR.hungrier * dt);
     if (this.recoverLeft === 0) this.recoverKind = null;
     this.energy = clamp01(this.energy - S.energyDecay * dt);
 
@@ -286,7 +289,7 @@ export class Shiba {
   /**
    * Scream button: the infamous shiba scream. She stops dead and yells. It
    * overlays whatever she's doing (it never cancels a strike), so it's pure
-   * expression, with a cooldown so it stays special.
+   * expression, with a cooldown so it stays special. Asked for, it `deafens` her.
    */
   scream(): boolean {
     if (!this.canScream) return false;
@@ -294,6 +297,12 @@ export class Shiba {
     this.screamCooldown = SC.cooldown;
     this.emit({ type: 'scream', duration: SC.duration });
     return true;
+  }
+
+  /** She can't hear you over herself: a scream you asked for costs you some of her attention. */
+  deafen(): void {
+    this.heeds(-SC.heed);
+    this.quietLeft = V.quiet;
   }
 
   get canScream(): boolean {
@@ -385,10 +394,16 @@ export class Shiba {
     this.earnPraise();
   }
 
+  /** How long (s) she'd ignore everything for a treat now: less, the fuller she is. */
+  get treatFocus(): number {
+    return TR.focusTime * lerp(TR.fullFocus, 1, this.appetite);
+  }
+
   /** Caller has already checked and decremented the treat supply. */
   giveTreat(time: number): TreatKind {
     this.mood = clamp01(this.mood + TR.mood);
-    this.focusLeft = this.heelLeft = TR.focusTime;
+    this.focusLeft = this.heelLeft = this.treatFocus;
+    this.appetite = clamp01(this.appetite - TR.fill);
     this.heeds(V.treatHeed);
     if (this.misbehaving) {
       this.end('treat', time);

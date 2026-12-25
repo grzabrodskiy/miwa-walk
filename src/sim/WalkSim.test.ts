@@ -524,7 +524,12 @@ describe('WalkSim', () => {
     expect(sim.treats).toBe(0);
     expect(sim.shiba.behavior).toBe('lured');
     const events = sim.drainEvents();
-    expect(events).toContainEqual({ type: 'treat', kind: 'lure', left: 0 });
+    expect(events).toContainEqual({
+      type: 'treat',
+      kind: 'lure',
+      left: 0,
+      lasts: TUNING.treats.focusTime,
+    });
 
     sim.step(DT, input({ treatPressed: true }));
     expect(sim.drainEvents()).toContainEqual({ type: 'treatEmpty' });
@@ -584,6 +589,33 @@ describe('WalkSim', () => {
     run(sim, 6, () => input());
     expect(sim.owner.x).toBeLessThan(0);
     expect(sim.owner.strength).toBeLessThan(TUNING.owner.maxStrength);
+  });
+
+  it('a scream costs some of her attention, never her mood', () => {
+    const sim = new WalkSim({ seed: 1, wish: null });
+    const { mood } = sim.shiba;
+    sim.step(DT, input({ screamPressed: true }));
+    expect(sim.shiba.heed).toBeCloseTo(1 - TUNING.scream.heed, 2);
+    expect(sim.shiba.mood).toBeCloseTo(mood, 2);
+  });
+
+  it('treats in quick succession hold her for less and less; spaced out, for as long as ever', () => {
+    const lasts = (gap: number) => {
+      const sim = new WalkSim({ seed: 1, wish: null });
+      return [0, 1, 2].map(() => {
+        run(sim, gap, () => input());
+        sim.drainEvents();
+        sim.step(DT, input({ treatPressed: true }));
+        const e = sim.drainEvents().find((x) => x.type === 'treat');
+        return e?.type === 'treat' ? e.lasts : 0;
+      });
+    };
+    const [a, b, c] = lasts(TUNING.treats.cooldown + 0.1);
+    expect(a).toBe(TUNING.treats.focusTime);
+    expect(b!).toBeLessThan(a! * 0.75);
+    expect(c!).toBeLessThan(b! * 0.75);
+    const spaced = lasts(TUNING.treats.fill / TUNING.treats.hungrier + 1);
+    expect(spaced[2]).toBe(TUNING.treats.focusTime);
   });
 
   it('scream: she stops dead and yells, keeps her behavior, and has a cooldown', () => {

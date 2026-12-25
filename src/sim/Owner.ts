@@ -24,7 +24,8 @@ export class Owner {
   private exhaustTimer = 0;
   private regenDelay = 0;
 
-  private standTime = 0;
+  /** Standing still this long (s). */
+  standTime = 0;
 
   get strengthRatio(): number {
     return this.strength / O.maxStrength;

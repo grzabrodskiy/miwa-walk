@@ -582,8 +582,12 @@ export class WalkSim {
         this.giveTreat();
       }
     }
-    if (input.screamPressed && shiba.scream() && !this.company?.friend)
-      this.partWith(inMouth(this.company?.kind) ? 'dropped' : 'left');
+    if (input.screamPressed && shiba.scream()) {
+      const { wish } = this;
+      const longed = wish?.id === 'howl' && wish.level > 0 && !wish.granted;
+      if (!longed) shiba.deafen();
+      if (!this.company?.friend) this.partWith(inMouth(this.company?.kind) ? 'dropped' : 'left');
+    }
     // Walking up to another shop's door: come back to the one she refused, and she'll go.
     if (this.refusedDoor !== null) {
       const near = this.doorNearby;
@@ -1317,6 +1321,11 @@ export class WalkSim {
     return shiba.behavior === 'wish' || (shiba.behavior === 'trot' && !sulking);
   }
 
+  /** A stroke would do her good (it's been a while since the last). */
+  get petCounts(): boolean {
+    return this.time >= this.petCountsAt;
+  }
+
   /** Pressing her would get an answer, if only a "nope": she's in the middle of something. */
   get petMinded(): boolean {
     const { shiba } = this;
@@ -1403,7 +1412,7 @@ export class WalkSim {
     if (!pet.ducks) {
       if (input.petHeld && pet.t < K.most) pet.left = Math.max(pet.left, K.reach);
       if (before < K.countsAt && pet.t >= K.countsAt) {
-        const fresh = time >= this.petCountsAt;
+        const fresh = this.petCounts;
         if (fresh) {
           shiba.delight(K.mood, K.bond);
           shiba.heeds(TUNING.voice.petHeed);
@@ -2176,8 +2185,9 @@ export class WalkSim {
     this.treats--;
     this.treatAt = this.time;
     if (inMouth(this.company?.kind)) this.partWith('dropped'); // (one thing at a time)
+    const lasts = this.shiba.treatFocus;
     const kind = this.shiba.giveTreat(this.time);
-    this.events.push({ type: 'treat', kind, left: this.treats });
+    this.events.push({ type: 'treat', kind, left: this.treats, lasts });
   }
 }
 

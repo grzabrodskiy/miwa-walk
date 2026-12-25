@@ -8,7 +8,7 @@ import type { WalkSim } from '@/sim/WalkSim';
  */
 export interface Choice {
   /** Which control it is (its colour): `stay` is doing nothing, or walking. */
-  act: 'stay' | 'call' | 'treat' | 'enter';
+  act: 'stay' | 'call' | 'treat' | 'enter' | 'scream' | 'pet';
   title: string;
   /** What you get. */
   gain: string;
@@ -46,13 +46,63 @@ export function choicesFor(sim: WalkSim): Choice[] | null {
   if (!shiba.callable) {
     if (shiba.behavior === 'trot' && door && door.chunk === sim.refusedDoorChunk)
       return atDoor(sim);
+    const tempting = shiba.behavior === 'trot' ? temptationAhead(sim) : null;
+    if (tempting) return ahead(sim, tempting);
+    // (Standing about with her: a stroke, if it's been a while.)
+    if (sim.canPet && sim.petCounts && !door && sim.owner.standTime > STAND_S) return [pet(sim)];
     return null;
   }
-  return [stay(sim), call(sim), treat(sim, 'works')];
+  return [stay(sim), call(sim), treat(sim, `works for ${minutes(sim, shiba.treatFocus)}`)];
 }
 
-const minutes = (sim: WalkSim, seconds: number): string =>
-  `${Math.max(1, Math.round((seconds * sim.deadlineMinutes) / sim.deadline))} min`;
+/** Standing this long (s) before a stroke is suggested. */
+const STAND_S = 0.8;
+/** A cat or pigeons this far off (m), that she hasn't seen yet: time to think. */
+const AHEAD_M = 5.5;
+/** From sitting down in front of you to your hand coming away, besides the stroke (s). */
+const PET_FUSS_S = 1;
+
+const minutes = (sim: WalkSim, seconds: number): string => {
+  const m = (seconds * sim.deadlineMinutes) / sim.deadline;
+  return m < 0.75 ? '½ min' : `${Math.round(m)} min`;
+};
+
+/** Something she might chase, and she hasn't seen it (you may only just have, yourself). */
+function temptationAhead({ shiba, cats, birds }: WalkSim): 'Cat' | 'Pigeons' | null {
+  if (shiba.focused || shiba.screaming) return null;
+  const near = (x: number) => {
+    const d = (x - shiba.x) * shiba.heading;
+    return d > 0 && d < AHEAD_M;
+  };
+  if (cats.some((c) => c.state === 'sitting' && !c.noticed && !c.kittens && near(c.x)))
+    return 'Cat';
+  if (birds.some((b) => b.state === 'pecking' && !b.noticed && near(b.x))) return 'Pigeons';
+  return null;
+}
+
+function ahead(sim: WalkSim, what: string): Choice[] {
+  const { shiba } = sim;
+  return [
+    { act: 'stay', title: `${what} ahead: walk on`, gain: 'may not care', cost: 'may bolt' },
+    {
+      act: 'scream',
+      title: 'Scream',
+      gain: what === 'Cat' ? 'scares it off' : 'scares them off',
+      cost: 'tires her ears',
+      off: !shiba.canScream,
+    },
+    treat(sim, `eyes on you ${minutes(sim, shiba.treatFocus)}`),
+  ];
+}
+
+function pet(sim: WalkSim): Choice {
+  return {
+    act: 'pet',
+    title: 'Pet her',
+    gain: sim.shiba.moodState === 'grumpy' ? 'may cheer her up' : 'happier, hears you better',
+    cost: minutes(sim, TUNING.pet.forS + PET_FUSS_S),
+  };
+}
 
 function stay(sim: WalkSim): Choice {
   const { shiba } = sim;

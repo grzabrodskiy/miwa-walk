@@ -801,6 +801,11 @@ export const TUNING = {
   scream: {
     duration: 1.4,
     cooldown: 4,
+    /**
+     * She can't hear you over herself: attention a scream you ask for takes (she loves it, so
+     * never her mood). Free when it's her secret wish, or she's answering a dog.
+     */
+    heed: 0.25,
     /** Leash resistance while screaming: she digs in. */
     anchor: 2.2,
     /** How fast she brakes to a stop (m/s²). */
@@ -821,6 +826,13 @@ export const TUNING = {
      * no whims, and every cat, dog, pigeon, scent and shop door goes ignored.
      */
     focusTime: 12,
+    /**
+     * …when she's hungry for it. Each treat fills her up this much (0..1), and it wears off
+     * at `hungrier` a second; quite full, a treat holds her for only `fullFocus` of the time.
+     */
+    fill: 0.5,
+    hungrier: 0.02,
+    fullFocus: 0.3,
   },
 
   /** The street: cats and dogs are placed along this much of it (m). */

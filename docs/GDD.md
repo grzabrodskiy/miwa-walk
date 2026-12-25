@@ -80,9 +80,9 @@ minutes left. Each walk's limit is fitted to its own list (the walk to the furth
 shop it needs, the next one along where one is sold out, plus a visit per shop,
 plus the same time to spare on every walk, rounded to 5 story minutes), so a decent
 walk finishes close to the limit. Target: a typical player wins about half the time, on all three lengths. The bot that
-stands in for one (150 walks each: Short 55%, Normal 48%, Long 51%) takes 0.7 to 1.7 s to react, lets her have four in ten
+stands in for one (150 walks each: Short 55%, Normal 49%, Long 53%) takes 0.7 to 1.7 s to react, lets her have four in ten
 of the things she loves, calls once, gives a treat at a door she refuses, praises her half the time it's due, strokes her about
-once a minute and dawdles a little. On Normal, careful play (calls only while she's listening, praise when it's due, treats at doors) wins about 95%,
+once a minute and dawdles a little. On Normal, careful play (calls only while she's listening, praise when it's due, treats at doors) wins nearly always,
 mashing Call without treats about a third. In time: "Great
 job, Miwa! Right on time for your nap." Out of time: "It's time to go home. We'll
 finish the shopping another day." Either way the **end card** fills most of the
@@ -157,7 +157,7 @@ One action layer; keyboard and touch from day one, gamepad later.
 | Verb    | Keyboard   | Touch         | Notes                                                                                |
 | ------- | ---------- | ------------- | ------------------------------------------------------------------------------------ |
 | Walk    | hold → / D | hold ▶ (◀ back) or the street | Releasing = stop and wait. Waiting is often the right call, and it holds her when she bolts. Walking on against her pulls her along (§6). |
-| Scream  | S          | Scream button | Miwa stops dead and does the shiba scream. Pure expression; 4 s cooldown.            |
+| Scream  | S          | Scream button | Miwa stops dead and does the shiba scream. Scares off cats and pigeons ahead; costs a quarter of her attention (she can't hear you over herself), never her mood; 4 s cooldown. |
 | Voice   | C          | Call button   | "Come on!" when she misbehaves; says Praise when she has earned it (§6).               |
 | Treat   | Space / T  | Treat button  | Effect depends on timing (see §6). A second press within 1 s is a double tap and isn't given. |
 | Enter   | W / ↑ / E / Enter | Enter button | At a shop door: pop in (also swipe up, or tap / click the door). See §8. |
@@ -301,6 +301,8 @@ stalk, then let go of walk. Keep walking and she drags you along after it.
 - **The choices** (`view/choices.ts`, `ChoiceStrip`): while she's up to something, or won't go in at a door, what you can do is
   up at the top of the screen, side by side, each with what you get (+) and what it costs (−), read off the sim: "Let her + happier − 1 min",
   "Call + likely works − tires her ears", "Treat + works − 1 of your 3". Gone as soon as there's nothing to decide.
+  Also before she's seen a cat or pigeons ahead (walk on, scream or treat), and a stroke when you stand with her
+  and she hasn't had one lately ("+ happier, hears you better − ½ min").
 - The ring round a button is what's left of what it costs: Call, her attention; Treat, a piece for each one you
   have; Scream, her breath.
 - Every choice is consequential and obvious: each verb has a cost or a limit, an effect of its own, and a sign of both on
@@ -323,6 +325,8 @@ stalk, then let go of walk. Keep walking and she drags you along after it.
   - Any treat buys **12 s of focus**: eyes on your pocket, at heel, no whims, and
     every cat, dog, pigeon, scent and shop door goes ignored. A treat before a cat
     is a plan, not just a rescue.
+  - She fills up: each treat takes half her appetite (back in 25 s), and the fuller she is the
+    less it holds her: 12 s, then about 8, then 4. The Treat ring dims while she's full.
   - Treats are scarce (start with 3) and the pet shop refills them to 5.
 - **Walking on** against her with the leash tight pulls her along and wears down
   her _resolve_ until she gives in. It's slow, it costs strength and mood the

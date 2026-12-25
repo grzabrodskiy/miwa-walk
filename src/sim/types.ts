@@ -165,7 +165,7 @@ export type SimEvent =
   | { type: 'moodShift'; state: MoodState; from: MoodState }
   /** Slack leash went taut at speed. `intensity` 0..1 drives jolt, shake, twang. */
   | { type: 'leashSnap'; intensity: number; shibaAhead: boolean }
-  | { type: 'treat'; kind: TreatKind; left: number }
+  | { type: 'treat'; kind: TreatKind; left: number; /** Holds her this long (s). */ lasts: number }
   | { type: 'treatEmpty' }
   | { type: 'scream'; duration: number }
   | { type: 'ownerExhausted' }

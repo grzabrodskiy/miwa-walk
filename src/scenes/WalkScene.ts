@@ -1351,6 +1351,8 @@ export class WalkScene implements Scene {
   /** What you say to her as you do. */
   private petLine(e: SimEvent): void {
     if (e.type === 'petGiven') this.strokes = -1;
+    if ((e.type === 'catFled' || e.type === 'birdsFlew') && this.sim.shiba.screaming)
+      this.hud.toast(e.type === 'catFled' ? 'Off goes the cat!' : 'Off go the pigeons!', 1.6);
     if (e.type === 'petted') this.speak(this.line(this.voice.pet), 2.2);
     if (e.type === 'petEnd' && e.ducks) {
       this.speak(this.line(this.voice.petDuck), 2.2);

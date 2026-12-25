@@ -586,7 +586,7 @@ export class Hud {
     this.idle = sim.allows('pet') && !atDoor ? this.idle + frameDt : 0;
     if (this.idle > PET_HINT_S && !this.petHintShown && !petted && this.toastTime <= 0) {
       this.petHintShown = true;
-      this.toast(this.isTouch ? 'Tap Miwa to pet her' : 'Click Miwa (or press ↓) to pet her', 3);
+      this.toast(this.isTouch ? 'Tap Miwa to pet her' : 'Click Miwa (or press ↓) to pet her', 3, 3);
     }
     // One rule for all of them: always there, bright when pressing would do something, grey
     // (and dead) when it wouldn't.
@@ -625,7 +625,10 @@ export class Hud {
       const { action } = b.spec;
       if (action === 'treat') {
         const n = Math.max(TUNING.shops.treatsMax, sim.treats);
-        this.drawRing(b, `${sim.treats}/${n}`, sim.treats / n, b.spec.color, n);
+        // (Dimmer while she's full: the next one won't go as far.)
+        const full = shiba.treatFocus < TUNING.treats.focusTime * 0.75;
+        const color = full ? HEED_LOW : b.spec.color;
+        this.drawRing(b, `${sim.treats}/${n}${full}`, sim.treats / n, color, n);
       } else if (action === 'scream') {
         const breath = 1 - clamp01(shiba.screamCooldown / TUNING.scream.cooldown);
         this.drawRing(b, breath.toFixed(2), breath, b.spec.color);
@@ -687,11 +690,13 @@ export class Hud {
         break;
       case 'treat':
         this.toast(
-          e.kind === 'reward'
-            ? 'Good girl! Eyes on your pocket now'
-            : e.kind === 'lure'
-              ? `Treat! For a bit she ignores everything · ${e.left} left`
-              : 'Snack time: eyes on your pocket for a bit',
+          e.lasts < TUNING.treats.focusTime * 0.75
+            ? `She’s getting full: this one won’t hold her long · ${e.left} left`
+            : e.kind === 'reward'
+              ? 'Good girl! Eyes on your pocket now'
+              : e.kind === 'lure'
+                ? `Treat! For a bit she ignores everything · ${e.left} left`
+                : 'Snack time: eyes on your pocket for a bit',
           2,
         );
         break;
