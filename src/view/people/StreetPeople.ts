@@ -46,6 +46,14 @@ const FAN_WAVE_S = 0.9;
 /** Whoever's calling for a lost puppy. */
 const PUP_OWNER = -997;
 
+/** The shopkeeper's side of a theft: that's what there's a choice about. */
+const MUST_SAY: ReadonlySet<PeopleMoment> = new Set<PeopleMoment>([
+  'stolen',
+  'away',
+  'paid',
+  'settled',
+]);
+
 export interface PeopleFrame {
   anchorX: number;
   cameraPx: number;
@@ -57,6 +65,8 @@ export interface PeopleFrame {
   paw: Point | null;
   /** The owner's in the middle of saying something. */
   ownerTalking: boolean;
+  /** There's a choice or a sign to read: no chatting now. */
+  busy: boolean;
   /** Bubbles grow on phones, as hers do. */
   textScale: number;
   dt: number;
@@ -96,7 +106,7 @@ export class StreetPeople {
   private quiet = 0;
   /** Till they wave, once Miwa has her biscuit (s). */
   private fanWaves = 0;
-  private waiting: { who: Someone; text: string; left: number } | null = null;
+  private waiting: { who: Someone; text: string; left: number; must: boolean } | null = null;
 
   constructor(
     private readonly sim: WalkSim,
@@ -369,7 +379,12 @@ export class StreetPeople {
 
   private say(who: Someone, moment: PeopleMoment): void {
     const { own, others } = linesFor(moment, who.role, who.kind);
-    this.waiting = { who, text: this.memory.pick(own, others), left: PATIENCE_S };
+    this.waiting = {
+      who,
+      text: this.memory.pick(own, others),
+      left: PATIENCE_S,
+      must: MUST_SAY.has(moment),
+    };
   }
 
   private speak(f: PeopleFrame): void {
@@ -382,7 +397,7 @@ export class StreetPeople {
     if (!w) return;
     w.left -= f.dt;
     if (w.left <= 0 || f.miwaX === null) this.waiting = null;
-    else if (this.quiet <= 0 && !f.ownerTalking) {
+    else if (this.quiet <= 0 && !f.ownerTalking && (w.must || !f.busy)) {
       w.who.bubble.say(w.text);
       this.memory.said(w.text);
       this.quiet = HUSH_S;

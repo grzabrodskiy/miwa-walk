@@ -51,6 +51,7 @@ Run the dev server and check in the browser at /?debug&seed=42. Debug keys:
   and a sign on screen of both, so choosing is a real decision. No free, unlimited verb does a scarce one's job.
 - **Intuitive first.** Anything special on the street says what it is and what to do about it, the obvious action always works
   (never luck), and text stays up long enough to read.
-- **One thing to read at a time.** A choice, a sign or a message, never two together, all in the same box (`view/messageBox.ts`).
+- **One place for words, one at a time.** Choices, hints and messages all go at the top, same spot, same box, same print (`view/messageBox.ts`), never two
+  together. On the street: only a small arrow over the thing.
   Never slow or pause the walk for reading: it looks like a bug.
 - Keep the HUD minimal. The owners' lines are upbeat and specific.

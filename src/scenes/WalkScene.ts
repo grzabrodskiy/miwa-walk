@@ -2,7 +2,7 @@ import type { GameAudio } from '@/audio/GameAudio';
 import type { LineMemory } from '@/view/LineMemory';
 import { GagView } from '@/view/gags/GagView';
 import { FindsView } from '@/view/finds/FindsView';
-import { Signpost } from '@/view/finds/Signpost';
+import { Marker } from '@/view/finds/Marker';
 import { STOLEN } from '@/sim/gags';
 import type { NpcDog } from '@/sim/NpcDog';
 import { Container, Graphics, Point, Rectangle, Sprite, type Texture } from 'pixi.js';
@@ -239,7 +239,7 @@ export class WalkScene implements Scene {
   private readonly curr = createSnapshot();
   private cameraX = 0;
   /** What's worth stopping for, and where to take what she's found. */
-  private readonly signpost = new Signpost();
+  private readonly marker = new Marker();
   /** They've been told there's something to look out for. */
   private lostHint = false;
   /** They've said their piece about how long she's been at it. */
@@ -424,8 +424,8 @@ export class WalkScene implements Scene {
     );
     this.keeper = new DoorKeeper(this.sim, this.actors, this.memory, this.people.keeperOut);
     this.actors.addChild(this.keeper.panel);
-    this.signpost.root.zIndex = 60; // (over whoever's about)
-    this.actors.addChild(this.signpost.root);
+    this.marker.root.zIndex = 60; // (over whoever's about)
+    this.actors.addChild(this.marker.root);
     this.finds = new FindsView(
       this.sim,
       this.actors,
@@ -500,10 +500,11 @@ export class WalkScene implements Scene {
       const px = this.shiba.root.worldTransform.d;
       return this.shiba.hit(g, opts.isTouch ? Math.max(0, THUMB_PX / px / 2 - 80) : 0);
     };
-    // Press something special, or its sign, and she goes and sees (from too far: up to it you walk).
+    // Press something special, or the words about it, and she goes and sees (from too far: up to it you walk).
     this.hud.hitSpecial = (g) => {
       const it = this.sim.special;
-      return it !== null && !it.hiding && this.sim.inReach(it) && this.signpost.hit(g);
+      if (!it || it.hiding || !this.sim.inReach(it)) return false;
+      return this.marker.hit(g) || this.hud.onCards(g);
     };
     // Press the street and they walk toward your finger.
     this.hud.streetSide = (g) => {
@@ -790,20 +791,13 @@ export class WalkScene implements Scene {
       miwaX: this.sim.visit ? null : shibaX,
       tint: this.actorTint,
       ownerTalking: this.owner.talking,
+      busy: this.hud.crowded,
       paw: this.shiba.pawUp > 0.35 ? this.shiba.offeredPaw(this.pawPt) : null,
       textScale: this.owner.speechScale,
       dt: frameDt,
     });
     this.pointOutRegulars();
-    this.signpost.update(
-      this.sim,
-      anchorX - cameraPx,
-      this.viewW,
-      this.owner.speechScale,
-      this.isTouch,
-      frameDt,
-    );
-    this.hud.signUp = this.signpost.telling;
+    this.marker.update(this.sim, anchorX - cameraPx, this.viewW, this.hud.boxScale, frameDt);
     this.pointOutLost();
     this.keeper.update({
       anchorX,
@@ -1046,22 +1040,19 @@ export class WalkScene implements Scene {
     }
     const beat = doorBeat(visit, this.people.hold);
     this.owner.setTurnTime(visit?.phase === 'balk' ? BALK_TURN_S : null);
-    // Just the shop: which ones are worth going into is the shopping list's job.
-    // How things stand at this door (what to do about it is the toast's job).
-    const label = !near
-      ? null
-      : sim.barred.has(near.chunk)
-        ? '✕ Not welcome here today'
-        : near.chunk === sim.refusedDoorChunk
-          ? "✕ Miwa won't go in here"
-          : !sim.willComeIn
-            ? this.hud.choosing
-              ? null // (the choices say what she's up to)
-              : "✕ Miwa won't come in right now"
-            : sim.theft?.chunk === near.chunk
-              ? '▲ Pay here'
-              : `▲ Enter ${shopFor(this.sim.seed, near.chunk).name}`;
-    if (frameDt > 0) this.door.update(beat?.door ?? 0, beat?.lit ?? 0, label, frameDt);
+    // An arrow over the door, if there's a way in: which shops are worth it is the list's job,
+    // and the words are all at the top. With something else to read, only if it's about this door.
+    const { theft } = sim;
+    const elsewhere = this.hud.crowded && sim.shiba.behavior !== 'shopPull';
+    const open =
+      near !== null &&
+      (theft
+        ? theft.chunk === near.chunk
+        : sim.willComeIn &&
+          !elsewhere &&
+          !sim.barred.has(near.chunk) &&
+          near.chunk !== sim.refusedDoorChunk);
+    if (frameDt > 0) this.door.update(beat?.door ?? 0, beat?.lit ?? 0, open, frameDt);
     // Inside, the beats assume the window is to the right; mirror them if it's left.
     const wd = this.door.windowDir;
     const mirrorYaw = (y: number) =>
@@ -1612,8 +1603,6 @@ export class WalkScene implements Scene {
     if (e.type === 'shopPull') {
       this.speak(this.line(this.voice.pull));
     }
-    // Two jobs, two places: the label on the door says how things stand ("won't go in
-    // here"); the toast up top, when something happens, says what you can do about it.
     if (e.type === 'shopBalk') {
       this.speak(this.line(this.voice.balk));
     }
@@ -2082,7 +2071,7 @@ export class WalkScene implements Scene {
     this.hud.resize(width, height);
     // World-space text (her speech, the door prompt) grows with the HUD on phones.
     this.owner.speechScale = Math.min(this.hud.scaleForTouch, 1.7);
-    this.door.promptScale = Math.min(this.hud.scaleForTouch, 1.5);
+    this.door.promptScale = this.hud.boxScale;
   }
 
   /**

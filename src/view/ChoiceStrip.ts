@@ -1,38 +1,13 @@
-import { Container, Graphics, Text } from 'pixi.js';
+import { Container, Graphics, type PointData } from 'pixi.js';
 import { clamp01, damp } from '@/core/math';
-import type { Choice } from './choices';
-import { messageBox } from './messageBox';
-import { PALETTE, UI_FONT, UI_FONT_SCALE } from './palette';
+import type { Choice, Notice } from './choices';
+import { BOX_PAD, boxText, messageBox } from './messageBox';
 
-const U = PALETTE.ui;
-const PAD_X = 18;
 const GAP = 10;
-/** The strip's height (HUD units). */
-export const STRIP_H = 104;
+/** The lines of a card, from its top (px). */
+const LINES = [8, 41, 69] as const;
 /** She's changed her mind already: anything shorter than this isn't worth showing (s). */
 const SETTLE_S = 0.12;
-const COLORS: Record<Choice['act'], number> = {
-  stay: 0xb9d3e6,
-  treat: U.treat,
-  enter: 0xf2c46b,
-  scream: 0xa77bc8,
-  pet: 0xe7a9b8,
-};
-
-const text = (s: string, size: number, color: number, weight: '600' | '700') => {
-  const t = new Text({
-    text: s,
-    style: {
-      fontFamily: UI_FONT,
-      fontSize: size * UI_FONT_SCALE,
-      fontWeight: weight,
-      fill: color,
-    },
-  });
-  t.anchor.set(0.5, 0);
-  return t;
-};
-
 /** What you can do about her, side by side: the name, what you get (+), what it costs (−). */
 export class ChoiceStrip {
   readonly root = new Container();
@@ -54,8 +29,18 @@ export class ChoiceStrip {
     return this.wantedFor > 0 || this.on > 0.1;
   }
 
+  /** Whether a screen point's on it. */
+  hit(global: PointData): boolean {
+    return this.root.visible && this.root.getBounds().containsPoint(global.x, global.y);
+  }
+
   /** `scale`: the HUD's; `room`: the width there is for it. */
-  update(choices: readonly Choice[] | null, scale: number, room: number, dt: number): void {
+  update(
+    choices: readonly (Choice | Notice)[] | null,
+    scale: number,
+    room: number,
+    dt: number,
+  ): void {
     this.wantedFor = choices ? this.wantedFor + dt : 0;
     const want = this.wantedFor > SETTLE_S;
     this.on = damp(this.on, want ? 1 : 0, want ? 16 : 12, dt);
@@ -66,7 +51,7 @@ export class ChoiceStrip {
     this.root.scale.set(Math.min(scale, room / Math.max(1, this.width)) * (0.94 + 0.06 * this.on));
   }
 
-  private fill(choices: readonly Choice[]): void {
+  private fill(choices: readonly (Choice | Notice)[]): void {
     const key = JSON.stringify(choices);
     if (key === this.shown) return;
     this.shown = key;
@@ -74,19 +59,21 @@ export class ChoiceStrip {
     let x = 0;
     for (const c of choices) {
       const chip = new Container();
-      const color = COLORS[c.act];
-      const lines = [
-        text(c.title, 25, color, '700'),
-        text(c.off ? c.gain : `+ ${c.gain}`, 22, U.text, '600'),
-        text(c.off ? c.cost : `− ${c.cost}`, 22, U.textDim, '600'),
-      ];
-      const w = Math.max(150, ...lines.map((l) => l.width)) + PAD_X * 2;
+      const off = 'act' in c && c.off;
+      const lines = [boxText('heading', c.title)];
+      if ('line' in c) lines.push(boxText('detail', c.line));
+      else {
+        lines.push(boxText('detail', off ? c.gain : `+ ${c.gain}`));
+        lines.push(boxText('cost', off ? c.cost : `− ${c.cost}`));
+      }
+      for (const l of lines) l.anchor.set(0.5, 0);
+      const w = Math.max(150, ...lines.map((l) => l.width)) + BOX_PAD.x * 2;
       const bg = new Graphics();
-      messageBox(bg, 0, 0, w, STRIP_H);
+      messageBox(bg, 0, 0, w, lines.length > 2 ? 104 : 76);
       chip.addChild(bg, ...lines);
-      lines.forEach((l, i) => l.position.set(w / 2, [8, 41, 69][i]!));
+      lines.forEach((l, i) => l.position.set(w / 2, LINES[i]!));
       chip.x = x;
-      if (c.off) chip.alpha = 0.5;
+      if (off) chip.alpha = 0.5;
       this.chips.addChild(chip);
       x += w + GAP;
     }

@@ -63,9 +63,9 @@ the sim is unaware of them.
   from `hash(seed, chunkIndex)`, so walking backward rebuilds exactly the same
   street. Graybox builders live in `view/streetGraybox.ts`.
 - **Choices:** `view/choices.ts` (pure: sim in, options with their gain and cost out) and `ChoiceStrip`, placed by the HUD where toasts
-  go. A new behaviour needs its line there; a new thing to stop for goes in `WalkSim.specials` and `finds/Signpost`.
-  `view/reading.ts` keeps messages up long enough to read (`Notes`), and holds them while a choice or a sign is up (`Hud.crowded`).
-  Every box with words in it is drawn by `view/messageBox.ts`.
+  go. A new behaviour needs its line there; a new thing to stop for goes in `WalkSim.specials` and `SPECIALS` there.
+  `view/reading.ts` keeps messages up long enough to read (`Notes`), and holds them while cards are up (`Hud.crowded`).
+  Every box and its print come from `view/messageBox.ts`, all at `Hud.boxTop` and `Hud.boxScale`. On the street there are only arrows (`finds/Marker`, `DoorView.prompt`).
 - **Her secret wish:** `sim/Wish.ts` (what, and where the sticks lie) and `WalkSim.stepWish` (showing it, wrong guesses,
   granting it; events `wishHint`, `wishNo`, `wishGranted`; numbers in `TUNING.wish`). The poses are `WalkScene.wishScript`,
   the thought bubbles `ShibaView`. `WalkSimOptions.wish` picks one, or none (`null`).

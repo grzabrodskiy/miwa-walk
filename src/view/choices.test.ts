@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { BehaviorId } from '@/sim/types';
 import { EMPTY_INPUT } from '@/sim/types';
 import { WalkSim } from '@/sim/WalkSim';
-import { choicesFor } from './choices';
+import { cardsFor, choicesFor } from './choices';
 
 const start = () => {
   const sim = new WalkSim({ seed: 31, shopWhims: false, people: false, finds: false, wish: null });
@@ -142,6 +142,25 @@ describe('what you can do about her', () => {
       title: 'Stand still: let her say hello',
       gain: 'kittens! much happier',
     });
+  });
+
+  it('says what to do next from where you are, and doing just that works', () => {
+    const sim = start();
+    sim.spawnFind('kittens');
+    sim.cats[0]!.noticed = true;
+    const line = () => {
+      const card = cardsFor(sim)?.[0];
+      return card && 'line' in card ? card.line : null;
+    };
+    const did = new Set<string>();
+    for (let i = 0; i < 60 * 30 && !sim.cats[0]!.kittensOut; i++) {
+      const says = line();
+      if (says) did.add(says);
+      const move = says?.startsWith('Stand') || sim.shiba.misbehaving ? 0 : 1;
+      sim.step(1 / 60, { ...EMPTY_INPUT, move });
+    }
+    expect([...did]).toEqual(['Walk up to it', 'Stand still: Miwa says hello']);
+    expect(sim.cats[0]!.kittensOut).toBe(true);
   });
 
   it('with somebody’s puppy: which way is home, which way isn’t, and how long it takes', () => {

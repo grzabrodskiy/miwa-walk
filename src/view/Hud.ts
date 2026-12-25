@@ -14,7 +14,7 @@ import { TUNING } from '@/sim/tuning';
 import type { MoodState, SimEvent } from '@/sim/types';
 import type { Verb, WalkSim } from '@/sim/WalkSim';
 import { Notes } from './reading';
-import { messageBox } from './messageBox';
+import { BOX_PAD, boxText, messageBox } from './messageBox';
 import { PALETTE, UI_FONT, UI_FONT_SCALE } from './palette';
 import { buildEndCard, type EndCard, type EndCardOptions, END_H, END_W, moodWord } from './EndCard';
 import { drawItem, itemName } from './shopItems';
@@ -32,7 +32,7 @@ import {
   type TouchLayout,
 } from './touchLayout';
 import { ChoiceStrip } from './ChoiceStrip';
-import { choicesFor, type Choice } from './choices';
+import { cardsFor, type Choice, type Notice } from './choices';
 import { polaroid, polaroidHeight } from './photos/polaroid';
 import type { WalkDiary } from './walkDiary';
 import type { OwnerId } from '@/scenes/voices';
@@ -154,7 +154,7 @@ export class Hud {
   private winShown = false;
   /** Called when the player asks for a new walk from the win card. */
   onNewWalk: (() => void) | null = null;
-  private readonly toastText = label('', 26, U.text, '600');
+  private readonly toastText = boxText('text');
   private visiting = false;
   private readonly buttons: {
     c: Container;
@@ -175,11 +175,9 @@ export class Hud {
   private toastBox = '';
   /** What you can do about her right now, and what each costs. */
   private readonly choices = new ChoiceStrip();
-  /** Where the toast goes (its y); and gone for now, for a choice or a sign (0..1). */
-  private toastY = 0;
+  /** The top of the one place for words, whatever they are; and the toast's gone for a choice (0..1). */
+  private boxTop = 0;
   private away = 0;
-  /** A sign's up over something on the street (set by the scene). */
-  signUp = false;
   private holdHintShown = false;
   private doorHintShown = false;
   /** It's a snowy day. */
@@ -348,7 +346,7 @@ export class Hud {
   hitDoor: ((global: PointData) => number | 'busy' | null) | null = null;
   /** Set by the scene: is this on Miwa, when pressing her would do something? */
   hitMiwa: ((global: PointData) => boolean) | null = null;
-  /** Is this point on something special close by, or its sign? */
+  /** Is this point on something special close by, or on the words about it? */
   hitSpecial: ((global: PointData) => boolean) | null = null;
   /** Set by the scene: which way walks toward a point on the street. */
   streetSide: ((global: PointData) => -1 | 1) | null = null;
@@ -468,20 +466,17 @@ export class Hud {
       // Up high, clear of her, centred in the gap (wrapping to fit it).
       this.toastMaxW = Math.min(width * 0.62, gap - 100);
       const x = insets.left + (BAR_W + 56) * ui + gap / 2; // (centred in the gap, clear of both cards)
-      this.toastText.position.set(x, 100 * ui + 30 * toastUi);
-      this.toastText.anchor.y = 0.5;
-      if (this.touch) {
-        // (On a phone it hangs from under the clock's row, however many lines it takes.)
-        this.toastText.anchor.y = 0;
-        this.toastText.y = insets.top + (CARD1_Y + this.gearR * 2 + 6) * ui;
-      }
+      this.toastText.x = x;
+      // (On a phone it hangs from under the clock's row.)
+      this.boxTop = this.touch ? insets.top + (CARD1_Y + this.gearR * 2 + 6) * ui : 100 * ui;
     } else {
       this.toastMaxW = width * 0.9;
       const cards = (Math.max(CARD2_Y + CARD_H - 16, LIST_H) + 16) * ui;
-      this.toastText.position.set(width / 2, cards + 60 * toastUi);
-      this.toastText.anchor.y = 0.5;
+      this.toastText.x = width / 2;
+      this.boxTop = cards + 30 * toastUi;
     }
-    this.toastY = this.toastText.y;
+    this.toastText.anchor.y = 0;
+    this.toastText.y = this.boxTop + BOX_PAD.y * toastUi;
     this.fitToast();
     this.listKey = ''; // re-lay out the list
     if (this.winShown) this.placeWin();
@@ -515,6 +510,11 @@ export class Hud {
     const street = (height - 330) / (16 + LIST_H + 70 + BUTTON_R);
     const down = (this.touch.top - insets.top - 8) / (16 + LIST_H);
     return Math.max(1, Math.min(want, across, street, down, 2.4));
+  }
+
+  /** The size every box with words in it is drawn at (messages, choices). */
+  get boxScale(): number {
+    return this.toastScale;
   }
 
   get scaleForTouch(): number {
@@ -579,9 +579,10 @@ export class Hud {
     if (fsOn !== this.fsShown) this.drawFullscreenIcon(fsOn);
 
     const atDoor = sim.doorNearby !== null;
-    if (atDoor && this.isTouch && !this.doorHintShown && !this.notes.showing) {
-      this.doorHintShown = true; // (once: the first door you reach on a phone)
-      this.toast('At a door: tap it, or Enter, to go in', 2.6);
+    if (atDoor && !this.doorHintShown && !this.notes.showing && !this.crowded) {
+      this.doorHintShown = true; // (once: the first door you reach)
+      const how = this.isTouch ? 'tap it, or Enter,' : this.key('Enter', 'W / ↑');
+      this.toast(`An arrow over a door: ${how} to go in`, 2.6);
     }
     // (Once, standing about with nothing else going on, and only till you've tried it.)
     this.idle = sim.allows('pet') && !atDoor ? this.idle + frameDt : 0;
@@ -947,14 +948,9 @@ export class Hud {
     this.notes.add(text, seconds, keep > 0);
   }
 
-  /** The choices are up. */
-  get choosing(): boolean {
+  /** One thing to read at a time: with a choice or a notice up, messages wait. */
+  get crowded(): boolean {
     return this.choices.up;
-  }
-
-  /** One thing to read at a time: with a choice or a sign up, messages wait. */
-  private get crowded(): boolean {
-    return this.choices.up || this.signUp;
   }
 
   /** The message, on a panel like the choices' so it reads against any shopfront. */
@@ -968,21 +964,25 @@ export class Hud {
       t.text = notes.text;
       this.fitToast();
     }
-    const [w, h] = [t.width + 44 * this.toastScale, t.height + 16 * this.toastScale];
+    const [w, h] = [
+      t.width + BOX_PAD.x * 2 * this.toastScale,
+      t.height + BOX_PAD.y * 2 * this.toastScale,
+    ];
     const box = `${Math.round(w)}×${Math.round(h)}`;
     if (box !== this.toastBox) {
       this.toastBox = box;
-      messageBox(bg.clear(), -w / 2, 0, w, h);
+      messageBox(bg.clear(), -w / 2 / this.toastScale, 0, w / this.toastScale, h / this.toastScale);
+      bg.scale.set(this.toastScale); // (corners and edge at the same size as the rest)
     }
-    bg.position.set(t.x, t.y - t.anchor.y * t.height - 8 * this.toastScale);
+    bg.position.set(t.x, this.boxTop);
   }
 
-  /** The choices, and which key does it (a phone's buttons say so themselves). */
-  private choicesNow(sim: WalkSim): Choice[] | null {
-    const choices = choicesFor(sim);
+  /** What there is to read, and which key does it (a phone's buttons say so themselves). */
+  private cardsNow(sim: WalkSim): (Choice | Notice)[] | null {
+    const cards = cardsFor(sim);
     return (
-      choices?.map((c) => {
-        if (c.off || c.act === 'stay') return c;
+      cards?.map((c) => {
+        if (!('act' in c) || c.off || c.act === 'stay') return c;
         if (c.act === 'pet')
           return { ...c, title: this.isTouch ? 'Tap Miwa: pet her' : 'Pet her (↓)' };
         const { key } = BUTTONS.find((b) => b.action === c.act)!;
@@ -991,32 +991,32 @@ export class Hud {
     );
   }
 
+  /** Whether a screen point's on the words at the top. */
+  onCards(global: PointData): boolean {
+    return this.choices.hit(global);
+  }
+
   /** The choices take the toast's place: never both. */
   private placeChoices(sim: WalkSim, dt: number): void {
     const { choices, toastText: t } = this;
     const s = this.toastScale;
     const over = this.winShown || sim.won || sim.timeUp;
-    const big = s * (this.isTouch ? 1.24 : 1); // (small print, on a phone)
-    choices.update(over ? null : this.choicesNow(sim), big, this.toastMaxW, dt);
-    choices.root.position.set(t.x, this.toastY - t.anchor.y * 60 * s);
+    choices.update(over ? null : this.cardsNow(sim), s, this.toastMaxW, dt);
+    choices.root.position.set(t.x, this.boxTop);
     this.away = damp(this.away, this.crowded ? 1 : 0, 24, dt);
   }
 
-  /** One line if it fits (shrinking a little if need be), else wrapped. */
+  /** One line if it fits, else wrapped. */
   private fitToast(): void {
     const t = this.toastText;
     t.style.wordWrap = false;
-    const natural = t.width / t.scale.x; // (unscaled)
-    const s = Math.min(this.toastScale, this.toastMaxW / Math.max(1, natural));
-    const floor = this.toastScale * 0.8;
-    if (s >= floor) {
-      t.scale.set(s);
-    } else {
-      t.scale.set(floor);
-      t.style.wordWrap = true;
-      // (Two lines about as long as each other, not a word left over on the second.)
-      t.style.wordWrapWidth = Math.min(this.toastMaxW / floor, Math.max(natural * 0.6, 420));
-    }
+    t.scale.set(this.toastScale); // (never shrunk to fit: every box has the same print)
+    const natural = t.width / this.toastScale;
+    const room = this.toastMaxW / this.toastScale;
+    if (natural <= room) return;
+    // (Lines about as long as each other, not a word left over on the last.)
+    t.style.wordWrap = true;
+    t.style.wordWrapWidth = Math.min(room, natural / Math.ceil(natural / room) + 90);
   }
 
   /**

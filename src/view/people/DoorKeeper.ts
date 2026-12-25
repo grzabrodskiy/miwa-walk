@@ -141,7 +141,7 @@ export class DoorKeeper {
     // (Not over the real thing, when that's the one they're using.)
     const theirs = visit?.chunk === this.chunk && visit.phase !== 'approach';
     const shown = this.open >= 0.01 && !theirs; // (any less and DoorView draws no door)
-    door.update(shown ? this.open : 0, shown ? this.open : 0, null, dt);
+    door.update(shown ? this.open : 0, shown ? this.open : 0, false, dt);
     door.ownerMask.visible = view.root.visible = shown;
     view.root.zIndex = 5.5;
     // In the doorway, clear of the door folded back on its hinge.

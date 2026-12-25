@@ -1,8 +1,8 @@
-import { Container, Graphics, Text, type PointData } from 'pixi.js';
+import { Container, Graphics, type PointData } from 'pixi.js';
 import { clamp01, lerp, smoothstep } from '@/core/math';
 import { Spring } from '@/core/Spring';
-import { messageBox } from './messageBox';
-import { PALETTE, shade, UI_FONT, UI_FONT_SCALE } from './palette';
+import { drawArrow } from './messageBox';
+import { PALETTE, shade } from './palette';
 import { GROUND_Y } from './projection';
 import {
   DOOR_GLASS_H,
@@ -26,7 +26,7 @@ const DOOR_TAP_MARGIN_PX = 30;
  * and the shop window. Whoever is inside is clipped to those openings (the wall
  * hides the rest) and drawn *behind* the door panel and window glass (`panel`,
  * which goes in the actors container below everyone on the street). Also shows
- * the "Enter" prompt over a door she's standing at.
+ * the arrow over a door she's standing at.
  *
  * Drawn in world-container space; the scene positions it on the door's left edge.
  */
@@ -50,18 +50,10 @@ export class DoorView {
   private readonly interior = new Graphics();
   private readonly interiorMask = new Graphics();
   private readonly g = new Graphics();
-  private readonly promptBg = new Graphics();
+  private readonly promptArrow = drawArrow(new Graphics());
+  private promptTime = 0;
   /** Bigger on phones, where the world is drawn small (set by the scene). */
   promptScale = 1;
-  private readonly promptText = new Text({
-    text: '',
-    style: {
-      fontFamily: UI_FONT,
-      fontWeight: '600',
-      fontSize: 24 * UI_FONT_SCALE,
-      fill: PALETTE.ui.text,
-    },
-  });
   private readonly promptPop = new Spring(0, 260, 18);
   /** Hinge on the side away from the handle (the art puts the handle on the far side). */
   private hingeLeft = true;
@@ -81,8 +73,7 @@ export class DoorView {
     );
     this.interior.mask = this.interiorMask;
     this.interior.visible = this.interiorMask.visible = false;
-    this.promptText.anchor.set(0.5);
-    this.prompt.addChild(this.promptBg, this.promptText);
+    this.prompt.addChild(this.promptArrow);
     this.prompt.scale.set(0);
     for (const m of this.masks) m.visible = false; // an unused mask draws as a white rect
   }
@@ -127,7 +118,7 @@ export class DoorView {
 
   /**
    * Whether a screen point is on the door (with a finger's worth of margin) or its
-   * "Enter" sign. Only meaningful while the sign is up (a door you can enter). `shift`:
+   * arrow. Only meaningful while the arrow is up (a door you can enter). `shift`:
    * ask about the door this far along the street instead (px).
    */
   hit(global: PointData, shift = 0): boolean {
@@ -152,17 +143,14 @@ export class DoorView {
 
   /**
    * `open`: door swing 0 (shut) .. 1 (open); `lit`: shop lights showing through the
-   * glass (0..1); `promptLabel`: show "Enter …" or null.
+   * glass (0..1); `prompt`: an arrow over it: in here.
    */
-  update(open: number, lit: number, promptLabel: string | null, dt: number): void {
+  update(open: number, lit: number, prompt: boolean, dt: number): void {
     this.draw(clamp01(open), clamp01(lit));
 
-    if (promptLabel && this.promptText.text !== promptLabel) {
-      this.promptText.text = promptLabel;
-      const w = this.promptText.width + 30;
-      messageBox(this.promptBg.clear(), -w / 2, -22, w, 44, 11);
-    }
-    const p = this.promptPop.pop(promptLabel ? 1 : 0, dt);
+    this.promptTime += dt;
+    this.promptArrow.y = 26 + Math.sin(this.promptTime * 4) * 6;
+    const p = this.promptPop.pop(prompt ? 1 : 0, dt);
     this.prompt.scale.set(Math.max(0, p) * this.promptScale);
     this.prompt.visible = p > 0.01;
   }

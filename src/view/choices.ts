@@ -1,6 +1,6 @@
 import { TUNING } from '@/sim/tuning';
 import type { BehaviorId } from '@/sim/types';
-import type { WalkSim } from '@/sim/WalkSim';
+import type { Special, WalkSim } from '@/sim/WalkSim';
 
 /**
  * What you can do about her right now, side by side, with what each gets you and what it
@@ -16,6 +16,45 @@ export interface Choice {
   cost: string;
   /** No use just now (greyed). */
   off?: boolean;
+}
+
+/** Something to know about what's right here, when there's nothing to weigh up. */
+export interface Notice {
+  title: string;
+  line: string;
+}
+
+/** What each special thing is, and what Miwa does if you stop for it. */
+const SPECIALS: Record<Special['kind'], readonly [string, string]> = {
+  glove: ['Somebody’s lost glove', 'Miwa picks it up'],
+  biscuits: ['A bag of dog biscuits!', 'Miwa finds them'],
+  ball: ['A ball!', 'Miwa picks it up'],
+  butterfly: ['A butterfly', 'Miwa takes a look'],
+  kittens: ['A box of kittens!', 'Miwa says hello'],
+  puppy: ['A lost puppy!', 'Miwa goes to her'],
+  shy: ['Somebody shy…', 'Miwa waits with them'],
+};
+
+/** The very next thing to do about it, from where you are: it has to work if you do just that. */
+function whatToDo(sim: WalkSim, it: Special): string {
+  if (it.hiding) return 'Scared of the scream! Give them a moment';
+  if (sim.inReach(it)) return `Stand still: ${SPECIALS[it.kind][1]}`;
+  const passed = (it.x - sim.owner.x) * sim.owner.heading < 0;
+  return passed ? 'Go back to it' : 'Walk up to it';
+}
+
+/** All there is to read just now, side by side: choices, or a notice. */
+export function cardsFor(sim: WalkSim): readonly (Choice | Notice)[] | null {
+  const it = sim.special;
+  const notice = it && [{ title: SPECIALS[it.kind][0], line: whatToDo(sim, it) }];
+  // (On an errand, it's the errand that counts, but for what's right here.)
+  if (notice && sim.takeBack && sim.inReach(it)) return notice;
+  const choices = choicesFor(sim);
+  if (choices || notice) return choices ?? notice;
+  const door = sim.shiba.behavior === 'trot' && !sim.theft ? sim.doorNearby : null;
+  return door && sim.barred.has(door.chunk)
+    ? [{ title: 'Not welcome here today', line: 'Try another shop' }]
+    : null;
 }
 
 /** Things she loves: letting her finish is worth something. */
@@ -198,7 +237,12 @@ function treat({ treats }: WalkSim, gain: string): Choice {
 
 function atDoor(sim: WalkSim): Choice[] {
   return [
-    { act: 'stay', title: 'Walk on', gain: 'try here again later', cost: 'coming back' },
+    {
+      act: 'stay',
+      title: 'She won’t go in: walk on',
+      gain: 'try here again later',
+      cost: 'coming back',
+    },
     treat(sim, odds(sim.treatPersuadeChance)),
   ];
 }
