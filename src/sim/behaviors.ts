@@ -262,6 +262,20 @@ export const BEHAVIORS: Record<BehaviorId, BehaviorDef> = {
     desiredVelocity: (c) =>
       Math.sign(c.toTarget) * Math.min(TUNING.dogs.approachSpeed, Math.abs(c.toTarget) * 4),
   },
+  wish: {
+    id: 'wish',
+    // She isn't up to anything: she's trying to tell you something. (See WalkSim.stepWish.)
+    cooperative: true,
+    // Tell: ears up, a look at you, a thought bubble: "…".
+    tell: 0.4,
+    duration: [TUNING.wish.hintFor, TUNING.wish.hintFor],
+    anchor: 0.35,
+    resolve: 0,
+    facing: 'target',
+    utility: () => 0,
+    desiredVelocity: (c) =>
+      Math.sign(c.toTarget) * Math.min(TUNING.dogs.approachSpeed, Math.abs(c.toTarget) * 4),
+  },
   pullBack: {
     id: 'pullBack',
     cooperative: false,

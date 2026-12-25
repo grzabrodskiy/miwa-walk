@@ -80,7 +80,7 @@ minutes left. Each walk's limit is fitted to its own list (the walk to the furth
 shop it needs, the next one along where one is sold out, plus a visit per shop,
 plus the same time to spare on every walk, rounded to 5 story minutes), so a decent
 walk finishes close to the limit. Target on Normal: 60–70% of walks make it. The basic bot (200 to 400
-walks each): Short 62%, Normal 65%, Long 66%; on Normal, 62–67% whichever way it chooses in the either/or moments.
+walks each): Short 66%, Normal 66%, Long 67%; 76% on Normal if it works out Miwa's wish (§7).
 (Basic calls her off but has no answer to a door she refuses; skilled gives a treat there.) In time: "Great
 job, Miwa! Right on time for your nap." Out of time: "It's time to go home. We'll
 finish the shopping another day." Either way the **end card** fills most of the
@@ -424,6 +424,19 @@ that the director fills based on day, weather and time of day.
   every 25 s; after that it's just for the love of it. She's a shiba, so it's up to her: Stubborn, she nearly always
   leans out of reach ("nope"), Aloof now and then, Smiley never. The tell is "♡?" or, ears back, "…?"; a treat,
   before or as she's coming, wins her round. Not while walking or in the rain; in the middle of a strike she just says "nope".
+- **Her secret wish** (built). Each walk there's one thing she'd love, and it isn't on the list. She can't say, so she
+  shows you, first after a quarter of a minute or so, then every 20 to 30 s, a little plainer each time: a thought bubble ("…", then
+  "aw…", then "awoo?"), a pose of its own, and the owner wondering aloud, nearer the mark each time. Four wishes (never the
+  same one twice running), each granted with something you can already do:
+  - **A stroke**: she walks pressed against your leg, bumping your hand. Stop and pet her (she won't duck).
+  - **A good scream**: chin up, a deep breath, and nothing comes out. Press Scream.
+  - **To watch the street with you**: she sits down facing the road. Stop, and stay four seconds.
+  - **A stick**: there's one on the pavement. Wait while she looks at it, or go back when she keeps looking round (there's another further on).
+    She carries it for a while.
+  Granted: a big lift in mood and trust, and she walks at heel for 10 s. A wrong guess (a treat, a stroke, a scream, praise)
+  gets "…no", a line, and another look soon after; it costs nothing. The end card always tells you what it was. She keeps it to herself in the rain,
+  with company or something in her mouth, and mostly while there's something else to look at. Won by the basic bot
+  (150 to 300 walks each): Short 66%, Normal 66%, Long 67% never working it out; Normal 76% if it does.
 - **She gives people her paw** (built; the real Miwa does, strangers included). Anybody standing outside a shop
   may get it, about three a walk, far oftener when she's happy: ears up and a "🐾", over she goes, sits down in
   front of them and holds up a paw. They crouch down, take it and shake it, and have something to say.

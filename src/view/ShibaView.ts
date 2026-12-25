@@ -3,6 +3,7 @@ import { clamp, clamp01, damp, lerp, smoothstep } from '@/core/math';
 import { Spring } from '@/core/Spring';
 import { TUNING } from '@/sim/tuning';
 import type { FindKind } from '@/sim/Finds';
+import type { WishId } from '@/sim/Wish';
 import type { Shiba } from '@/sim/Shiba';
 import type { BehaviorId, Feeling, MoodState, RecoverKind, SimEvent } from '@/sim/types';
 import { PX_PER_M } from './projection';
@@ -218,6 +219,8 @@ const ACTIVE_POSES: Record<BehaviorId, Partial<Pose>> = {
   // (Sitting nicely, paw up: the scene's script.)
   paw: { ears: 0.3, head: -0.15 },
   pet: { ears: 0.1, head: -0.2 },
+  // (Each wish has a pose of its own: the scene's script.)
+  wish: { ears: 0.3 },
 };
 
 const TELL_POSES: Record<BehaviorId, Partial<Pose>> = {
@@ -246,6 +249,8 @@ const TELL_POSES: Record<BehaviorId, Partial<Pose>> = {
   paw: { ears: 0.5, head: -0.2, body: 0.02 },
   // Me? Ears soft, a look up at you (or, not in the mood, ears back: see `wary`).
   pet: { ears: 0.15, head: -0.3 },
+  // Um. Listen…
+  wish: { ears: 0.5, head: -0.25 },
   // There's something under there: crouched, ears right up, staring at the spot.
   snowDive: { ears: 0.7, sit: -0.25, head: 0.3, tail: -0.3 },
 };
@@ -340,6 +345,7 @@ const FIND_GLYPHS: Record<FindKind, { glyph: string; color: number }> = {
   glove: { glyph: '✨!', color: 0xf2c46b },
   biscuits: { glyph: '😋', color: 0xf2c46b },
   ball: { glyph: '✨!!', color: 0xc9da5c },
+  stick: { glyph: '✨!!', color: 0xe3b778 },
   butterfly: { glyph: '✨?', color: 0x9fd0ee },
   kittens: { glyph: '♡ ♡', color: 0xe9a3c3 },
   pigeon: { glyph: '…?!', color: 0xc9c1b6 },
@@ -354,6 +360,16 @@ const PET_GLYPHS: Record<MoodState, string> = { happy: '♡♡', okay: '…♡',
 const DUCK = { back: 27, down: 21 } as const;
 /** Where a hand goes on her head (u along it, y up): it strokes from her brow back to her ruff. */
 const STROKE = { from: { u: 27, y: -47 }, to: { u: -4, y: -42 }, rise: 6 } as const;
+
+/** What's on her mind: said a little more plainly each time (thought, rather than said). */
+const WISH_COLOR = 0xb9a7e6;
+const WISH_COME_TRUE = '♡♡!!';
+const WISH_THOUGHTS: Record<WishId, readonly [string, string, string]> = {
+  stroke: ['…', '…♡', '✋♡?'],
+  howl: ['…', 'aw…', 'awoo?'],
+  sit: ['…', 'ahh…', 'sit?'],
+  stick: ['…', 'but…', 'stick!'],
+};
 
 /** Zoomies with no snow about: it's the puppy who started it. */
 const ROMP = { glyph: '♪!!', color: 0xf2c46b };
@@ -762,7 +778,8 @@ export class ShibaView {
     this.bib.scale.x = flipSign * lerp(1, 1.15, sy);
     this.bib.alpha = facingCam;
     this.bib.visible = facingCam > 0.01;
-    this.bib.zIndex = 48 * sy + 1; // (head-on, over the tops of the front legs)
+    // (Head-on, over the tops of the front legs; sitting, they're further out in front.)
+    this.bib.zIndex = 48 * sy + 1 + 13 * sit; // (under her collar)
     this.bibSide.x = 48 * cy;
     this.bibSide.scale.x = flipSign * Math.max(Math.abs(cy), 0.3);
     this.bibSide.alpha = 1 - facingCam;
@@ -927,7 +944,8 @@ export class ShibaView {
         break;
       case 'moodShift': {
         const m = MOOD_GLYPHS[e.state];
-        if (m) this.answer(m.glyph, m.color, 1.5);
+        const thrilled = this.emoteTimer > 0 && this.emoteKey.startsWith(WISH_COME_TRUE);
+        if (m && !thrilled) this.answer(m.glyph, m.color, 1.5);
         if (e.state === 'happy') this.springs.ears.impulse(4);
         if (e.state === 'grumpy') this.springs.head.impulse(2);
         break;
@@ -947,6 +965,24 @@ export class ShibaView {
         break;
       case 'petEnd':
         if (e.ducks) this.showEmote('hmph', 0xe08a3d, 0.9);
+        break;
+      case 'wishHint':
+        this.showEmote(WISH_THOUGHTS[e.wish][e.level - 1]!, WISH_COLOR, 2.6, true);
+        break;
+      case 'wishNo':
+        // (The treat's caught, the stroke's over: and then a look. No.)
+        this.pendingAnswer = {
+          glyph: e.tried === 'treat' ? 'yum. no.' : '…no',
+          color: WISH_COLOR,
+          seconds: 1.5,
+          delay: e.tried === 'scream' ? TUNING.scream.duration + 0.2 : 1.3,
+        };
+        break;
+      case 'wishGranted':
+        this.pendingAnswer = null;
+        this.showEmote(WISH_COME_TRUE, 0xe9a3c3, 2);
+        this.springs.ears.impulse(4);
+        if (e.wish === 'howl') this.hop(JUMP_PX * 0.8);
         break;
       case 'scream':
         this.yell('AAAA!', e.duration);
@@ -1161,7 +1197,8 @@ export class ShibaView {
     this.chewT = CHEW_S;
     this.springs.head.impulse(2.5); // the snap: head dips with the catch
     this.springs.ears.impulse(4);
-    this.answer('♥', PALETTE.ui.treat, 1.2);
+    // (Unless she was hoping for something else: that's on its way.)
+    if (this.pendingAnswer?.color !== WISH_COLOR) this.answer('♥', PALETTE.ui.treat, 1.2);
   }
 
   /** Head pitch that points her nose at the treat or sniff target (profile only), or null. */
@@ -1508,8 +1545,9 @@ export class ShibaView {
     this.springs.head.impulse(-3);
   }
 
-  private showEmote(glyph: string, color: number, seconds: number): void {
-    const key = `${glyph}:${color}`;
+  /** (`thought`: a cloud with little bubbles down to her, not something she's said.) */
+  private showEmote(glyph: string, color: number, seconds: number, thought = false): void {
+    const key = `${glyph}:${color}:${thought}`;
     if (this.emoteKey !== key) {
       this.emoteKey = key;
       this.emoteText.text = glyph;
@@ -1517,11 +1555,16 @@ export class ShibaView {
       this.emoteBubble
         .clear()
         .roundRect(-w / 2, -30, w, 60, 26)
-        .fill(PALETTE.ui.panel)
-        .poly([-10, 28, 10, 28, -6, 44])
-        .fill(PALETTE.ui.panel)
-        .roundRect(-w / 2, -30, w, 60, 26)
-        .stroke({ width: 3, color, alpha: 0.9 });
+        .fill(PALETTE.ui.panel);
+      if (!thought) this.emoteBubble.poly([-10, 28, 10, 28, -6, 44]).fill(PALETTE.ui.panel);
+      this.emoteBubble.roundRect(-w / 2, -30, w, 60, 26).stroke({ width: 3, color, alpha: 0.9 });
+      if (thought)
+        for (const [x, y, r] of THOUGHT_TRAIL)
+          this.emoteBubble
+            .circle(x, y, r)
+            .fill(PALETTE.ui.panel)
+            .circle(x, y, r)
+            .stroke({ width: 2.5, color, alpha: 0.9 });
       if (this.emoteTimer <= 0) this.springs.emote.impulse(8);
     }
     this.emoteText.style.fill = color;
@@ -1529,5 +1572,10 @@ export class ShibaView {
   }
 }
 
+/** The bubbles down from a thought to her head. */
+const THOUGHT_TRAIL = [
+  [-8, 42, 7],
+  [-18, 57, 4.5],
+] as const;
 const SIT_SKID = [HIP.x - 6, 40] as const; // seat and front paws
 const PAW_SKID = [-40, 40] as const;

@@ -40,6 +40,8 @@ function pattern(e: SimEvent): number | number[] | null {
       return [30, 50, 40];
     case 'petted':
       return [8, 70, 8, 70, 8]; // (a purr, if shibas did)
+    case 'wishGranted':
+      return [15, 60, 25];
     case 'scream':
       return [12, 40, 12, 40, 12];
     default:

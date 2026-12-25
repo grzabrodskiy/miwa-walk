@@ -45,6 +45,34 @@ export function drawBall(g: Graphics): Graphics {
     .stroke({ width: 1.9, color: 0xf6f8e2, cap: 'round' });
 }
 
+/** A very good stick, `STICK_L` px long, with a twig and two leaves still on it. */
+export const STICK_L = 150;
+export function drawStick(g: Graphics): Graphics {
+  const BARK = 0x8a6442;
+  const DARK = 0x67482f;
+  const run = (dy: number) =>
+    g.moveTo(-STICK_L / 2, 3 + dy).bezierCurveTo(-34, -5 + dy, 18, 6 + dy, STICK_L / 2, -3 + dy);
+  g.moveTo(30, 2).quadraticCurveTo(42, -10, 50, -21);
+  g.stroke({ width: 5, color: DARK, cap: 'round' });
+  run(1.2).stroke({ width: 11, color: DARK, cap: 'round' });
+  run(-0.6).stroke({ width: 7.5, color: BARK, cap: 'round' });
+  g.moveTo(-54, -1).lineTo(-36, -3).moveTo(-18, -2).lineTo(2, -0.5).moveTo(52, -2).lineTo(64, -3);
+  g.stroke({ width: 1.8, color: 0xb08a62, cap: 'round' });
+  g.circle(-STICK_L / 2 - 1, 3, 3.4).fill(0xd9bb8c); // (where it snapped off)
+  for (const [x, y, a] of [
+    [52, -24, -0.5],
+    [45, -14, 0.5],
+  ] as const) {
+    const [c, s] = [Math.cos(a), Math.sin(a)];
+    const at = (u: number, v: number) => [x + u * c - v * s, y + u * s + v * c] as const;
+    g.moveTo(...at(0, 0))
+      .quadraticCurveTo(...at(7, -7), ...at(17, 0))
+      .quadraticCurveTo(...at(7, 6), ...at(0, 0))
+      .fill(0x7fa05a);
+  }
+  return g;
+}
+
 /** A paper bag of dog biscuits on its side, spilling; about 58 × 34 px, foot at y = 0. */
 export function drawBag(g: Graphics): Graphics {
   const bone = (x: number, y: number) =>

@@ -285,10 +285,14 @@ export class Shiba {
     return !this.screaming && this.screamCooldown <= 0;
   }
 
+  private get praisable(): boolean {
+    return this.behavior === 'trot' || this.behavior === 'wish';
+  }
+
   /** Whether she'd react to a call now: there's something to call her off, or praise due. */
   get canVoice(): boolean {
     if (this.voiceCooldown > 0) return false;
-    return this.misbehaving || (this.praiseCooldown <= 0 && this.behavior === 'trot');
+    return this.misbehaving || (this.praiseCooldown <= 0 && this.praisable);
   }
 
   /** Voice button: "Come on!" when she misbehaves, praise when she's good. */
@@ -297,7 +301,7 @@ export class Shiba {
     this.voiceCooldown = V.cooldown;
 
     if (!this.misbehaving) {
-      if (this.praiseCooldown <= 0 && this.behavior === 'trot') {
+      if (this.praiseCooldown <= 0 && this.praisable) {
         this.praiseCooldown = V.praiseCooldown;
         this.bond = clamp(this.bond + V.praiseBond, 0, 100);
         this.mood = clamp01(this.mood + V.praiseMood);

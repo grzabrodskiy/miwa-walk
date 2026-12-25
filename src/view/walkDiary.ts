@@ -6,6 +6,7 @@ import type { Breed } from '@/sim/NpcDog';
 import type { ShopKind } from '@/sim/street';
 import type { SimEvent } from '@/sim/types';
 import type { WalkSim } from '@/sim/WalkSim';
+import type { WishId } from '@/sim/Wish';
 import { SHOP_ITEMS } from './shopItems';
 
 /**
@@ -67,6 +68,8 @@ export class WalkDiary {
   /** Times she let you stroke her, and times she ducked. */
   strokes = 0;
   ducked = 0;
+  /** What she was secretly wishing for (once she'd shown it), and whether you worked it out. */
+  wish: { id: WishId; granted: boolean } | null = null;
   /** The lost puppy: home, or along for the day. And a treat for a shy dog. */
   puppy: 'home' | 'along' | null = null;
   shared: 'one' | 'last' | null = null;
@@ -184,7 +187,7 @@ export class WalkDiary {
         this.refused++;
         break;
       case 'find':
-        this.finds.push(e.kind);
+        if (e.kind !== 'stick') this.finds.push(e.kind); // (that's told as her wish)
         if (e.friend && e.kind === 'friend') this.friends.push(e.friend);
         break;
       case 'friendsMeet':
@@ -203,6 +206,12 @@ export class WalkDiary {
         break;
       case 'petEnd':
         if (e.ducks) this.ducked++;
+        break;
+      case 'wishHint':
+        this.wish ??= { id: e.wish, granted: false };
+        break;
+      case 'wishGranted':
+        this.wish = { id: e.wish, granted: true };
         break;
       case 'treatShared':
         this.shared = e.last ? 'last' : 'one';
@@ -283,7 +292,28 @@ const FIND_STORIES: Record<FindKind, string> = {
   friend: 'A shiba friend trotted along with you.', // (or by name: friendStory)
   butterfly: 'A butterfly sat on her nose.',
   ball: 'She found a tennis ball and carried it like treasure.',
+  stick: 'She found a very good stick.',
   biscuits: 'She sniffed out a whole bag of biscuits.',
+};
+
+/** Her secret wish, told at last: you worked it out, or you didn't (this time). */
+const WISH_STORIES: Record<WishId, readonly [string, string]> = {
+  stroke: [
+    'All she wished for was to be stroked, and you worked it out.',
+    'All she’d wished for, it turns out, was a stroke. Next time!',
+  ],
+  howl: [
+    'She’d been wishing for one good scream, and you let her have it.',
+    'All day she’d been wishing for one good scream. Next time!',
+  ],
+  sit: [
+    'Her secret wish was to sit and watch the street with you. So you did.',
+    'She’d only wished you’d stop and watch the street with her. Next time!',
+  ],
+  stick: [
+    'Her secret wish was a stick you’d walked past, and you went back for it.',
+    'She’s still thinking about that stick you walked past. Next time!',
+  ],
 };
 
 const GAG_STORIES: Record<GagId, string> = {
@@ -402,6 +432,8 @@ export function writeStory(d: WalkDiary, f: WalkFacts): WalkStory {
           ? 'She ducked your hand, then changed her mind and let you stroke her.'
           : 'You stopped just to stroke her, and she shut her eyes.',
     );
+  // (Always told, one way or the other: now you know.)
+  if (d.wish) add(20, WISH_STORIES[d.wish.id][d.wish.granted ? 0 : 1]);
   if (d.shared)
     add(
       d.shared === 'last' ? 10 : 8,

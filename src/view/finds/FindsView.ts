@@ -8,11 +8,20 @@ import { laneScale, laneY, PX_PER_M } from '../projection';
 import type { ShibaView } from '../ShibaView';
 import { drawTreat } from '../treatArt';
 import { FriendView } from './FriendView';
-import { BALL_R, GLOVE_TIP, drawBag, drawBall, drawButterfly, drawGlove } from './findArt';
+import {
+  BALL_R,
+  GLOVE_TIP,
+  drawBag,
+  drawBall,
+  drawButterfly,
+  drawGlove,
+  drawStick,
+} from './findArt';
 
 /** Things lie at the foot of the post, just out from the wall. */
 const LIE_LANE = 0.25;
 const PAST_POST_M = 0.31;
+const STICK_LANE = 0.3;
 const GRAVITY = 2600;
 
 export interface FindsFrame {
@@ -65,6 +74,8 @@ interface Loose {
  */
 export class FindsView {
   private readonly lying = new Map<number, { g: Graphics; kind: FindKind; x: number }>();
+  /** The sticks, by which one they are. */
+  private readonly sticks = new Map<number, Graphics>();
   private carried: { kind: FindKind; g: Graphics } | null = null;
   private readonly flights: Flight[] = [];
   private readonly loose: Loose[] = [];
@@ -111,6 +122,7 @@ export class FindsView {
   update(f: FindsFrame): void {
     this.f = f;
     this.placeLying();
+    this.placeSticks();
     this.placeFriends();
     if (f.dt <= 0) return;
     this.stepButterfly();
@@ -152,14 +164,19 @@ export class FindsView {
     const lying = [...this.lying].find(
       ([i, l]) => l.kind === kind && this.sim.scentSpots[i]!.found,
     );
-    const from = lying ? { x: lying[1].g.x - this.offset, y: lying[1].g.y } : this.mouth();
+    const from = lying
+      ? { x: lying[1].g.x - this.offset, y: lying[1].g.y }
+      : kind === 'stick'
+        ? this.takeStick()
+        : this.mouth();
     if (lying) {
       lying[1].g.destroy();
       this.lying.delete(lying[0]);
     }
     switch (kind) {
       case 'glove':
-      case 'ball': {
+      case 'ball':
+      case 'stick': {
         // Up off the pavement and into her mouth.
         const g = art(kind);
         this.fly(g, from, this.mouth, {
@@ -201,7 +218,7 @@ export class FindsView {
     if (!this.f) return;
     if (this.butterfly) this.butterfly.leaving = Math.max(0, this.butterfly.leaving);
     if (this.pigeon) this.pigeon.leaving = Math.max(0, this.pigeon.leaving);
-    if (kind !== 'glove' && kind !== 'ball') return;
+    if (kind !== 'glove' && kind !== 'ball' && kind !== 'stick') return;
     const from = this.mouth();
     if (this.carried) {
       this.miwa.carry(null);
@@ -238,7 +255,7 @@ export class FindsView {
           });
         },
       });
-    } else if (how === 'done' || how === 'kept')
+    } else if ((how === 'done' || how === 'kept') && kind !== 'stick')
       this.fly(g, from, this.basket, { T: 0.65, h: 125, spin: -0.25, keep: true });
     else {
       const { shiba } = this.sim;
@@ -363,6 +380,35 @@ export class FindsView {
       if (spot.find === 'butterfly')
         drawButterfly(l.g.clear(), 0.5 + 0.5 * Math.sin(this.sim.time * 2.2));
     });
+  }
+
+  /** (Lying across the pavement a little, clear of the wall.) */
+  private placeSticks(): void {
+    this.sim.sticks.forEach((stick, i) => {
+      const x = stick.x * PX_PER_M;
+      let g = this.sticks.get(i);
+      if (stick.taken || this.off(x)) {
+        // (Taken: `found` picks it up from here.)
+        if (g && this.off(x)) {
+          g.destroy();
+          this.sticks.delete(i);
+        }
+        return;
+      }
+      if (!g) this.sticks.set(i, (g = this.parent.addChild(art('stick'))));
+      this.put(g, x, laneY(STICK_LANE) - 5, 5, laneScale(STICK_LANE));
+    });
+  }
+
+  /** Up it comes: from where it was lying. */
+  private takeStick(): XY {
+    const i = this.sim.sticks.findIndex((s, n) => s.taken && this.sticks.has(n));
+    const g = this.sticks.get(i);
+    if (!g) return this.mouth();
+    this.sticks.delete(i);
+    const from = { x: g.x - this.offset, y: g.y };
+    g.destroy();
+    return from;
   }
 
   // ---------------------------------------------------------------- the butterfly
@@ -516,5 +562,6 @@ function art(kind: FindKind): Graphics {
   if (kind === 'glove') return drawGlove(g);
   if (kind === 'ball') return drawBall(g);
   if (kind === 'biscuits') return drawBag(g);
+  if (kind === 'stick') return drawStick(g);
   return drawButterfly(g, 1);
 }

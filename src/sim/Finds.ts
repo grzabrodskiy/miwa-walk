@@ -24,10 +24,12 @@ export const FIND_KINDS = [
   'friend',
   'puppy',
 ] as const;
-export type FindKind = (typeof FIND_KINDS)[number];
+/** (…and a stick, if that's what she's been wishing for: Wish.ts.) */
+export type FindKind = (typeof FIND_KINDS)[number] | 'stick';
 const AT_A_POST = ['biscuits', 'ball', 'butterfly'] as const;
 /** In her mouth: she can't eat or scream without letting go. */
-export const inMouth = (kind: FindKind | undefined): boolean => kind === 'glove' || kind === 'ball';
+export const inMouth = (kind: FindKind | undefined): boolean =>
+  kind === 'glove' || kind === 'ball' || kind === 'stick';
 
 export interface ScentSpot {
   x: number;

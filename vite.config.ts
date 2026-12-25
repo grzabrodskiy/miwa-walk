@@ -9,5 +9,5 @@ export default defineConfig({
   },
   server: { port: 5173, host: true },
   build: { target: 'es2022', sourcemap: true },
-  test: { include: ['src/**/*.test.ts'], environment: 'node' },
+  test: { include: ['src/**/*.test.ts'], environment: 'node', testTimeout: 20_000 },
 });

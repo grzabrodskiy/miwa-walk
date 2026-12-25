@@ -2,6 +2,7 @@ import type { FriendId } from '@/sim/Friend';
 import type { FindKind } from '@/sim/Finds';
 import type { GagId } from '@/sim/gags';
 import type { ShopKind } from '@/sim/street';
+import type { Guess, WishId } from '@/sim/Wish';
 
 /**
  * What each owner says, by moment. Placeholders: {item} (the thing bought), {shop}
@@ -55,7 +56,7 @@ export interface Voice {
   fedAny: readonly string[];
   animals: Readonly<Record<AnimalLine, readonly string[]>>;
   /** What she turned up, when you let her; the glove's back. */
-  finds: Readonly<Record<Exclude<FindKind, 'friend'>, readonly string[]>>;
+  finds: Readonly<Record<Exclude<FindKind, 'friend' | 'stick'>, readonly string[]>>;
   gloveBack: readonly string[];
   gloveKept: readonly string[];
   /** A dog too shy to come out; giving it a treat; and out it comes, for one treat or for the last. */
@@ -74,6 +75,14 @@ export interface Voice {
   /** Stroking her; and she's ducked your hand. */
   pet: readonly string[];
   petDuck: readonly string[];
+  /**
+   * Her secret wish: something's on her mind; wondering what, a bit nearer each time; that was
+   * it; and that wasn't (what you tried).
+   */
+  wishAsk: readonly string[];
+  wishClues: Readonly<Record<WishId, Readonly<Record<'some' | 'plain', readonly string[]>>>>;
+  wishYes: Readonly<Record<WishId, readonly string[]>>;
+  wishNo: Readonly<Record<Guess, readonly string[]>>;
   /** Got away with it; paid up; not welcome there; and none too welcome anywhere else. */
   away: readonly string[];
   paid: readonly string[];
@@ -852,6 +861,114 @@ const WOMAN: Voice = {
     'Fine. I’ll just admire you from here.',
     'Swerved by my own dog. Beautifully, too.',
   ],
+  wishAsk: [
+    'You’ve got a look on your face. What is it, Miwa?',
+    'Something on your mind, sweetie?',
+    'I know that look. You’re wishing for something.',
+    'What are you trying to tell me?',
+    'Hm? You want something. It’s not a biscuit, is it?',
+    'Those eyes! What is it you’re after?',
+    'You’re up to thinking. I can hear it from here.',
+    'Is there something you’d love today, Miwa?',
+  ],
+  wishClues: {
+    stroke: {
+      some: [
+        'Hello, you’re very close all of a sudden!',
+        'You’re leaning on my leg. Is that on purpose?',
+        'You keep bumping my hand, Miwa.',
+      ],
+      plain: [
+        'It’s my hand you’re after, isn’t it?',
+        'Somebody wants a fuss made of her.',
+        'Shall we stop, so I can give you a proper stroke?',
+      ],
+    },
+    howl: {
+      some: [
+        'Was that a hiccup, or the start of something?',
+        'You’ve opened your mouth, and nothing came out!',
+        'Clearing your throat, Miwa?',
+      ],
+      plain: [
+        'There’s a big noise in there wanting out.',
+        'Go on, let it out! I don’t mind who hears.',
+        'You want to have a good scream, don’t you?',
+      ],
+    },
+    sit: {
+      some: [
+        'Oh, are we sitting down now?',
+        'What are you looking at out there?',
+        'You’re in no hurry today, are you?',
+      ],
+      plain: [
+        'You just want us to stop here for a bit, don’t you?',
+        'Shall we stand still and watch the street go by?',
+        'We do rush about. You’d like a minute’s peace.',
+      ],
+    },
+    stick: {
+      some: [
+        'What did you see back there?',
+        'You keep looking over your shoulder.',
+        'Did we leave something behind, Miwa?',
+      ],
+      plain: [
+        'It’s that stick, isn’t it? Back there.',
+        'You’re still thinking about that stick!',
+        'It was a good stick. Shall we go back for it?',
+      ],
+    },
+  },
+  wishYes: {
+    stroke: [
+      'That’s what you wanted! You only had to lean!',
+      'All that, just for a stroke? Any time, my love.',
+      'A cuddle! Of course it was a cuddle.',
+      'I got it! You wanted my hand all along.',
+    ],
+    howl: [
+      'That’s it! Feels better out than in!',
+      'What a voice! You’ve been saving that up!',
+      'THAT’s what you wanted! The whole street heard!',
+      'Beautiful! A star is born!',
+    ],
+    sit: [
+      'So that’s all you wanted. A minute with me.',
+      'This is nice. You were right, Miwa.',
+      'Just us, and the whole world going by.',
+      'I’d never have stopped on my own. Thank you.',
+    ],
+    stick: [
+      'The stick! You waited so nicely for it!',
+      'That’s the best stick I’ve ever seen!',
+      'Look how proud you are! It’s longer than you!',
+      'We came back for a stick. No regrets.',
+    ],
+  },
+  wishNo: {
+    treat: [
+      'You ate it, but that wasn’t it, was it?',
+      'Not a biscuit. Well, not only a biscuit.',
+      'Thank you, but no. Right. I’ll keep guessing.',
+    ],
+    scream: [
+      'Loud! But no?',
+      'So it’s not singing. The neighbours are glad.',
+      'Lovely. And that wasn’t it at all, was it?',
+    ],
+    pet: [
+      'Nice, but not that. All right, what then?',
+      'You liked it. But it’s something else, hm?',
+      'Not a cuddle? Now I’m really curious.',
+    ],
+    praise: [
+      'Yes, you’re wonderful. You knew that already.',
+      'Compliments are nice, but no. I see.',
+      'Not that? I meant every word, you know.',
+    ],
+  },
   away: [
     'Run, Miwa! Oh, we’re terrible!',
     'We got away with it! Shh!',
@@ -1753,6 +1870,113 @@ const SAMURAI: Voice = {
     'You owe me nothing, Miwa. Not even this.',
     'Denied. With great elegance.',
   ],
+  wishAsk: [
+    'Your eyes hold a question, Miwa.',
+    'Something weighs on you, small one. What?',
+    'A warrior reads the face. Yours says: something.',
+    'You wish for a thing. I shall discover it.',
+    'Speak, Miwa. Or look at me like that again.',
+    'What is it you desire? Not my biscuits, surely.',
+    'The stillest pond hides the largest fish. Tell me.',
+  ],
+  wishClues: {
+    stroke: {
+      some: [
+        'You march very close to me today.',
+        'You lean on my leg like a wall. Why?',
+        'Again your head finds my hand.',
+      ],
+      plain: [
+        'My hand. It is my hand you want.',
+        'Even the fierce wish to be stroked.',
+        'Shall we halt? I have a hand to spare.',
+      ],
+    },
+    howl: {
+      some: [
+        'You drew breath, and then thought better of it.',
+        'A war cry, swallowed. Interesting.',
+        'Something is caught in your throat, Miwa.',
+      ],
+      plain: [
+        'There is a battle cry in you. Release it.',
+        'Do not hold it in. Let the street tremble.',
+        'You wish to scream. I respect this.',
+      ],
+    },
+    sit: {
+      some: [
+        'We sit? In the middle of the campaign?',
+        'What do you see out there, small sage?',
+        'You are in no haste. Hm.',
+      ],
+      plain: [
+        'You wish us to be still. To watch.',
+        'Stop here, and do nothing? A hard discipline.',
+        'The errands rush. You do not. Teach me.',
+      ],
+    },
+    stick: {
+      some: [
+        'You look back. What did we pass?',
+        'Eyes front, Miwa. Or is it something good?',
+        'You have left your heart behind us somewhere.',
+      ],
+      plain: [
+        'The stick. You are thinking of the stick.',
+        'It was a fine stick. A retreat, perhaps?',
+        'No one should abandon a stick like that.',
+      ],
+    },
+  },
+  wishYes: {
+    stroke: [
+      'So that was it. Such a small thing. Here.',
+      'The fiercest hearts want only this.',
+      'My hand is yours, Miwa. It always was.',
+      'I have solved you. It was a cuddle.',
+    ],
+    howl: [
+      'Yes! A cry to wake the ancestors!',
+      'Magnificent. The enemy has fled. So have the cats.',
+      'So this is what you carried all morning!',
+      'I felt that in my sword. Well screamed.',
+    ],
+    sit: [
+      'To sit. To look. You are wiser than I am.',
+      'A thousand errands, and this is the best of them.',
+      'The street passes. We remain. Thank you, Miwa.',
+      'You wished for nothing. We did it together.',
+    ],
+    stick: [
+      'A blade worthy of you, Miwa.',
+      'We retreated for a stick. A great victory.',
+      'Balanced. Straight. You have chosen well.',
+      'Carry it proudly. It is taller than you.',
+    ],
+  },
+  wishNo: {
+    treat: [
+      'Eaten, and yet not the answer.',
+      'Not biscuits. This is a deeper matter.',
+      'You accept the bribe. The mystery remains.',
+    ],
+    scream: [
+      'A fine cry. Not what you meant.',
+      'Glorious. But no.',
+      'The street has heard. I am no wiser.',
+    ],
+    pet: [
+      'Pleasant, your ears say. But not it.',
+      'Not my hand, then. I shall think again.',
+      'You enjoyed that. It answers nothing.',
+    ],
+    praise: [
+      'My praise is not what you seek.',
+      'You knew you were good. Something else, then.',
+      'Fine words. Wrong words.',
+    ],
+  },
   away: [
     'A swift retreat. Tell no one.',
     'We fled. The poets will be kind.',

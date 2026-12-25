@@ -61,6 +61,9 @@ the sim is unaware of them.
 - **Parallax layers** are infinite strips of chunks. Each chunk is generated
   from `hash(seed, chunkIndex)`, so walking backward rebuilds exactly the same
   street. Graybox builders live in `view/streetGraybox.ts`.
+- **Her secret wish:** `sim/Wish.ts` (what, and where the sticks lie) and `WalkSim.stepWish` (showing it, wrong guesses,
+  granting it; events `wishHint`, `wishNo`, `wishGranted`; numbers in `TUNING.wish`). The poses are `WalkScene.wishScript`,
+  the thought bubbles `ShibaView`. `WalkSimOptions.wish` picks one, or none (`null`).
 - **Stroking her:** `Hud.hitMiwa` turns a press on her into the `pet` action; `WalkSim.askToPet` / `stepPet` run it
   (events `petStart`, `petGiven`, `petted`, `petEnd`, `petNo`; numbers in `TUNING.pet`). The hand follows
   `ShibaView.strokePoint` every frame, so it stays on her head as it moves; `OwnerView` stoops and reaches by IK.

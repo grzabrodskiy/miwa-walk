@@ -621,6 +621,25 @@ export function dogHowl(e: AudioEngine, pan: number, size: number, shiba: boolea
   });
 }
 
+/** The start of a howl, twice; and she thinks better of it, twice. */
+export function almostHowl(e: AudioEngine, pan: number): void {
+  for (const [at, f] of [
+    [0.85, 560],
+    [1.65, 640],
+  ] as const)
+    e.voice({
+      f: [f * 0.7, f, f * 0.85],
+      dur: 0.32,
+      gain: 0.15,
+      formants: SHIBA_FORMANTS,
+      vib: [6, 18],
+      pan,
+      at,
+      attack: 0.05,
+      breath: 0.35,
+    });
+}
+
 /** Birds: a few quick chirps. */
 export function chirps(e: AudioEngine, pan: number, n = 3, bus: 'sfx' | 'amb' = 'sfx'): void {
   let t = 0;

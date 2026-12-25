@@ -4,6 +4,7 @@ import type { FriendId } from './Friend';
 import type { DogReply } from './NpcDog';
 import type { Regular } from './past';
 import type { ShopKind } from './street';
+import type { Guess, WishId } from './Wish';
 
 /** One fixed tick of player intent. Produced by the input layer, consumed by the sim. */
 export interface InputFrame {
@@ -48,7 +49,9 @@ export type BehaviorId =
   | 'snowDive'
   | 'paw'
   /** Come over to be stroked, because you asked. */
-  | 'pet';
+  | 'pet'
+  /** Showing you what she's wishing for. */
+  | 'wish';
 
 /** Every non-trivial behavior has a readable wind-up ("tell") before it takes effect. */
 export type BehaviorPhase = 'tell' | 'active';
@@ -131,6 +134,12 @@ export type SimEvent =
   | { type: 'petEnd'; ducks: boolean }
   /** Pressed while she's busy being difficult: no. */
   | { type: 'petNo' }
+  /** She's showing you what she'd love today (`level` 1..3: how plainly). */
+  | { type: 'wishHint'; wish: WishId; level: 1 | 2 | 3 }
+  /** You tried this. It wasn't that. */
+  | { type: 'wishNo'; wish: WishId; tried: Guess }
+  /** That was it! */
+  | { type: 'wishGranted'; wish: WishId }
   /** …and one of them (dog `id`) goes down in a play-bow. */
   | { type: 'playBow'; id: number }
   /** A cat ahead with a box of kittens. */

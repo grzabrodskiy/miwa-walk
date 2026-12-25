@@ -171,6 +171,17 @@ export class GameAudio {
       case 'petNo':
         S.snort(e, shiba);
         break;
+      case 'wishHint':
+        if (ev.wish === 'howl') S.almostHowl(e, shiba);
+        else S.whine(e, shiba);
+        break;
+      case 'wishNo':
+        S.boof(e, shiba, 1.4);
+        break;
+      case 'wishGranted':
+        S.find(e);
+        S.yip(e, shiba, 0.3);
+        break;
       case 'petEnd':
         if (ev.ducks) S.grumble(e, shiba);
         break;

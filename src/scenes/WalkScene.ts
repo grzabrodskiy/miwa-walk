@@ -9,6 +9,7 @@ import type { InputManager } from '@/input/InputManager';
 import { TUNING, type Duration } from '@/sim/tuning';
 import { createSnapshot, type BehaviorId, type InputFrame, type SimEvent } from '@/sim/types';
 import type { Past } from '@/sim/past';
+import type { WishId } from '@/sim/Wish';
 import { WalkSim } from '@/sim/WalkSim';
 import { itemName, itemPhrase, SHOP_ITEMS, shopkeeper } from '@/view/shopItems';
 import { drawTreat } from '@/view/treatArt';
@@ -85,6 +86,8 @@ export interface WalkSceneOptions {
   snow?: boolean | number;
   /** What the street remembers from earlier walks (sim/past.ts). */
   past?: Past;
+  /** What Miwa secretly wished for last time (so, not today). */
+  lastWish?: WishId;
   /** The options button was pressed: open the options screen (else: hand over). */
   onOptions?: () => void;
   /** The game's sound (the scene feeds it events, footfalls and where things are). */
@@ -315,6 +318,7 @@ export class WalkScene implements Scene {
       duration: opts.duration,
       snow: opts.snow,
       past: opts.past,
+      lastWish: opts.lastWish,
     });
     const { snowy } = this.sim;
     this.snow = snowy ? new SnowView(this.sim, this.shiba, () => this.audio?.snowPomf()) : null;
@@ -673,6 +677,7 @@ export class WalkScene implements Scene {
         else this.nextLine = { text: this.line(this.voice.paw), wait: 2.6 };
       }
       this.petLine(e);
+      this.wishLine(e);
       this.spotter.onEvent(e);
       if (e.type === 'dogBark') this.dogViews.get(e.id)?.onBark();
       if (e.type === 'dogHeard') this.dogViews.get(e.id)?.onScream(e.how);
@@ -1050,7 +1055,15 @@ export class WalkScene implements Scene {
       visit?.phase === 'out'
         ? heading * 0.5 * smoothstep(clamp01((visit.t - TUNING.shops.outAsideAt) / 0.4))
         : 0;
-    this.shiba.setYawOverride(beat?.shibaYaw != null ? mirrorYaw(beat.shibaYaw) - outAngle : null);
+    // (Watching the street go by, she sits looking out at it: at us.)
+    const watching = sim.wish?.id === 'sit' && sim.wish.showing && sim.shiba.phase === 'active';
+    this.shiba.setYawOverride(
+      beat?.shibaYaw != null
+        ? mirrorYaw(beat.shibaYaw) - outAngle
+        : watching
+          ? Math.PI / 2 - 0.45 * sim.shiba.facing
+          : null,
+    );
     this.shiba.setDepthWalk(beat?.shibaWalk ?? 0);
     const sc = beat?.shibaScript;
     this.shiba.setScript(
@@ -1059,6 +1072,7 @@ export class WalkScene implements Scene {
         : (this.waitingScript ??
             this.pawScript ??
             this.petScript ??
+            this.wishScript ??
             this.gags.script ??
             this.snow?.script ??
             null),
@@ -1230,6 +1244,81 @@ export class WalkScene implements Scene {
     // (Her head gives a little under each stroke, and comes up for the next.)
     const head = -0.16 + (on ? 0.12 * Math.sin(Math.PI * k) : -0.06);
     return { sit: 1, head, ears: -0.85, wag: 1, sleep: true };
+  }
+
+  /** What she'd love today, shown as well as a shiba can. */
+  private get wishScript(): ShibaScript | null {
+    const { wish, shiba } = this.sim;
+    if (!wish?.showing || shiba.phase !== 'active') return null;
+    const t = shiba.phaseTime;
+    const pulse = (from: number, to: number) =>
+      t > from && t < to ? Math.sin((Math.PI * (t - from)) / (to - from)) : 0;
+    switch (wish.id) {
+      case 'stroke':
+        // Right up against your leg, looking up, bumping your hand with her head.
+        return { head: -0.42 - 0.2 * Math.max(0, Math.sin(t * 6)), ears: -0.6, wag: 1 };
+      case 'howl': {
+        // Chin up, a deep breath, here it comes… and no. And again. And a look at you.
+        const jaw = 0.55 * pulse(0.45, 0.85) + 0.8 * pulse(1.2, 1.7);
+        const up = t < 1.85;
+        return {
+          head: up ? -0.62 : -0.1,
+          ears: up ? -0.45 : 0.45,
+          wag: 0,
+          jaw,
+          look: up ? 0 : this.towardOwner * 0.7,
+        };
+      }
+      case 'sit': {
+        // Down she sits, and watches the world: this way, that way. No hurry.
+        const content = wish.sat > 1.5;
+        return {
+          sit: 1,
+          head: -0.06,
+          ears: 0.15,
+          wag: content ? 0.6 : 0.3,
+          look: 0.4 * Math.sin(t * 1.3),
+          sleep: wish.granted,
+        };
+      }
+      case 'stick':
+        if (wish.showing.at === 'back')
+          // It's back there! (A look at it, a look at you.)
+          return t % 1.6 < 1.05
+            ? { head: -0.12, ears: 0.6, wag: 0.4 }
+            : { head: -0.4, ears: 0.4, wag: 0.8 };
+        return t < 1.3
+          ? { head: 0.6, ears: 0.4, wag: 0.8, snuffle: true }
+          : { head: -0.3, ears: 0.5, wag: 1, look: this.towardOwner * 0.7 };
+    }
+  }
+
+  /** Which way she turns her head to look round at you (0: you're in front of her). */
+  private get towardOwner(): number {
+    const { shiba, owner } = this.sim;
+    return Math.sign(owner.x - shiba.x) === shiba.facing ? 0 : shiba.facing;
+  }
+
+  /** You, wondering what it is; and finding out. */
+  private wishLine(e: SimEvent): void {
+    const { voice } = this;
+    if (e.type === 'wishHint') {
+      const clues = voice.wishClues[e.wish];
+      const lines = e.level === 1 ? voice.wishAsk : e.level === 2 ? clues.some : clues.plain;
+      this.nextLine = { text: this.line(lines), wait: 1 }; // (see her first)
+      if (e.level === 1) this.hud.toast('Miwa has a secret wish today. What could it be?', 3.4, 1);
+    }
+    if (e.type === 'wishNo')
+      this.nextLine = {
+        text: this.line(voice.wishNo[e.tried]),
+        wait: e.tried === 'pet' || e.tried === 'scream' ? 2.4 : 1.8,
+      };
+    if (e.type === 'wishGranted') {
+      this.foundAt = this.sim.time; // (that's the news, not her mood)
+      this.nextLine = null;
+      this.speak(this.line(voice.wishYes[e.wish]), 2.8);
+      this.hud.toast('That was Miwa’s wish! She trusts you so much more', 3.2, 2.5);
+    }
   }
 
   /** The hand's there (not on its way, or on its way back). */
@@ -1574,6 +1663,7 @@ export class WalkScene implements Scene {
   private findLine(e: SimEvent): void {
     if (e.type === 'find') {
       this.foundAt = this.sim.time;
+      if (e.kind === 'stick') return; // (it's what she wished for: see wishLine)
       const lines =
         e.kind === 'friend'
           ? this.voice.friends[e.friend ?? 'kuro'].along

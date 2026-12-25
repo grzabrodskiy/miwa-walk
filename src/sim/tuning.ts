@@ -347,6 +347,7 @@ export const TUNING = {
      */
     stay: {
       ball: 15,
+      stick: 22,
       butterfly: 14,
       pigeon: 14,
       friend: 20,
@@ -585,6 +586,49 @@ export const TUNING = {
   },
 
   /**
+   * Her secret wish (sim/Wish.ts): one thing she'd love today. She shows it now and then, a
+   * bit plainer each time; work it out and she's yours. Never found out, it costs nothing.
+   */
+  wish: {
+    /** She first shows it this soon (s), then this long after the last time. */
+    firstAt: [11, 16] as const,
+    every: [20, 30] as const,
+    /** For this long (s); and she'd rather there was nothing else to look at this near (m). */
+    hintFor: 2.4,
+    quiet: 4,
+    /** …but she won't wait for that for ever (s). */
+    patience: 8,
+    /** Coming out of a shop, a moment first (s). */
+    settle: 2,
+    /** Try something else within this long (s) and she lets you know; then shows you again. */
+    guessFor: 9,
+    afterNo: 4.5,
+    /** Pressed up against your leg, this far ahead of you (m). */
+    lean: 0.24,
+    /** Watching the street: she sits down once you've stood this long (s); that's it after this long. */
+    sitAfter: 0.7,
+    sitFor: 4,
+    linger: 1.6,
+    /** The sticks: the first within this (m), then this far apart, with room round them (m). */
+    stickFirst: [10, 18] as const,
+    stickEvery: [26, 36] as const,
+    stickHalf: 0.2,
+    stickRoom: 0.8,
+    stickShift: 14,
+    /** She spots one this far off (m: near enough to reach if you stop), stands this far short of it, and has it if you wait (s). */
+    stickSee: 0.85,
+    stickGap: 0.34,
+    stickWait: 0.55,
+    /** Past it, she looks back for it this often (s), till it's this far off (m). */
+    stickBack: [5, 8] as const,
+    stickFar: 15,
+    /** Granted: she's over the moon, trusts you more, and walks at heel for this long (s). */
+    mood: 0.3,
+    bond: 12,
+    heel: 10,
+  },
+
+  /**
    * Snowy days: the street's white from the start, no rain, and Miwa's in heaven. Let her
    * play it out and she's happier for it; call her on, or walk on, as with any whim.
    */
@@ -772,7 +816,7 @@ export const TUNING = {
   deadline: {
     pace: 1.5,
     perShop: 16,
-    spare: 122,
+    spare: 128,
     roundTo: 5,
     secondsPerMinute: 7,
     warnAt: [10, 5],

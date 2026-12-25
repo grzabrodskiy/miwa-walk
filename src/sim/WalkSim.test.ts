@@ -25,7 +25,8 @@ function run(sim: WalkSim, seconds: number, frame: (t: number) => InputFrame): v
 }
 
 /** A walk without scent stops (they'd get in the way of what each test is about). */
-const walk = (opts: WalkSimOptions) => new WalkSim({ scents: false, people: false, ...opts });
+const walk = (opts: WalkSimOptions) =>
+  new WalkSim({ scents: false, people: false, wish: null, ...opts });
 
 describe('WalkSim', () => {
   it('is deterministic for the same seed and inputs', () => {

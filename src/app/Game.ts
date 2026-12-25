@@ -28,6 +28,7 @@ import { StreetMemory } from './StreetMemory';
 import { meetAgain, NO_PAST, type Past } from '@/sim/past';
 import { FRIEND_IDS } from '@/sim/Friend';
 import { FIND_KINDS } from '@/sim/Finds';
+import type { WishId } from '@/sim/Wish';
 import { GAG_IDS } from '@/sim/gags';
 import { LineMemory } from '@/view/LineMemory';
 import { photoSharer } from './sharePhoto';
@@ -91,6 +92,8 @@ export class Game {
   private readonly menu = new OptionsMenu();
   private readonly album = new Album(deviceStorage());
   private readonly memory = new LineMemory(deviceStorage());
+  /** What Miwa wished for last time: something else today. */
+  private lastWish: WishId | undefined;
   private readonly street = new StreetMemory(deviceStorage());
   /** Debug: walk as if this had happened last time (null: as it really was). */
   private staged: number | null = null;
@@ -244,6 +247,10 @@ export class Game {
         { label: () => 'Friendly dog (6)', run: () => this.walk.sim.spawnDog(4.5, 'friendly') },
         { label: () => 'Shy dog (H)', run: () => this.walk.debugShyDog() },
         { label: () => 'Give a paw (Y)', run: () => this.walk.debugPaw() },
+        {
+          label: () => `Wish: ${this.walk.sim.wish?.id ?? 'none'} (X)`,
+          run: () => this.walk.sim.nextWish(),
+        },
         { label: () => 'Yappy dog (7)', run: () => this.walk.sim.spawnDog(4.5, 'yappy') },
         {
           label: () => `Ending: ${this.walk.nextEnding ?? 'as it comes'} (J)`,
@@ -318,6 +325,7 @@ export class Game {
       duration: this.duration,
       light: this.flags.light ?? undefined,
       snow,
+      lastWish: this.flags.seedPinned ? undefined : this.lastWish,
       // (At the size it's shown: sharp on a big screen, small in a phone's memory.)
       bake: (target, frame, resolution) =>
         this.app.renderer.generateTexture({
@@ -352,6 +360,7 @@ export class Game {
       // (No button once it's launched from the home screen: it's full screen already.)
       fullscreen: isStandalone() ? undefined : { toggle: toggleFullscreen, isOn: isFullscreen },
     });
+    this.lastWish = this.walk.sim.wish?.id;
     this.scenes.change(this.walk);
   }
 
@@ -518,6 +527,9 @@ export class Game {
         return;
       case 'KeyH':
         this.walk.debugShyDog();
+        return;
+      case 'KeyX':
+        this.walk.sim.nextWish();
         return;
       case 'KeyY':
         this.walk.debugPaw();

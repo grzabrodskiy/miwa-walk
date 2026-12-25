@@ -26,6 +26,17 @@ import {
 } from './street';
 import { TUNING, type Duration } from './tuning';
 import { Weather } from './Weather';
+import {
+  dropSticks,
+  type Guess,
+  newWish,
+  RIGHT,
+  rollWish,
+  type Stick,
+  type Wish,
+  WISH_IDS,
+  type WishId,
+} from './Wish';
 import type { Feeling, FindEnd, InputFrame, ShopGift, SimEvent, SimSnapshot } from './types';
 
 export interface WalkSimOptions {
@@ -54,6 +65,10 @@ export interface WalkSimOptions {
   snow?: boolean | number;
   /** What the street remembers from earlier walks (past.ts). Default nothing. */
   past?: Past;
+  /** What Miwa's secretly wishing for (Wish.ts); null: nothing. Default: rolled from the seed. */
+  wish?: WishId | null;
+  /** …but not this: it was that last time. */
+  lastWish?: WishId;
 }
 
 export interface LeashState {
@@ -150,6 +165,10 @@ export class WalkSim {
   /** When a stroke next counts; and when she'll next say she's busy. */
   private petCountsAt = 0;
   private petNoAt = 0;
+  /** The one thing she'd love today, if you can work it out; and the sticks lying about. */
+  wish: Wish | null;
+  readonly sticks: Stick[];
+  private readonly wishRng: Rng;
   private readonly sociable: boolean;
   /** Whoever she's made her mind up about; when she may next, by turns; how long you've stood. */
   private readonly pawSeen = new Set<number>();
@@ -360,6 +379,11 @@ export class WalkSim {
       if (p) people.push({ chunk: i, x: p.x, side: p.side });
     }
     this.people = people;
+    this.wishRng = new Rng(opts.seed ^ 0x3155);
+    const wish = opts.wish === undefined ? rollWish(opts.seed, opts.lastWish) : null;
+    this.wish = opts.wish ? newWish(opts.wish, TUNING.wish.firstAt[0]) : wish;
+    const about = [...this.busy, ...this.scentSpots.map((s) => s.x), ...people.map((p) => p.x)];
+    this.sticks = this.wish?.id === 'stick' ? dropSticks(opts.seed, about, this.routeLength) : [];
   }
 
   /** Debug hook: a few pigeons `ahead` m in front of Miwa. */
@@ -483,6 +507,7 @@ export class WalkSim {
       input = { ...input, treatPressed: false }; // (a double tap doesn't waste one)
     owner.prevX = owner.x;
     shiba.prevX = shiba.x;
+    const before = this.events.length;
 
     if (this.visit) {
       // On a shop errand the walk is scripted: no verbs, no decisions, no leash fight.
@@ -508,6 +533,7 @@ export class WalkSim {
     }
     if (change === 'recovered') this.events.push({ type: 'ownerRecovered' });
     this.stepPet(dt, input);
+    this.stepWish(dt, input, before);
     this.stepClock();
   }
 
@@ -650,7 +676,8 @@ export class WalkSim {
         shiba.behavior === 'takeCover' ||
         shiba.behavior === 'shopPull' ||
         shiba.behavior === 'paw' ||
-        shiba.behavior === 'pet')
+        shiba.behavior === 'pet' ||
+        shiba.behavior === 'wish')
     );
   }
 
@@ -1283,7 +1310,7 @@ export class WalkSim {
     if (owner.exhausted || this.weather.raining || shiba.screaming) return false;
     if (shiba.behavior === 'paw') return paw?.chunk === null; // (she's asking for it)
     const sulking = shiba.recoverKind === 'huff' || shiba.recoverKind === 'deflated';
-    return shiba.behavior === 'trot' && !sulking;
+    return shiba.behavior === 'wish' || (shiba.behavior === 'trot' && !sulking);
   }
 
   /** Pressing her would get an answer, if only a "nope": she's in the middle of something. */
@@ -1314,7 +1341,10 @@ export class WalkSim {
     const asked = this.paw?.given === true;
     if (asked) shiba.delight(TUNING.paw.you.mood, TUNING.paw.you.bond);
     this.paw = null;
-    const ducks = this.petRng.chance(K.ducks[shiba.moodState]) && !asked && shiba.focusLeft <= 0;
+    // (Nor if it's what she's been asking for all along.)
+    const longed = this.wish?.id === 'stroke' && this.wish.level > 0 && !this.wish.granted;
+    const willing = asked || longed || shiba.focusLeft > 0;
+    const ducks = this.petRng.chance(K.ducks[shiba.moodState]) && !willing;
     this.pet = {
       side: shiba.x >= owner.x ? 1 : -1,
       given: false,
@@ -1388,6 +1418,191 @@ export class WalkSim {
     this.yourPawAt = Math.max(this.yourPawAt, time + TUNING.paw.you.after * 2);
     this.events.push({ type: 'petEnd', ducks: pet.ducks });
     shiba.satisfied(time);
+  }
+
+  // ---------------------------------------------------------------- her secret wish
+
+  /** Now's a good time to show you: she's trotting along, dry, with nothing in her mouth. */
+  private get wishful(): boolean {
+    const { shiba } = this;
+    if (this.visit || this.won || this.timeUp || this.theft || this.owner.exhausted) return false;
+    if (shiba.behavior !== 'trot' || shiba.recovering || shiba.screaming) return false;
+    return !shiba.absorbed && !this.weather.raining;
+  }
+
+  /** Something else coming up that she (and you) would be looking at. */
+  private get diverted(): boolean {
+    const { shiba } = this;
+    const near = (x: number) => {
+      const ahead = (x - shiba.x) * shiba.heading;
+      return ahead > 0 && ahead < TUNING.wish.quiet;
+    };
+    return (
+      this.cats.some((c) => c.state === 'sitting' && !c.noticed && near(c.x)) ||
+      this.birds.some((b) => b.state === 'pecking' && !b.noticed && near(b.x)) ||
+      this.dogs.some((d) => !d.noticed && near(d.x)) ||
+      this.scentSpots.some((s) => s.fresh && !s.read && near(s.x))
+    );
+  }
+
+  private stepWish(dt: number, input: InputFrame, from: number): void {
+    const { wish: w, shiba, owner, time } = this;
+    const W = TUNING.wish;
+    if (!w) return;
+    if (w.showing && shiba.behavior !== 'wish') w.showing = null;
+    if (w.granted) return;
+    if (this.visit) w.nextAt = Math.max(w.nextAt, time + W.settle);
+    if (w.level > 0) this.heed(w, input, from);
+    if (time >= w.dueAt) return this.grant(w);
+    const standing = this.pressing === 0 && Math.abs(owner.velocity) < 0.05;
+    if (w.showing) return this.stepShowing(w, dt, standing);
+    if (!this.wishful) return;
+    if (w.id === 'stick') return this.stepStick(w);
+    // (You've stopped? Then let's sit down and watch the world go by.)
+    const settles = w.id === 'sit' && w.level > 0 && standing && this.stoodFor > W.sitAfter;
+    if (settles) return this.show(w, null, false);
+    if (time < w.nextAt || (this.diverted && time < w.nextAt + W.patience)) return;
+    this.show(w, null);
+    w.nextAt = time + this.wishRng.range(...W.every);
+  }
+
+  /** She shows you: a pose of her own for each wish (the view's job), standing where she is. */
+  private show(w: Wish, at: 'stick' | 'back' | null, hint = true): void {
+    const { shiba, owner, time } = this;
+    w.showing = { at, still: 0 };
+    w.sat = 0;
+    const h = shiba.heading;
+    const { stickGap, lean } = TUNING.wish;
+    if (at && w.stick) {
+      const side = Math.sign(w.stick.x - shiba.x) || h;
+      shiba.targetX = at === 'stick' ? w.stick.x - side * stickGap : null;
+      shiba.lookX = w.stick.x;
+    } else {
+      shiba.targetX = w.id === 'stroke' ? owner.x + h * lean : null;
+      shiba.lookX = shiba.x + h * 9;
+    }
+    shiba.force('wish');
+    if (!hint) return;
+    w.hintedAt = time;
+    w.level = Math.min(3, w.level + 1) as 1 | 2 | 3;
+    this.events.push({ type: 'wishHint', wish: w.id, level: w.level });
+  }
+
+  private stepShowing(w: Wish, dt: number, standing: boolean): void {
+    const { shiba, owner, leash, time } = this;
+    const W = TUNING.wish;
+    const { showing } = w;
+    if (!showing) return;
+    // (Come on, then: she won't be dragged along sitting down.)
+    const dragged = leash.taut && owner.walking && w.id !== 'stroke';
+    if (dragged || this.weather.raining || owner.exhausted) return shiba.satisfied(time);
+    if (w.id === 'stroke') {
+      shiba.targetX = owner.x + shiba.heading * W.lean;
+      shiba.lookX = shiba.x + shiba.heading * 9;
+    }
+    if (shiba.phase !== 'active') return;
+    if (w.id === 'sit') {
+      if (!standing) {
+        if (w.sat > 0) shiba.satisfied(time);
+        return;
+      }
+      shiba.phaseDuration = Math.max(shiba.phaseDuration, shiba.phaseTime + 0.5);
+      w.sat += dt;
+      if (w.sat < W.sitFor) return;
+      this.grant(w);
+      shiba.phaseDuration = shiba.phaseTime + W.linger;
+    }
+    if (showing.at === 'stick' && w.stick) {
+      // Hers, if you'll wait a moment (or you've come back for it).
+      const there = Math.abs(shiba.x - shiba.targetX!) < 0.06;
+      const letting = this.pressing === 0 || shiba.heading !== this.stickWay;
+      showing.still = there && letting ? showing.still + dt : 0;
+      if (showing.still < W.stickWait) return;
+      w.stick.taken = true;
+      shiba.satisfied(time);
+      this.found('stick');
+      this.grant(w);
+    }
+  }
+
+  /** The way you were going when she first saw it. */
+  private stickWay: 1 | -1 = 1;
+
+  /** There's a stick! Walked past it, she looks back; take her back, and it's hers. */
+  private stepStick(w: Wish): void {
+    const { shiba, time } = this;
+    const W = TUNING.wish;
+    const h = shiba.heading;
+    const ahead = (s: Stick) => (s.x - shiba.x) * h;
+    const next = this.sticks.find(
+      (s) => !s.taken && ahead(s) > W.stickGap && ahead(s) < W.stickSee,
+    );
+    if (next && (!next.seen || h !== this.stickWay)) {
+      if (!next.seen) this.stickWay = h;
+      const hint = !next.seen;
+      next.seen = true;
+      w.stick = next;
+      this.show(w, 'stick', hint);
+      w.nextAt = time + this.wishRng.range(...W.stickBack);
+      return;
+    }
+    const s = w.stick;
+    if (!s || h !== this.stickWay || time < w.nextAt) return;
+    if (-ahead(s) > W.stickFar)
+      w.stick = null; // (ah, well. There'll be another)
+    else if (-ahead(s) > W.stickSee * 2) {
+      this.show(w, 'back');
+      w.nextAt = time + this.wishRng.range(...W.stickBack);
+    }
+  }
+
+  /** What you've just tried: was that it? */
+  private heed(w: Wish, input: InputFrame, from: number): void {
+    const { shiba, time } = this;
+    const W = TUNING.wish;
+    for (let i = from; i < this.events.length; i++) {
+      const e = this.events[i]!;
+      const tried: Guess | null =
+        e.type === 'petted'
+          ? 'pet'
+          : e.type === 'scream' && input.screamPressed
+            ? 'scream'
+            : e.type === 'treat' && e.kind !== 'lure'
+              ? 'treat'
+              : e.type === 'praise'
+                ? 'praise'
+                : null;
+      if (!tried || w.granted) continue;
+      if (tried === RIGHT[w.id]) {
+        if (tried !== 'scream') return this.grant(w);
+        if (shiba.behavior === 'wish') shiba.satisfied(time);
+        w.dueAt = time + TUNING.scream.duration; // (let her finish)
+      } else if (time - w.hintedAt < W.guessFor && !w.tried.has(tried)) {
+        w.tried.add(tried);
+        w.nextAt = Math.min(w.nextAt, time + W.afterNo);
+        this.events.push({ type: 'wishNo', wish: w.id, tried });
+      }
+    }
+  }
+
+  private grant(w: Wish): void {
+    const { shiba } = this;
+    const W = TUNING.wish;
+    w.granted = true;
+    shiba.delight(W.mood, W.bond);
+    shiba.heelLeft = Math.max(shiba.heelLeft, W.heel);
+    this.events.push({ type: 'wishGranted', wish: w.id });
+  }
+
+  /** Debug hook: wishing for something else (the next one along), and about to show it. */
+  nextWish(): WishId {
+    const { shiba } = this;
+    const i = this.wish ? WISH_IDS.indexOf(this.wish.id) + 1 : 0;
+    const id = WISH_IDS[i % WISH_IDS.length]!;
+    this.wish = newWish(id, this.time + 0.3);
+    if (id === 'stick')
+      this.sticks.push({ x: shiba.x + shiba.heading * 3, seen: false, taken: false });
+    return id;
   }
 
   /** Where the puppy who's come along would like to be. */
