@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Notes, ReadingTime, readTime } from './reading';
+import { Notes, readTime } from './reading';
 
 const LONG = 'Shiba smile! Miwa makes less trouble and refuses fewer doors';
 /** Seconds until `done`, stepping `n`. */
@@ -47,45 +47,5 @@ describe('messages', () => {
     n.add('Kinako’s home!', 1, true);
     n.update(1 / 60, true);
     expect(n.text).toBe('Kinako’s home!');
-  });
-});
-
-describe('time to read a choice', () => {
-  const card = { key: 'stay:Wait,treat', text: 'Stand still and wait + she gets up − ½ min' };
-  const read = (r: ReadingTime, shown: typeof card | null, seconds: number) => {
-    let slow = 1;
-    for (let t = 0; t < seconds; t += 1 / 60) slow = Math.min(slow, r.update(shown, 1 / 60));
-    return slow;
-  };
-
-  it('slows the walk the first two times only, and only while it is being read', () => {
-    const r = new ReadingTime(null);
-    for (const slow of [true, true, false]) {
-      expect(read(r, card, 2) < 0.3).toBe(slow);
-      read(r, card, 6);
-      expect(r.update(card, 1 / 60)).toBe(1);
-      read(r, null, 1);
-    }
-  });
-
-  it('is back to normal as soon as it is settled', () => {
-    const r = new ReadingTime(null);
-    read(r, card, 1);
-    read(r, null, 0.8);
-    expect(r.update(null, 1 / 60)).toBe(1);
-  });
-
-  it('remembers what you know', () => {
-    const kept = new Map<string, string>();
-    const store = {
-      getItem: (k: string) => kept.get(k) ?? null,
-      setItem: (k: string, v: string) => void kept.set(k, v),
-    };
-    const r = new ReadingTime(store);
-    for (let i = 0; i < 2; i++) {
-      read(r, card, 1);
-      read(r, null, 1);
-    }
-    expect(read(new ReadingTime(store), card, 1)).toBe(1);
   });
 });

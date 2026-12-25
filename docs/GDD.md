@@ -303,8 +303,7 @@ stalk, then let go of walk. Keep walking and she drags you along after it.
   1.6 m up the street, and she notices about 3 s later (`TUNING.sight`), so there's time to choose. And a stroke when you stand with her
   and she hasn't had one lately ("+ happier, trusts you more − ½ min").
   With somebody's glove or puppy, or something that isn't paid for, both ways are up till it's settled, with arrows and how long it takes.
-- **Time to read** (`view/reading.ts`): the first two times a choice comes up the walk slows to a fifth till you've had time to
-  read it (6 s at most; remembered on the device). Messages stay up as long as they take to read, and wait for each other.
+- **Time to read** (`view/reading.ts`): the walk never slows down for you to read (it did, and it looked like a bug). Messages stay up as long as they take to read, and wait for each other.
 - **Something special? Stand still** (`WalkSim.special`): by a surprise, a lost puppy, the kittens or a shy dog, stopping for half a
   second within 2.7 m sends Miwa over, whatever else she had in mind. A sign over it says what it is and to stand still
   (`view/finds/Signpost`). Walking on is a no. Once she has a glove or a puppy, the sign is over whoever's missing it, or at the edge of

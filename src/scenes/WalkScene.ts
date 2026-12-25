@@ -1777,11 +1777,6 @@ export class WalkScene implements Scene {
     );
   }
 
-  /** The choice on screen, for whoever has to read it. */
-  get reading(): { key: string; text: string } | null {
-    return this.hud.reading;
-  }
-
   /** In a shop (going in, inside, or still in the doorway coming out). */
   private get inShop(): boolean {
     const p = this.sim.visit?.phase;

@@ -975,11 +975,6 @@ export class Hud {
     bg.position.set(t.x, t.y - t.anchor.y * t.height - 8 * this.toastScale);
   }
 
-  /** The choice up, for whoever has to read it. */
-  get reading(): { key: string; text: string } | null {
-    return this.choices.reading;
-  }
-
   /** The choices, and which key does it (a phone's buttons say so themselves). */
   private choicesNow(sim: WalkSim): Choice[] | null {
     const choices = choicesFor(sim);

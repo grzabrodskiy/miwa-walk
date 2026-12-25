@@ -30,7 +30,6 @@ import { FRIEND_IDS } from '@/sim/Friend';
 import { FIND_KINDS } from '@/sim/Finds';
 import type { WishId } from '@/sim/Wish';
 import { GAG_IDS } from '@/sim/gags';
-import { ReadingTime } from '@/view/reading';
 import { LineMemory } from '@/view/LineMemory';
 import { photoSharer } from './sharePhoto';
 import { DESIGN_HEIGHT, MIN_DESIGN_WIDTH, type LaunchFlags } from './config';
@@ -93,7 +92,6 @@ export class Game {
   private readonly menu = new OptionsMenu();
   private readonly album = new Album(deviceStorage());
   private readonly memory = new LineMemory(deviceStorage());
-  private readonly readingTime = new ReadingTime(deviceStorage());
   /** What Miwa wished for last time: something else today. */
   private lastWish: WishId | undefined;
   private readonly street = new StreetMemory(deviceStorage());
@@ -442,8 +440,6 @@ export class Game {
       simDt = this.loop.step;
       this.stepRequested = false;
     }
-    // (Something new to choose: time to read it.)
-    if (simDt > 0) simDt *= this.readingTime.update(this.walk.reading, realDt);
     const alpha = this.loop.advance(simDt, (dt) =>
       this.scenes.fixedUpdate(dt, this.input.sample()),
     );

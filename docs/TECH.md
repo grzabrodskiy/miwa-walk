@@ -64,7 +64,7 @@ the sim is unaware of them.
   street. Graybox builders live in `view/streetGraybox.ts`.
 - **Choices:** `view/choices.ts` (pure: sim in, options with their gain and cost out) and `ChoiceStrip`, placed by the HUD where toasts
   go. A new behaviour needs its line there; a new thing to stop for goes in `WalkSim.specials` and `finds/Signpost`.
-  `view/reading.ts` keeps messages up long enough to read (`Notes`) and slows the walk for new choices (`ReadingTime`, applied in `Game.frame`: the sim's own step never changes).
+  `view/reading.ts` keeps messages up long enough to read (`Notes`).
 - **Her secret wish:** `sim/Wish.ts` (what, and where the sticks lie) and `WalkSim.stepWish` (showing it, wrong guesses,
   granting it; events `wishHint`, `wishNo`, `wishGranted`; numbers in `TUNING.wish`). The poses are `WalkScene.wishScript`,
   the thought bubbles `ShibaView`. `WalkSimOptions.wish` picks one, or none (`null`).
