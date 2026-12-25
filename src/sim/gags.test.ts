@@ -6,10 +6,11 @@ import { EMPTY_INPUT, type SimEvent } from './types';
 import { WalkSim } from './WalkSim';
 
 const DT = 1 / TUNING.sim.hz;
+type Pace = keyof typeof TUNING.shops.insideTime;
 type Exit = Extract<SimEvent, { type: 'shopExit' }>;
 
 /** Goes into the nth shop of a street and comes back out: how it went, and how long it took. */
-function visit(sim: WalkSim, i: number): { exit: Exit; inside: number } {
+function visit(sim: WalkSim, i: number): { exit: Exit; inside: number; pace: Pace } {
   sim.cats.length = sim.dogs.length = sim.birds.length = 0;
   sim.weather.step = () => {};
   const { x } = doorAt(sim.seed, i);
@@ -18,10 +19,14 @@ function visit(sim: WalkSim, i: number): { exit: Exit; inside: number } {
   sim.shiba.force('trot', 'active');
   sim.shiba.phaseDuration = 999;
   let inside = 0;
+  let pace: Pace = 'looking';
   for (let t = 0; t < 30; t += DT) {
     sim.step(DT, { ...EMPTY_INPUT, enterPressed: !sim.visit });
-    if (sim.visit?.phase === 'inside') inside += DT;
-    for (const e of sim.drainEvents()) if (e.type === 'shopExit') return { exit: e, inside };
+    if (sim.visit?.phase === 'inside') {
+      inside += DT;
+      pace = sim.visit.pace!;
+    }
+    for (const e of sim.drainEvents()) if (e.type === 'shopExit') return { exit: e, inside, pace };
   }
   throw new Error('never came out');
 }
@@ -60,14 +65,16 @@ describe('shop gags', () => {
   it('a visit with nothing going on is over sooner', () => {
     const T = TUNING.shops.insideTime;
     expect(T.looking).toBeLessThan(T.buying);
-    expect(T.buying).toBeLessThan(T.gag);
+    expect(T.buying).toBeLessThan(T.moment);
+    expect(T.moment).toBeLessThan(T.gag);
     const sim = street(3);
     const seen = new Set<number>();
     for (let i = 1; i <= 12; i++) {
-      const { exit, inside } = visit(sim, i);
-      const want = exit.gag ? T.gag : exit.fed ? T.buying : T.looking;
-      expect(inside).toBeCloseTo(want, 1);
-      seen.add(want);
+      const { exit, inside, pace } = visit(sim, i);
+      if (exit.gag) expect(pace).toBe('gag');
+      else if (exit.fed) expect(pace).toBe('moment');
+      expect(inside).toBeCloseTo(T[pace], 1);
+      seen.add(T[pace]);
     }
     expect(seen.size).toBeGreaterThan(1);
   });

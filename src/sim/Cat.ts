@@ -24,6 +24,9 @@ export class Cat {
   fleeTime = 0;
   dir: 1 | -1 = 1;
   noticed = false;
+  /** Seconds you've had it in sight ahead of her, and whether there was time to choose. */
+  seen = 0;
+  warned = false;
   /** She has kittens in a box: she won't leave them, and Miwa may come and look. */
   kittens = false;
   /** The kittens have come up to see Miwa; or a scream sent them down for good. */

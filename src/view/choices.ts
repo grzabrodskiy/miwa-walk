@@ -57,8 +57,6 @@ export function choicesFor(sim: WalkSim): Choice[] | null {
 
 /** Standing this long (s) before a stroke is suggested. */
 const STAND_S = 0.8;
-/** A cat or pigeons this far off (m), that she hasn't seen yet: time to think. */
-const AHEAD_M = 5.5;
 /** From sitting down in front of you to your hand coming away, besides the stroke (s). */
 const PET_FUSS_S = 1;
 
@@ -68,18 +66,18 @@ const minutes = (sim: WalkSim, seconds: number): string => {
 };
 
 /** Something she might chase, and she hasn't seen it (you may only just have, yourself). */
-function temptationAhead({ shiba, cats, birds }: WalkSim): 'Cat' | 'Pigeons' | null {
+export function temptationAhead({ shiba, cats, birds }: WalkSim): 'Cat' | 'Pigeons' | null {
   if (shiba.focused || shiba.screaming) return null;
-  const near = (x: number) => {
-    const d = (x - shiba.x) * shiba.heading;
-    return d > 0 && d < AHEAD_M;
+  const near = (it: { x: number; warned: boolean; noticed: boolean }) => {
+    const d = (it.x - shiba.x) * shiba.heading;
+    return it.warned && !it.noticed && d > 0 && d < TUNING.sight.from;
   };
-  if (cats.some((c) => c.state === 'sitting' && !c.noticed && !c.kittens && near(c.x)))
-    return 'Cat';
-  if (birds.some((b) => b.state === 'pecking' && !b.noticed && near(b.x))) return 'Pigeons';
+  if (cats.some((c) => c.state === 'sitting' && !c.kittens && near(c))) return 'Cat';
+  if (birds.some((b) => b.state === 'pecking' && near(b))) return 'Pigeons';
   return null;
 }
 
+/** Get in before she sees it, or chance it. */
 function ahead(sim: WalkSim, what: string): Choice[] {
   const { shiba } = sim;
   return [
@@ -116,6 +114,10 @@ function stay(sim: WalkSim): Choice {
     return { act, title: 'Go to her', gain: 'umbrella: off you both go', cost: 'a few steps' };
   if (behavior === 'shopPull' && sim.allows('enter'))
     return { act: 'enter', title: 'Go in', gain: 'happier', cost: '2 min' };
+  // (Walking on with her hanging back: that's a choice too, and it's the dear one.)
+  const back = (shiba.x - sim.owner.x) * sim.owner.heading < 0;
+  if (sim.owner.walking && back && sim.leash.strain > 0.3)
+    return { act, title: 'Drag her', gain: 'she gives in, slowly', cost: 'strength, her mood' };
   const joy = JOYS[behavior];
   return {
     act,

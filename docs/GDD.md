@@ -80,10 +80,10 @@ minutes left. Each walk's limit is fitted to its own list (the walk to the furth
 shop it needs, the next one along where one is sold out, plus a visit per shop,
 plus the same time to spare on every walk, rounded to 5 story minutes), so a decent
 walk finishes close to the limit. Target: a typical player wins about half the time, on all three lengths. The bot that
-stands in for one (150 walks each: Short 55%, Normal 49%, Long 53%) takes 0.7 to 1.7 s to react, lets her have four in ten
+stands in for one (150 walks each: Short 60%, Normal 48%, Long 54%) takes 0.7 to 1.7 s to react, lets her have four in ten
 of the things she loves, calls once, gives a treat at a door she refuses, praises her half the time it's due, strokes her about
 once a minute and dawdles a little. On Normal, careful play (calls only while she's listening, praise when it's due, treats at doors) wins nearly always,
-mashing Call without treats about a third. In time: "Great
+ignoring her at that same pace (walking on whatever she does) about 15%. In time: "Great
 job, Miwa! Right on time for your nap." Out of time: "It's time to go home. We'll
 finish the shopping another day." Either way the **end card** fills most of the
 screen (the play HUD steps aside):
@@ -301,7 +301,9 @@ stalk, then let go of walk. Keep walking and she drags you along after it.
 - **The choices** (`view/choices.ts`, `ChoiceStrip`): while she's up to something, or won't go in at a door, what you can do is
   up at the top of the screen, side by side, each with what you get (+) and what it costs (−), read off the sim: "Let her + happier − 1 min",
   "Call + likely works − tires her ears", "Treat + works − 1 of your 3". Gone as soon as there's nothing to decide.
-  Also before she's seen a cat or pigeons ahead (walk on, scream or treat), and a stroke when you stand with her
+  Walking on while she hangs back turns the first card into "Drag her + she gives in, slowly − strength, her mood".
+  Also before she's seen a cat or pigeons ahead (walk on, scream or treat): you see them from 6.6 m, the camera glides
+  1.6 m up the street, and she notices about 3 s later (`TUNING.sight`), so there's time to choose. And a stroke when you stand with her
   and she hasn't had one lately ("+ happier, hears you better − ½ min").
 - The ring round a button is what's left of what it costs: Call, her attention; Treat, a piece for each one you
   have; Scream, her breath.
@@ -506,7 +508,7 @@ The shop lights show through the door glass and the shop window, onto an interio
 that fits the shop (bread racks, a café counter and chalkboard, walls of books, buckets
 of flowers, a bento chiller, tea tins, kibble bags and collars, crates of produce, a
 gelato freezer, toy shelves and a rocking horse, LP crates and a turntable, cheese
-wheels…). Inside they behave like a shopper and her dog: a glance round from the
+wheels…). An ordinary visit is brisk: in, over to the near shelves, and out (about 8.9 s to buy, 8.2 s to look). When there's something to see (a gag, a titbit, sold out, somebody who knows them) they take their time (10.3 to 11.8 s). Inside they behave like a shopper and her dog: a glance round from the
 door (Miwa's nose up: so many smells), over to the shelves (Miwa nosing the floor),
 three-quarters on to the shelf with her eyes running along it. Buying, she reaches
 up (a high shelf or a shoulder-height one), brings it down to look at it, puts it in

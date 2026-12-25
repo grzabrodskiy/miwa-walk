@@ -39,6 +39,7 @@ import { ALBUM_KINDS, type AlbumKind } from '@/view/photos/pages';
 import { type EndingId, endingsOf, pickEnding } from '@/view/endings/endings';
 import type { EndingCast } from '@/view/endings/endingScenes';
 import { gloveOwnerAt, pupOwnerAt } from '@/view/people/cast';
+import { temptationAhead } from '@/view/choices';
 import { GROUND_Y, laneScale, laneY, OWNER_ANCHOR, PX_PER_M } from '@/view/projection';
 import { SCENT_AT, type ShibaScript, ShibaView } from '@/view/ShibaView';
 import {
@@ -235,6 +236,11 @@ export class WalkScene implements Scene {
   private readonly prev = createSnapshot();
   private readonly curr = createSnapshot();
   private cameraX = 0;
+  /** …which is where it follows them to, and how far ahead of that it's looking (m). */
+  private follow = 0;
+  private peek = 0;
+  private peekTo = 0;
+  private spying = false;
   /** Owner's screen anchor; slides across when she turns so there's room ahead. */
   private anchor: number = OWNER_ANCHOR;
   private lastOwnerPx = 0;
@@ -720,7 +726,18 @@ export class WalkScene implements Scene {
 
     // Camera: owner stays near her anchor; a small look-toward-shiba keeps both framed.
     const lookAhead = clamp((shibaX - ownerX) * 0.2, -0.35, 0.35);
-    this.cameraX = frameDt > 0 ? damp(this.cameraX, ownerX + lookAhead, 3, frameDt) : this.cameraX;
+    if (frameDt > 0) {
+      this.follow = damp(this.follow, ownerX + lookAhead, 3, frameDt);
+      // (Something ahead that Miwa hasn't seen: a look up the street, so you've time to choose.
+      // It stays there while she's after it.)
+      const { shiba, visit } = this.sim;
+      const spied = !visit && temptationAhead(this.sim) !== null;
+      this.spying = spied || (this.spying && shiba.behavior === 'chase');
+      // (Damped twice over: it eases into the glide as well as out of it.)
+      this.peekTo = damp(this.peekTo, this.spying ? PEEK_M * shiba.heading : 0, 3.5, frameDt);
+      this.peek = damp(this.peek, this.peekTo, 3.5, frameDt);
+    }
+    this.cameraX = this.follow + this.peek;
     const anchorTarget = this.sim.owner.heading > 0 ? OWNER_ANCHOR : 1 - OWNER_ANCHOR;
     if (frameDt > 0) this.anchor = damp(this.anchor, anchorTarget, 1.6, frameDt);
     const anchorX = this.viewW * this.anchor;
@@ -1015,10 +1032,12 @@ export class WalkScene implements Scene {
     const spot = Math.abs(this.door.windowOffsetPx);
     // Coming out she stands aside (behind where they're heading) to let Miwa past.
     const heading = sim.owner.heading;
+    // (A quick visit: both at the near pane, she on its far side.)
+    const [hers, miwas] = beat?.nearPane ? [-0.25, -0.8] : [0.45, -0.47];
     this.ownerShiftPx =
-      wd * (beat?.ownerShift ?? 0) * (spot + 0.45 * PX_PER_M) -
+      wd * (beat?.ownerShift ?? 0) * (spot + hers * PX_PER_M) -
       heading * (beat?.ownerAside ?? 0) * OWNER_ASIDE_PX;
-    this.shibaShiftPx = wd * (beat?.shibaShift ?? 0) * (spot - 0.47 * PX_PER_M);
+    this.shibaShiftPx = wd * (beat?.shibaShift ?? 0) * (spot + miwas * PX_PER_M);
     this.ownerFacing = beat?.ownerFacing ? ((beat.ownerFacing * wd) as -1 | 1) : null;
     this.owner.root.x += this.ownerShiftPx;
     this.shiba.root.x += this.shibaShiftPx;
@@ -2183,6 +2202,8 @@ const PUSH_HAND_MIN_X = 22;
  * The doorway walk in metres: the sidewalk up to the doorstep, then through the door
  * to just inside (seen end-on, so a short way on screen). Her steps follow it.
  */
+/** How far the camera looks ahead for a cat or pigeons Miwa hasn't seen (m). */
+const PEEK_M = 1.6;
 const DOORWAY_OUTSIDE_M = 0.8;
 const DOORWAY_INSIDE_M = 0.4;
 function doorwayMetres(depth: number): number {

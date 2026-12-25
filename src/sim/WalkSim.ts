@@ -608,7 +608,7 @@ export class WalkSim {
     shiba.heading = owner.exhausted ? this.ledHeading : owner.heading;
     this.stepRain(dt);
     if (this.visit) return; // just started an errand: the visit takes over next tick
-    this.perceive();
+    this.perceive(dt);
     this.perceiveShops();
     this.perceiveScents();
     this.perceiveSnow();
@@ -891,7 +891,8 @@ export class WalkSim {
           v.gag = this.rollGag(v);
           v.stolen = v.gag !== null && STOLEN.has(v.gag) && v.kind === gagShop(v.gag);
           v.buying = needed && !v.soldOut && !v.stolen;
-          v.pace = v.gag ? 'gag' : needed || v.fed || v.regular ? 'buying' : 'looking';
+          const moment = v.fed || v.soldOut || v.regular || v.snubbed || v.paying;
+          v.pace = v.gag ? 'gag' : moment ? 'moment' : needed ? 'buying' : 'looking';
           if (v.eager) {
             shiba.mood = Math.min(1, shiba.mood + S.eagerMood);
             shiba.bond = Math.min(100, shiba.bond + S.eagerBond);
@@ -1110,15 +1111,26 @@ export class WalkSim {
     return s;
   }
 
+  /** A cat or pigeons `ahead` m off: you see them first; has she, by now? */
+  private sees(it: Cat | Birds, ahead: number, within: number, dt: number): boolean {
+    const V = TUNING.sight;
+    if (ahead <= 0 || ahead >= V.from) return false;
+    if (it.seen === 0) it.warned = ahead >= V.warnFrom;
+    it.seen += dt;
+    this.shiba.unaware ||= it.warned;
+    return ahead < V.close || (ahead < within && (it.seen >= V.notice || !it.warned));
+  }
+
   /** Sitting cats ahead of her (in the walking direction) can set her off. */
-  private perceive(): void {
+  private perceive(dt: number): void {
     const { shiba } = this;
     // (In her recover beat she lets things pass: they're noticed once she's over it.)
+    shiba.unaware = false;
     if (shiba.behavior !== 'trot' || shiba.recovering || shiba.screaming) return;
     for (const cat of this.cats) {
       if (cat.state !== 'sitting' || cat.noticed) continue;
       const ahead = (cat.x - shiba.x) * shiba.heading;
-      if (ahead > 0 && ahead < TUNING.cats.perceive) {
+      if (this.sees(cat, ahead, TUNING.cats.perceive, dt)) {
         cat.noticed = true;
         if (cat.kittens && !cat.kittensHid && !shiba.focused) {
           shiba.fixate(cat.x - shiba.heading * TUNING.finds.boxGap, 'greet');
@@ -1144,7 +1156,7 @@ export class WalkSim {
     for (const birds of this.birds) {
       if (birds.state !== 'pecking' || birds.noticed) continue;
       const ahead = (birds.x - shiba.x) * shiba.heading;
-      if (ahead <= 0 || ahead >= TUNING.birds.perceive) continue;
+      if (!this.sees(birds, ahead, TUNING.birds.perceive, dt)) continue;
       birds.noticed = true;
       const tempting = birds.traits.tempting && !shiba.focused;
       if (tempting) {
@@ -1441,7 +1453,7 @@ export class WalkSim {
     const { shiba } = this;
     if (this.visit || this.won || this.timeUp || this.theft || this.owner.exhausted) return false;
     if (shiba.behavior !== 'trot' || shiba.recovering || shiba.screaming) return false;
-    return !shiba.absorbed && !this.weather.raining;
+    return !shiba.absorbed && !shiba.unaware && !this.weather.raining;
   }
 
   /** Something else coming up that she (and you) would be looking at. */

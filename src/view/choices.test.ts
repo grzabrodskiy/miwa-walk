@@ -77,7 +77,8 @@ describe('what you can do about her', () => {
 
   it('a cat she hasn’t seen: scream, treat or chance it; nothing to say once she’s seen it', () => {
     const sim = start();
-    const cat = sim.spawnCat(5, { tempting: true, runsBack: false });
+    const cat = sim.spawnCat(6, { tempting: true, runsBack: false });
+    sim.step(1 / 60, { ...EMPTY_INPUT });
     expect(choicesFor(sim)!.map((c) => c.title)).toEqual(['Cat ahead: walk on', 'Scream', 'Treat']);
     cat.noticed = true;
     expect(choicesFor(sim)).toBeNull();
@@ -96,5 +97,31 @@ describe('what you can do about her', () => {
     expect(before - sim.minutesLeft).toBeGreaterThan(0.25);
     expect(before - sim.minutesLeft).toBeLessThan(0.85);
     expect(choicesFor(sim)).toBeNull();
+  });
+
+  it('walking on while she hangs back is called what it is, and costs what it says', () => {
+    const sim = start();
+    sim.shiba.force('plant', 'active');
+    sim.shiba.phaseDuration = 999;
+    const { mood } = sim.shiba;
+    const { strength } = sim.owner;
+    for (let i = 0; i < 60 * 4; i++) sim.step(1 / 60, { ...EMPTY_INPUT, move: 1 });
+    expect(choicesFor(sim)![0]!.title).toBe('Drag her');
+    expect(sim.shiba.mood).toBeLessThan(mood - 0.05);
+    expect(sim.owner.strength).toBeLessThan(strength - 10);
+  });
+
+  it('gives you time: a couple of seconds between seeing a cat and Miwa seeing it', () => {
+    const sim = start();
+    sim.scentSpots.length = 0;
+    for (let i = 0; i < 120; i++) sim.step(1 / 60, { ...EMPTY_INPUT, move: 1 });
+    const cat = sim.spawnCat(8, { tempting: true, runsBack: false });
+    let shown = 0;
+    for (let i = 0; i < 60 * 12 && !cat.noticed; i++) {
+      sim.step(1 / 60, { ...EMPTY_INPUT, move: 1 });
+      if (choicesFor(sim)?.[0]!.title.startsWith('Cat')) shown += 1 / 60;
+    }
+    expect(cat.noticed).toBe(true);
+    expect(shown).toBeGreaterThan(2.5);
   });
 });

@@ -103,16 +103,16 @@ describe('door choreography', () => {
     expect(at('inside', S.insideTime.looking).shibaShift).toBe(0);
     expect(at('inside', S.insideTime.looking).ownerView).toBe('front');
     // The door stays shut while they're at the window.
-    expect(at('inside', 3.6).door).toBe(0);
+    expect(at('inside', 1.8).door).toBe(0);
     // Walking sideways she's in profile, facing where she's going.
-    expect(at('inside', 2.0).ownerFacing).toBe(1);
-    expect(at('inside', 4.2).ownerFacing).toBe(-1);
+    expect(at('inside', 1.0).ownerFacing).toBe(1);
+    expect(at('inside', 2.8).ownerFacing).toBe(-1);
   });
 });
 
 describe('browsing inside', () => {
   it('never turns Miwa so far away at the shelves that her nose is out of sight', () => {
-    for (const pace of ['buying', 'looking', 'gag'] as const)
+    for (const pace of PACES)
       for (const fed of [false, true])
         for (let t = 0; t < TUNING.shops.insideTime[pace]; t += 1 / 60) {
           const v: ShopVisit = {
@@ -140,9 +140,11 @@ describe('browsing inside', () => {
     // (`t` in the results is the story's time, as in INSIDE_BEATS, whatever the pace.)
     const pace = extra.gag
       ? 'gag'
-      : extra.buying || extra.soldOut || extra.fed
-        ? 'buying'
-        : 'looking';
+      : extra.soldOut || extra.fed
+        ? 'moment'
+        : extra.buying
+          ? 'buying'
+          : 'looking';
     for (let t = 0; t <= S.insideTime[pace]; t += DT) {
       const v: ShopVisit = {
         pace,

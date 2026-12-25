@@ -61,6 +61,8 @@ export class Shiba {
   heelLeft = 0;
   /** After a treat: eyes on your pocket, ignoring every distraction, for this long (s). */
   focusLeft = 0;
+  /** There's a cat (or pigeons) ahead she hasn't seen: nothing of her own till she has. */
+  unaware = false;
   /** How much she fancies a treat (0..1): full up, one doesn't hold her for long. */
   appetite = 1;
   /** She has something in her mouth, or somebody with her: nothing else matters. */
@@ -177,7 +179,7 @@ export class Shiba {
       if (this.phaseTime >= this.def.tell) this.activate();
     } else if (this.phaseTime >= this.phaseDuration) {
       if (this.behavior !== 'trot') this.end('finished', time);
-      else if (this.heelLeft > 0 || this.absorbed)
+      else if (this.heelLeft > 0 || this.absorbed || this.unaware)
         this.setTrot(); // (at heel: no whims)
       else this.chooseNext();
     }

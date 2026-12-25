@@ -30,7 +30,7 @@ export function doorTraffic(v: ShopVisit | null, ownerX: number, hold = 0): Door
   const S = TUNING.shops;
   const lo = v.doorX - CLEAR_M;
   const hi = v.doorX + CLEAR_M;
-  const goIn = { from: IN_BEATS.stepUp[0] + 0.2, until: 2.15 };
+  const goIn = { from: IN_BEATS.stepUp[0] + 0.2, until: 1.9 };
   if (v.phase === 'approach') {
     if (v.balk) return null; // (she only half steps up to that one)
     const eta = Math.abs(v.doorX - ownerX) / S.approachSpeed;

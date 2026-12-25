@@ -54,6 +54,8 @@ export interface DoorBeat {
   /** Inside, sideways from the door (0) to the shop window (1). */
   ownerShift: number;
   shibaShift: number;
+  /** Their places at the window are both at its near pane. */
+  nearPane?: boolean;
   /** In profile (ownerView null) inside: +1 toward the window, −1 toward the door. */
   ownerFacing: 1 | -1 | null;
   /** Shop lights: the window shows the lit interior (0..1). */
@@ -96,13 +98,13 @@ const pulse = (t: number, a: number, b: number, c: number, d: number) =>
 export const IN_BEATS = {
   turn: 0,
   // Two or three real steps up to the doorstep (a quick 0.5 s read as a hop).
-  stepUp: [0.15, 1.05],
-  reach: [0.75, 1.05],
-  push: [0.95, 1.4],
-  release: [1.3, 1.6],
-  walkIn: [1.35, 2.25],
-  miwaTurn: 1.3,
-  miwaIn: [1.6, 2.55],
+  stepUp: [0.13, 0.93],
+  reach: [0.66, 0.93],
+  push: [0.84, 1.24],
+  release: [1.15, 1.42],
+  walkIn: [1.2, 2.0],
+  miwaTurn: 1.15,
+  miwaIn: [1.42, 2.26],
 } as const;
 
 /**
@@ -126,7 +128,6 @@ const BALK_STEP = 0.12;
  * into the basket at `drop`; or (sold out) a second look further along.
  */
 export const INSIDE_BEATS = {
-  shut: [0.1, 0.6],
   turnAway: 0.7,
   miwaTurnAway: 0.8,
   walkOver: [0.9, 2.7],
@@ -156,18 +157,27 @@ const LEISURE = 7.2;
 const PACES: Record<Pace, readonly (readonly [number, number])[]> = {
   buying: [
     [0, 0],
+    [0.3, 0.9],
+    [1.4, 2.7],
+    [1.7, 3.3],
+    [2.56, 4.3],
+    [3.1, 4.99],
+    [4.1, 6.55],
+  ],
+  looking: [
+    [0, 0],
+    [0.3, 0.9],
+    [1.4, 2.7],
+    [2.4, 4.85],
+    [3.45, 6.55],
+  ],
+  moment: [
+    [0, 0],
     [0.5, 0.9],
     [2, 2.7],
     [3.85, 4.55],
     [4.1, 4.85],
     [5.5, 6.55],
-  ],
-  looking: [
-    [0, 0],
-    [0.5, 0.9],
-    [2, 2.7],
-    [3.7, 4.85],
-    [4.95, 6.55],
   ],
   gag: [
     [0, 0],
@@ -179,6 +189,9 @@ const PACES: Record<Pace, readonly (readonly [number, number])[]> = {
     [7, 6.55],
   ],
 };
+
+/** Nothing out of the ordinary: only as far as the near shelves (and so, sooner back). */
+const isQuick = (v: ShopVisit) => v.pace !== 'moment' && v.pace !== 'gag';
 
 /** Where in the story of the visit (INSIDE_BEATS) they are. */
 export function insideClock(v: ShopVisit): number {
@@ -198,17 +211,17 @@ export function insideClock(v: ShopVisit): number {
  * past; she lets go and it swings shut behind them on its closer.
  */
 export const OUT_BEATS = {
-  grab: [0, 0.3],
-  aside: [0.5, 1.2],
-  back: [1.8, 2.4],
-  open: [0.25, 0.75],
-  walkOut: [0.5, 1.3],
-  letGo: [1.75, 2.05],
-  miwaOut: [1.05, 2.0],
-  stepDown: [1.7, 2.5],
-  turnSide: 2.4,
-  miwaSide: 2.15,
-  close: [2.05, 2.7],
+  grab: [0, 0.25],
+  aside: [0.42, 1.0],
+  back: [1.5, 2.0],
+  open: [0.2, 0.62],
+  walkOut: [0.42, 1.08],
+  letGo: [1.45, 1.7],
+  miwaOut: [0.87, 1.66],
+  stepDown: [1.41, 2.08],
+  turnSide: 2.0,
+  miwaSide: 1.79,
+  close: [1.7, 2.24],
 } as const;
 
 /** Longest she'll wait on the pavement for somebody to pass before stepping up (s). */
@@ -262,7 +275,7 @@ export function doorBeat(v: ShopVisit | null, hold = 0): DoorBeat | null {
       reach: ramp(t, ...B.reach) * (1 - ramp(t, ...B.release)),
       shibaYaw: t >= B.miwaTurn ? -Math.PI / 2 : null,
       shibaDepth: lin(t, ...B.miwaIn),
-      shibaWalk: during(t, ...B.miwaIn) * 1.4,
+      shibaWalk: during(t, ...B.miwaIn) * 1.6,
       door: ramp(t, ...B.push),
       ownerShift: 0,
       shibaShift: 0,
@@ -315,7 +328,8 @@ export function doorBeat(v: ShopVisit | null, hold = 0): DoorBeat | null {
       shibaYaw: gag?.yaw ?? shibaYaw,
       shibaDepth: 1 + (WINDOW_DEPTH - 1) * shibaShift,
       shibaWalk: Math.max(during(t, ...B.miwaOver), during(t, ...B.miwaBack)) * 1.6,
-      door: 1 - ramp(t, ...B.shut),
+      door: 1 - ramp(v.t, 0.05, 0.5), // (on its closer, however brisk they are)
+      nearPane: isQuick(v),
       ownerShift,
       shibaShift,
       ownerFacing: ownerView ? null : t < B.browse ? 1 : -1,
@@ -332,7 +346,7 @@ export function doorBeat(v: ShopVisit | null, hold = 0): DoorBeat | null {
     reach: ramp(t, ...B.grab) * (1 - ramp(t, ...B.letGo)),
     shibaYaw: t < B.miwaSide ? Math.PI / 2 : null,
     shibaDepth: 1 - lin(t, ...B.miwaOut),
-    shibaWalk: during(t, ...B.miwaOut) * 1.4,
+    shibaWalk: during(t, ...B.miwaOut) * 1.65,
     door: ramp(t, ...B.open) * (1 - ramp(t, ...B.close)),
     ownerShift: 0,
     shibaShift: 0,
@@ -357,7 +371,7 @@ function browsing(v: ShopVisit, t: number): Partial<DoorBeat> {
   const atShelf = t >= INSIDE_BEATS.browse && t < INSIDE_BEATS.turnBack;
   // ---- Owner.
   // From the door, a glance over toward the shelves; at the shelf her eyes run along it.
-  const entrance = pulse(t, 0.15, 0.4, 0.5, 0.7);
+  const entrance = isQuick(v) ? 0 : pulse(t, 0.15, 0.4, 0.5, 0.7);
   const sweep = lerp(-0.28, 0.25, ramp(t, 2.85, 3.3)) * style.scanDir;
   const scanning = pulse(t, 2.8, 2.95, 3.3, 3.45);
   let scan = 0.35 * entrance + sweep * scanning;
@@ -399,8 +413,8 @@ function browsing(v: ShopVisit, t: number): Partial<DoorBeat> {
     nod += 0.3 * back;
     turnExtra = 0.1 * back;
   }
-  // Then a look down at Miwa before they go.
-  const lookMiwa = pulse(t, 4.34, 4.63, 4.7, 4.99);
+  // Then a look down at Miwa before they go (if there's anything to say to her).
+  const lookMiwa = v.pace === 'looking' ? 0 : pulse(t, 4.34, 4.63, 4.7, 4.99);
   nod += 0.9 * lookMiwa;
   const ownerTurn = atShelf ? 0.2 + turnExtra : 0;
 

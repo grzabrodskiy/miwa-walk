@@ -22,7 +22,7 @@ export const TUNING = {
     maxStrength: 100,
     minEndurance: 35,
     /** Strength/s drained at full strain. */
-    strainDrain: 15,
+    strainDrain: 24,
     /** Endurance (max strength) permanently lost per strength point drained this walk. */
     fatiguePerDrain: 0.1,
     /** Endurance lost per second of walking, regardless of effort. */
@@ -79,7 +79,7 @@ export const TUNING = {
     /** Mood creeps back toward its baseline this fast (/s): how you treat her lingers. */
     moodDrift: 0.01,
     /** Dragged through a strike (mood lost /s at full strain): force sours her. */
-    dragMoodPenalty: 0.08,
+    dragMoodPenalty: 0.14,
     energyDecay: 0.003,
     sniffSatisfiedMood: 0.06,
     /**
@@ -158,7 +158,7 @@ export const TUNING = {
    * resolve (this much /s at full strain) until she gives in, at a cost in mood and bond.
    */
   pull: {
-    wear: 0.25,
+    wear: 0.12,
     breakMoodCost: 0.04,
     breakBondCost: 1,
   },
@@ -175,7 +175,8 @@ export const TUNING = {
     /**
      * Miwa spots a sitting cat this far ahead of her. Must stay inside the
      * framing (~3.3 m ahead of her at the narrowest 4:3 view) so the player
-     * sees the cat before her tell.
+     * sees the cat before her tell. Not till it's been in sight a while, though (see
+     * `sight`), unless it's right in front of her.
      */
     perceive: 3.0,
     /** The cat bolts when a dog gets this close (timed to land with the leash snap). */
@@ -204,7 +205,15 @@ export const TUNING = {
     screamScare: 9,
   },
 
-  /** Dogs tied up outside shops: greet, snub, or get barked at. */
+  /**
+   * You see a cat or pigeons before she does: from `from` m ahead of her, with the camera
+   * easing forward for a look. That's your chance to scream, or treat. She notices once
+   * they've been in sight `notice` s, or at `close` m whatever happens; till then no whim of
+   * her own gets in first. Coming on them
+   * nearer than `warnFrom` (out of a shop, say), there's no time for a choice.
+   */
+  sight: { from: 6.6, notice: 3.2, close: 2.1, warnFrom: 5.5 },
+
   /** Pigeons pecking on the pavement: a quick lunge, never a catch. */
   birds: {
     /** Where the first flock may be (rolled per walk), then the spacing. */
@@ -257,6 +266,7 @@ export const TUNING = {
     /** …and counts as there within this (m). The mood only comes if she got to read. */
     readAt: 0.25,
   },
+  /** Dogs tied up outside shops: greet, snub, or get barked at. */
   dogs: {
     /** Where the first dog may be tied (rolled per walk), then the spacing. */
     firstAt: [12, 34] as const,
@@ -737,22 +747,23 @@ export const TUNING = {
     /**
      * Going in (turn, step up, open the door, walk in, Miwa follows), time inside, coming
      * out (s). The view's beats (view/doorChoreo.ts) are laid out inside these windows.
-     * Inside is brisk, unless there's something to see: buying (or being told it's sold
-     * out, or Miwa being fed), just looking, or Miwa getting up to something.
+     * Inside is brisk (buying, or just looking: over to the near shelves and back), unless
+     * there's something to see: Miwa being fed, or it's sold out, or somebody knows them
+     * (`moment`), or Miwa getting up to something (`gag`).
      */
-    inTime: 2.6,
-    insideTime: { buying: 5.7, looking: 5.1, gag: 7.2 },
-    outTime: 2.8,
+    inTime: 2.3,
+    insideTime: { buying: 4.25, looking: 3.55, moment: 5.7, gag: 7.2 },
+    outTime: 2.3,
     /** Miwa leaves her spot behind the owner and lines up on the door this far into going in (s). */
-    followAt: 1.3,
+    followAt: 1.15,
     /**
      * Coming out she holds the door on its hinge side, so Miwa squeezes past on the
      * other (toward the way they're walking) instead of through her: this far aside
      * (m) from `outAsideAt` s, then out ahead of her from `outAheadAt` s.
      */
-    outAsideAt: 0.85,
+    outAsideAt: 0.7,
     outAside: 0.24,
-    outAheadAt: 1.7,
+    outAheadAt: 1.42,
     outAhead: 0.8,
     /**
      * Sometimes somebody in a café, restaurant or pet shop gives Miwa a little something
@@ -848,7 +859,7 @@ export const TUNING = {
    */
   deadline: {
     pace: 1.5,
-    perShop: 16,
+    perShop: 15,
     spare: 52,
     roundTo: 5,
     secondsPerMinute: 7,

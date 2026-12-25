@@ -24,6 +24,9 @@ export class Birds {
   flyTime = 0;
   dir: 1 | -1 = 1;
   noticed = false;
+  /** Seconds you've had them in sight ahead of her, and whether there was time to choose. */
+  seen = 0;
+  warned = false;
   /** One of them (the white one) takes to Miwa, if she's let after them. */
   rider = false;
 
