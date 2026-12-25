@@ -1,7 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { doorAt, DOOR_W, GROUND_CHUNK_M, SHOP_KINDS, streetProp } from '@/sim/street';
 import { WalkSim } from '@/sim/WalkSim';
-import { type Look, STANDING_ROLES, standingAt, WALKER_ROLES, walkerAt } from './cast';
+import {
+  heightOf,
+  type Look,
+  OWNER_HEIGHT,
+  STANDING_ROLES,
+  standingAt,
+  WALKER_ROLES,
+  walkerAt,
+} from './cast';
+import { laneY, personScale } from '../projection';
 import { linesFor, type PeopleMoment } from './lines';
 
 const SEEDS = Array.from({ length: 40 }, (_, i) => i + 1);
@@ -38,6 +47,35 @@ describe('the people on the street', () => {
     for (let i = 1; i < 20; i++) expect(standingAt(5, i)).toEqual(standingAt(5, i));
     expect(walkerAt(5, 2)).toEqual(walkerAt(5, 2));
     expect(walkerAt(5, 2).role).not.toBe(walkerAt(5, 3).role);
+  });
+
+  it('are shorter than the owners, on average, and the women a little shorter than the men', () => {
+    const men = 'busker dandy sumo office student courier agent bakery cafe garden greengrocer';
+    const women = 'photographer kimono shopper cellist hakama patisserie flowers bento stationery';
+    const heights = new Map<string, number>();
+    for (const seed of SEEDS)
+      for (let i = 0; i < 25; i++) {
+        const p = standingAt(seed, i);
+        if (p) heights.set(p.role === 'keeper' ? p.kind : p.role, heightOf(p.look));
+        const w = walkerAt(seed, i);
+        heights.set(w.role, heightOf(w.look));
+      }
+    const average = (who: string) => {
+      const all = who.split(' ').map((k) => heights.get(k)!);
+      return all.reduce((a, b) => a + b, 0) / all.length;
+    };
+    const man = average(`${men} ramen books records cheese gelato pet`);
+    const woman = average(women);
+    expect(man).toBeLessThan(OWNER_HEIGHT * 0.97);
+    expect(woman).toBeLessThan(man * 0.98);
+    expect(woman).toBeGreaterThan(man * 0.9);
+    // On screen too: further back, but nobody's head is far above the owner's.
+    const top = (h: number, lane: number) => laneY(lane) - h * personScale(lane);
+    for (const lane of [0.12, 0.5]) {
+      expect(top(man, lane)).toBeGreaterThan(top(OWNER_HEIGHT, 1) + 8);
+      for (const h of heights.values())
+        expect(top(h, lane)).toBeGreaterThan(top(OWNER_HEIGHT, 1) - 14);
+    }
   });
 
   it('never wear red or orange: that is for the owner and Miwa', () => {

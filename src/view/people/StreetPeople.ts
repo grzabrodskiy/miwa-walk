@@ -4,7 +4,7 @@ import { FACADE_CHUNK_M } from '@/sim/street';
 import type { SimEvent } from '@/sim/types';
 import type { WalkSim } from '@/sim/WalkSim';
 import type { LineMemory } from '../LineMemory';
-import { laneScale, laneY, PX_PER_M } from '../projection';
+import { personScale, laneY, PX_PER_M } from '../projection';
 import { approach } from '@/core/math';
 import {
   gloveOwnerAt,
@@ -286,7 +286,7 @@ export class StreetPeople {
     const ahead = d !== null && d * w.view.dir > -0.3 && Math.abs(d) < NEAR_M;
     if (f.dt > 0)
       w.view.update(
-        (moved * PX_PER_M) / laneScale(WALK_BY_LANE),
+        (moved * PX_PER_M) / personScale(WALK_BY_LANE),
         ahead || want === 0 ? 1 : 0, // (a smile for whoever they've stopped for)
         want > 0.15,
         this.sim.weather.intensity > 0.2,
@@ -393,6 +393,6 @@ export class StreetPeople {
 
 function put(c: Container, f: PeopleFrame, x: number, lane: number): void {
   c.position.set(f.anchorX + x * PX_PER_M - f.cameraPx, laneY(lane));
-  c.scale.set(laneScale(lane));
+  c.scale.set(personScale(lane));
   c.zIndex = 10 + lane * 10 - 0.2;
 }

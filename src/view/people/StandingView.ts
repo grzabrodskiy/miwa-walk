@@ -36,7 +36,7 @@ const PAW_REACH = 122;
 const PAW_REACH_S = 0.7;
 const MAX_CROUCH = 108;
 /** The biscuit in their hand (figure px): as big as it looks flying to Miwa. */
-const BISCUIT_SIZE = 1.5;
+const BISCUIT_SIZE = 1.75;
 
 /**
  * Somebody standing outside a shop, facing the street: they get on with what they're

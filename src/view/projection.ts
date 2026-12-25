@@ -25,3 +25,12 @@ function sampleLanes(values: readonly number[], lane: number): number {
 
 export const laneY = (lane: number): number => sampleLanes(LANE_Y, lane);
 export const laneScale = (lane: number): number => sampleLanes(LANE_SCALE, lane);
+
+/** The camera's at the owner's eye level: anybody's eyes that high are drawn there, however far off. */
+const EYE_Y = 555;
+/**
+ * How big the people on the street are drawn in `lane`. Next to the owner a head too high shows
+ * at once, so theirs is true perspective (LANE_SCALE is gentler, for things on the ground).
+ */
+export const personScale = (lane: number): number =>
+  (laneScale(1) * (laneY(lane) - EYE_Y)) / (laneY(1) - EYE_Y);

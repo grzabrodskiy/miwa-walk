@@ -656,3 +656,5 @@ pauses while the tab is hidden.
 
 - No lane changes: the owner and Miwa walk one line on the sidewalk. The
   projection keeps depth lanes for props and passers-by.
+  - Both owners are taller than the average passer-by: the man than the men, the woman than the
+    women. Women on the street are a little shorter than men (`heightOf` in `cast.ts`, tested).

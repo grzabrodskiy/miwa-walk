@@ -55,7 +55,8 @@ the sim is unaware of them.
   line (no lane changes); depth lanes remain in the projection for props and
   passers-by.
 - Projection (`view/projection.ts`): 200 px/m, a lane maps to a screen y
-  position and a slight scale.
+  position and a slight scale. People use `personScale` instead, true perspective from the
+  owner's eye level, so somebody further back never looks taller than they are.
 - The camera follows the owner (anchor at 36% of screen width), with damped
   look-ahead toward the shiba.
 - **Parallax layers** are infinite strips of chunks. Each chunk is generated
