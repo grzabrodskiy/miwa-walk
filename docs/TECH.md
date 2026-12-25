@@ -105,7 +105,8 @@ settles it by where Miwa's got to with it (`findEnd`: `returned` or `kept`). A t
 in `gags.STOLEN`: `WalkSim.theft` is set as they come out, and it ends (`theftEnd`) with a
 paying visit or by getting away, which bars the door (`barred`) and makes every shop wary.
 `view/people/DoorKeeper` is the shopkeeper in the doorway, with a `DoorView` of its own; a
-keeper who's already standing outside does the shouting instead. Numbers: `TUNING.theft`, `TUNING.finds`.
+keeper who's already standing outside does the shouting instead. The shout goes first, right over
+their head (clear of the cards and messages); what the owner has to say about it waits (`SHOUT_S`). Numbers: `TUNING.theft`, `TUNING.finds`.
 The lost puppy is a `Friend` whose dog is `lost`: `WalkSim.seeToPuppy` takes her home (`pupOwner`) or, past `keepAfter`,
 makes her the `tagalong`, who follows `heel` (behind the owner, or beside a shop door) and starts
 the zoomies. The shy dog is an `NpcDog` with `shy` set: Miwa's greeting stops short

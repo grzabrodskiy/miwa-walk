@@ -6,7 +6,7 @@ import type { WalkSim } from '@/sim/WalkSim';
 import { DoorView } from '../DoorView';
 import type { LineMemory } from '../LineMemory';
 import { PX_PER_M } from '../projection';
-import { DOOR_H_PX, DOOR_W_PX } from '../shopWindows';
+import { DOOR_W_PX } from '../shopWindows';
 import { keeperOf } from './cast';
 import { linesFor, type PeopleMoment } from './lines';
 import { SpeechBubble } from './SpeechBubble';
@@ -24,11 +24,11 @@ const AFTER_S = 2.8;
 /** A shop that knows them from an earlier walk: out they come this near (m), in again past that. */
 const GREET_M = 3.2;
 const GONE_M = 4.6;
+/** The bubble sits this much closer to their head than out on the street: the door's sign is just above (px). */
+const TUCK = 12;
 /** Feet, size and place in the doorway (px from the ground line and the middle). */
 const STAND_Y = -4;
 const SCALE = 0.82;
-/** The bubble's above the door's sign (px). */
-const BUBBLE_Y = -DOOR_H_PX - 84;
 
 export interface KeeperFrame {
   anchorX: number;
@@ -156,7 +156,8 @@ export class DoorKeeper {
     const toMiwa = visit ? null : sim.shiba.x - d.x;
     if (dt > 0) view.update(toMiwa, false, f.textScale, dt);
 
-    if (this.say === null && !this.leaving && this.t - this.lastSaid > AGAIN_S) this.say = 'stolen';
+    const again = !this.leaving && !f.ownerTalking && this.t - this.lastSaid > AGAIN_S;
+    if (this.say === null && again) this.say = 'stolen';
     if (
       this.say &&
       this.open > 0.7 &&
@@ -171,7 +172,10 @@ export class DoorKeeper {
       this.say = null;
     }
     if (!shown) this.bubble.hush();
-    this.bubble.root.position.set(x + DOOR_W_PX / 2, door.root.y + BUBBLE_Y);
+    // Right over their head, under the door's sign: any higher and the choice cards and
+    // messages cover it.
+    const over = STAND_Y + view.bubble.root.y * SCALE + TUCK;
+    this.bubble.root.position.set(x + DOOR_W_PX / 2, door.root.y + over);
     if (dt > 0) this.bubble.update(f.textScale, dt);
     const quiet = !this.bubble.talking && Math.abs(this.bubble.root.scale.x) < 0.01;
     if (this.leaving && !this.greeting && this.t > AFTER_S && this.open <= 0 && quiet) this.gone();

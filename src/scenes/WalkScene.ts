@@ -3,6 +3,7 @@ import type { LineMemory } from '@/view/LineMemory';
 import { GagView } from '@/view/gags/GagView';
 import { FindsView } from '@/view/finds/FindsView';
 import { Signpost } from '@/view/finds/Signpost';
+import { STOLEN } from '@/sim/gags';
 import type { NpcDog } from '@/sim/NpcDog';
 import { Container, Graphics, Point, Rectangle, Sprite, type Texture } from 'pixi.js';
 import { clamp, clamp01, damp, lerp, smoothstep } from '@/core/math';
@@ -1501,6 +1502,7 @@ export class WalkScene implements Scene {
   private shopEvent(e: SimEvent): void {
     const v = this.sim.visit;
     if (v) this.lastVisitEager = v.eager === true;
+    if (e.type === 'shopEnter' && this.sim.theft) this.nextLine = null; // (in to pay: old news)
     if (e.type === 'shopEnter' && v)
       this.hud.toast(`Popping into ${shopFor(this.sim.seed, v.chunk).name}`, 2);
     if (e.type === 'enterBlocked') this.hud.toast('Settle her down first, then try the door', 2.2);
@@ -1533,7 +1535,9 @@ export class WalkScene implements Scene {
         this.winDelay = 1.8; // let her line land, then the card
       } else if (e.gag) {
         // What you've just seen her do. (What was bought is in the toast.)
-        this.speak(this.line(this.voice.gags[e.gag]), 2.4);
+        const line = this.line(this.voice.gags[e.gag]);
+        if (STOLEN.has(e.gag)) this.nextLine = { text: line, wait: SHOUT_S };
+        else this.speak(line, 2.4);
       } else if (bought) {
         // Pleased with what she got (a fresh line each time).
         const line = this.line(this.voice.bought[bought]);
@@ -1584,6 +1588,7 @@ export class WalkScene implements Scene {
       this.hud.toast('Miwa’s walked out with something! It isn’t paid for', 3);
     if (e.type === 'theft' || e.type === 'theftEnd') this.foundAt = this.sim.time;
     if (e.type === 'theftEnd' && e.how === 'away') {
+      this.nextLine = null; // (old news: there's a line for this)
       const got = this.boughtThisVisit;
       this.boughtThisVisit = null;
       if (got) this.loot = { kind: got, left: 0.65 };
@@ -2327,6 +2332,8 @@ const SHOP_TOASTS = {
   browse: 'Just browsing',
 } as const;
 
+/** The shopkeeper gets to shout "Stop, thief!" before you say what she's just done. */
+const SHOUT_S = 4;
 /** A paw: up once she's sat, shaken between these, and down this long before she's off (s). */
 const PAW_UP_S = 0.3;
 const PAW_SHAKE_S = [1.15, 2.2] as const;
