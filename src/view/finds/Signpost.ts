@@ -65,7 +65,15 @@ export class Signpost {
     this.root.addChild(this.bg, this.title, this.how);
   }
 
-  update(sim: WalkSim, offset: number, viewW: number, scale: number, dt: number): void {
+  /** `touch`: there are buttons in the corner to keep clear of. */
+  update(
+    sim: WalkSim,
+    offset: number,
+    viewW: number,
+    scale: number,
+    touch: boolean,
+    dt: number,
+  ): void {
     const told = signFor(sim);
     if (told) this.told = told;
     this.on = damp(this.on, told ? 1 : 0, 12, dt);
@@ -81,7 +89,7 @@ export class Signpost {
     const half = (this.root.getLocalBounds().width / 2) * scale;
     this.root.position.set(
       side ? clamp(at, half + EDGE, viewW - half - EDGE) : at,
-      (side ? EDGE_Y : y) + Math.sin(this.time * 3) * 4,
+      (side ? EDGE_Y : touch ? Math.min(y, EDGE_Y) : y) + Math.sin(this.time * 3) * 4,
     );
     this.root.alpha = this.on;
     this.root.scale.set(scale * (0.9 + 0.1 * this.on));

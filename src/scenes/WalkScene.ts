@@ -789,7 +789,14 @@ export class WalkScene implements Scene {
       dt: frameDt,
     });
     this.pointOutRegulars();
-    this.signpost.update(this.sim, anchorX - cameraPx, this.viewW, this.owner.speechScale, frameDt);
+    this.signpost.update(
+      this.sim,
+      anchorX - cameraPx,
+      this.viewW,
+      this.owner.speechScale,
+      this.isTouch,
+      frameDt,
+    );
     this.pointOutLost();
     this.keeper.update({
       anchorX,
@@ -1574,7 +1581,7 @@ export class WalkScene implements Scene {
       this.hud.toast(toast, e.regular ? 3.5 : 2.6, e.regular ? 2.5 : 0);
     }
     if (e.type === 'theft')
-      this.hud.toast('Miwa’s walked out with something! It isn’t paid for', 3, 3);
+      this.hud.toast('Miwa’s walked out with something! It isn’t paid for', 3);
     if (e.type === 'theft' || e.type === 'theftEnd') this.foundAt = this.sim.time;
     if (e.type === 'theftEnd' && e.how === 'away') {
       const got = this.boughtThisVisit;
