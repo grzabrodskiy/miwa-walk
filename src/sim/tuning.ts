@@ -116,6 +116,11 @@ export const TUNING = {
     grumpy: { odds: 1.5, length: 1.4, resolve: 1.5, call: -0.15 },
   },
 
+  /**
+   * Your voice. Every call spends some of her attention (`Shiba.heed`, 0..1), and it only comes
+   * back while you're quiet: one call she hears, three in a row are noise. A treat wins her for
+   * longer, every time, but there are few of those.
+   */
   voice: {
     cooldown: 1.2,
     callBase: 0.25,
@@ -123,13 +128,29 @@ export const TUNING = {
     callMoodWeight: 0.25,
     /** Calling during the tell, the moment she's easiest to redirect. */
     callTellBonus: 0.4,
-    /** Called back: she trots at heel this long (s), no new whims, a little happier. */
-    heelTime: 6,
-    callMood: 0.03,
     callResolvePenalty: 0.3,
-    praiseCooldown: 6,
-    praiseBond: 0.5,
-    praiseMood: 0.04,
+    /** How much of all that is left once she's tuned you out altogether. */
+    tunedOut: 0.08,
+    /** Attention a call takes, come or not. */
+    callCost: 0.36,
+    /** After a call, quiet this long (s) before any comes back, then this much a second. */
+    quiet: 3,
+    recover: 0.04,
+    /** Called with less than this left, it's nagging: she's crosser for it. */
+    nagBelow: 0.4,
+    nagMood: 0.04,
+    /** What wins some back. */
+    treatHeed: 0.5,
+    petHeed: 0.25,
+    praiseHeed: 0.2,
+    /** Called back: she trots at heel this long (s), no new whims. (A treat: `treat.focusTime`.) */
+    heelTime: 3,
+    /** Praise means something when she's earned it: this long (s) after she has… */
+    praiseFor: 5,
+    /** …or once she's trotted along nicely for this long (s). */
+    goodAfter: 12,
+    praiseBond: 1,
+    praiseMood: 0.05,
   },
 
   /**
@@ -816,7 +837,7 @@ export const TUNING = {
   deadline: {
     pace: 1.5,
     perShop: 16,
-    spare: 128,
+    spare: 132,
     roundTo: 5,
     secondsPerMinute: 7,
     warnAt: [10, 5],

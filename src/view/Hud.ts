@@ -11,7 +11,7 @@ import {
 import { clamp01, damp, lerp } from '@/core/math';
 import type { Action, InputManager } from '@/input/InputManager';
 import { TUNING } from '@/sim/tuning';
-import type { MoodState, SimEvent } from '@/sim/types';
+import type { MoodState, SimEvent, CallMiss } from '@/sim/types';
 import type { Verb, WalkSim } from '@/sim/WalkSim';
 import { PALETTE, UI_FONT, UI_FONT_SCALE } from './palette';
 import { buildEndCard, type EndCard, type EndCardOptions, END_H, END_W, moodWord } from './EndCard';
@@ -90,6 +90,11 @@ export class Hud {
   private padShown = '';
   private readonly buttonZone = new Container();
   private touch: TouchLayout | null = null;
+  /** Her attention as the Call button shows it (0..1), and as last drawn. */
+  private heedShown = 1;
+  private heedDrawn = -1;
+  private heedTired = false;
+  private praiseHintShown = false;
   /** Edges to keep out of (HUD units). */
   private insets: Insets = NO_INSETS;
   private readonly panel = new Graphics();
@@ -153,6 +158,7 @@ export class Hud {
     c: Container;
     spec: ButtonSpec;
     ring: Graphics;
+    ear: Graphics;
     glow: Graphics;
     title: Text;
     /** Pressing it would do something; and how much longer it's lit from being used (s). */
@@ -595,12 +601,41 @@ export class Hud {
       b.c.alpha = down ? 1 : damp(b.c.alpha, on ? 1 : OFF_ALPHA, 10, frameDt);
       b.c.cursor = on ? 'pointer' : 'default';
       b.ring.scale.set(down ? 0.92 : 1);
+      b.ear.position.copyFrom(b.c.position);
+      b.ear.scale.set(b.c.scale.x * (down ? 0.92 : 1));
       b.glow.scale.set(down ? 0.92 : 1);
       b.glow.alpha = down ? 1 : damp(b.glow.alpha, 0, 12, frameDt);
     }
+    this.showHeed(sim, frameDt);
     const walks = sim.allows('walk');
     this.drawPad(walks);
     this.pad.alpha = damp(this.pad.alpha, walks ? 1 : OFF_ALPHA, 10, frameDt);
+  }
+
+  /**
+   * The Call button's ring is her attention: calls eat it, quiet (or a treat, a stroke, a word
+   * of praise) fills it up again. When she's earned it, the button says Praise instead.
+   */
+  private showHeed(sim: WalkSim, dt: number): void {
+    const b = this.buttons.find((x) => x.spec.action === 'call')!;
+    const { shiba } = sim;
+    const praise = !shiba.callable && (shiba.praiseDue || shiba.behavior === 'wish');
+    // (Pressed, it keeps the word it was pressed for while it's lit.)
+    const word = praise ? 'Praise' : 'Call';
+    if (b.title.text !== word && b.lit <= 0) b.title.text = word;
+    const was = this.heedShown;
+    this.heedShown = damp(was, shiba.heed, 9, dt);
+    const tired = shiba.heed < TUNING.voice.nagBelow;
+    if (Math.abs(this.heedShown - this.heedDrawn) < 0.004 && tired === this.heedTired) return;
+    this.heedDrawn = this.heedShown;
+    this.heedTired = tired;
+    b.ear.clear();
+    if (this.heedShown < 0.015) return;
+    const from = -Math.PI / 2;
+    b.ear
+      .moveTo(0, -BUTTON_R)
+      .arc(0, 0, BUTTON_R, from, from + Math.PI * 2 * Math.min(0.9999, this.heedShown))
+      .stroke({ width: 5, color: tired ? HEED_LOW : b.spec.color, cap: 'round' });
   }
 
   onEvent(e: SimEvent): void {
@@ -706,16 +741,35 @@ export class Hud {
         else if (e.from === 'grumpy') this.toast('Miwa is coming round', 1.8);
         break;
       case 'call':
-        if (!e.success) this.toast(`She ignores you (${Math.round(e.chance * 100)}%)`, 1.2);
+        if (e.why) this.toast(this.whyNot(e.why), e.why === 'cheek' ? 1.4 : 2.4);
+        else if (!this.praiseHintShown) {
+          this.praiseHintShown = true;
+          this.toast(`She came! ${this.key('Praise', 'C')} her now and she’ll listen better`, 2.6);
+        }
         break;
       case 'praise':
-        this.toast('Praise! She liked that', 1.2);
+        if (e.bondGain > 0) this.toast('Praise! She’s listening better', 1.4);
         break;
       case 'bought':
         // The tick lands with a pop (the scene's toast says what it was).
         this.tickKind = e.kind;
         this.tickPop = 1;
         break;
+    }
+  }
+
+  /** She didn't come: why, and what would work. */
+  private whyNot(why: CallMiss): string {
+    const treat = this.key('Treat', 'Space');
+    switch (why) {
+      case 'nagged':
+        return `She’s tuned you out. Give it a rest, or a ${treat}`;
+      case 'dugIn':
+        return `She’s dug in. A ${treat} would do it, or wait`;
+      case 'late':
+        return 'Too late, she’s well into it. Call sooner, as she perks up';
+      case 'cheek':
+        return 'She heard you. She’s thinking about it';
     }
   }
 
@@ -1092,7 +1146,7 @@ export class Hud {
       .circle(0, 0, BUTTON_R)
       .fill({ color: U.button, alpha: 0.85 })
       .circle(0, 0, BUTTON_R)
-      .stroke({ width: 3, color: spec.color });
+      .stroke({ width: 3, color: spec.color, alpha: spec.action === 'call' ? 0.22 : 1 });
     const title = label(spec.title, 19, U.text, '600');
     title.style.fontFamily = KEY_FONT;
     title.style.fontWeight = '700';
@@ -1104,6 +1158,7 @@ export class Hud {
     // Lit in its own colour while it's pressed.
     const glow = new Graphics().circle(0, 0, BUTTON_R - 1).fill({ color: spec.color, alpha: 0.6 });
     glow.alpha = 0;
+    const ear = new Graphics(); // (Call: how well she's listening)
     c.addChild(ring, glow, title);
     if (!isTouch) {
       const key = label(spec.key, 12, U.textDim, '600');
@@ -1114,7 +1169,7 @@ export class Hud {
       c.addChild(key);
     }
     const source = (e: FederatedPointerEvent) => `pointer:${e.pointerId}:${spec.action}`;
-    const b = { c, spec, ring, glow, title, on: true, lit: 0 };
+    const b = { c, spec, ring, glow, ear, title, on: true, lit: 0 };
     c.on('pointerdown', (e) => {
       e.stopPropagation();
       if (b.on) this.input.press(spec.action, source(e));
@@ -1123,12 +1178,16 @@ export class Hud {
     c.on('pointerup', up);
     c.on('pointerupoutside', up);
     c.on('pointercancel', up);
-    this.root.addChild(c);
+    // (Not in the button: it's there to be read while that's grey, too.)
+    ear.eventMode = 'none';
+    this.root.addChild(c, ear);
     return b;
   }
 }
 
 const DONE = 0x8fc6a8;
+/** Her attention, running out: a dusty mauve (she's tuning you out). */
+const HEED_LOW = 0xb88aa6;
 /** Running low on time: warm amber… */
 const HURRY = 0xf2b544;
 /** …and nearly out: the warning red of her "AAAA!" (asked for; otherwise red is hers). */

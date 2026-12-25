@@ -79,8 +79,9 @@ counts down in story minutes in the bottom-left corner (on phones, along the top
 minutes left. Each walk's limit is fitted to its own list (the walk to the furthest
 shop it needs, the next one along where one is sold out, plus a visit per shop,
 plus the same time to spare on every walk, rounded to 5 story minutes), so a decent
-walk finishes close to the limit. Target on Normal: 60–70% of walks make it. The basic bot (200 to 400
-walks each): Short 66%, Normal 66%, Long 67%; 76% on Normal if it works out Miwa's wish (§7).
+walk finishes close to the limit. Target on Normal: 60–70% of walks make it. The basic bot (150 to 225
+walks each): Short 65%, Normal 65%, Long 61%. It calls once each time she's naughty, then waits. On Normal, mashing Call
+or never calling wins about 55%, one call and praise when it's due 75%, treats where they count 94%.
 (Basic calls her off but has no answer to a door she refuses; skilled gives a treat there.) In time: "Great
 job, Miwa! Right on time for your nap." Out of time: "It's time to go home. We'll
 finish the shopping another day." Either way the **end card** fills most of the
@@ -156,7 +157,7 @@ One action layer; keyboard and touch from day one, gamepad later.
 | ------- | ---------- | ------------- | ------------------------------------------------------------------------------------ |
 | Walk    | hold → / D | hold ▶ (◀ back) or the street | Releasing = stop and wait. Waiting is often the right call, and it holds her when she bolts. Walking on against her pulls her along (§6). |
 | Scream  | S          | Scream button | Miwa stops dead and does the shiba scream. Pure expression; 4 s cooldown.            |
-| Voice   | C          | Call button   | Context-sensitive: "Come on!" when she misbehaves, praise when she's good.           |
+| Voice   | C          | Call button   | "Come on!" when she misbehaves; says Praise when she has earned it (§6).               |
 | Treat   | Space / T  | Treat button  | Effect depends on timing (see §6). A second press within 1 s is a double tap and isn't given. |
 | Enter   | W / ↑ / E / Enter | Enter button | At a shop door: pop in (also swipe up, or tap / click the door). See §8. |
 | Pet     | ↓          | press Miwa    | Standing still. Hold to go on. No button on screen: she's the button (a click works too). |
@@ -296,11 +297,18 @@ stalk, then let go of walk. Keep walking and she drags you along after it.
 
 ### How the verbs interact
 
-- **Call** chance = base + bond + mood + mood state + tell bonus − her resolve.
+- Every choice is consequential and obvious: each verb has a cost or a limit, an effect of its own, and a sign of both on
+  screen. No free, unlimited verb does a scarce one's job.
+- **Call** is free but spends **her attention** (`Shiba.heed`), the ring round the Call button. Each call takes about a third,
+  come or not; it starts to come back after 3 s of quiet, all of it in about half a minute. Chance = (base + bond + mood + mood
+  state + tell bonus − her resolve) × attention, so the first call is worth making and the third is noise.
   The tell bonus is big (+40%): calling as she winds up is the skill shot.
-  Called back, she **trots at heel for 6 s**: no new whims, glancing up at you,
-  and a little happier. Missed calls show the percentage (for tuning now; it
-  becomes diegetic later).
+  - _Nagging_ (a call with little attention left, and she doesn't come): "bla bla…", her ears turn away, the ring goes mauve, and her mood drops.
+  - She didn't come: a line says why (dug in, too late, tuned out) and what would work.
+  - Called back, she trots at heel for 3 s (a treat: 12 s).
+  - Attention also comes back with a treat (half of it), a stroke (a quarter) and praise (a fifth).
+- **Praise** is the same button, which says so when it's due: for 5 s after she comes when called, lets an animal by or gives
+  her paw (while she's giving it, too: it's never a call then), or once she's trotted nicely for 12 s. Mood, trust and attention go up. Praise she hasn't earned isn't on offer.
 - **Treat** timing matters:
   - _Lure_: given mid-misbehavior. Works immediately, **no bond gained**
     (it's a bribe).
@@ -436,7 +444,7 @@ that the director fills based on day, weather and time of day.
   Granted: a big lift in mood and trust, and she walks at heel for 10 s. A wrong guess (a treat, a stroke, a scream, praise)
   gets "…no", a line, and another look soon after; it costs nothing. The end card always tells you what it was. She keeps it to herself in the rain,
   with company or something in her mouth, and mostly while there's something else to look at. Won by the basic bot
-  (150 to 300 walks each): Short 66%, Normal 66%, Long 67% never working it out; Normal 76% if it does.
+  (150 to 300 walks each, before calls cost her attention): 66% never working it out; Normal 76% if it does.
 - **She gives people her paw** (built; the real Miwa does, strangers included). Anybody standing outside a shop
   may get it, about three a walk, far oftener when she's happy: ears up and a "🐾", over she goes, sits down in
   front of them and holds up a paw. They crouch down, take it and shake it, and have something to say.

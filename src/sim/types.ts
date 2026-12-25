@@ -56,6 +56,8 @@ export type BehaviorId =
 /** Every non-trivial behavior has a readable wind-up ("tell") before it takes effect. */
 export type BehaviorPhase = 'tell' | 'active';
 
+/** Why a call got nowhere. */
+export type CallMiss = 'nagged' | 'dugIn' | 'late' | 'cheek';
 export type EndReason = 'finished' | 'called' | 'treat' | 'pulled' | 'held';
 
 /**
@@ -156,7 +158,8 @@ export type SimEvent =
   /** A strike's over: how she takes it, for a beat (see RecoverKind). */
   | { type: 'recover'; kind: RecoverKind; behavior: BehaviorId }
   | { type: 'behaviorEnd'; behavior: BehaviorId; reason: EndReason }
-  | { type: 'call'; success: boolean; chance: number }
+  /** `why` (she didn't come): fed up of being called, dug in, or already well into it. */
+  | { type: 'call'; success: boolean; chance: number; why: CallMiss | null }
   | { type: 'praise'; bondGain: number }
   /** Her mood crossed into a new state. */
   | { type: 'moodShift'; state: MoodState; from: MoodState }

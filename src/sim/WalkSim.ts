@@ -1252,6 +1252,7 @@ export class WalkSim {
     this.paw = { chunk, x, side, given: false, t: 0 };
     this.shiba.fixate(x + side * gap, 'paw');
     this.shiba.lookX = x;
+    this.shiba.sweet = chunk === null; // (for you: who'd call her off that?)
   }
 
   /** Debug hook: she'll give her paw to the next person she comes to, whoever it is. */
@@ -1285,6 +1286,7 @@ export class WalkSim {
       shiba.facing === (paw.x > shiba.x ? 1 : -1) // (turned round to them)
     ) {
       paw.given = true;
+      shiba.sweet = true;
       this.stoodFor = 0;
       if (paw.chunk === null) this.yourPawAt = time + K.you.rest;
       else this.pawAt = time + K.rest;
@@ -1300,7 +1302,9 @@ export class WalkSim {
     if (paw.given) shiba.delight(mood, bond);
     shiba.sniffedTarget = paw.given;
     this.paw = null;
+    const due = shiba.praiseDue;
     shiba.satisfied(this.time);
+    if (paw.given && due) shiba.earnPraise(); // (unless you've said so already)
   }
 
   /** She'd come and be stroked: you're both standing about, and nobody's cross or getting wet. */
@@ -1402,6 +1406,7 @@ export class WalkSim {
         const fresh = time >= this.petCountsAt;
         if (fresh) {
           shiba.delight(K.mood, K.bond);
+          shiba.heeds(TUNING.voice.petHeed);
           this.petCountsAt = time + K.rest;
         }
         this.events.push({ type: 'petted', fresh });
@@ -1711,6 +1716,7 @@ export class WalkSim {
   }
 
   private react(feeling: Feeling): void {
+    if (feeling === 'ignore') this.shiba.earnPraise(); // (a cat, and she let it be)
     this.events.push({ type: 'reaction', feeling });
   }
 

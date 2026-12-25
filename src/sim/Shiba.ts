@@ -12,6 +12,7 @@ import { TUNING } from './tuning';
 import type {
   BehaviorId,
   BehaviorPhase,
+  CallMiss,
   EndReason,
   MoodState,
   RecoverKind,
@@ -74,9 +75,19 @@ export class Shiba {
   recoverKind: RecoverKind | null = null;
   screamCooldown = 0;
 
+  /** 0..1: how much notice she takes of your voice. Calls use it up; quiet brings it back. */
+  heed = 1;
+  /** How long you've to be quiet yet (s) before it starts to. */
+  private quietLeft = 0;
+  /** Giving somebody her paw: nothing to call her off, only to praise (`told`: you have). */
+  sweet = false;
+  private told = false;
+  /** She's just done something worth praising: how long that's fresh (s). */
+  private earnedLeft = 0;
+  /** Trotting along nicely, this long since she was last naughty or praised (s). */
+  private goodFor = 0;
   private lastComplianceAt = -Infinity;
   private voiceCooldown = 0;
-  private praiseCooldown = 0;
 
   constructor(
     private readonly rng: Rng,
@@ -139,7 +150,10 @@ export class Shiba {
     this.voiceCooldown = Math.max(0, this.voiceCooldown - dt);
     this.screamTime = Math.max(0, this.screamTime - dt);
     this.screamCooldown = Math.max(0, this.screamCooldown - dt);
-    this.praiseCooldown = Math.max(0, this.praiseCooldown - dt);
+    this.quietLeft = Math.max(0, this.quietLeft - dt);
+    if (this.quietLeft === 0) this.heeds(V.recover * dt);
+    this.earnedLeft = this.misbehaving ? 0 : Math.max(0, this.earnedLeft - dt);
+    this.goodFor = this.misbehaving ? 0 : this.goodFor + dt;
     this.recoverLeft = Math.max(0, this.recoverLeft - dt);
     this.heelLeft = Math.max(0, this.heelLeft - dt);
     this.focusLeft = Math.max(0, this.focusLeft - dt);
@@ -260,6 +274,7 @@ export class Shiba {
   force(id: BehaviorId, phase: BehaviorPhase = 'tell'): void {
     if (id === 'trot') return this.setTrot();
     this.behavior = id;
+    this.sweet = this.told = false;
     this.phase = 'tell';
     this.phaseTime = 0;
     this.emit({ type: 'behaviorTell', behavior: id });
@@ -285,54 +300,82 @@ export class Shiba {
     return !this.screaming && this.screamCooldown <= 0;
   }
 
-  private get praisable(): boolean {
-    return this.behavior === 'trot' || this.behavior === 'wish';
+  /** She's been good, just now or for a while, and hasn't been told. */
+  get praiseDue(): boolean {
+    if (this.sweet) return !this.told;
+    if (this.misbehaving) return false;
+    return this.earnedLeft > 0 || this.goodFor >= V.goodAfter;
+  }
+
+  /** What your voice is for just now: calling her back, or (if she's earned it) praise. */
+  get callable(): boolean {
+    return this.misbehaving && !this.sweet;
+  }
+
+  /** Something worth a "good girl": it's fresh for a few seconds. */
+  earnPraise(): void {
+    this.earnedLeft = V.praiseFor;
+  }
+
+  /** She listens better (or, below 0, worse). */
+  heeds(more: number): void {
+    this.heed = clamp01(this.heed + more);
   }
 
   /** Whether she'd react to a call now: there's something to call her off, or praise due. */
   get canVoice(): boolean {
     if (this.voiceCooldown > 0) return false;
-    return this.misbehaving || (this.praiseCooldown <= 0 && this.praisable);
+    // (Wishing for something, she'll listen to anything you suggest.)
+    return this.callable || this.praiseDue || this.behavior === 'wish';
   }
 
-  /** Voice button: "Come on!" when she misbehaves, praise when she's good. */
+  /** Voice button: "Come on!" when she misbehaves, praise when she's earned it. */
   voice(time: number): void {
-    if (this.voiceCooldown > 0) return;
+    if (!this.canVoice) return;
     this.voiceCooldown = V.cooldown;
-
-    if (!this.misbehaving) {
-      if (this.praiseCooldown <= 0 && this.praisable) {
-        this.praiseCooldown = V.praiseCooldown;
-        this.bond = clamp(this.bond + V.praiseBond, 0, 100);
-        this.mood = clamp01(this.mood + V.praiseMood);
-        this.emit({ type: 'praise', bondGain: V.praiseBond });
-      }
-      return;
+    if (this.callable) return this.call(time);
+    const bondGain = this.praiseDue ? V.praiseBond : 0;
+    if (this.praiseDue) {
+      this.delight(V.praiseMood, bondGain);
+      this.heeds(V.praiseHeed);
     }
+    this.earnedLeft = this.goodFor = 0;
+    this.told = this.sweet;
+    this.emit({ type: 'praise', bondGain });
+  }
 
-    const chance = clamp(
+  private call(time: number): void {
+    const odds =
       V.callBase +
-        (this.bond / 100) * V.callBondWeight +
-        this.mood * V.callMoodWeight +
-        (this.phase === 'tell' ? V.callTellBonus : 0) +
-        M[this.moodState].call -
-        this.resolve * V.callResolvePenalty,
-      0.05,
-      0.95,
-    );
+      (this.bond / 100) * V.callBondWeight +
+      this.mood * V.callMoodWeight +
+      (this.phase === 'tell' ? V.callTellBonus : 0) +
+      M[this.moodState].call -
+      this.resolve * V.callResolvePenalty;
+    const chance = clamp(odds, 0.05, 0.95) * lerp(V.tunedOut, 1, this.heed);
     const success = this.rng.chance(chance);
-    this.emit({ type: 'call', success, chance });
-    if (success) {
-      this.end('called', time);
-      this.heelLeft = Math.max(this.heelLeft, V.heelTime);
-      this.mood = clamp01(this.mood + V.callMood);
+    const nagged = this.heed < V.nagBelow;
+    this.heeds(-V.callCost);
+    this.quietLeft = V.quiet;
+    if (nagged && !success) this.mood = clamp01(this.mood - V.nagMood);
+    let why: CallMiss | null = null;
+    if (!success) {
+      if (nagged) why = 'nagged';
+      else if (this.phase === 'tell') why = 'cheek';
+      else why = this.behavior === 'plant' || this.behavior === 'flop' ? 'dugIn' : 'late';
     }
+    this.emit({ type: 'call', success, chance, why });
+    if (!success) return;
+    this.end('called', time);
+    this.heelLeft = Math.max(this.heelLeft, V.heelTime);
+    this.earnPraise();
   }
 
   /** Caller has already checked and decremented the treat supply. */
   giveTreat(time: number): TreatKind {
     this.mood = clamp01(this.mood + TR.mood);
     this.focusLeft = this.heelLeft = TR.focusTime;
+    this.heeds(V.treatHeed);
     if (this.misbehaving) {
       this.end('treat', time);
       this.behavior = 'lured';
@@ -427,6 +470,7 @@ export class Shiba {
     this.targetX = null;
     this.lookX = null;
     this.sniffedTarget = false;
+    this.sweet = this.told = false;
     this.phase = 'active';
     this.phaseTime = 0;
     this.phaseDuration = this.rng.range(...BEHAVIORS.trot.duration);

@@ -619,6 +619,7 @@ describe('WalkSim', () => {
       sim.cats.length = sim.dogs.length = sim.birds.length = 0;
       sim.shiba.force('trot', 'active');
       sim.shiba.phaseDuration = 999;
+      sim.shiba.earnPraise(); // (or there'd be nothing to say)
       return sim;
     };
     const uses = [
@@ -641,7 +642,7 @@ describe('WalkSim', () => {
           expect(sim.allows(verb)).toBe(false);
           expect(does()).toBe(false);
         }
-        run(sim, 7, () => input());
+        run(sim, TUNING.voice.goodAfter + 0.5, () => input()); // (good for a while: praise again)
       }
     }
     // Good as gold and just praised, a call is nothing; the moment she's naughty it isn't.
@@ -1959,6 +1960,68 @@ describe('WalkSim', () => {
       return sim;
     };
 
+    /** Planted for good, as attentive as can be. */
+    const stubborn = (seed = 3) => {
+      const sim = quiet(seed);
+      sim.shiba.bond = 0;
+      sim.shiba.force('plant', 'active');
+      sim.shiba.phaseDuration = 999;
+      sim.drainEvents();
+      return sim;
+    };
+    const shout = (sim: WalkSim) => {
+      sim.step(DT, input({ callPressed: true }));
+      const e = sim.drainEvents().find((x) => x.type === 'call');
+      if (e?.type !== 'call') throw new Error('nothing was called');
+      if (e.success) sim.shiba.force('plant', 'active');
+      sim.shiba.phaseDuration = 999;
+      sim.drainEvents();
+      return e;
+    };
+
+    it('called over and over she stops listening, and minds; quiet brings her ears back', () => {
+      const sim = stubborn();
+      const chances: number[] = [];
+      for (let k = 0; k < 4; k++) {
+        chances.push(shout(sim).chance);
+        run(sim, TUNING.voice.cooldown, () => input());
+      }
+      for (let k = 1; k < 4; k++) expect(chances[k]).toBeLessThan(chances[k - 1]!);
+      expect(chances[3]).toBeLessThan(chances[0]! / 4);
+      const { mood } = sim.shiba;
+      const e = shout(sim);
+      if (!e.success) expect(e.why).toBe('nagged');
+      if (!e.success) expect(sim.shiba.mood).toBeLessThan(mood - TUNING.voice.nagMood / 2);
+      // A few seconds' quiet isn't much; half a minute is.
+      run(sim, 5, () => input());
+      expect(sim.shiba.heed).toBeLessThan(0.2);
+      run(sim, 32, () => input());
+      expect(sim.shiba.heed).toBeGreaterThan(0.9);
+    });
+
+    it('a treat, or praise she has earned, wins her ear back; praise for nothing is not on offer', () => {
+      const sim = stubborn();
+      sim.treats = 1;
+      shout(sim);
+      run(sim, TUNING.voice.cooldown, () => input());
+      shout(sim);
+      const worn = sim.shiba.heed;
+      sim.step(DT, input({ treatPressed: true }));
+      expect(sim.shiba.heed).toBeCloseTo(worn + TUNING.voice.treatHeed, 2);
+      const good = quiet(3);
+      good.shiba.phaseDuration = 999;
+      good.shiba.heeds(-0.5);
+      expect(good.allows('call')).toBe(false);
+      good.shiba.earnPraise();
+      expect(good.allows('call')).toBe(true);
+      const { heed, bond } = good.shiba;
+      good.step(DT, input({ callPressed: true }));
+      expect(good.shiba.heed).toBeGreaterThan(heed + TUNING.voice.praiseHeed - 0.01);
+      expect(good.shiba.bond).toBeGreaterThan(bond);
+      run(good, TUNING.voice.cooldown + 0.1, () => input());
+      expect(good.allows('call')).toBe(false); // (said once is enough)
+    });
+
     it('called back, she trots at heel: no new whims for a while', () => {
       const sim = quiet(8);
       sim.shiba.bond = 100;
@@ -1973,7 +2036,7 @@ describe('WalkSim', () => {
       expect(came).toBe(true);
       sim.drainEvents();
       sim.shiba.phaseDuration = 0; // (her trot's up: she'd pick a whim now)
-      run(sim, TUNING.voice.heelTime - 3, () => input({ move: 1 }));
+      run(sim, TUNING.voice.heelTime - TUNING.voice.cooldown - 0.2, () => input({ move: 1 }));
       expect(sim.drainEvents().some((e) => e.type === 'behaviorTell')).toBe(false);
     });
 
@@ -2206,6 +2269,22 @@ describe('giving people her paw', () => {
     expect(sim.paw).toBeNull();
     // …and not again straight away.
     expect(until(sim, K.you.after + 6, input(), () => sim.paw?.chunk === null)).toBe(false);
+  });
+
+  it('giving it to you, she hears praise (once), never a call, however tired of calls she is', () => {
+    const { sim } = near(3);
+    sim.owner.x = sim.owner.prevX = sim.owner.x - 3;
+    sim.shiba.x = sim.shiba.prevX = sim.shiba.x - 3;
+    expect(until(sim, 15, input(), () => sim.paw?.given === true)).toBe(true);
+    sim.shiba.heeds(-1);
+    sim.drainEvents();
+    sim.step(DT, input({ callPressed: true }));
+    const heard = sim.drainEvents().map((e) => e.type);
+    expect(heard).toContain('praise');
+    expect(heard).not.toContain('call');
+    expect(sim.shiba.behavior).toBe('paw');
+    run(sim, TUNING.voice.cooldown + 0.1, () => input());
+    expect(sim.allows('call')).toBe(false);
   });
 
   it('never yanks the leash to get to somebody while you’re standing still', () => {

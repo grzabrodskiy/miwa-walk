@@ -21,7 +21,7 @@ describe('the walk diary and its story', () => {
     const d = new WalkDiary(sim);
     d.record({ type: 'behaviorStart', behavior: 'chase' }, sim);
     d.record({ type: 'heldFirm' }, sim);
-    d.record({ type: 'call', success: false, chance: 0.4 }, sim);
+    d.record({ type: 'call', success: false, chance: 0.4, why: 'late' }, sim);
     d.record({ type: 'praise', bondGain: 2 }, sim);
     d.record(
       { type: 'shopExit', chunk: 1, kind: 'cafe', gift: 'coffee', fed: true, gag: null },

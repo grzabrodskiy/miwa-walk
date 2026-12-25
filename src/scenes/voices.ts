@@ -13,6 +13,8 @@ export interface Voice {
   /** Taking over the leash (the player switched owners). */
   takeOver: readonly string[];
   call: readonly string[];
+  /** Called too often: she's stopped listening, and they know it. */
+  nag: readonly string[];
   praise: readonly string[];
   treat: Readonly<Record<'lure' | 'reward' | 'snack', readonly string[]>>;
   start: readonly string[];
@@ -135,6 +137,17 @@ const WOMAN: Voice = {
     'Come on, sweetie!',
     'To me, Miwa!',
     'Yoo-hoo, Miwa!',
+  ],
+  nag: [
+    'Miwa? Miwa. MIWA!',
+    'Am I talking to your tail?',
+    'I’ll just say it to the lamp post.',
+    'Those lovely big ears, and for what?',
+    'Hello? Miwa’s answering machine?',
+    'Fine. I’ll be quiet. Watch me.',
+    'You heard “biscuit” from three rooms away!',
+    'I’m wearing your name out, aren’t I?',
+    'All right, all right. No more shouting.',
   ],
   praise: [
     'Good girl!',
@@ -1200,6 +1213,16 @@ const SAMURAI: Voice = {
     'Miwa. The path is this way.',
     'To me, little fox.',
     'Return, brave one.',
+  ],
+  nag: [
+    'A word said thrice is only wind.',
+    'She has mastered not hearing.',
+    'I speak. The mountain does not move.',
+    'Such focus. Such deafness.',
+    'Silence, then. It is a stronger voice.',
+    'My voice grows. Her ears shrink.',
+    'The wise man calls once. I am learning.',
+    'Even the crow has stopped listening.',
   ],
   praise: [
     'Swift as the wind. Well done.',

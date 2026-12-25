@@ -5,7 +5,7 @@ import { TUNING } from '@/sim/tuning';
 import type { FindKind } from '@/sim/Finds';
 import type { WishId } from '@/sim/Wish';
 import type { Shiba } from '@/sim/Shiba';
-import type { BehaviorId, Feeling, MoodState, RecoverKind, SimEvent } from '@/sim/types';
+import type { BehaviorId, Feeling, MoodState, RecoverKind, SimEvent, CallMiss } from '@/sim/types';
 import { PX_PER_M } from './projection';
 import { BUBBLE, PALETTE, UI_FONT, UI_FONT_SCALE } from './palette';
 import {
@@ -48,7 +48,7 @@ export type ShibaState = Pick<
   | 'screaming'
   | 'recoverKind'
 > &
-  Partial<Pick<Shiba, 'snowy'>>;
+  Partial<Pick<Shiba, 'snowy' | 'heed'>>;
 
 /** Where she holds things: the front of her muzzle, from the neck pivot (px). */
 const MOUTH = { u: 57, y: 3 } as const;
@@ -336,6 +336,16 @@ const REACTIONS: Record<Exclude<Feeling, 'ignore'>, { glyph: string; color: numb
   wet: { glyph: '😖 brr!', color: 0x8fb3d9 },
   nope: { glyph: 'nope', color: 0xe08a3d },
 };
+
+/** What she says to a call she's not coming to. */
+const CALL_MISSES: Record<CallMiss, string> = {
+  nagged: 'bla bla…',
+  dugIn: 'no.',
+  late: '…',
+  cheek: '…?',
+};
+/** Her ears go back this far as she tunes you out. */
+const DEAF_EARS = 0.7;
 
 /** Her face when the rain starts (she hates it) and when it stops (all smiles). */
 const RAIN_FACES = { start: '😖', stop: '😄' } as const;
@@ -626,6 +636,8 @@ export class ShibaView {
         target.ears += 0.2;
       }
     }
+    // Called and called: her ears turn away from you, till you've been quiet a while.
+    target.ears -= DEAF_EARS * smoothstep((0.7 - (shiba.heed ?? 1)) / 0.7);
     // The recover beat: how she takes the end of a strike, over her trot.
     const rk = shiba.recoverKind;
     if (rk && !shiba.screaming) Object.assign(target, RECOVER_POSES[rk]);
@@ -937,7 +949,12 @@ export class ShibaView {
     switch (e.type) {
       // The owner speaks first (her bubble); Miwa's answer follows a beat later.
       case 'call':
-        this.answer(e.success ? '♪' : '…', e.success ? 0x8fc6a8 : 0xc9c1b6, 1.0);
+        // (An ear for you, if you've not worn it out; or a look the other way.)
+        this.springs.ears.impulse(e.why === 'nagged' ? -4 : 3);
+        if (e.why) {
+          if (e.why === 'nagged') this.springs.head.impulse(-2.5);
+          this.answer(CALL_MISSES[e.why], 0xc9c1b6, e.why === 'nagged' ? 1.4 : 1.0);
+        } else this.answer('♪', 0x8fc6a8, 1.0);
         break;
       case 'praise':
         this.answer('♥', PALETTE.ui.bond, 1.2);
