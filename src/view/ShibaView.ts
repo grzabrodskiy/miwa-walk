@@ -259,12 +259,14 @@ const TELL_POSES: Record<BehaviorId, Partial<Pose>> = {
 /** At a scent spot (m): close enough that she's reading it, not walking to it. */
 export const SCENT_AT = TUNING.scent.readAt;
 /**
- * Recover beats (over the trot pose): proud = a glance up at you, ears soft; huff = chin
+ * Recover beats (over the trot pose): proud = a glance up at you, ears soft; smug = nose in
+ * the air, tail high (praised too much); huff = chin
  * up and away, ears back; content = relaxed, ears easy; deflated = head and tail drop;
  * shake = getting up from a strike (the shake does the rest).
  */
 const RECOVER_POSES: Record<RecoverKind, Partial<Pose>> = {
   proud: { head: -0.32, ears: 0.15 },
+  smug: { head: -0.5, ears: 0.35, tail: -0.2 },
   huff: { head: -0.4, ears: -0.55, tail: 0.15 },
   content: { head: -0.08, ears: 0.25 },
   deflated: { head: 0.28, ears: -0.4, tail: 0.3 },
@@ -275,6 +277,7 @@ const RECOVER_GLYPHS: Record<
   { glyph: string; color: number; seconds: number } | null
 > = {
   proud: null,
+  smug: null,
   huff: { glyph: 'hmph', color: 0xe08a3d, seconds: 1.1 },
   content: { glyph: '😋', color: 0x8fc6a8, seconds: 1.0 },
   deflated: { glyph: '…', color: 0xc9c1b6, seconds: 1.0 },
@@ -939,7 +942,7 @@ export class ShibaView {
       // The owner speaks first (her bubble); Miwa's answer follows a beat later.
       case 'praise':
         this.springs.ears.impulse(3);
-        this.answer('♥', PALETTE.ui.bond, 1.2);
+        this.answer(e.spoiled ? '♛' : '♥', e.spoiled ? 0xf2c46b : PALETTE.ui.bond, 1.6);
         break;
       case 'moodShift': {
         const m = MOOD_GLYPHS[e.state];

@@ -65,7 +65,7 @@ export type EndReason = 'finished' | 'treat' | 'pulled' | 'held';
  * (`content`), the thing got away (`deflated`), or getting up from a strike (`shake`).
  * Or being praised (`proud`: a glance up, a wag).
  */
-export type RecoverKind = 'proud' | 'huff' | 'content' | 'deflated' | 'shake';
+export type RecoverKind = 'proud' | 'smug' | 'huff' | 'content' | 'deflated' | 'shake';
 
 /** Her mood, read as a state (TUNING.mood): it changes how she handles. */
 export type MoodState = 'happy' | 'okay' | 'grumpy';
@@ -158,7 +158,8 @@ export type SimEvent =
   /** A strike's over: how she takes it, for a beat (see RecoverKind). */
   | { type: 'recover'; kind: RecoverKind; behavior: BehaviorId }
   | { type: 'behaviorEnd'; behavior: BehaviorId; reason: EndReason }
-  | { type: 'praise'; bondGain: number }
+  /** (`spoiled`: once too often, and it's gone to her head.) */
+  | { type: 'praise'; bondGain: number; spoiled?: boolean }
   /** Her mood crossed into a new state. */
   | { type: 'moodShift'; state: MoodState; from: MoodState }
   /** Slack leash went taut at speed. `intensity` 0..1 drives jolt, shake, twang. */

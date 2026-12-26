@@ -1987,6 +1987,52 @@ describe('WalkSim', () => {
       expect(dragged.allows('praise')).toBe(false);
     });
 
+    it('praised too often, it goes to her head: no heel, and soon up to something', () => {
+      const sim = quiet(8);
+      const P = TUNING.praise;
+      const say = () => {
+        sim.shiba.force('trot', 'active');
+        sim.shiba.earnPraise();
+        run(sim, P.cooldown + 0.1, () => input());
+        sim.shiba.earnPraise();
+        sim.drainEvents();
+        sim.step(DT, input({ praisePressed: true }));
+        return sim.drainEvents().find((e) => e.type === 'praise')!;
+      };
+      for (let i = 0; i < P.room; i++) expect(say()).toMatchObject({ spoiled: false });
+      expect(sim.shiba.praisedOut).toBe(true);
+      const { bond } = sim.shiba;
+      expect(say()).toMatchObject({ spoiled: true, bondGain: 0 });
+      expect(sim.shiba.bond).toBeCloseTo(bond, 1);
+      expect(sim.shiba.heelLeft).toBe(0);
+      expect(sim.shiba.recoverKind).toBe('smug');
+      run(sim, 8, () => input({ move: 1 }));
+      expect(sim.drainEvents().some((e) => e.type === 'behaviorTell')).toBe(true);
+      // Given time, she comes back down to earth.
+      run(sim, P.roomEvery * 2, () => input());
+      expect(sim.shiba.praisedOut).toBe(false);
+      expect(sim.shiba.spoiledLeft).toBe(0);
+    });
+
+    it('at heel she walks straight past the posts and doors she likes', () => {
+      const stops = (heel: number) => {
+        let n = 0;
+        for (let seed = 1; seed <= 25; seed++) {
+          const sim = walk({ seed, finds: false, people: false, wish: null });
+          sim.cats.length = sim.dogs.length = sim.birds.length = 0;
+          sim.weather.step = () => {};
+          sim.shiba.heelLeft = heel;
+          run(sim, 7, () => input({ move: 1 }));
+          for (const e of sim.drainEvents())
+            if (e.type === 'behaviorTell' && (e.behavior === 'scent' || e.behavior === 'shopPull'))
+              n++;
+        }
+        return n;
+      };
+      expect(stops(8)).toBe(0);
+      expect(stops(0)).toBeGreaterThan(3);
+    });
+
     it('praised, she trots at heel: no new whims for a bit', () => {
       const sim = quiet(8);
       sim.shiba.force('trot', 'active');

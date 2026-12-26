@@ -615,7 +615,8 @@ export class Hud {
     const wentIn = visiting && !this.visiting;
     this.visiting = visiting;
     this.praisePop = damp(this.praisePop, 0, 5, frameDt);
-    if (sim.allows('praise') && !this.praiseHintShown && !this.notes.showing && !this.choices.up) {
+    const due = sim.allows('praise') && !sim.shiba.praisedOut;
+    if (due && !this.praiseHintShown && !this.notes.showing && !this.choices.up) {
       this.praiseHintShown = true; // (once: the first time she's earned it)
       this.toast(`Good girl! ${this.key('Praise', 'C')} her now and she’ll stick by you`, 2.6);
     }
@@ -645,8 +646,8 @@ export class Hud {
 
   /**
    * The ring round a button is what's left of what it costs. Treat: a piece for each one in
-   * your pocket. Scream: her breath. Praise costs nothing, but she has to have earned it: the
-   * ring's there when she has.
+   * your pocket. Scream: her breath. Praise: how much more of it she can take before it goes
+   * to her head.
    */
   private showCosts(sim: WalkSim): void {
     const { shiba } = sim;
@@ -665,7 +666,11 @@ export class Hud {
         const breath = 1 - clamp01(shiba.screamCooldown / TUNING.scream.cooldown);
         this.drawRing(b, breath.toFixed(2), breath, b.spec.color);
       } else if (action === 'praise') {
-        this.drawRing(b, `${b.on}`, b.on ? 1 : 0, b.spec.color);
+        // (How much more she can take; mauve when the next one's too much.)
+        const room = Math.floor(shiba.praiseRoom + 1e-6);
+        const n = TUNING.praise.room;
+        const out = shiba.praisedOut;
+        this.drawRing(b, `${room}`, out ? 1 / n : room / n, out ? RING_LOW : b.spec.color, n);
       }
     }
   }
@@ -698,6 +703,10 @@ export class Hud {
           this.holdHintShown = true;
           this.toast('Held her! Stand still and she can’t bolt', 2.8);
         }
+        break;
+      case 'praise':
+        if (e.spoiled)
+          this.toast('Too much praise! It’s gone to her head: she’ll do as she pleases', 3, 1);
         break;
       case 'petted':
         petted = true;

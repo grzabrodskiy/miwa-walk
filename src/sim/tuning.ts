@@ -118,9 +118,16 @@ export const TUNING = {
 
   /**
    * Praise: only when she's earned it. It makes her proud: happier, more trusting, and she
-   * sticks close for a bit.
+   * sticks close for a bit. But she can only take so much of it: `room` praises, one more every
+   * `roomEvery` s. Beyond that it goes to her head, and she does as she pleases for `spoiled` s:
+   * whims this much likelier, and this much sooner.
    */
   praise: {
+    room: 3,
+    roomEvery: 24,
+    spoiled: 16,
+    spoiledOdds: 5,
+    spoiledSooner: 0.35,
     cooldown: 1.2,
     /** It's fresh this long (s) after she's come along by herself, let an animal be, given her paw… */
     freshFor: 5,
@@ -128,8 +135,8 @@ export const TUNING = {
     goodAfter: 12,
     bond: 1.5,
     mood: 0.06,
-    /** At heel this long (s), no new whims. (A treat: `treats.focusTime`.) */
-    heel: 4,
+    /** At heel this long (s): no whims, and straight past posts and shop doors. (Not cats or dogs: that takes a treat.) */
+    heel: 8,
   },
 
   /**
@@ -222,6 +229,7 @@ export const TUNING = {
    */
   recover: {
     proud: 0.9,
+    smug: 1.5,
     huff: 1.2,
     content: 1.0,
     deflated: 1.1,

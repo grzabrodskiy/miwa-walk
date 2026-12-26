@@ -1202,6 +1202,7 @@ export class WalkSim {
     if (!door || this.doorsSeen.has(door.chunk) || this.barred.has(door.chunk)) return;
     if ((door.x - shiba.x) * shiba.heading <= 0) return;
     this.doorsSeen.add(door.chunk);
+    if (shiba.heelLeft > 0) return; // (walking nicely: straight past)
     const moodK = lerp(S.pullMood[0], S.pullMood[1], this.shiba.mood);
     if (!this.shopRng.chance(S.pullChance[shopClass(door.kind)] * moodK)) return;
     this.pullDoor = door;
@@ -1234,7 +1235,8 @@ export class WalkSim {
       if (shiba.focused && spot.find === 'glove') continue;
       spot.read = true; // (noticed: she reads it now, or lets it go)
       // (Something lying there is worth a look however lately she read one.)
-      if ((this.time - this.lastScentAt < K.rest && !spot.find) || shiba.focused) return;
+      const nicely = shiba.heelLeft > 0 || this.time - this.lastScentAt < K.rest;
+      if ((nicely && !spot.find) || shiba.focused) return;
       this.goToRead(spot);
       return;
     }

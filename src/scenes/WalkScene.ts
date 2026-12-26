@@ -1797,7 +1797,8 @@ export class WalkScene implements Scene {
 
   /** The owner's spoken verbs get her speech bubble (Miwa answers in hers). */
   private ownerSpeech(e: SimEvent): void {
-    if (e.type === 'praise') this.speak(this.line(this.voice.praise));
+    if (e.type === 'praise')
+      this.speak(this.line(e.spoiled ? this.voice.spoiled : this.voice.praise));
     else if (e.type === 'treat') {
       this.speak(this.line(this.voice.treat[e.kind]));
       this.owner.tossTreat();
@@ -1806,7 +1807,7 @@ export class WalkScene implements Scene {
     // a cat, birds or a dog go by.
     if (this.ownerId !== 'samurai') return;
     const good =
-      e.type === 'praise' ||
+      (e.type === 'praise' && !e.spoiled) ||
       ((e.type === 'catSpotted' || e.type === 'birdsSpotted') && e.ignored) ||
       (e.type === 'reaction' && this.dogPending && e.feeling === 'ignore');
     if (good) this.owner.bow();

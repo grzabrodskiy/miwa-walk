@@ -323,12 +323,14 @@ stalk, then let go of walk. Keep walking and she drags you along after it.
   the way, she tries again after 4 s if you're still there. Kittens she'll see whoever's with her; for anything else a friend goes home. Walking on is a no. Once she has a glove or a puppy, the arrow is over whoever's missing it, or at the edge of
   the screen, pointing. Nothing you can see may need luck or guesswork to get.
 - The ring round a button is what's left of what it costs: Treat, a piece for each one you
-  have; Scream, her breath.
+  have; Scream, her breath; Praise, how much more of it she can take.
 - Every choice is consequential and obvious: each verb has a cost or a limit, an effect of its own, and a sign of both on
   screen. No free, unlimited verb does a scarce one's job.
-- **Praise** is free, but she has to earn it: it's there for 5 s after she comes along by herself (you waited, or let her have
+- **Praise** is to be used with care. She has to earn it: it's there for 5 s after she comes along by herself (you waited, or let her have
   her fun), lets an animal by or gives her paw (while she's giving it, too), or once she's trotted nicely for 12 s. She's
-  happier, trusts you more, and proud of it she sticks at heel for 4 s (no whims). Dragged along, she's earned nothing.
+  happier, trusts you more, and proud of it she sticks at heel for 8 s: no whims, and straight past posts and shop doors (cats and dogs still take a treat). Dragged along, she's earned nothing.
+  And she can only take so much: three pieces of ring, one back every 24 s. Praised with none left (the last piece is mauve), it goes to her
+  head: nose in the air, "♛", nothing gained, no heel, and for 16 s she's up to something every few steps. So save it for when a few seconds at heel count.
   The button pops and lights up when it's due.
 - There is no Call. (There was: a free press that worked by luck, with an attention meter to stop you mashing it. It wasn't
   much of a choice; without it you let her, wait, drag her or spend a treat.) The owners still say "Miwa, come!" when she digs in,

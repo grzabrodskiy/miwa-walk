@@ -17,6 +17,8 @@ export interface Voice {
   /** …and she's still at it: she isn't listening, and they know it. */
   nag: readonly string[];
   praise: readonly string[];
+  /** …once too often. */
+  spoiled: readonly string[];
   treat: Readonly<Record<'lure' | 'reward' | 'snack', readonly string[]>>;
   start: readonly string[];
   warn: readonly string[];
@@ -149,6 +151,14 @@ const WOMAN: Voice = {
     'You heard “biscuit” from three rooms away!',
     'I’m wearing your name out, aren’t I?',
     'All right, all right. No more shouting.',
+  ],
+  spoiled: [
+    'Good g… oh dear. Look at that face!',
+    'Who’s a… yes, all right, your majesty.',
+    'I’ve made a monster. A gorgeous one!',
+    'Oh no, now you believe me!',
+    'Easy, Miwa! You’re only mostly perfect.',
+    'That’s the look of a dog with a fan club.',
   ],
   praise: [
     'Good girl!',
@@ -1224,6 +1234,13 @@ const SAMURAI: Voice = {
     'My voice grows. Her ears shrink.',
     'The wise man calls once. I am learning.',
     'Even the crow has stopped listening.',
+  ],
+  spoiled: [
+    'I have praised a general into a shogun.',
+    'Too much honey. Now she is the queen.',
+    'Pride enters. Discipline leaves.',
+    'I bowed once too often.',
+    'She has read her own legend.',
   ],
   praise: [
     'Swift as the wind. Well done.',

@@ -149,8 +149,11 @@ export class GameAudio {
         break;
       case 'praise':
         S.whistle(e, owner, this.samurai);
-        S.praise(e);
-        S.yip(e, shiba, 0.5);
+        if (ev.spoiled) S.snort(e, shiba);
+        else {
+          S.praise(e);
+          S.yip(e, shiba, 0.5);
+        }
         break;
       case 'treat':
         S.treat(e, shiba);

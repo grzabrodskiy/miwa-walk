@@ -23,14 +23,14 @@ const howTo = (touch: boolean): string[] =>
   touch
     ? [
         'Hold ▶ to walk, ◀ to walk back, or hold the street on either side of you. Let go to stop and wait: often the right call.',
-        'When she winds up to something (ears up, a "!"), let her have it, or offer a treat. When she’s good, praise her: she’ll stick by you.',
+        'When she winds up to something (ears up, a "!"), let her have it, or offer a treat. When she’s good, praise her: she’ll stick by you. Too much, and it goes to her head.',
         'Stand still before she bolts at a cat and you hold her. Walk on to pull her along: slow, tiring, and she’ll sulk.',
         'Treats lure her, reward her, or talk her into a shop.',
         'At a shop door: tap Enter or the door, or swipe up, to go in.',
       ]
     : [
         'Hold → or D to walk; ← or A walks back. Let go to stop and wait: often the right call.',
-        'When she winds up to something (ears up, a "!"), let her have it, or offer a treat. When she’s good, praise her (C): she’ll stick by you.',
+        'When she winds up to something (ears up, a "!"), let her have it, or offer a treat. When she’s good, praise her (C): she’ll stick by you. Too much, and it goes to her head.',
         'Stand still before she bolts at a cat and you hold her. Walk on to pull her along: slow, tiring, and she’ll sulk.',
         'Treats (Space) lure her, reward her, or talk her into a shop.',
         'At a shop door: ↑, W or E, or click the door, to go in. F: full screen. M: sound. O or Esc: options.',

@@ -86,6 +86,10 @@ export class Shiba {
   private goodFor = 0;
   private lastComplianceAt = -Infinity;
   private praiseCooldown = 0;
+  /** How many more times she can be praised before it goes to her head (it grows back). */
+  praiseRoom: number = PR.room;
+  /** It has: she does as she pleases for this long (s). */
+  spoiledLeft = 0;
 
   constructor(
     private readonly rng: Rng,
@@ -146,6 +150,8 @@ export class Shiba {
    */
   think(dt: number, strain: number, against: boolean, time: number): void {
     this.praiseCooldown = Math.max(0, this.praiseCooldown - dt);
+    this.praiseRoom = Math.min(PR.room, this.praiseRoom + dt / PR.roomEvery);
+    this.spoiledLeft = Math.max(0, this.spoiledLeft - dt);
     this.screamTime = Math.max(0, this.screamTime - dt);
     this.screamCooldown = Math.max(0, this.screamCooldown - dt);
     this.earnedLeft = this.misbehaving ? 0 : Math.max(0, this.earnedLeft - dt);
@@ -316,19 +322,36 @@ export class Shiba {
     return this.praiseDue || this.behavior === 'wish';
   }
 
-  /** Good girl! Happier, closer to you, and proud of it: she sticks by you for a bit. */
+  /** The next one's one too many. */
+  get praisedOut(): boolean {
+    return this.praiseRoom < 1;
+  }
+
+  /**
+   * Good girl! Happier, closer to you, and proud of it: she sticks by you for a bit. Told so
+   * too often, she starts to believe it.
+   */
   praise(): void {
     if (!this.canPraise) return;
     this.praiseCooldown = PR.cooldown;
     const due = this.praiseDue;
-    if (due) {
+    const spoiled = due && this.praisedOut;
+    if (due) this.praiseRoom = Math.max(0, this.praiseRoom - 1);
+    if (spoiled) {
+      this.spoiledLeft = PR.spoiled;
+      this.heelLeft = 0;
+      if (this.behavior === 'trot') {
+        this.setTrot();
+        this.recover('smug');
+      }
+    } else if (due) {
       this.delight(PR.mood, PR.bond);
       this.heelLeft = Math.max(this.heelLeft, PR.heel);
       if (this.behavior === 'trot' && !this.recovering) this.recover('proud');
     }
     this.earnedLeft = this.goodFor = 0;
     this.told = this.sweet;
-    this.emit({ type: 'praise', bondGain: due ? PR.bond : 0 });
+    this.emit({ type: 'praise', bondGain: due && !spoiled ? PR.bond : 0, spoiled });
   }
 
   /** About how long (s) till she's done with this by herself. */
@@ -390,7 +413,7 @@ export class Shiba {
     const weights = SELECTABLE_BEHAVIORS.map(
       (id) =>
         BEHAVIORS[id].utility(ctx) *
-        (id === 'trot' ? 1 : odds) *
+        (id === 'trot' ? 1 : odds * (this.spoiledLeft > 0 ? PR.spoiledOdds : 1)) *
         (this.snowy && SULKS.includes(id) ? TUNING.snow.sulks : 1),
     );
     const next = SELECTABLE_BEHAVIORS[this.rng.weightedIndex(weights)] ?? 'trot';
@@ -453,7 +476,8 @@ export class Shiba {
     this.sweet = this.told = false;
     this.phase = 'active';
     this.phaseTime = 0;
-    this.phaseDuration = this.rng.range(...BEHAVIORS.trot.duration);
+    this.phaseDuration =
+      this.rng.range(...BEHAVIORS.trot.duration) * (this.spoiledLeft > 0 ? PR.spoiledSooner : 1);
     this.resolve = 0;
   }
 }
