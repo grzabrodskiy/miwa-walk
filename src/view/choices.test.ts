@@ -143,7 +143,7 @@ describe('what you can do about her', () => {
   });
 
   it.each(['glove', 'biscuits', 'ball', 'butterfly', 'kittens', 'puppy'] as FindKind[])(
-    'says what to do from where you are, and doing just that works: %s',
+    'says which button as soon as there’s an arrow, and pressing it there works: %s',
     (kind) => {
       const sim = start();
       sim.weather.step = () => {};
@@ -164,7 +164,7 @@ describe('what you can do about her', () => {
         found = sim.drainEvents().some((e) => e.type === 'find' && e.kind === kind);
       }
       const word = { butterfly: 'Meet', kittens: 'Meet', puppy: 'Help' } as Record<string, string>;
-      expect([...said]).toEqual(['Walk up to it', `Press ${word[kind] ?? 'Fetch'}`]);
+      expect([...said]).toEqual([`Press ${word[kind] ?? 'Fetch'}`]);
       expect(found).toBe(true);
     },
   );

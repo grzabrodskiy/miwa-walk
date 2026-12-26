@@ -211,7 +211,6 @@ describe('surprises', () => {
     expect(cat.kittensHid).toBe(true);
     expect(cat.kittensOut).toBe(false);
     walk(sim, () => sim.special?.hiding === false, undefined, F.kittensHide + 8);
-    upTo(sim);
     expect(has('find')(walk(sim, has('find'), press, 12))).toBe(true);
   });
 
@@ -413,16 +412,88 @@ describe('surprises', () => {
     }
   });
 
-  it('pressed, she goes at once; from too far, she waits till you’re closer', () => {
+  it('pressed, she goes at once; from further off, you walk up to it first', () => {
     const sim = street('kittens');
     sim.cats[0]!.noticed = true;
     walk(sim, () => sim.special !== null, undefined, 8);
     expect(sim.inReach(sim.special!)).toBe(false);
     const tap = { move: 0, seePressed: true } as const;
-    expect(has('kittensSpotted')(walk(sim, has('kittensSpotted'), () => tap, 1))).toBe(false);
-    upTo(sim);
+    const far = Math.abs(sim.special!.x - sim.owner.x);
     sim.step(DT, { ...EMPTY_INPUT, ...tap });
-    expect(has('kittensSpotted')(sim.drainEvents())).toBe(true);
+    expect(has('kittensSpotted')(sim.drainEvents())).toBe(false);
+    expect(sim.seeing).toMatchObject({ kind: 'kittens' });
+    const seen = walk(sim, has('find'), () => ({ move: 0 }), 12);
+    expect(has('kittensSpotted')(seen) && has('find')(seen)).toBe(true);
+    expect(Math.abs(sim.cats[0]!.x - sim.owner.x)).toBeLessThan(far);
+
+    const close = street('kittens');
+    close.cats[0]!.noticed = true;
+    upTo(close);
+    close.step(DT, { ...EMPTY_INPUT, ...tap });
+    expect(has('kittensSpotted')(close.drainEvents())).toBe(true);
+  });
+
+  /** Everything there's an arrow over, on real streets, passed without ever letting go of the walk. */
+  it('an arrow means the button’s lit, and pressing it works even if you never stop walking', () => {
+    const pressed: Record<string, number> = {};
+    const failed: string[] = [];
+    for (let seed = 1; seed <= 60; seed++) {
+      const sim = new WalkSim({ seed, deadline: 1e6 });
+      const tried = new Set<number>();
+      let on: { kind: string; x: number; t: number } | null = null;
+      for (let t = 0; t < 90; t += DT) {
+        const { special: it, deed } = sim;
+        // (A door you're at has the button to itself, and so has whatever you owe somebody.)
+        if (it && !it.hiding && !sim.asking && !sim.seeing && !sim.doorNearby && !sim.takeBack)
+          expect(deed, `${seed}: ${it.kind}`).not.toBeNull();
+        const go = !on && !!deed?.it && !deed.off && !tried.has(deed.it.x);
+        if (go) {
+          on = { kind: deed.it!.kind, x: deed.it!.x, t };
+          tried.add(on.x);
+          pressed[on.kind] = (pressed[on.kind] ?? 0) + 1;
+        }
+        sim.step(DT, { ...EMPTY_INPUT, move: 1, enterPressed: go });
+        const done = sim
+          .drainEvents()
+          .some(
+            (e) =>
+              (e.type === 'find' && e.kind === on?.kind) ||
+              (e.type === 'treatShared' && on?.kind === 'shy') ||
+              (on && ['photo', 'gossip', 'swap'].includes(on.kind) && (sim.asking || sim.visit)),
+          );
+        if (on && (done || sim.asking || sim.visit)) on = null;
+        else if (on && t - on.t > 14) {
+          failed.push(`${seed}: ${on.kind}`);
+          on = null;
+        }
+      }
+    }
+    expect(Object.keys(pressed).length).toBeGreaterThan(8);
+    const n = Object.values(pressed).reduce((a, b) => a + b, 0);
+    expect(failed.length / n, failed.join(', ')).toBeLessThan(0.03);
+  });
+
+  it('having said yes, you can still walk off: let go, and walk on', () => {
+    const sim = street('ball');
+    sim.weather.step = () => {};
+    walk(
+      sim,
+      () => sim.deed?.it !== undefined,
+      () => ({ move: 1 }),
+      8,
+    );
+    sim.step(DT, { ...EMPTY_INPUT, move: 1, enterPressed: true });
+    walk(
+      sim,
+      () => Math.abs(sim.special!.x - sim.owner.x) < F.standWithin - 0.3,
+      () => ({ move: 1 }),
+      5,
+    );
+    expect(sim.seeing).not.toBeNull();
+    expect(sim.shiba.behavior).toBe('scent');
+    sim.step(DT, EMPTY_INPUT);
+    sim.step(DT, { ...EMPTY_INPUT, move: 1 });
+    expect(sim.seeing).toBeNull();
   });
 
   it('lured off it, she isn’t sent straight back; ask again, and she goes', () => {

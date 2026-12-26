@@ -625,7 +625,7 @@ export class Hud {
       const { action } = b.spec;
       const on = sim.allows(action);
       if (action === 'enter') {
-        if (wentIn) b.lit = LIT_S;
+        if (wentIn || sim.seeing) b.lit = LIT_S; // (pressed, and it's happening)
         this.nameDeed(b, sim, frameDt);
       }
       if (on && !b.on && action === 'praise') this.praisePop = 1; // (she's earned it!)
@@ -654,7 +654,11 @@ export class Hud {
     this.deedPop = damp(this.deedPop, 0, 5, dt);
     const { deed } = sim;
     // (Going in: it keeps its word till you're out again.)
-    const word = deed ? DEED_WORDS[deed.id] : sim.visit || sim.asking ? b.title.text : 'Enter';
+    const word = deed
+      ? DEED_WORDS[deed.id]
+      : sim.visit || sim.asking || sim.seeing
+        ? b.title.text
+        : 'Enter';
     if (b.title.text === word) return;
     b.title.text = word;
     fitTitle(b.title);
@@ -1015,13 +1019,14 @@ export class Hud {
 
   /** What there is to read, and which key does it (a phone's buttons say so themselves). */
   private cardsNow(sim: WalkSim, dt: number): (Choice | Notice)[] | null {
-    const cards = sim.special && sim.inReach(sim.special) ? cardsFor(sim) : this.newCards(sim);
+    const here =
+      sim.asking || sim.seeing || sim.deed?.it || (sim.special && sim.inReach(sim.special));
+    const cards = here ? cardsFor(sim) : this.newCards(sim);
     // (Long enough to read, then out of the way, till there's something else to say.)
     const about = cards?.map((c) => c.title.replace(/[◀▶]/, '')).join() ?? '';
     this.cardsUp = about === this.cardsAbout ? this.cardsUp + dt : 0;
     this.cardsAbout = about;
-    // (With somebody waiting on your answer, for as long as you're standing there.)
-    const here = sim.asking || (sim.special && sim.inReach(sim.special));
+    // (With the button lit for something, for as long as it is.)
     if (this.cardsUp > CARDS_S && !here) return null;
     return (
       cards?.map((c) => {

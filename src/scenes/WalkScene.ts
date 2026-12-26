@@ -529,11 +529,11 @@ export class WalkScene implements Scene {
       const px = this.shiba.root.worldTransform.d;
       return this.shiba.hit(g, opts.isTouch ? Math.max(0, THUMB_PX / px / 2 - 80) : 0);
     };
-    // Press something special, or the words about it, and she goes and sees (from too far: up to it you walk).
+    // Press something special, or the words about it, and it's the same as the button.
     this.hud.hitSpecial = (g) => {
       const it = this.sim.special;
       if (this.sim.deed?.id === 'give' && this.marker.hit(g)) return true;
-      if (!it || it.hiding || !this.sim.inReach(it)) return false;
+      if (!it || it.hiding || this.sim.seeing) return false;
       return this.marker.hit(g) || (!it.ask && this.hud.onCards(g));
     };
     // Press the street and they walk toward your finger.

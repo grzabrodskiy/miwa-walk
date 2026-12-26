@@ -327,8 +327,10 @@ stalk, then let go of walk. Keep walking and she drags you along after it.
   Give (back to whoever's it is), Listen (the gossip); greyed "Enter" when there's nothing. It hops when the word changes. Things on the pavement come before a
   door, people and doors by whichever's nearer. Nothing starts because you stood still; what Miwa does off her own bat she still does.
 - **Something special? Press the button** (`WalkSim.special`): by a surprise, a stick, a lost puppy, the kittens or a shy dog, the button
-  within 2.7 m sends Miwa over, whatever else she had in mind. The words at the top say what it is and the very next thing to do
-  from where you are: walk up to it, press the button (by name), or go back to it. An arrow's over it. Kittens she'll see whoever's with her; for anything else a friend goes home. Walking on is a no. Once she has a glove or a puppy, the arrow is over whoever's missing it, or at the edge of
+  is lit for as long as the arrow's up (from 4.6 m), unless you're at a door, which comes first till you're within 2.7 m of the thing. One press is a yes:
+  Miwa drops whatever she was up to (not a chase, a door she's set on, or lying down in protest), the owner walks up to it (or back to it) and waits there till
+  it's done, even with the walk still held down. Let go and walk on, and that's a no after all. Meanwhile the button stays lit and the words say what's happening. The words at the top say what it is and the very next thing to do
+  from where you are: press the button (by name), or with a door in the way, walk up or go back to it. An arrow's over it. Kittens she'll see whoever's with her; for anything else a friend goes home. Walking on is a no. Once she has a glove or a puppy, the arrow is over whoever's missing it, or at the edge of
   the screen, pointing. Nothing you can see may need luck or guesswork to get.
   **Anything new you can do something about goes through `special`**: an arrow, a plain sentence, a word on the button, and it works from either side, whichever
   way you're walking. While you're beside somebody waiting for an answer, the words stay up and Miwa doesn't start on her paw.

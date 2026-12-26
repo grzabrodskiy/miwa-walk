@@ -58,6 +58,21 @@ const SPECIALS: Record<Exclude<Special['kind'], 'gossip' | 'swap'>, readonly [st
   photo: ['A photographer!', 'pose for a picture'],
 };
 
+/** …and while she's about it. */
+const DOING: Readonly<Record<Special['kind'], string>> = {
+  glove: 'Miwa’s picking up the glove',
+  biscuits: 'Miwa’s fetching the biscuits',
+  ball: 'Miwa’s fetching the ball',
+  stick: 'Miwa’s fetching the stick',
+  butterfly: 'Miwa’s making friends with the butterfly',
+  kittens: 'Miwa’s saying hello to the kittens',
+  puppy: 'Miwa’s looking after the puppy',
+  shy: 'Miwa’s sharing a treat with the shy dog',
+  photo: 'Off to have your picture taken',
+  swap: 'Off to see the gentleman',
+  gossip: 'Off to hear the gossip',
+};
+
 const passed = (sim: WalkSim, x: number) => (x - sim.owner.x) * sim.owner.heading < 0;
 
 /** What it is, and what to do about it: it has to work if you do just that. */
@@ -72,12 +87,14 @@ function sign(sim: WalkSim, it: Special): Notice {
   if (it.kind === 'swap') return forThem(sim, it.ask!);
   const [what, does] = SPECIALS[it.kind];
   if (it.hiding) return { title: `${what} The scream scared them. Give them a moment` };
-  if (!sim.inReach(it)) {
+  const { deed } = sim;
+  const its = deed?.it?.x === it.x;
+  // (With a door right here, the button's for that: this is further on.)
+  if (!its && !sim.inReach(it)) {
     const go = `${passed(sim, it.x) ? 'Go back' : 'Walk up'} to ${it.ask ? 'them' : 'it'}`;
     return { title: `${what} ${go} and Miwa will ${does}` };
   }
-  const { deed } = sim;
-  if (!deed) return { title: what }; // (she's busy, or on her way)
+  if (!deed || !its) return { title: what };
   return { title: `${what} Press ${DEED_WORDS[deed.id]} and Miwa will ${does}`, press: true };
 }
 
@@ -103,6 +120,7 @@ const yours = (sim: WalkSim, ask: Ask): string => {
 
 /** All there is to read just now, side by side: choices, or a notice. */
 export function cardsFor(sim: WalkSim): readonly (Choice | Notice)[] | null {
+  if (sim.seeing) return [{ title: DOING[sim.seeing.kind] }];
   if (sim.asking && !sim.chatting) return [{ title: 'Smile, Miwa! Hold still for the camera' }];
   if (sim.asking && sim.asking.heardAt !== null)
     return [{ title: 'It’s a long story… Walk off if you’ve heard enough' }];
@@ -112,6 +130,9 @@ export function cardsFor(sim: WalkSim): readonly (Choice | Notice)[] | null {
   const notice = it && [sign(sim, it)];
   // (On an errand, it's the errand that counts, but for what's right here.)
   if (notice && sim.takeBack && sim.inReach(it)) return notice;
+  // (Whatever she's up to, she'd leave it for this: the button's for it, so are the words.)
+  const weighed = it?.kind === 'shy' || it?.kind === 'photo';
+  if (notice && sim.shiba.misbehaving && sim.deed?.it && !weighed) return notice;
   const choices = choicesFor(sim);
   if (choices || notice) return choices ?? notice;
   if (sim.owed) return [forThem(sim, sim.owed)];
@@ -166,10 +187,10 @@ export function choicesFor(sim: WalkSim): Choice[] | null {
   if (sim.shyNear) return shy(sim);
   if (sim.theft) return unpaid(sim);
   const here = sim.special;
-  if (here && sim.inReach(here)) {
-    if (here.kind === 'photo') return photo(sim);
-  }
-  if (sim.deed?.id === 'help' && sim.swapping) return fetchIt(sim, sim.swapping);
+  if (here?.kind === 'photo' && sim.deed?.id === 'pose') return photo(sim);
+  const { deed } = sim;
+  const his = deed?.id === 'help' && (deed.chunk !== null || deed.it?.kind === 'swap');
+  if (his && sim.swapping) return fetchIt(sim, sim.swapping);
   if (sim.takeBack) return errand(sim, sim.takeBack);
   const door = sim.doorNearby;
   if (!shiba.misbehaving || shiba.sweet) {

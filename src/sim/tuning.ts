@@ -367,8 +367,15 @@ export const TUNING = {
     boxRoom: 3,
     /** You're told about something special this far off (m), … */
     tellFrom: 4.6,
-    /** …and within this far of it (m), the button's for it. */
+    /** …and within this far of it (m) she can start on it; from further off, you walk up first. */
     standWithin: 2.7,
+    /**
+     * Said yes to: on the way there she's on her best behavior (topped up to this, s), you leave
+     * her this much leash to spare (m), and if it hasn't worked out after this long (s), on you go.
+     */
+    onTheWay: 0.3,
+    slack: 0.25,
+    seeFor: 14,
     /**
      * How often at least one shiba friend is about, at least two, three, all four. The first
      * sits within the first range (m), the rest within the second: walks get that far.
