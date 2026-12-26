@@ -31,7 +31,7 @@ export function markFor(sim: WalkSim): Mark | null {
   if (it && (!home || sim.inReach(it)))
     return { x: it.x, y: it.ask ? OVER_PERSON_Y : TIP_Y, follow: false };
   // (…or the shop you've been told about.)
-  const to = home ?? (sim.visit || sim.theft ? null : sim.tip);
+  const to = home ?? sim.owed ?? (sim.visit || sim.theft ? null : sim.tip);
   return to && { x: to.x, y: OVER_PERSON_Y, follow: true };
 }
 

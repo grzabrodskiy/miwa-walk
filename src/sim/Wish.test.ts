@@ -114,6 +114,30 @@ describe('her secret wish', () => {
     until(back, () => back.company === null, 1, TUNING.finds.stay.stick + 2);
   });
 
+  it.each([-1, 1] as const)('a stick: stop beside it, whichever way you’re going (%i)', (way) => {
+    for (const off of [-2, -1, 0, 1, 2]) {
+      const sim = wishing('stick');
+      const { x } = sim.sticks[1]!;
+      sim.owner.x = sim.owner.prevX = x + off;
+      sim.owner.heading = way;
+      sim.shiba.x = sim.shiba.prevX = x + off + way * TUNING.shiba.trotOffset;
+      sim.step(DT, on());
+      expect(sim.special?.kind).toBe('stick');
+      expect(granted(until(sim, () => sim.wish!.granted, 0, 6))).toBe(true);
+      expect(sim.sticks[1]!.taken).toBe(true);
+    }
+  });
+
+  it('a stick is still a stick once she’s had one: stop, and it’s hers', () => {
+    const sim = wishing('stick');
+    sim.wish!.granted = true;
+    const { x } = sim.sticks[2]!;
+    sim.owner.x = sim.owner.prevX = x - 1;
+    sim.shiba.x = sim.shiba.prevX = x + 0.3;
+    until(sim, () => sim.sticks[2]!.taken, 0, 6);
+    expect(sim.company?.kind).toBe('stick');
+  });
+
   it('has sticks to spare, clear of the doors', () => {
     for (let seed = 1; seed <= 30; seed++) {
       const { sticks } = new WalkSim({ seed, wish: 'stick' });

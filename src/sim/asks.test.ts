@@ -63,24 +63,62 @@ describe('people with something for you', () => {
     expect(sim.shiba.absorbed).toBe(false);
   });
 
-  it('a swap: two treats and it’s off the list, but only if you say so', () => {
-    const { sim, ask, run, how } = meet('swap');
-    const treats = sim.treats;
-    run(3);
+  /** In and out of the shop, however long that takes. */
+  const errand = (from: number, move: -1 | 0 | 1 = 0) => {
+    const m = meet('swap', from);
+    const { treats } = m.sim;
+    m.run(DT * 2, { move });
+    m.sim.step(DT, { ...EMPTY_INPUT, enterPressed: true });
+    expect(m.sim.visit?.chunk).toBe(m.ask.chunk);
+    const door = m.sim.visit!.doorX;
+    let last = m.sim.owner.x;
+    for (let t = 0; t < 30 && m.sim.visit; t += DT) {
+      m.run(DT);
+      expect(Math.abs(m.sim.owner.x - last)).toBeLessThan(0.05); // (on foot, all the way)
+      expect(Math.abs(m.sim.shiba.x - m.sim.owner.x)).toBeLessThan(TUNING.leash.length + 0.2);
+      if (m.sim.visit?.phase === 'in') expect(m.sim.owner.x).toBeCloseTo(door, 1);
+      last = m.sim.owner.x;
+    }
+    return { ...m, treats };
+  };
+
+  it.each([-2.4, 0, 2.4])(
+    'a swap: into his shop from beside him (%d m), back, and it’s yours',
+    (d) => {
+      const { sim, ask, run, how, treats } = errand(d);
+      const what = ask.what!;
+      expect(how()).toEqual(['bought']);
+      expect(sim.needs(what)).toBe(true);
+      expect(sim.owed).toBe(ask);
+      run(6, { move: ask.x > sim.owner.x ? 1 : -1 });
+      expect(how()).toEqual(['bought', 'done']);
+      expect(sim.needs(what)).toBe(false);
+      expect(sim.treats).toBe(treats); // (nothing to do with treats)
+      expect(sim.owed).toBeNull();
+    },
+  );
+
+  it('…only if you say so, and never for what’s sold right there', () => {
+    const { sim, run, how } = meet('swap');
+    (sim as unknown as { pawAt: number }).pawAt = 0;
+    // (However long you stand there thinking, he's still what there is to read about.)
+    for (let i = 0; i < 20; i++) {
+      run(1);
+      expect(sim.special?.ask).toBe(sim.asks[0]);
+    }
     expect(how()).toEqual([]);
-    expect(sim.treats).toBe(treats);
-    const what = ask.what!;
-    sim.step(DT, { ...EMPTY_INPUT, treatPressed: true });
-    expect(sim.needs(what)).toBe(false);
-    expect(sim.treats).toBe(treats - A.swap.treats);
+    expect(sim.visit).toBeNull();
+    for (let seed = 1; seed <= 60; seed++)
+      for (const a of new WalkSim({ seed }).asks)
+        if (a.kind === 'swap') expect(a.what).not.toBe(shopAt(seed, a.chunk).kind);
   });
 
-  it('…not enough treats, no swap: Miwa gets it, as ever', () => {
+  it('…and a treat given beside him is Miwa’s, as ever', () => {
     const { sim, ask } = meet('swap');
-    sim.treats = 1;
+    const { treats } = sim;
     sim.step(DT, { ...EMPTY_INPUT, treatPressed: true });
     expect(ask.done).toBe(false);
-    expect(sim.treats).toBe(0);
+    expect(sim.treats).toBe(treats - 1);
   });
 
   it('the gossip stops you, even walking on; hear her out and she knows a shop', () => {

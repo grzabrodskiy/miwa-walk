@@ -15,7 +15,7 @@ import type { Past } from '@/sim/past';
 import type { WishId } from '@/sim/Wish';
 import { WalkSim } from '@/sim/WalkSim';
 import { shopNews } from '@/view/shopNews';
-import { drawItem, itemName, itemPhrase, SHOP_ITEMS, shopkeeper } from '@/view/shopItems';
+import { drawnItem, itemName, itemPhrase, SHOP_ITEMS, shopkeeper } from '@/view/shopItems';
 import { drawTreat } from '@/view/treatArt';
 import { type ShopKind, doorAt, FACADE_CHUNK_M, GROUND_SALT, shopAt } from '@/sim/street';
 import { BirdView } from '@/view/BirdView';
@@ -1428,8 +1428,15 @@ export class WalkScene implements Scene {
     if (e.type === 'wishHint') {
       const clues = voice.wishClues[e.wish];
       const lines = e.level === 1 ? voice.wishAsk : e.level === 2 ? clues.some : clues.plain;
+      // (A stick has its own sign.)
+      if (this.sim.special?.kind === 'stick') return;
       this.nextLine = { text: this.line(lines), wait: 1 }; // (see her first)
-      if (e.level === 1) this.hud.toast('Miwa has a secret wish today. What could it be?', 3, 1);
+      if (e.level === 1)
+        this.hud.toast(
+          'Miwa has a secret wish! To be petted, to scream, to sit with you, or a stick?',
+          3,
+          1,
+        );
     }
     if (e.type === 'wishNo')
       this.nextLine = {
@@ -1754,12 +1761,22 @@ export class WalkScene implements Scene {
       this.nextLine = null;
       return;
     }
+    if (e.how === 'bought') return; // (it's in the basket: on to him with it)
     if (e.kind === 'swap' && e.what) {
+      // Theirs, out of the basket (unless there's one for you in there too)…
+      const theirs = shopAt(sim.seed, e.chunk).kind;
+      const to = this.people.handOf(e.chunk, this.treatPt)?.clone();
+      if (to) {
+        const g = drawnItem(theirs, sim.seed);
+        this.finds.fromBasket(g, to, () => this.people.give(e.chunk, theirs));
+      }
+      const i = this.basket.indexOf(theirs);
+      if (i >= 0 && !sim.list.some((l) => l.kind === theirs && l.got)) this.basket.splice(i, 1);
+      this.owner.setBasket(this.basket, sim.seed);
+      // …and yours, into it.
       const from = this.people.handOver(e.chunk, this.treatPt);
       if (from) {
-        const g = new Graphics();
-        drawItem(g, e.what, 0, 6, 1, 0, sim.seed);
-        this.finds.toBasket(g, from);
+        this.finds.toBasket(drawnItem(e.what, sim.seed), from);
       }
       this.boughtThisVisit = null;
       this.loot = { kind: e.what, left: 0.7 };

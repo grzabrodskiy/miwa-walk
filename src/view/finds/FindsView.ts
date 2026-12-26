@@ -276,6 +276,12 @@ export class FindsView {
     this.fly(g, this.street(from), this.basket, { T: 0.7, h: 110, keep: true });
   }
 
+  /** …and out of it, to somebody's hand (a global point). */
+  fromBasket(g: Graphics, to: Point, then: () => void): void {
+    const at = this.street(to);
+    this.fly(g, this.basket(), () => at, { T: 0.6, h: 90, then });
+  }
+
   /** From her mouth into the owner's basket. */
   readonly handOver = (g: Graphics): void =>
     this.fly(g, this.mouth(), this.basket, { T: 0.65, h: 125, spin: -0.25, keep: true });

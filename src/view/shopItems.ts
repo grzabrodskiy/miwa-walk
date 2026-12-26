@@ -1,4 +1,4 @@
-import type { Graphics } from 'pixi.js';
+import { Graphics } from 'pixi.js';
 import type { OwnerId } from '@/scenes/voices';
 import type { ShopKind } from '@/sim/street';
 import { shade } from './palette';
@@ -105,6 +105,15 @@ export function itemName(kind: ShopKind, seed: number, owner: OwnerId = 'woman')
 export function itemPhrase(kind: ShopKind, seed: number, owner: OwnerId = 'woman'): string {
   return kind === 'books' ? itemName(kind, seed, owner) : itemName(kind, seed, owner).toLowerCase();
 }
+
+/** …with its article: what you'd ask for over the counter ("a baguette", "some sencha tea"). */
+export function itemAsked(kind: ShopKind, seed: number): string {
+  if (kind === 'books') return 'a good book';
+  return `${ONE_OF.has(kind) ? 'a' : 'some'} ${itemPhrase(kind, seed)}`;
+}
+const ONE_OF: ReadonlySet<ShopKind> = new Set<ShopKind>([
+  ...(['bakery', 'ramen', 'patisserie', 'stationery', 'bento', 'toys', 'records'] as const),
+]);
 
 const CREAM = 0xf3ead8;
 const LEAF = 0x5f8a4a;
@@ -511,4 +520,11 @@ function bouquetArt(g: Graphics, b: Bouquet): void {
   g.poly([-11, -22, 11, -22, 5, 0, -5, 0]).fill(0xe6d6b8).stroke(LINE);
   g.poly([4, -22, 11, -22, 5, 0, 2, 0]).fill({ color: 0xc9b48e, alpha: 0.6 });
   g.rect(-8, -11, 15, 2.5).fill(0x9a7448);
+}
+
+/** One on its own, to fly in or out of the basket. */
+export function drawnItem(kind: ShopKind, seed: number): Graphics {
+  const g = new Graphics();
+  drawItem(g, kind, 0, 6, 1, 0, seed);
+  return g;
 }

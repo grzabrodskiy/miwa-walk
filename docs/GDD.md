@@ -320,12 +320,15 @@ stalk, then let go of walk. Keep walking and she drags you along after it.
   news after 12 s). On the street there's only a small gold arrow over what the words are about, or over a door you can go in. While there's
   something to read nobody chats, and while somebody's talking messages wait. (People talk in cream bubbles, by whoever's talking; every
   other box is the dark one with a gold edge, `view/messageBox.ts`.) The owners make small talk every 9 s at most. A message has to say
-  something you can't already see: no "just browsing", no "praise!".
-- **Something special? Stand still** (`WalkSim.special`): by a surprise, a lost puppy, the kittens or a shy dog, stopping for half a
+  something you can't already see: no "just browsing", no "praise!". Cards are plain phrases anybody would say ("uses 1 of your 3 treats", not "1 of your 3"),
+  name who it's for, wrap rather than shrink, and pressing one does what it says.
+- **Something special? Stand still** (`WalkSim.special`): by a surprise, a stick, a lost puppy, the kittens or a shy dog, stopping for half a
   second within 2.7 m sends Miwa over, whatever else she had in mind. The words at the top say what it is and the very next thing to do
   from where you are: walk up to it, stand still, or go back to it. An arrow's over it. Pressing it, or the words, works too. Called away on
   the way, she tries again after 4 s if you're still there. Kittens she'll see whoever's with her; for anything else a friend goes home. Walking on is a no. Once she has a glove or a puppy, the arrow is over whoever's missing it, or at the edge of
   the screen, pointing. Nothing you can see may need luck or guesswork to get.
+  **Anything new you can do something about goes through `special`**: an arrow, a plain sentence, and stopping or pressing works from either side, whichever
+  way you're walking. While you're beside somebody waiting for an answer, the words stay up and Miwa doesn't start on her paw.
 - The ring round a button is what's left of what it costs: Treat, a piece for each one you
   have; Scream, her breath; Praise, how much more of it she can take.
 - Every choice is consequential and obvious: each verb has a cost or a limit, an effect of its own, and a sign of both on
@@ -439,8 +442,9 @@ that the director fills based on day, weather and time of day.
   Kuma gives up after 3.5 s). The cards offer the ticket, and the treat if there is one (else running). Holding the walk down as they're
   stopped isn't running off. Never with under 4 minutes left.
 - **People with something for you** (`sim/asks.ts`, `TUNING.asks`; each at most once a walk, 26 to 44 m apart, a gold arrow over them). They help, at a
-  price, or hold you up. **A photographer**: stand still and it's about 3 minutes for 2 treats. **A neighbour** holding up something from your list:
-  2 treats and it's yours (the Treat button, or tap them; standing there isn't giving). **The street gossip** stops you as you pass: hear her out (about
+  price, or hold you up. **A photographer**: stand still and it's about 3 minutes for 2 treats. **A gentleman** holding something from your list, who'd
+  swap it for something from the shop he's outside but can't go in himself: Enter (or press him, or the card) from beside him and in you go, buy it, and take
+  it to him. It costs the time a visit takes. Never something from your list that's sold right there; that shop has it in stock. **The street gossip** stops you as you pass: hear her out (about
   2 minutes) and an arrow leads to the nearest shop with something you need, which will have it; a scream sends her off (also before you get
   there); out of breath, walk off, for some strength. Her line first, then the choices. Never while there's something in Miwa's mouth, a theft or the police.
 - **Strange sightings** (`view/sightings/`). Two or three a walk, never the same one twice: something very big with spines behind the skyline, a saucer
@@ -474,7 +478,7 @@ that the director fills based on day, weather and time of day.
     time. Change your mind, and going back takes her home after all.
   - **A dog too shy to come out** (a third of walks): two eyes behind a planter of lavender. Miwa sits down
     a step away and looks at you. **Share a treat** and out it hops, nose to nose, and
-    Miwa trusts you more; if that was **your last one**, a lot more. Or **walk on** and
+    Miwa trusts you more (a treat given while the words are about the shy dog is always the shy dog's, however far Miwa's got); if that was **your last one**, a lot more. Or **walk on** and
     keep it for when Miwa digs her heels in. Nothing in your pocket: it'll still be there later.
   - The end card says which you did, and each way has its own ending (a treat shared, only if it was the last).
   - Whoever's been robbed shouts compliments ("Stop that beautiful thief!", "This noble wolf
@@ -491,7 +495,7 @@ that the director fills based on day, weather and time of day.
   - **A stroke**: she walks pressed against your leg, bumping your hand. Stop and pet her (she won't duck).
   - **A good scream**: chin up, a deep breath, and nothing comes out. Press Scream.
   - **To watch the street with you**: she sits down facing the road. Stop, and stay four seconds.
-  - **A stick**: there's one on the pavement. Wait while she looks at it, or go back when she keeps looking round (there's another further on).
+  - **A stick**: there's one on the pavement. It has an arrow like anything else: stop beside it (there's another further on).
     She carries it for a while.
   Granted: a big lift in mood and trust, and she walks at heel for 10 s. A wrong guess (a treat, a stroke, a scream, praise)
   gets "…no", a line, and another look soon after; it costs nothing. The end card always tells you what it was. She keeps it to herself in the rain,

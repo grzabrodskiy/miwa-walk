@@ -30,6 +30,9 @@ export function speechBox(
     .stroke({ width: 2, color: GOLD, alpha: 0.75, join: 'round' });
 }
 
+/** (Dimmer than the title, but no harder to read.) */
+const SMALL = 0xddd6c8;
+
 /** Words for a box, the same size and weight everywhere; `small` print is dimmer: what a choice gets you, and costs. */
 export function boxText(words = '', small = false): Text {
   const U = PALETTE.ui;
@@ -39,7 +42,7 @@ export function boxText(words = '', small = false): Text {
       fontFamily: UI_FONT,
       fontWeight: '600',
       fontSize: 25 * UI_FONT_SCALE,
-      fill: small ? U.textDim : U.text,
+      fill: small ? SMALL : U.text,
     },
   });
 }

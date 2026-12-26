@@ -233,13 +233,14 @@ describe('a dog too shy to come out', () => {
     expect(back).toContainEqual({ type: 'shyWaiting', id: dog.id, left: 1 });
   });
 
-  it('a treat before she gets there is for Miwa', () => {
+  it('a treat before she gets there is for the shy one too, never for Miwa', () => {
     const sim = street();
-    sim.spawnShyDog(2.9);
-    walk(sim, has('dogSpotted'));
-    const seen = walk(sim, has('treat'), () => ({ treatPressed: true }), 1);
-    expect(has('treatShared')(seen)).toBe(false);
-    expect(has('treat')(seen)).toBe(true);
+    const dog = sim.spawnShyDog(2.9);
+    const seen = walk(sim, () => sim.shyNear !== null);
+    seen.push(...walk(sim, has('shyOut'), () => ({ treatPressed: sim.shyNear !== null })));
+    expect(seen).toContainEqual(expect.objectContaining({ type: 'treatShared', id: dog.id }));
+    expect(has('treat')(seen)).toBe(false);
+    expect(dog.shy).toBe(false);
   });
 
   it('is met on about half the walks', () => {

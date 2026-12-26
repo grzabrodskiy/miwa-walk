@@ -1,4 +1,4 @@
-import { type Container, Graphics, type Point } from 'pixi.js';
+import { type Container, type Point } from 'pixi.js';
 import { hash2, Rng } from '@/core/Rng';
 import { FACADE_CHUNK_M, type ShopKind } from '@/sim/street';
 import type { SimEvent } from '@/sim/types';
@@ -8,7 +8,7 @@ import { personScale, laneY, PX_PER_M } from '../projection';
 import { approach } from '@/core/math';
 import type { Ask, AskHow } from '@/sim/asks';
 import { TUNING } from '@/sim/tuning';
-import { drawItem } from '../shopItems';
+import { drawnItem } from '../shopItems';
 import {
   ASKERS,
   gloveOwnerAt,
@@ -191,7 +191,7 @@ export class StreetPeople {
 
   private asked(chunk: number, kind: Ask['kind'], how: AskHow): void {
     const s = this.standing.get(chunk);
-    if (!s || (how === 'start' && kind === 'photo')) return;
+    if (!s || how === 'bought' || (how === 'start' && kind === 'photo')) return;
     s.greeted = true;
     this.quiet = Math.min(this.quiet, 0.3);
     const [ask, done] = ASK_LINES[kind];
@@ -205,6 +205,14 @@ export class StreetPeople {
     return at;
   };
 
+  /** Something for them, into the hand they hold out: where that is (global)… */
+  handOf = (chunk: number, out: Point): Point | null =>
+    this.standing.get(chunk)?.view.handGlobal(out) ?? null;
+  /** …and they have it. */
+  give(chunk: number, what: ShopKind): void {
+    this.standing.get(chunk)?.view.bring(drawnItem(what, this.sim.seed), GOODS_SIZE);
+  }
+
   /** Whoever has something for you: holding it out, or lining up the picture. */
   private attend(s: Someone & { view: StandingView }, ask: Ask, d: number | null): void {
     const { asking } = this.sim;
@@ -215,9 +223,7 @@ export class StreetPeople {
     const what = ask.done ? null : ask.what;
     if (what && this.goods.get(ask.chunk) !== what) {
       this.goods.set(ask.chunk, what);
-      const g = new Graphics();
-      drawItem(g, what, 0, 6, 1, 0, this.sim.seed);
-      s.view.bring(g, GOODS_SIZE);
+      s.view.bring(drawnItem(what, this.sim.seed), GOODS_SIZE);
     }
     s.view.askFor(what !== null && d !== null && Math.abs(d) < ASK_M + 1.5);
   }

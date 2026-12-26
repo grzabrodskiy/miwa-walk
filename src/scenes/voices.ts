@@ -1013,8 +1013,8 @@ const WOMAN: Voice = {
       'My dog has a portfolio now!',
     ],
     swap: [
-      'Paid in biscuits! One thing off the list.',
-      'Swapped! Sorry, Miwa, those were yours.',
+      'A favour for a favour! One thing off the list.',
+      'Swapped! And we made a friend, Miwa.',
       'Best deal on the street!',
       'Who needs shops? We have neighbours!',
     ],
@@ -2090,9 +2090,9 @@ const SAMURAI: Voice = {
     ],
     swap: [
       'A fair trade between honourable folk.',
-      'Biscuits are the oldest currency.',
+      'He feared the shop. We did not, Miwa.',
       'One less door to face. Thank you, Miwa.',
-      'She gave up two treats for the cause. A hero.',
+      'A favour given, a favour returned.',
     ],
     gossip: [
       'A long tale. At the end of it, a shop.',

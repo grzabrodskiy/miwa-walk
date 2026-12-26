@@ -226,7 +226,7 @@ export class WalkDiary {
         if (this.theft) this.theft.how = e.how;
         break;
       case 'ask':
-        if (e.how !== 'start') this.asks.push({ kind: e.kind, how: e.how });
+        if (e.how !== 'start' && e.how !== 'bought') this.asks.push({ kind: e.kind, how: e.how });
         break;
       case 'police':
         if (e.how !== 'halt') this.police = e.how;
@@ -332,7 +332,7 @@ const TURN_STORIES: Partial<Record<ShopTurn, string>> = {
 
 const ASK_STORIES: Record<string, string> = {
   'photo done': 'A photographer took her portrait, and paid the model in treats.',
-  'swap done': 'You swapped two treats for something on your list.',
+  'swap done': 'A gentleman wouldn’t go into a shop. You went for him, and got a swap.',
   'gossip done': 'The street gossip told you everything, and where a shop was.',
   'gossip shooed': 'She screamed the street gossip into silence.',
 };

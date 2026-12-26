@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { BehaviorId } from '@/sim/types';
 import { EMPTY_INPUT } from '@/sim/types';
 import { WalkSim } from '@/sim/WalkSim';
+import { TUNING } from '@/sim/tuning';
+import type { FindKind } from '@/sim/Finds';
 import { cardsFor, choicesFor } from './choices';
 
 const start = () => {
@@ -12,6 +14,8 @@ const start = () => {
   sim.shiba.phaseDuration = 999;
   return sim;
 };
+/** The minutes in "takes 3 min". */
+const min = (cost: string) => parseInt(cost.replace('takes ', ''));
 const during = (sim: WalkSim, id: BehaviorId) => {
   sim.shiba.force(id, 'active');
   return choicesFor(sim)!;
@@ -34,7 +38,7 @@ describe('what you can do about her', () => {
         expect(c.gain, id).not.toBe('');
         expect(c.cost, id).not.toBe('');
       }
-    expect(during(start(), 'scent')[0]!.gain).toBe('happier');
+    expect(during(start(), 'scent')[0]!.gain).toBe('she’s happier');
     expect(during(start(), 'plant')[0]!.gain).not.toContain('happier');
   });
 
@@ -44,7 +48,7 @@ describe('what you can do about her', () => {
     sim.step(1 / 60, { ...EMPTY_INPUT });
     expect(choicesFor(sim)![1]).toMatchObject({
       gain: 'scares it off',
-      cost: 'no breath for 2 min',
+      cost: 'can’t scream again for 2 min',
     });
     sim.shiba.screamCooldown = 7;
     expect(choicesFor(sim)![1]).toMatchObject({ act: 'treat' });
@@ -52,9 +56,9 @@ describe('what you can do about her', () => {
 
   it('counts the treats, down to the last', () => {
     const sim = start();
-    expect(during(sim, 'plant')[1]!.cost).toBe(`1 of your ${sim.treats}`);
+    expect(during(sim, 'plant')[1]!.cost).toBe(`uses 1 of your ${sim.treats} treats`);
     sim.treats = 1;
-    expect(during(sim, 'plant')[1]!.cost).toBe('your last');
+    expect(during(sim, 'plant')[1]!.cost).toBe('uses your last treat');
     sim.treats = 0;
     expect(during(sim, 'plant')[1]!.off).toBe(true);
   });
@@ -62,7 +66,7 @@ describe('what you can do about her', () => {
   it('the minutes it says are about the minutes it takes', () => {
     const sim = start();
     sim.shiba.force('plant', 'active');
-    const said = parseInt(choicesFor(sim)![0]!.cost);
+    const said = min(choicesFor(sim)![0]!.cost);
     const before = sim.minutesLeft;
     for (let i = 0; i < 60 * 30 && sim.shiba.behavior === 'plant'; i++)
       sim.step(1 / 60, { ...EMPTY_INPUT });
@@ -72,11 +76,11 @@ describe('what you can do about her', () => {
 
   it('says how long a treat lasts, and it’s less the fuller she is', () => {
     const sim = start();
-    expect(during(sim, 'plant')[1]!.gain).toBe('works for 2 min');
+    expect(during(sim, 'plant')[1]!.gain).toBe('she behaves for 2 min');
     sim.shiba.appetite = 0.5;
-    expect(during(sim, 'plant')[1]!.gain).toBe('works for 1 min');
+    expect(during(sim, 'plant')[1]!.gain).toBe('she behaves for 1 min');
     sim.shiba.appetite = 0;
-    expect(during(sim, 'plant')[1]!.gain).toBe('works for ½ min');
+    expect(during(sim, 'plant')[1]!.gain).toBe('she behaves for ½ min');
   });
 
   it('a cat she hasn’t seen: scream or chance it; nothing to say once she’s seen it', () => {
@@ -108,7 +112,7 @@ describe('what you can do about her', () => {
     const { mood } = sim.shiba;
     const { strength } = sim.owner;
     for (let i = 0; i < 60 * 4; i++) sim.step(1 / 60, { ...EMPTY_INPUT, move: 1 });
-    expect(choicesFor(sim)![0]!.title).toBe('Drag her');
+    expect(choicesFor(sim)![0]!.title).toBe('Drag her along');
     expect(sim.shiba.mood).toBeLessThan(mood - 0.05);
     expect(sim.owner.strength).toBeLessThan(strength - 10);
   });
@@ -134,27 +138,53 @@ describe('what you can do about her', () => {
       sim.step(1 / 60, { ...EMPTY_INPUT, move: 1 });
     expect(choicesFor(sim)![0]).toMatchObject({
       title: 'Let her say hello',
-      gain: 'kittens! much happier',
+      gain: 'kittens! she’s much happier',
     });
   });
 
-  it('says what to do next from where you are, and doing just that works', () => {
-    const sim = start();
-    sim.spawnFind('kittens');
-    sim.cats[0]!.noticed = true;
-    const line = () => {
-      const card = cardsFor(sim)?.[0];
-      return card && !('act' in card) ? card.title.replace('A box of kittens! ', '') : null;
-    };
-    const did = new Set<string>();
-    for (let i = 0; i < 60 * 30 && !sim.cats[0]!.kittensOut; i++) {
-      const says = line();
-      if (says) did.add(says);
-      const move = says?.startsWith('Stand') || sim.shiba.misbehaving ? 0 : 1;
-      sim.step(1 / 60, { ...EMPTY_INPUT, move });
-    }
-    expect([...did]).toEqual(['Walk up to it', 'Stand still and Miwa will say hello']);
-    expect(sim.cats[0]!.kittensOut).toBe(true);
+  it.each(['glove', 'biscuits', 'ball', 'butterfly', 'kittens', 'puppy'] as FindKind[])(
+    'says what to do from where you are, and doing just that works: %s',
+    (kind) => {
+      const sim = start();
+      sim.weather.step = () => {};
+      sim.spawnFind(kind);
+      // (She hasn't noticed any of it by herself.)
+      for (const c of sim.cats) c.noticed = true;
+      for (const d of sim.dogs) d.noticed = true;
+      for (const p of sim.scentSpots) p.fresh = false;
+      const said = new Set<string>();
+      let found = false;
+      for (let i = 0; i < 60 * 40 && !found; i++) {
+        const card = cardsFor(sim)?.[0];
+        const says = card && !('act' in card) ? card.title.replace(/^.*! /, '') : '';
+        if (says) said.add(says.replace(/ and Miwa will.*/, ''));
+        const move = says.startsWith('Stop') || sim.shiba.misbehaving ? 0 : 1;
+        sim.step(1 / 60, { ...EMPTY_INPUT, move });
+        found = sim.drainEvents().some((e) => e.type === 'find' && e.kind === kind);
+      }
+      expect([...said]).toEqual(['Walk up to it', 'Stop here']);
+      expect(found).toBe(true);
+    },
+  );
+
+  it('the gentleman outside a shop: what he has, what he’d like, and to take it to him', () => {
+    const sim = new WalkSim({ seed: 42, shopWhims: false, finds: false, wish: null, asks: false });
+    sim.cats.length = sim.dogs.length = sim.birds.length = 0;
+    sim.weather.start = Infinity;
+    sim.shiba.force('trot', 'active');
+    (sim as unknown as { pawAt: number }).pawAt = Infinity;
+    const ask = sim.spawnAsk('swap')!;
+    sim.owner.x = sim.owner.prevX = ask.x;
+    sim.shiba.x = sim.shiba.prevX = ask.x + TUNING.shiba.trotOffset;
+    sim.step(1 / 60, { ...EMPTY_INPUT });
+    const [buy, on] = choicesFor(sim)!;
+    expect(buy).toMatchObject({ act: 'enter' });
+    expect(buy!.title).toMatch(/^Enter and buy him (a|some) /);
+    expect(buy!.gain).toMatch(/^he gives you your /);
+    expect(on!.title).toBe('Walk on');
+    expect(sim.allows('enter')).toBe(true);
+    ask.got = true;
+    expect(cardsFor(sim)![0]!.title).toMatch(/^You have the .*! Take it to the gentleman/);
   });
 
   it('with somebody’s puppy: which way is home, which way isn’t, and how long it takes', () => {
@@ -165,11 +195,11 @@ describe('what you can do about her', () => {
       sim.step(1 / 60, { ...EMPTY_INPUT, move: sim.shiba.misbehaving ? 0 : 1 });
     expect(sim.takeBack).toMatchObject({ kind: 'puppy' });
     const [home, on] = choicesFor(sim)!;
-    expect(home!.title).toBe('◀ Take her home');
-    expect(on!.title).toBe('▶ She comes too');
-    const said = parseInt(home!.cost);
+    expect(home!.title).toBe('◀ Take the puppy home');
+    expect(on!.title).toBe('▶ Walk on with the puppy');
+    const said = min(home!.cost);
     for (let i = 0; i < 60 * 4; i++) sim.step(1 / 60, { ...EMPTY_INPUT, move: -1 });
-    expect(parseInt(choicesFor(sim)![0]!.cost)).toBeLessThanOrEqual(said);
+    expect(min(choicesFor(sim)![0]!.cost)).toBeLessThanOrEqual(said);
     for (let i = 0; i < 60 * 30 && sim.takeBack; i++)
       sim.step(1 / 60, { ...EMPTY_INPUT, move: -1 });
     expect(sim.pupOwner!.happy).toBe(true);

@@ -232,7 +232,8 @@ export const TUNING = {
     first: [14, 30] as const,
     apart: [26, 44] as const,
     photo: { takes: 3.4, minutes: 2, treats: 2 },
-    swap: { treats: 2 },
+    /** Back beside him with it (m), and it's a swap. */
+    swap: { near: 1.6 },
     gossip: { opening: 2.2, takes: 6.5, minutes: 1.5, near: 1.05, strength: 25, strengthLeft: 12 },
     /** Holding the walk down as she stops you isn't walking off, for this long (s); this far (m) is. */
     grace: 2.2,

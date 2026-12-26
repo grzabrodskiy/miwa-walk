@@ -39,9 +39,9 @@ import type { OwnerId } from '@/scenes/voices';
 
 const U = PALETTE.ui;
 /** The card in the top-left corner: a face and a bar each, hers and then Miwa's. */
-const CARD = { x: 16, y: 16, w: 286, h: 92 } as const;
+const CARD = { x: 16, y: 16, w: 286, h: 104 } as const;
 const BAR = { x: 72, w: 214, h: 28 } as const;
-const ROWS = [CARD.y + 27, CARD.y + 65] as const;
+const ROWS = [CARD.y + 28, CARD.y + 76] as const;
 /** What's in the corners, for laying out round it. */
 const CARD_R = CARD.x + CARD.w;
 const CARD_B = CARD.y + CARD.h;
@@ -238,7 +238,7 @@ export class Hud {
     // Swipe up (from anywhere you'd hold to walk) goes in: the "▲" on a door's sign.
     const swipes = new Map<number, { x: number; y: number; at: number; done: boolean }>();
     const holdStart = (e: FederatedPointerEvent) => {
-      if (this.pressDoor(e)) return;
+      if (this.pressCard(e) || this.pressDoor(e)) return;
       const local = this.root.toLocal(e.global);
       swipes.set(e.pointerId, { x: local.x, y: local.y, at: e.timeStamp, done: false });
       const walk = (this.streetSide?.(e.global) ?? 1) < 0 ? 'walkBack' : 'walk';
@@ -1003,7 +1003,9 @@ export class Hud {
     const about = cards?.map((c) => c.title.replace(/[◀▶]/, '')).join() ?? '';
     this.cardsUp = about === this.cardsAbout ? this.cardsUp + dt : 0;
     this.cardsAbout = about;
-    if (this.cardsUp > CARDS_S) return null;
+    // (With somebody waiting on your answer, for as long as you're standing there.)
+    const here = sim.special && sim.inReach(sim.special);
+    if (this.cardsUp > CARDS_S && !here) return null;
     return (
       cards?.map((c) => {
         if (!('act' in c) || c.off || c.act === 'stay') return c;
@@ -1021,6 +1023,16 @@ export class Hud {
       if (little) told.set(little, (told.get(little) ?? 0) + 1);
     }
     return little && told.get(little)! > TOLD ? null : cardsFor(sim);
+  }
+
+  /** Pressing a card does what it says, for as long as it's held. */
+  private pressCard(e: FederatedPointerEvent): boolean {
+    const card = this.choices.at(e.global);
+    if (!card) return false;
+    const { act, go } = card;
+    const what = act !== 'stay' ? act : go && (go < 0 ? 'walkBack' : 'walk');
+    if (what && !card.off) this.input.press(what, `pointer:${e.pointerId}`);
+    return true; // (standing still is standing still)
   }
 
   /** Whether a screen point's on the words at the top. */

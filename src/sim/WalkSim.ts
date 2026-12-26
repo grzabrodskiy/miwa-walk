@@ -103,7 +103,7 @@ const BREEDS = Object.keys(TUNING.dogs.breeds) as Breed[];
 
 /** Something along the street worth stopping for, and where it is (m). */
 export interface Special {
-  kind: 'glove' | 'biscuits' | 'ball' | 'butterfly' | 'kittens' | 'puppy' | 'shy' | AskKind;
+  kind: (typeof LYING)[number] | 'stick' | 'kittens' | 'puppy' | 'shy' | AskKind;
   /** …who it is, if it's somebody with something for you. */
   ask?: Ask;
   /** Hiding from a scream: not just now. */
@@ -651,9 +651,8 @@ export class WalkSim {
     }
     if (input.treatPressed && !this.pet?.given) {
       const door = this.doorNearby;
-      if (this.shyOne && this.treats > 0) this.shareTreat(this.shyOne);
+      if (this.shyNear && this.treats > 0) this.shareTreat(this.shyNear);
       else if (door && door.chunk === this.refusedDoor && this.treats > 0) this.reconsider(door);
-      else if (this.swapHere && this.treats >= TUNING.asks.swap.treats) this.swap(this.swapHere);
       else {
         if (this.paw?.given && this.treats > 0) this.shaken(); // (what a good girl)
         this.giveTreat();
@@ -740,7 +739,17 @@ export class WalkSim {
     // Miwa pulling for a door: that's the one (within the leash), even if you're nearer another.
     const p = this.pulling ? this.pullDoor : null;
     if (p && Math.abs(p.x - this.owner.x) <= TUNING.leash.length + 0.3) return p;
-    return nearestDoor(this.seed, this.owner.x, TUNING.shops.enterRange);
+    const near = nearestDoor(this.seed, this.owner.x, TUNING.shops.enterRange);
+    // Beside somebody who'd like something from in there: that door, from where you stand.
+    const ask = this.swapHere;
+    if (!ask) return near;
+    const off = (x: number) => Math.abs(x - this.owner.x);
+    return near && off(near.x) < off(ask.x) ? near : this.doorOf(ask);
+  }
+
+  /** The shop they're standing outside. */
+  private doorOf({ chunk }: Ask): { chunk: number; x: number; kind: ShopKind } {
+    return { chunk, x: doorAt(this.seed, chunk).x, kind: shopAt(this.seed, chunk).kind };
   }
 
   /** The door she's refused (no going in till you've been to another shop), if any. */
@@ -845,8 +854,9 @@ export class WalkSim {
     // Owner: to the door, walking like a person: a normal pace, then a firm stop over the
     // last step, landing on the door exactly. Miwa: just behind her, then in after her.
     const toDoor = v.doorX - owner.x;
+    const far = v.phase === 'approach' && Math.abs(toDoor) > S.enterRange;
     const pace = Math.min(
-      S.approachSpeed,
+      far ? TUNING.owner.walkSpeed : S.approachSpeed,
       Math.max(S.approachMinSpeed, Math.sqrt(2 * S.approachDecel * Math.abs(toDoor))),
     );
     // She sets off the way she always does (easing up to speed, owner.accel), not at a
@@ -869,7 +879,12 @@ export class WalkSim {
           ? S.outAhead
           : S.outAside
         : 0;
-    const shibaTarget = atDoor ? v.doorX + owner.heading * outSide : v.doorX + v.side * S.doorGap;
+    // (A few steps along to it first? She trots beside you.)
+    const shibaTarget = atDoor
+      ? v.doorX + owner.heading * outSide
+      : far
+        ? owner.x + Math.sign(toDoor) * TUNING.shiba.trotOffset
+        : v.doorX + v.side * S.doorGap;
     const wantV = clamp((shibaTarget - shiba.x) * 3, -S.followSpeed, S.followSpeed);
     shiba.velocity = approach(shiba.velocity, wantV, TUNING.shiba.accel * dt);
     owner.x += owner.velocity * dt;
@@ -886,6 +901,7 @@ export class WalkSim {
           Math.abs(owner.x - v.doorX) < 0.005 && // (she lands on it exactly: see ownerV)
           Math.abs(shiba.x - shibaTarget) < 0.1 &&
           Math.abs(shiba.velocity) < 0.4;
+        if (far) v.t = 0;
         if (settled || v.t > 6) {
           if (settled) owner.x = v.doorX; // (the last few mm: under a pixel)
           v.t = 0;
@@ -959,8 +975,11 @@ export class WalkSim {
           // Bought in here (into the basket); it's ticked off the list once they're out.
           // Unless they're out of it: then it's another shop of this kind.
           const needed = this.needs(v.kind);
+          const { swapping } = this;
+          const forThem = swapping?.chunk === v.chunk && !swapping.got;
           v.soldOut =
             needed &&
+            !forThem && // (they've seen it in the window)
             (this.soldOutDoors.has(v.chunk) ||
               (this.outOf.has(v.kind) && !this.soldOutKinds.has(v.kind)));
           if (v.soldOut) {
@@ -970,9 +989,10 @@ export class WalkSim {
           v.gag = this.rollGag(v);
           v.turn = this.rollTurn(v);
           v.stolen = v.gag !== null && STOLEN.has(v.gag) && v.kind === gagShop(v.gag);
-          v.buying = needed && !v.soldOut && !v.stolen;
+          v.buying = (needed || forThem) && !v.soldOut && !v.stolen;
+          v.forThem = forThem && v.buying;
           const moment = v.fed || v.soldOut || v.regular || v.snubbed || v.paying || v.turn;
-          v.pace = v.gag ? 'gag' : moment ? 'moment' : needed ? 'buying' : 'looking';
+          v.pace = v.gag ? 'gag' : moment ? 'moment' : needed || forThem ? 'buying' : 'looking';
           if (v.eager) {
             shiba.mood = Math.min(1, shiba.mood + S.eagerMood);
             shiba.bond = Math.min(100, shiba.bond + S.eagerBond);
@@ -996,6 +1016,11 @@ export class WalkSim {
         if (v.t >= S.outTime) {
           const also = v.turn && this.takeTurn(v, v.turn);
           if (v.buying) this.buy(v.kind);
+          const { swapping } = this;
+          if (v.forThem && swapping) {
+            swapping.got = true;
+            this.askEvent(swapping, 'bought');
+          }
           if (v.soldOut) this.events.push({ type: 'soldOut', kind: v.kind });
           this.events.push({
             type: 'shopExit',
@@ -1195,14 +1220,27 @@ export class WalkSim {
 
   /** What they've got to spare, if it's still on the list (else the next thing that is). */
   spare(ask: Ask): ShopKind | null {
-    if (ask.what && !this.needs(ask.what)) ask.what = this.list.find((e) => !e.got)?.kind ?? null;
+    const here = shopAt(this.seed, ask.chunk).kind;
+    if (!ask.what || !this.needs(ask.what))
+      ask.what = this.list.find((e) => !e.got && e.kind !== here)?.kind ?? null;
     return ask.what;
   }
 
-  /** The neighbour with something to spare, if you're right there. */
+  /** Whoever's told you what they'd swap for it, till that's settled. */
+  get swapping(): Ask | null {
+    return this.asks.find((a) => a.told && !a.done && this.spare(a) !== null) ?? null;
+  }
+
+  /** …and you have it, to take to them. */
+  get owed(): Ask | null {
+    const { swapping } = this;
+    return swapping?.got && !this.visit && !this.won && !this.timeUp ? swapping : null;
+  }
+
+  /** The neighbour with something to spare, if you're right there and haven't been in for him yet. */
   private get swapHere(): Ask | null {
     const it = this.special;
-    return it?.kind === 'swap' && this.inReach(it) ? it.ask! : null;
+    return it?.kind === 'swap' && !it.ask!.got && this.inReach(it) ? it.ask! : null;
   }
 
   private beginAsk(ask: Ask): void {
@@ -1212,7 +1250,7 @@ export class WalkSim {
   }
 
   private askEvent(ask: Ask, how: AskHow): void {
-    if (how !== 'start') ask.done = true;
+    if (how !== 'start' && how !== 'bought') ask.done = true;
     const { kind, chunk, what } = ask;
     this.events.push({ type: 'ask', kind, how, chunk, what });
   }
@@ -1225,12 +1263,10 @@ export class WalkSim {
     this.askEvent(asking.ask, how);
   }
 
-  /** Yours for a couple of treats. */
+  /** Theirs for them, and yours for you. */
   private swap(ask: Ask): void {
     const what = this.spare(ask);
-    if (!what || this.treats < TUNING.asks.swap.treats) return;
-    this.treats -= TUNING.asks.swap.treats;
-    this.treatAt = this.time;
+    if (!what) return;
     this.askEvent(ask, 'done');
     this.buy(what);
   }
@@ -1241,8 +1277,14 @@ export class WalkSim {
     if (this.tip && !this.needs(this.tip.kind)) this.tip = null;
     if (!asking) {
       for (const ask of this.asks) {
-        if (ask.kind !== 'gossip' || ask.done) continue;
+        if (ask.done) continue;
         const off = Math.abs(ask.x - owner.x);
+        if (ask.kind === 'swap' && this.askable) {
+          if (Math.abs(ask.x - shiba.x) < TUNING.finds.tellFrom && !this.barred.has(ask.chunk))
+            ask.told = true;
+          if (ask.got && off < A.swap.near) this.swap(ask);
+        }
+        if (ask.kind !== 'gossip') continue;
         if (shiba.screaming && off < TUNING.finds.tellFrom) this.askEvent(ask, 'shooed');
         else if (off < A.gossip.near && this.askable && !shiba.recovering) this.beginAsk(ask);
       }
@@ -1301,7 +1343,8 @@ export class WalkSim {
     if (old >= 0) this.asks.splice(old, 1);
     this.pawSeen.add(p.chunk);
     const what = kind === 'swap' ? (this.list.find((e) => !e.got)?.kind ?? null) : null;
-    const ask = { kind, chunk: p.chunk, x: p.x, done: false, what };
+    const ask = { kind, chunk: p.chunk, x: p.x, done: false, what, told: false, got: false };
+    this.spare(ask);
     this.asks.push(ask);
     return ask;
   }
@@ -1544,6 +1587,9 @@ export class WalkSim {
     for (const spot of spots)
       if (spot.find && !spot.found && !this.weather.raining && isLying(spot.find))
         all.push({ it: { kind: spot.find, x: spot.x }, go: () => this.goToRead(spot) });
+    for (const stick of free && !this.play && !this.weather.raining ? this.sticks : [])
+      if (!stick.taken)
+        all.push({ it: { kind: 'stick', x: stick.x }, go: () => this.goToStick(stick) });
     for (const dog of free && !this.play ? this.dogs : [])
       if ((dog.lost || dog.shy) && dog.treatAt === null)
         all.push({
@@ -1552,12 +1598,15 @@ export class WalkSim {
         });
     if (this.askable)
       for (const ask of this.asks) {
-        if (ask.done || (ask.kind === 'swap' && !this.spare(ask))) continue;
-        // (Standing there with your treats out isn't giving them: that takes a press.)
+        if (ask.done) continue;
+        if (ask.kind === 'swap' && (!this.spare(ask) || (!ask.got && this.barred.has(ask.chunk))))
+          continue;
+        // (Off into a shop takes a press: standing about isn't asking for it.)
         const go =
-          ask.kind === 'swap'
-            ? (pressed: boolean) => pressed && this.swap(ask)
-            : () => this.beginAsk(ask);
+          ask.kind !== 'swap'
+            ? () => this.beginAsk(ask)
+            : (pressed: boolean) =>
+                ask.got ? this.swap(ask) : pressed && this.tryEnter(this.doorOf(ask));
         all.push({ it: { kind: ask.kind, x: ask.x, ask }, go });
       }
     const far = (s: { it: Special }) => Math.abs(s.it.x - shiba.x);
@@ -1566,6 +1615,8 @@ export class WalkSim {
 
   /** Something worth stopping for: stand still by it, and Miwa goes to it. */
   get special(): Special | null {
+    const { wish } = this;
+    if (wish?.stick && wish.showing?.at === 'stick') return { kind: 'stick', x: wish.stick.x };
     return this.specials()[0]?.it ?? null;
   }
 
@@ -1746,6 +1797,8 @@ export class WalkSim {
     if (!this.sociable) return;
     if (shiba.behavior !== 'trot' || shiba.recovering || shiba.screaming) return;
     if (shiba.focused || weather.raining || owner.exhausted) return;
+    const { special } = this;
+    if (special && this.inReach(special)) return; // (you've something to see to first)
     for (const p of this.people) {
       if (this.pawSeen.has(p.chunk)) continue;
       const ahead = (p.x - shiba.x) * shiba.heading;
@@ -1975,10 +2028,10 @@ export class WalkSim {
     const W = TUNING.wish;
     if (!w) return;
     if (w.showing && shiba.behavior !== 'wish') w.showing = null;
-    if (w.granted) return;
+    if (w.granted && w.showing?.at !== 'stick') return; // (another stick's still a stick)
     if (this.visit) w.nextAt = Math.max(w.nextAt, time + W.settle);
     if (w.level > 0) this.heed(w, input, from);
-    if (time >= w.dueAt) return this.grant(w);
+    if (!w.granted && time >= w.dueAt) return this.grant(w);
     const standing = this.pressing === 0 && Math.abs(owner.velocity) < 0.05;
     if (w.showing) return this.stepShowing(w, dt, standing);
     if (!this.wishful) return;
@@ -2041,13 +2094,23 @@ export class WalkSim {
       // Hers, if you'll wait a moment (or you've come back for it).
       const there = Math.abs(shiba.x - shiba.targetX!) < 0.06;
       const letting = this.pressing === 0 || shiba.heading !== this.stickWay;
+      if (standing) shiba.phaseDuration = Math.max(shiba.phaseDuration, shiba.phaseTime + 0.5);
       showing.still = there && letting ? showing.still + dt : 0;
       if (showing.still < W.stickWait) return;
       w.stick.taken = true;
       shiba.satisfied(time);
       this.found('stick');
-      this.grant(w);
+      if (!w.granted) this.grant(w);
     }
+  }
+
+  /** You've stopped by one, whichever way you came: over she goes, and it's hers. */
+  private goToStick(stick: Stick): void {
+    const { wish: w } = this;
+    if (!w) return;
+    stick.seen = true;
+    w.stick = stick;
+    this.show(w, 'stick', false);
   }
 
   /** The way you were going when she first saw it. */
@@ -2156,6 +2219,14 @@ export class WalkSim {
     return Math.abs(shiba.x - dog.noseSpot(shiba.x)) < 0.2 ? dog : null;
   }
 
+  /** …or it's right here, and that's what there is to read about: a treat's for them, not for Miwa. */
+  get shyNear(): NpcDog | null {
+    const { greeting: dog, special: it } = this;
+    if (dog?.shy && dog.treatAt === null && this.shiba.behavior === 'greet') return dog;
+    if (it?.kind !== 'shy' || it.hiding) return null;
+    return this.dogs.find((d) => d.shy && d.treatAt === null && d.x === it.x) ?? null;
+  }
+
   /** One of your treats, for somebody who needs it more; the last one means the most. */
   private shareTreat(dog: NpcDog): void {
     const S = TUNING.shy;
@@ -2163,6 +2234,7 @@ export class WalkSim {
     this.treatAt = dog.treatAt = this.time;
     this.shiba.delight(last ? S.lastMood : S.mood, last ? S.lastBond : S.bond);
     this.events.push({ type: 'treatShared', id: dog.id, last });
+    if (this.greeting !== dog && this.shiba.behavior === 'trot') this.goToHelp(dog); // (over she goes)
   }
 
   /** Is Miwa out of the rain right now (under an awning or the owner's umbrella, or in a shop)? */
@@ -2765,6 +2837,8 @@ export interface ShopVisit {
   balk?: boolean;
   /** Inside, she's buying something on the list (ticked off on the way out). */
   buying?: boolean;
+  /** …for whoever's outside, who'll swap something for it. */
+  forThem?: boolean;
   /** …or they're out of it. */
   soldOut?: boolean;
   /** Which side of the door she waits on (where she was when you went for it). */
