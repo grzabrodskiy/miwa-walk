@@ -243,6 +243,19 @@ describe('a dog too shy to come out', () => {
     expect(dog.shy).toBe(false);
   });
 
+  it('the button shares one as well; with none to share, it’s grey, and Miwa says hello', () => {
+    for (const treats of [2, 0]) {
+      const sim = street();
+      sim.treats = treats;
+      const dog = sim.spawnShyDog(2.9);
+      walk(sim, () => sim.deed?.id === 'share');
+      expect(sim.deed).toMatchObject({ id: 'share', off: treats === 0 });
+      expect(sim.allows('enter')).toBe(treats > 0);
+      sim.step(DT, { ...EMPTY_INPUT, enterPressed: true });
+      expect(dog.treatAt !== null).toBe(treats > 0);
+    }
+  });
+
   it('is met on about half the walks', () => {
     let n = 0;
     for (let seed = 1; seed <= 200; seed++) {

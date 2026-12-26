@@ -39,6 +39,8 @@ export interface Wish {
   readonly tried: Set<Guess>;
   /** The stick she's thinking of. */
   stick: Stick | null;
+  /** You've told her she can have it. */
+  asked: boolean;
   /** Showing it now: at the stick, looking back at it, or (null) one of the others. */
   showing: { at: 'stick' | 'back' | null; still: number } | null;
 }
@@ -53,6 +55,7 @@ export const newWish = (id: WishId, nextAt: number): Wish => ({
   sat: 0,
   tried: new Set(),
   stick: null,
+  asked: false,
   showing: null,
 });
 

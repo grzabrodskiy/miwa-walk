@@ -532,6 +532,7 @@ export class WalkScene implements Scene {
     // Press something special, or the words about it, and she goes and sees (from too far: up to it you walk).
     this.hud.hitSpecial = (g) => {
       const it = this.sim.special;
+      if (this.sim.deed?.id === 'give' && this.marker.hit(g)) return true;
       if (!it || it.hiding || !this.sim.inReach(it)) return false;
       return this.marker.hit(g) || (!it.ask && this.hud.onCards(g));
     };
@@ -1115,7 +1116,9 @@ export class WalkScene implements Scene {
     // An arrow over the door, if there's a way in: which shops are worth it is the list's job,
     // and the words are all at the top. With something else to read, only if it's about this door.
     const { theft } = sim;
-    const elsewhere = this.hud.crowded && sim.shiba.behavior !== 'shopPull';
+    const { deed } = sim;
+    const about = sim.shiba.behavior === 'shopPull' || (deed?.id === 'help' && deed.chunk !== null);
+    const elsewhere = this.hud.crowded && !about;
     const open =
       near !== null &&
       (theft
@@ -1747,8 +1750,8 @@ export class WalkScene implements Scene {
     const { asking, chatting } = this.sim;
     if (!asking) return null;
     if (!chatting) return { sit: 1, head: -0.12, ears: 0.5, tail: -0.1, wag: 0.6 };
-    const yawn = Math.max(0, Math.sin((asking.t - 1.5) * 2.6));
-    const jaw = asking.t > 1.5 && asking.t < 2.7 ? yawn : 0;
+    const t = asking.heardAt === null ? 0 : asking.t - asking.heardAt; // (it's a long story)
+    const jaw = t > 1.5 && t < 2.7 ? Math.max(0, Math.sin((t - 1.5) * 2.6)) : 0;
     return { sit: 1, head: 0.12 - 0.4 * jaw, ears: -0.3 - 0.3 * jaw, look: 0.5, jaw, wag: 0 };
   }
 

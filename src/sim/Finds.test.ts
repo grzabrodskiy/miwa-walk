@@ -57,6 +57,8 @@ const upTo = (sim: WalkSim) =>
     20,
   );
 const has = (type: SimEvent['type']) => (es: SimEvent[]) => es.some((e) => e.type === type);
+/** Stood there, pressing the button when it's for something. */
+const press = (sim: WalkSim) => ({ move: 0 as const, enterPressed: sim.deed !== null });
 const ended = (es: SimEvent[]) => es.find((e) => e.type === 'findEnd');
 
 describe('surprises', () => {
@@ -210,7 +212,7 @@ describe('surprises', () => {
     expect(cat.kittensOut).toBe(false);
     walk(sim, () => sim.special?.hiding === false, undefined, F.kittensHide + 8);
     upTo(sim);
-    expect(has('find')(walk(sim, has('find'), () => ({ move: 0 }), 12))).toBe(true);
+    expect(has('find')(walk(sim, has('find'), press, 12))).toBe(true);
   });
 
   it.each(FRIEND_IDS)('%s trots just ahead of her, never through her, then goes home', (who) => {
@@ -285,7 +287,12 @@ describe('surprises', () => {
     for (const sim of withGlove()) {
       const { treats } = sim;
       const { bond } = sim.shiba;
-      const seen = walk(sim, has('findEnd'), () => ({ move: -1 }), 40);
+      const seen = walk(
+        sim,
+        has('findEnd'),
+        () => ({ move: -1, enterPressed: sim.deed?.id === 'give' }),
+        40,
+      );
       expect(ended(seen)).toMatchObject({ kind: 'glove', how: 'returned' });
       expect(sim.gloveOwner!.happy).toBe(true);
       expect(sim.treats).toBe(Math.min(TUNING.shops.treatsMax, treats + F.gloveThanks));
@@ -350,7 +357,7 @@ describe('surprises', () => {
   });
 
   it.each(['glove', 'biscuits', 'ball', 'butterfly', 'kittens', 'puppy'] as const)(
-    'stand still by it and she goes, even past it with other things on her mind: %s',
+    'press the button by it and she goes, even past it with other things on her mind: %s',
     (kind) => {
       const sim = street(kind);
       sim.weather.step = () => {}; // (dry)
@@ -367,7 +374,19 @@ describe('surprises', () => {
         10,
       );
       expect(has('find')(by)).toBe(false); // (walking on is a no)
-      const seen = walk(sim, has('find'), () => ({ move: 0 }), 12);
+      // (Standing about isn't asking for anything.)
+      const stood = walk(
+        sim,
+        () => false,
+        () => ({ move: 0 }),
+        3,
+      );
+      expect(has('find')(stood)).toBe(false);
+      expect(sim.special).toMatchObject({ kind });
+      const word = { butterfly: 'meet', kittens: 'meet', puppy: 'help' } as Record<string, string>;
+      expect(sim.deed).toMatchObject({ id: word[kind] ?? 'fetch', chunk: null });
+      expect(sim.allows('enter')).toBe(true);
+      const seen = walk(sim, has('find'), press, 12);
       expect(seen).toContainEqual(expect.objectContaining({ type: 'find', kind }));
       expect(sim.special).toBeNull();
     },
@@ -386,7 +405,7 @@ describe('surprises', () => {
       const seen = walk(
         sim,
         (es) => es.some((e) => e.type === 'find' && e.kind === kind),
-        () => ({ move: 0 }),
+        press,
         12,
       );
       expect(seen).toContainEqual(expect.objectContaining({ type: 'find', kind }));
@@ -399,14 +418,14 @@ describe('surprises', () => {
     sim.cats[0]!.noticed = true;
     walk(sim, () => sim.special !== null, undefined, 8);
     expect(sim.inReach(sim.special!)).toBe(false);
-    const press = { move: 0, seePressed: true } as const;
-    expect(has('kittensSpotted')(walk(sim, has('kittensSpotted'), () => press, 1))).toBe(false);
+    const tap = { move: 0, seePressed: true } as const;
+    expect(has('kittensSpotted')(walk(sim, has('kittensSpotted'), () => tap, 1))).toBe(false);
     upTo(sim);
-    sim.step(DT, { ...EMPTY_INPUT, ...press });
+    sim.step(DT, { ...EMPTY_INPUT, ...tap });
     expect(has('kittensSpotted')(sim.drainEvents())).toBe(true);
   });
 
-  it('lured off it, she isn’t sent straight back; still standing there, she tries again in a while', () => {
+  it('lured off it, she isn’t sent straight back; ask again, and she goes', () => {
     const sim = street('ball');
     sim.weather.step = () => {};
     walk(sim, has('scentSpotted'), () => ({ move: 1 }), 8);
@@ -424,6 +443,6 @@ describe('surprises', () => {
     );
     expect(seen.filter((e) => e.type === 'scentSpotted').length).toBeLessThanOrEqual(1);
     upTo(sim);
-    expect(has('find')(walk(sim, has('find'), () => ({ move: 0 }), 30))).toBe(true);
+    expect(has('find')(walk(sim, has('find'), press, 30))).toBe(true);
   });
 });

@@ -232,8 +232,6 @@ export const TUNING = {
     first: [14, 30] as const,
     apart: [26, 44] as const,
     photo: { takes: 3.4, minutes: 2, treats: 2 },
-    /** Back beside him with it (m), and it's a swap. */
-    swap: { near: 1.6 },
     gossip: { opening: 2.2, takes: 6.5, minutes: 1.5, near: 1.05, strength: 25, strengthLeft: 12 },
     /** Holding the walk down as she stops you isn't walking off, for this long (s); this far (m) is. */
     grace: 2.2,
@@ -369,11 +367,8 @@ export const TUNING = {
     boxRoom: 3,
     /** You're told about something special this far off (m), … */
     tellFrom: 4.6,
-    /** …and stand still this long (s) within this far of it (m), and she goes over. */
-    standFor: 0.5,
+    /** …and within this far of it (m), the button's for it. */
     standWithin: 2.7,
-    /** Called away on the way there: still standing, she tries again this much later (s). */
-    standAgain: 4,
     /**
      * How often at least one shiba friend is about, at least two, three, all four. The first
      * sits within the first range (m), the rest within the second: walks get that far.
@@ -413,7 +408,7 @@ export const TUNING = {
     },
     /**
      * Either, or: a glove lies at one of the first posts, this often, and whoever lost it is
-     * back the way you came, this far (m). They get it back within `reach`, for treats and a
+     * back the way you came, this far (m). They can have it back within `reach` of her, for treats and a
      * lot of trust; carry it `keepAfter` (m) further from them and it's Miwa's toy, and she
      * thinks a bit less of you for it (`keepBond`).
      */
@@ -425,7 +420,7 @@ export const TUNING = {
     keepAfter: 7,
     keepBond: 10,
     gloveOwnerRoom: 1.6,
-    reach: 0.98,
+    reach: 1.7,
     /** Biscuits in the bag (treats, up to shops.treatsMax). */
     treats: 1,
     /** She stands this far from the cat's box (m from its middle). */

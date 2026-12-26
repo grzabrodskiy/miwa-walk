@@ -43,12 +43,11 @@ export class ChoiceStrip {
     return this.root.visible && this.root.getBounds().containsPoint(global.x, global.y);
   }
 
-  /** The card a screen point's on, if it's a choice. */
-  at(global: PointData): Choice | null {
+  /** The card a screen point's on. */
+  at(global: PointData): Choice | Notice | null {
     if (!this.root.visible || this.on < 0.5) return null;
     const i = this.chips.children.findIndex((c) => c.getBounds().containsPoint(global.x, global.y));
-    const card = this.cards[i];
-    return card && 'act' in card ? card : null;
+    return this.cards[i] ?? null;
   }
 
   /** `scale`: the HUD's; `room`: the width there is for it. */

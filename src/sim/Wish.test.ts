@@ -96,9 +96,12 @@ describe('her secret wish', () => {
     until(sim, () => sim.shiba.behavior === 'trot', 0, 4);
   });
 
-  it('a stick: wait when she sees it, or go back for it', () => {
+  it('a stick: say she can have it when she sees it, or go back for it', () => {
     const wait = wishing('stick');
     until(wait, () => wait.wish!.showing?.at === 'stick', 1, 60);
+    wait.step(DT, on());
+    expect(wait.deed?.id).toBe('fetch');
+    wait.step(DT, on({ enterPressed: true }));
     expect(granted(until(wait, () => wait.wish!.granted, 0, 5))).toBe(true);
     expect(wait.company?.kind).toBe('stick');
 
@@ -108,32 +111,40 @@ describe('her secret wish', () => {
     until(back, () => back.wish!.showing?.at === 'back', 1, 30);
     expect(back.wish!.level).toBe(2);
     expect(back.owner.x).toBeGreaterThan(stick!.x);
-    until(back, () => back.wish!.granted, -1, 30);
+    until(back, () => back.deed?.id === 'fetch', -1, 30);
+    back.step(DT, on({ enterPressed: true }));
+    until(back, () => back.wish!.granted, 0, 6);
     expect(stick!.taken).toBe(true);
     // (Not hers for ever: she puts it down.)
     until(back, () => back.company === null, 1, TUNING.finds.stay.stick + 2);
   });
 
-  it.each([-1, 1] as const)('a stick: stop beside it, whichever way you’re going (%i)', (way) => {
-    for (const off of [-2, -1, 0, 1, 2]) {
-      const sim = wishing('stick');
-      const { x } = sim.sticks[1]!;
-      sim.owner.x = sim.owner.prevX = x + off;
-      sim.owner.heading = way;
-      sim.shiba.x = sim.shiba.prevX = x + off + way * TUNING.shiba.trotOffset;
-      sim.step(DT, on());
-      expect(sim.special?.kind).toBe('stick');
-      expect(granted(until(sim, () => sim.wish!.granted, 0, 6))).toBe(true);
-      expect(sim.sticks[1]!.taken).toBe(true);
-    }
-  });
+  it.each([-1, 1] as const)(
+    'a stick: press the button beside it, whichever way you’re going (%i)',
+    (way) => {
+      for (const off of [-2, -1, 0, 1, 2]) {
+        const sim = wishing('stick');
+        const { x } = sim.sticks[1]!;
+        sim.owner.x = sim.owner.prevX = x + off;
+        sim.owner.heading = way;
+        sim.shiba.x = sim.shiba.prevX = x + off + way * TUNING.shiba.trotOffset;
+        sim.step(DT, on());
+        expect(sim.special?.kind).toBe('stick');
+        expect(sim.deed?.id).toBe('fetch');
+        sim.step(DT, on({ enterPressed: true }));
+        expect(granted(until(sim, () => sim.wish!.granted, 0, 6))).toBe(true);
+        expect(sim.sticks[1]!.taken).toBe(true);
+      }
+    },
+  );
 
-  it('a stick is still a stick once she’s had one: stop, and it’s hers', () => {
+  it('a stick is still a stick once she’s had one: hers, if you say so', () => {
     const sim = wishing('stick');
     sim.wish!.granted = true;
     const { x } = sim.sticks[2]!;
     sim.owner.x = sim.owner.prevX = x - 1;
     sim.shiba.x = sim.shiba.prevX = x + 0.3;
+    sim.step(DT, on({ enterPressed: true }));
     until(sim, () => sim.sticks[2]!.taken, 0, 6);
     expect(sim.company?.kind).toBe('stick');
   });

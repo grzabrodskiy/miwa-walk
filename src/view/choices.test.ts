@@ -157,12 +157,14 @@ describe('what you can do about her', () => {
       for (let i = 0; i < 60 * 40 && !found; i++) {
         const card = cardsFor(sim)?.[0];
         const says = card && !('act' in card) ? card.title.replace(/^.*! /, '') : '';
-        if (says) said.add(says.replace(/ and Miwa will.*/, ''));
-        const move = says.startsWith('Stop') || sim.shiba.misbehaving ? 0 : 1;
-        sim.step(1 / 60, { ...EMPTY_INPUT, move });
+        if (says.includes(' and Miwa will')) said.add(says.replace(/ and Miwa will.*/, ''));
+        const enterPressed = says.startsWith('Press');
+        const move = enterPressed || sim.shiba.misbehaving ? 0 : 1;
+        sim.step(1 / 60, { ...EMPTY_INPUT, move, enterPressed });
         found = sim.drainEvents().some((e) => e.type === 'find' && e.kind === kind);
       }
-      expect([...said]).toEqual(['Walk up to it', 'Stop here']);
+      const word = { butterfly: 'Meet', kittens: 'Meet', puppy: 'Help' } as Record<string, string>;
+      expect([...said]).toEqual(['Walk up to it', `Press ${word[kind] ?? 'Fetch'}`]);
       expect(found).toBe(true);
     },
   );
@@ -179,12 +181,15 @@ describe('what you can do about her', () => {
     sim.step(1 / 60, { ...EMPTY_INPUT });
     const [buy, on] = choicesFor(sim)!;
     expect(buy).toMatchObject({ act: 'enter' });
-    expect(buy!.title).toMatch(/^Enter and buy him (a|some) /);
-    expect(buy!.gain).toMatch(/^he gives you your /);
+    expect(buy!.title).toMatch(/^Help him: buy (a|some) /);
+    expect(buy!.gain).toMatch(/^you get your /);
     expect(on!.title).toBe('Walk on');
     expect(sim.allows('enter')).toBe(true);
     ask.got = true;
-    expect(cardsFor(sim)![0]!.title).toMatch(/^You have the .*! Take it to the gentleman/);
+    expect(cardsFor(sim)![0]).toMatchObject({
+      title: expect.stringMatching(/^Press Give to swap the .* for your /) as string,
+      press: true,
+    });
   });
 
   it('with somebody’s puppy: which way is home, which way isn’t, and how long it takes', () => {

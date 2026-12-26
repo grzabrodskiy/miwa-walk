@@ -44,10 +44,14 @@ describe('people with something for you', () => {
     expect(kinds.size).toBe(3);
   });
 
-  it('a photo: stand still, and it’s minutes for treats', () => {
+  it('a photo: only if you say so, and it’s minutes for treats', () => {
     const { sim, run, how } = meet('photo');
     const [treats, left] = [sim.treats, sim.minutesLeft];
-    run(TUNING.finds.standFor + A.photo.takes + 0.5);
+    run(3);
+    expect(how()).toEqual([]);
+    expect(sim.deed?.id).toBe('pose');
+    run(DT, { enterPressed: true });
+    run(A.photo.takes + 0.5);
     expect(how()).toEqual(['start', 'done']);
     expect(sim.treats).toBe(treats + A.photo.treats);
     expect(left - sim.minutesLeft).toBeGreaterThan(A.photo.minutes);
@@ -56,7 +60,8 @@ describe('people with something for you', () => {
   it('…walk on in the middle of it, and there’s neither', () => {
     const { sim, run, how } = meet('photo');
     const treats = sim.treats;
-    run(TUNING.finds.standFor + 1);
+    run(DT, { enterPressed: true });
+    run(1);
     run(1.5, { move: 1 });
     expect(how()).toEqual(['start', 'left']);
     expect(sim.treats).toBe(treats);
@@ -68,6 +73,7 @@ describe('people with something for you', () => {
     const m = meet('swap', from);
     const { treats } = m.sim;
     m.run(DT * 2, { move });
+    expect(m.sim.deed?.id).toBe('help');
     m.sim.step(DT, { ...EMPTY_INPUT, enterPressed: true });
     expect(m.sim.visit?.chunk).toBe(m.ask.chunk);
     const door = m.sim.visit!.doorX;
@@ -90,7 +96,11 @@ describe('people with something for you', () => {
       expect(how()).toEqual(['bought']);
       expect(sim.needs(what)).toBe(true);
       expect(sim.owed).toBe(ask);
-      run(6, { move: ask.x > sim.owner.x ? 1 : -1 });
+      const back = ask.x > sim.owner.x ? 1 : -1;
+      for (let t = 0; t < 8 && sim.deed?.id !== 'give'; t += DT) run(DT, { move: back });
+      run(1);
+      expect(how()).toEqual(['bought']);
+      run(DT, { enterPressed: true });
       expect(how()).toEqual(['bought', 'done']);
       expect(sim.needs(what)).toBe(false);
       expect(sim.treats).toBe(treats); // (nothing to do with treats)
@@ -126,6 +136,12 @@ describe('people with something for you', () => {
     const left = sim.minutesLeft;
     run(2.4, { move: 1 });
     expect(how()).toEqual(['start']);
+    // (She's waiting to begin.)
+    run(A.gossip.takes + 1);
+    expect(how()).toEqual(['start']);
+    expect(sim.deed?.id).toBe('listen');
+    run(DT, { enterPressed: true });
+    expect(sim.deed).toBeNull();
     run(A.gossip.takes);
     expect(how()).toEqual(['start', 'done']);
     expect(left - sim.minutesLeft).toBeGreaterThan(A.gossip.minutes);

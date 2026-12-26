@@ -95,6 +95,7 @@ whoever lost the glove stands with the street people. What anybody says goes thr
 `view/LineMemory`, which remembers lines from walk to walk.
 
 The Shiba police: `sim/Police.ts` (the officer), `WalkSim.stepPolice` / `stopped` (what the buttons do meanwhile), `view/PoliceView.ts`; event `police`.
+What the button does: `WalkSim.job` / `deed` (one thing, or null), words in `choices.ts` `DEED_WORDS`, drawn by `Hud.nameDeed`; the arrow, sentences and taps all follow it.
 People with something for you: `sim/asks.ts` (who, where), `WalkSim.stepAsks` / `swap` / `swapping` / `owed` / `tip`, `StreetPeople.attend`, `WalkScene.askEvent`; event `ask`; `spawnAsk` forces one.
 Strange sightings: `view/sightings/plan.ts` (which, where: seeded), `Sightings.ts` (when they start and how they move), `sightingArt.ts`. Presentation only; the sim doesn't know.
 What comes of a visit: `WalkSim.rollTurn` / `takeTurn` (types `ShopTurn`, numbers `TUNING.shops.turns`, words `view/shopNews.ts`; `nextTurn` forces one).

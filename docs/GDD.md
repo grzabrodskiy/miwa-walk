@@ -322,12 +322,15 @@ stalk, then let go of walk. Keep walking and she drags you along after it.
   other box is the dark one with a gold edge, `view/messageBox.ts`.) The owners make small talk every 9 s at most. A message has to say
   something you can't already see: no "just browsing", no "praise!". Cards are plain phrases anybody would say ("uses 1 of your 3 treats", not "1 of your 3"),
   name who it's for, wrap rather than shrink, and pressing one does what it says.
-- **Something special? Stand still** (`WalkSim.special`): by a surprise, a stick, a lost puppy, the kittens or a shy dog, stopping for half a
-  second within 2.7 m sends Miwa over, whatever else she had in mind. The words at the top say what it is and the very next thing to do
-  from where you are: walk up to it, stand still, or go back to it. An arrow's over it. Pressing it, or the words, works too. Called away on
-  the way, she tries again after 4 s if you're still there. Kittens she'll see whoever's with her; for anything else a friend goes home. Walking on is a no. Once she has a glove or a puppy, the arrow is over whoever's missing it, or at the edge of
+- **One button for the street** (`WalkSim.deed`; W / ↑, or press the thing or its card). It always does the one thing under the arrow, and says what: Enter (a door), Pay
+  (unpaid goods), Fetch (glove, ball, stick, biscuits), Meet (kittens, butterfly), Help (a lost puppy, the gentleman), Share (the shy dog), Pose (the photographer),
+  Give (back to whoever's it is), Listen (the gossip); greyed "Enter" when there's nothing. It hops when the word changes. Things on the pavement come before a
+  door, people and doors by whichever's nearer. Nothing starts because you stood still; what Miwa does off her own bat she still does.
+- **Something special? Press the button** (`WalkSim.special`): by a surprise, a stick, a lost puppy, the kittens or a shy dog, the button
+  within 2.7 m sends Miwa over, whatever else she had in mind. The words at the top say what it is and the very next thing to do
+  from where you are: walk up to it, press the button (by name), or go back to it. An arrow's over it. Kittens she'll see whoever's with her; for anything else a friend goes home. Walking on is a no. Once she has a glove or a puppy, the arrow is over whoever's missing it, or at the edge of
   the screen, pointing. Nothing you can see may need luck or guesswork to get.
-  **Anything new you can do something about goes through `special`**: an arrow, a plain sentence, and stopping or pressing works from either side, whichever
+  **Anything new you can do something about goes through `special`**: an arrow, a plain sentence, a word on the button, and it works from either side, whichever
   way you're walking. While you're beside somebody waiting for an answer, the words stay up and Miwa doesn't start on her paw.
 - The ring round a button is what's left of what it costs: Treat, a piece for each one you
   have; Scream, her breath; Praise, how much more of it she can take.
@@ -442,9 +445,9 @@ that the director fills based on day, weather and time of day.
   Kuma gives up after 3.5 s). The cards offer the ticket, and the treat if there is one (else running). Holding the walk down as they're
   stopped isn't running off. Never with under 4 minutes left.
 - **People with something for you** (`sim/asks.ts`, `TUNING.asks`; each at most once a walk, 26 to 44 m apart, a gold arrow over them). They help, at a
-  price, or hold you up. **A photographer**: stand still and it's about 3 minutes for 2 treats. **A gentleman** holding something from your list, who'd
-  swap it for something from the shop he's outside but can't go in himself: Enter (or press him, or the card) from beside him and in you go, buy it, and take
-  it to him. It costs the time a visit takes. Never something from your list that's sold right there; that shop has it in stock. **The street gossip** stops you as you pass: hear her out (about
+  price, or hold you up. **A photographer**: Pose, and it's about 3 minutes for 2 treats. **A gentleman** holding something from your list, who'd
+  swap it for something from the shop he's outside but can't go in himself: Help (or press him, or the card) from beside him and in you go, buy it, and take
+  it to him. It costs the time a visit takes. Never something from your list that's sold right there; that shop has it in stock. **The street gossip** stops you as you pass: Listen (about
   2 minutes) and an arrow leads to the nearest shop with something you need, which will have it; a scream sends her off (also before you get
   there); out of breath, walk off, for some strength. Her line first, then the choices. Never while there's something in Miwa's mouth, a theft or the police.
 - **Strange sightings** (`view/sightings/`). Two or three a walk, never the same one twice: something very big with spines behind the skyline, a saucer
@@ -495,7 +498,7 @@ that the director fills based on day, weather and time of day.
   - **A stroke**: she walks pressed against your leg, bumping your hand. Stop and pet her (she won't duck).
   - **A good scream**: chin up, a deep breath, and nothing comes out. Press Scream.
   - **To watch the street with you**: she sits down facing the road. Stop, and stay four seconds.
-  - **A stick**: there's one on the pavement. It has an arrow like anything else: stop beside it (there's another further on).
+  - **A stick**: there's one on the pavement. It has an arrow like anything else: Fetch (there's another further on).
     She carries it for a while.
   Granted: a big lift in mood and trust, and she walks at heel for 10 s. A wrong guess (a treat, a stroke, a scream, praise)
   gets "…no", a line, and another look soon after; it costs nothing. The end card always tells you what it was. She keeps it to herself in the rain,

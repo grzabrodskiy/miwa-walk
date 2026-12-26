@@ -32,7 +32,7 @@ import {
   type TouchLayout,
 } from './touchLayout';
 import { ChoiceStrip } from './ChoiceStrip';
-import { cardsFor, type Choice, littleThing, type Notice } from './choices';
+import { cardsFor, type Choice, DEED_WORDS, littleThing, type Notice, PRESS } from './choices';
 import { polaroid, polaroidHeight } from './photos/polaroid';
 import type { WalkDiary } from './walkDiary';
 import type { OwnerId } from '@/scenes/voices';
@@ -113,6 +113,7 @@ export class Hud {
   private praiseHintShown = false;
   /** She's just earned some praise: the button gives a pop (1 → 0). */
   private praisePop = 0;
+  private deedPop = 0;
   /** Edges to keep out of (HUD units). */
   private insets: Insets = NO_INSETS;
   private readonly panel = new Graphics();
@@ -623,14 +624,18 @@ export class Hud {
     for (const b of this.buttons) {
       const { action } = b.spec;
       const on = sim.allows(action);
-      if (action === 'enter' && wentIn) b.lit = LIT_S;
+      if (action === 'enter') {
+        if (wentIn) b.lit = LIT_S;
+        this.nameDeed(b, sim, frameDt);
+      }
       if (on && !b.on && action === 'praise') this.praisePop = 1; // (she's earned it!)
       b.on = on;
       b.lit = Math.max(0, b.lit - frameDt);
       const down = b.lit > 0 || (on && this.input.isDown(action));
       b.c.alpha = down ? 1 : damp(b.c.alpha, on ? 1 : OFF_ALPHA, 10, frameDt);
       b.c.cursor = on ? 'pointer' : 'default';
-      const pop = action === 'praise' ? 0.22 * this.praisePop : 0;
+      const pop =
+        0.22 * (action === 'praise' ? this.praisePop : action === 'enter' ? this.deedPop : 0);
       const size = (down ? 0.92 : 1) + pop;
       b.ring.scale.set(size);
       b.cost.position.copyFrom(b.c.position);
@@ -642,6 +647,18 @@ export class Hud {
     const walks = sim.allows('walk');
     this.drawPad(walks);
     this.pad.alpha = damp(this.pad.alpha, walks ? 1 : OFF_ALPHA, 10, frameDt);
+  }
+
+  /** The button says what it'll do here; a little hop when that's something new. */
+  private nameDeed(b: Hud['buttons'][number], sim: WalkSim, dt: number): void {
+    this.deedPop = damp(this.deedPop, 0, 5, dt);
+    const { deed } = sim;
+    // (Going in: it keeps its word till you're out again.)
+    const word = deed ? DEED_WORDS[deed.id] : sim.visit || sim.asking ? b.title.text : 'Enter';
+    if (b.title.text === word) return;
+    b.title.text = word;
+    fitTitle(b.title);
+    if (deed && deed.id !== 'enter') this.deedPop = 1;
   }
 
   /**
@@ -1004,12 +1021,18 @@ export class Hud {
     this.cardsUp = about === this.cardsAbout ? this.cardsUp + dt : 0;
     this.cardsAbout = about;
     // (With somebody waiting on your answer, for as long as you're standing there.)
-    const here = sim.special && sim.inReach(sim.special);
+    const here = sim.asking || (sim.special && sim.inReach(sim.special));
     if (this.cardsUp > CARDS_S && !here) return null;
     return (
       cards?.map((c) => {
-        if (!('act' in c) || c.off || c.act === 'stay') return c;
-        const { key } = BUTTONS.find((b) => b.action === c.act)!;
+        const { key } =
+          BUTTONS.find((b) => ('act' in c ? b.action === c.act : b.action === 'enter')) ?? {};
+        if (!('act' in c))
+          return {
+            ...c,
+            title: c.title.replace(PRESS, (_, w: string) => `Press ${this.key(w, key!)}`),
+          };
+        if (c.off || !key) return c;
         return { ...c, title: this.key(c.title, key) };
       }) ?? null
     );
@@ -1029,6 +1052,10 @@ export class Hud {
   private pressCard(e: FederatedPointerEvent): boolean {
     const card = this.choices.at(e.global);
     if (!card) return false;
+    if (!('act' in card)) {
+      if (card.press) this.input.press('enter', `pointer:${e.pointerId}`);
+      return card.press === true;
+    }
     const { act, go } = card;
     const what = act !== 'stay' ? act : go && (go < 0 ? 'walkBack' : 'walk');
     if (what && !card.off) this.input.press(what, `pointer:${e.pointerId}`);
@@ -1196,9 +1223,7 @@ export class Hud {
     title.style.fontFamily = KEY_FONT;
     title.style.fontWeight = '700';
     title.anchor.set(0.5);
-    // Shrink long names ("Scream") to sit inside the ring.
-    const room = BUTTON_R * 2 - 14;
-    if (title.width > room) title.scale.set(room / title.width);
+    fitTitle(title);
     title.y = isTouch ? 0 : -6;
     // Lit in its own colour while it's pressed.
     const glow = new Graphics().circle(0, 0, BUTTON_R - 1).fill({ color: spec.color, alpha: 0.6 });
@@ -1228,6 +1253,12 @@ export class Hud {
     this.root.addChild(c, cost);
     return b;
   }
+}
+
+/** Long names ("Scream") shrink to sit inside the ring. */
+function fitTitle(title: Text): void {
+  title.scale.set(1);
+  title.scale.set(Math.min(1, (BUTTON_R * 2 - 14) / title.width));
 }
 
 const DONE = 0x8fc6a8;

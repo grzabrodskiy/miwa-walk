@@ -2,7 +2,7 @@ import type { Ask } from '@/sim/asks';
 import { shopAt, shopClass } from '@/sim/street';
 import { TUNING } from '@/sim/tuning';
 import type { BehaviorId } from '@/sim/types';
-import type { Special, WalkSim } from '@/sim/WalkSim';
+import type { Deed, Special, WalkSim } from '@/sim/WalkSim';
 import { itemAsked, itemPhrase } from './shopItems';
 
 /**
@@ -26,9 +26,26 @@ export interface Choice {
 /** Something to know about what's right here, when there's nothing to weigh up: one line, like any message. */
 export interface Notice {
   title: string;
+  /** Pressing it presses the button it talks about. */
+  press?: boolean;
 }
 
-/** What each special thing is, and what Miwa does if you stop beside it: the same rule for all of them. */
+/** What the button says: just what it'll do. (Nothing to do here: "Enter", greyed.) */
+export const DEED_WORDS: Readonly<Record<Deed, string>> = {
+  enter: 'Enter',
+  pay: 'Pay',
+  fetch: 'Fetch',
+  meet: 'Meet',
+  help: 'Help',
+  share: 'Share',
+  pose: 'Pose',
+  give: 'Give',
+  listen: 'Listen',
+};
+/** "Press Fetch": how a notice names it (the HUD adds the key, if there's a keyboard). */
+export const PRESS = /Press (\w+)/;
+
+/** What each special thing is, and what Miwa does about it if you press the button. */
 const SPECIALS: Record<Exclude<Special['kind'], 'gossip' | 'swap'>, readonly [string, string]> = {
   glove: ['Somebody lost a glove!', 'pick it up'],
   biscuits: ['A bag of dog biscuits!', 'fetch them'],
@@ -44,25 +61,39 @@ const SPECIALS: Record<Exclude<Special['kind'], 'gossip' | 'swap'>, readonly [st
 const passed = (sim: WalkSim, x: number) => (x - sim.owner.x) * sim.owner.heading < 0;
 
 /** What it is, and what to do about it: it has to work if you do just that. */
-function sign(sim: WalkSim, it: Special): string {
+function sign(sim: WalkSim, it: Special): Notice {
   if (it.kind === 'gossip')
-    return 'The street gossip! She’ll stop you for a long chat. A scream scares her off';
+    return sim.deed?.id === 'listen'
+      ? {
+          title: 'The street gossip! Press Listen for her news, or scream to scare her off',
+          press: true,
+        }
+      : { title: 'The street gossip! She’ll stop you for a chat. A scream scares her off' };
   if (it.kind === 'swap') return forThem(sim, it.ask!);
   const [what, does] = SPECIALS[it.kind];
-  if (it.hiding) return `${what} The scream scared them. Give them a moment`;
-  const whom = it.ask ? 'them' : 'it';
-  const go = sim.inReach(it)
-    ? 'Stop here'
-    : `${passed(sim, it.x) ? 'Go back' : 'Walk up'} to ${whom}`;
-  return `${what} ${go} and Miwa will ${does}`;
+  if (it.hiding) return { title: `${what} The scream scared them. Give them a moment` };
+  if (!sim.inReach(it)) {
+    const go = `${passed(sim, it.x) ? 'Go back' : 'Walk up'} to ${it.ask ? 'them' : 'it'}`;
+    return { title: `${what} ${go} and Miwa will ${does}` };
+  }
+  const { deed } = sim;
+  if (!deed) return { title: what }; // (she's busy, or on her way)
+  return { title: `${what} Press ${DEED_WORDS[deed.id]} and Miwa will ${does}`, press: true };
 }
 
 /** The gentleman who can't go in himself: what he has, or what you have for him. */
-function forThem(sim: WalkSim, ask: Ask): string {
+function forThem(sim: WalkSim, ask: Ask): Notice {
   const thing = itemPhrase(shopAt(sim.seed, ask.chunk).kind, sim.seed);
+  if (ask.got && sim.deed?.id === 'give')
+    return {
+      title: `Press ${DEED_WORDS.give} to swap the ${thing} for ${yours(sim, ask)}`,
+      press: true,
+    };
   if (ask.got)
-    return `You have the ${thing}! Take it to the gentleman ${ask.x < sim.owner.x ? '◀' : '▶'}`;
-  return `This gentleman has ${yours(sim, ask)}! Walk up to him`;
+    return {
+      title: `You have the ${thing}! Take it to the gentleman ${ask.x < sim.owner.x ? '◀' : '▶'}`,
+    };
+  return { title: `This gentleman has ${yours(sim, ask)}! Walk up to him` };
 }
 /** What's on your list, that he has. */
 const yours = (sim: WalkSim, ask: Ask): string => {
@@ -73,13 +104,17 @@ const yours = (sim: WalkSim, ask: Ask): string => {
 /** All there is to read just now, side by side: choices, or a notice. */
 export function cardsFor(sim: WalkSim): readonly (Choice | Notice)[] | null {
   if (sim.asking && !sim.chatting) return [{ title: 'Smile, Miwa! Hold still for the camera' }];
+  if (sim.asking && sim.asking.heardAt !== null)
+    return [{ title: 'It’s a long story… Walk off if you’ve heard enough' }];
+  if (sim.takeBack && sim.deed?.id === 'give')
+    return [{ title: `Press ${DEED_WORDS.give} to hand the glove back`, press: true }];
   const it = sim.special;
-  const notice = it && [{ title: sign(sim, it) }];
+  const notice = it && [sign(sim, it)];
   // (On an errand, it's the errand that counts, but for what's right here.)
   if (notice && sim.takeBack && sim.inReach(it)) return notice;
   const choices = choicesFor(sim);
   if (choices || notice) return choices ?? notice;
-  if (sim.owed) return [{ title: forThem(sim, sim.owed) }];
+  if (sim.owed) return [forThem(sim, sim.owed)];
   const door = sim.shiba.behavior === 'trot' && !sim.theft ? sim.doorNearby : null;
   return door && sim.barred.has(door.chunk)
     ? [{ title: 'Not welcome here today: try another shop' }]
@@ -134,11 +169,9 @@ export function choicesFor(sim: WalkSim): Choice[] | null {
   if (here && sim.inReach(here)) {
     if (here.kind === 'photo') return photo(sim);
   }
+  if (sim.deed?.id === 'help' && sim.swapping) return fetchIt(sim, sim.swapping);
   if (sim.takeBack) return errand(sim, sim.takeBack);
   const door = sim.doorNearby;
-  const swap = here?.kind === 'swap' && !here.ask!.got ? here.ask! : null;
-  if (swap && door?.chunk === swap.chunk && door.chunk !== sim.refusedDoorChunk)
-    return fetchIt(sim, swap);
   if (!shiba.misbehaving || shiba.sweet) {
     if (shiba.behavior === 'trot' && door && door.chunk === sim.refusedDoorChunk)
       return atDoor(sim);
@@ -265,8 +298,8 @@ function photo(sim: WalkSim): Choice[] {
   const full = sim.treats >= TUNING.shops.treatsMax;
   return [
     {
-      act: 'stay',
-      title: 'Stand still for a photo',
+      act: 'enter',
+      title: 'Pose for a photo',
       gain: full ? 'a lovely picture (your treat bag’s full)' : `you get ${treats} treats`,
       cost: visitCost(sim, TUNING.asks.photo),
     },
@@ -280,8 +313,8 @@ function fetchIt(sim: WalkSim, ask: Ask): Choice[] {
   return [
     {
       act: 'enter',
-      title: `Enter and buy him ${itemAsked(kind, sim.seed)}`,
-      gain: `he gives you ${yours(sim, ask)}`,
+      title: `Help him: buy ${itemAsked(kind, sim.seed)}`,
+      gain: `you get ${yours(sim, ask)}`,
       cost: 'takes 2 min',
     },
     {
@@ -301,8 +334,8 @@ function chat(sim: WalkSim): Choice[] {
   const act = 'stay';
   return [
     {
-      act,
-      title: 'Stand still and listen',
+      act: 'enter',
+      title: 'Listen to her',
       gain: 'she tells you where a shop is',
       cost: visitCost(sim, TUNING.asks.gossip),
     },
@@ -328,7 +361,7 @@ function shy(sim: WalkSim): Choice[] {
   const last = sim.treats === 1;
   const gain = last ? 'it comes out! Miwa won’t forget it' : 'it comes out, Miwa trusts you more';
   return [
-    treat(sim, gain, 'Give the shy dog a treat'),
+    { ...treat(sim, gain, 'Share a treat with the shy dog'), act: 'enter' },
     {
       act: 'stay',
       go: onward(sim),
