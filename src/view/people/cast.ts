@@ -940,6 +940,9 @@ export const heightOf = (look: Pick<Look, 'size' | 'tall' | 'head' | 'stoop'>): 
 /** The owners: the same frame, at full size. */
 export const OWNER_HEIGHT = heightOf({ size: 1, head: 0.98 });
 
+/** Who's who, among people with something for you. */
+export const ASKERS = { photo: 'photographer', swap: 'dandy', gossip: 'granny' } as const;
+
 export const STANDING_ROLES = ['keeper', ...Object.keys(PUBLIC)] as StandingRole[];
 export const WALKER_ROLES = Object.keys(WALKERS) as WalkerRole[];
 
@@ -960,14 +963,17 @@ export function standingAt(
   seed: number,
   chunk: number,
   busy: readonly number[] = [],
+  /** Somebody in particular (sim/asks.ts). */
+  who?: StandingRole,
 ): StandingPerson | null {
   const at = standerAt(seed, chunk, busy);
   if (!at) return null;
   const { rng, x, side } = at;
   const { kind } = shopAt(seed, chunk);
-  const role: StandingRole = rng.chance(0.5)
+  const anybody: StandingRole = rng.chance(0.5)
     ? 'keeper'
     : rng.pick(Object.keys(PUBLIC) as (keyof typeof PUBLIC)[]);
+  const role = who ?? anybody;
   const dress = role === 'keeper' ? { hair: rng.pick(HAIRS), ...KEEPERS[kind] } : PUBLIC[role];
   const look: Look = { ...dress, skin: rng.pick(SKINS), umbrella: rng.pick(UMBRELLAS) };
   return { chunk, x, role, kind, look, side };

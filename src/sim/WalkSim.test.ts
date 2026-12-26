@@ -2227,7 +2227,14 @@ describe('giving people her paw', () => {
   const HAPPY = 0.95;
   /** A street with people and nothing else; Miwa in a good mood, a few steps short of one of them. */
   function near(seed: number, mood = HAPPY) {
-    const sim = walk({ seed, people: true, shopWhims: false, finds: false, snow: false });
+    const sim = walk({
+      seed,
+      people: true,
+      asks: false,
+      shopWhims: false,
+      finds: false,
+      snow: false,
+    });
     sim.cats.length = sim.dogs.length = sim.birds.length = 0;
     sim.weather.start = Infinity;
     const who = sim.people.find((p) => p.x > 12)!;

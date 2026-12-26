@@ -224,6 +224,22 @@ export const TUNING = {
     screamScare: 9,
   },
   /**
+   * People with something for you, at a price (sim/asks.ts): the first of them this far along (m),
+   * and this far apart. The photo and the chat take `takes` s of standing there and then this
+   * many story minutes; what the gossip has to say comes first, then your choices (`opening` s); `near`: the gossip stops you this close (m).
+   */
+  asks: {
+    first: [14, 30] as const,
+    apart: [26, 44] as const,
+    photo: { takes: 3.4, minutes: 2, treats: 2 },
+    swap: { treats: 2 },
+    gossip: { opening: 2.2, takes: 6.5, minutes: 1.5, near: 1.05, strength: 25, strengthLeft: 12 },
+    /** Holding the walk down as she stops you isn't walking off, for this long (s); this far (m) is. */
+    grace: 2.2,
+    leftAt: 0.6,
+  },
+
+  /**
    * The drill: a shiba shakes it off, nose to tail, once the rain's over, or she's met a dog, a
    * cat or something loud. She stands for it (`lasts` s), and she's the better for it (`mood`).
    * This often after an encounter, not twice within `rest` s, and only if she gets to it within
@@ -916,7 +932,7 @@ export const TUNING = {
   deadline: {
     pace: 1.5,
     perShop: 16.5,
-    spare: 56,
+    spare: 54,
     roundTo: 5,
     secondsPerMinute: 7,
     warnAt: [10, 5],

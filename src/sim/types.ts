@@ -1,3 +1,4 @@
+import type { AskHow, AskKind } from './asks';
 import type { GagId } from './gags';
 import type { FindKind } from './Finds';
 import type { FriendId } from './Friend';
@@ -203,6 +204,8 @@ export type SimEvent =
    * The Shiba police: they're stopped; and they took the ticket, gave the officer a treat, or ran.
    */
   | { type: 'police'; how: 'halt' | 'ticket' | 'bribed' | 'ran' }
+  /** Somebody with something for you (sim/asks.ts), and how that's going. */
+  | { type: 'ask'; kind: AskKind; how: AskHow; chunk: number; what: ShopKind | null }
   /** In the shop: there goes a shelf. */
   | { type: 'shopCrash' }
   /** Whoever got their glove back on an earlier walk: a biscuit for Miwa. */

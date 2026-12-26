@@ -24,11 +24,15 @@ interface Mark {
 
 /** What the words at the top are about: something to stop for, or whoever's missing what she has. */
 export function markFor(sim: WalkSim): Mark | null {
+  if (sim.asking) return null; // (you're with them now)
   const it = sim.special;
   const home = sim.takeBack;
   // (On an errand, it's the errand that counts, but for what's right here.)
-  if (it && (!home || sim.inReach(it))) return { x: it.x, y: TIP_Y, follow: false };
-  return home && { x: home.x, y: OVER_PERSON_Y, follow: true };
+  if (it && (!home || sim.inReach(it)))
+    return { x: it.x, y: it.ask ? OVER_PERSON_Y : TIP_Y, follow: false };
+  // (…or the shop you've been told about.)
+  const to = home ?? (sim.visit || sim.theft ? null : sim.tip);
+  return to && { x: to.x, y: OVER_PERSON_Y, follow: true };
 }
 
 /** A small gold arrow over it. The words are all at the top of the screen. */

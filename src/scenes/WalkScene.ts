@@ -15,7 +15,7 @@ import type { Past } from '@/sim/past';
 import type { WishId } from '@/sim/Wish';
 import { WalkSim } from '@/sim/WalkSim';
 import { shopNews } from '@/view/shopNews';
-import { itemName, itemPhrase, SHOP_ITEMS, shopkeeper } from '@/view/shopItems';
+import { drawItem, itemName, itemPhrase, SHOP_ITEMS, shopkeeper } from '@/view/shopItems';
 import { drawTreat } from '@/view/treatArt';
 import { type ShopKind, doorAt, FACADE_CHUNK_M, GROUND_SALT, shopAt } from '@/sim/street';
 import { BirdView } from '@/view/BirdView';
@@ -301,6 +301,8 @@ export class WalkScene implements Scene {
   private doorLight = { facade: 0xffffff, glass: 1, rooms: 0xffffff, actors: 0xffffff };
   private winDelay = 0;
   /** A second line she says once the first has landed (seconds to wait). */
+  /** Something to read, once whoever's talking has finished. */
+  private news: { text: string; wait: number } | null = null;
   private nextLine: { text: string; wait: number } | null = null;
   /** Till she'd make small talk again (s). */
   private chatAt = 0;
@@ -509,7 +511,7 @@ export class WalkScene implements Scene {
     this.hud.hitSpecial = (g) => {
       const it = this.sim.special;
       if (!it || it.hiding || !this.sim.inReach(it)) return false;
-      return this.marker.hit(g) || this.hud.onCards(g);
+      return this.marker.hit(g) || (!it.ask && this.hud.onCards(g));
     };
     // Press the street and they walk toward your finger.
     this.hud.streetSide = (g) => {
@@ -711,6 +713,7 @@ export class WalkScene implements Scene {
         else this.nextLine = { text: this.line(this.voice.paw), wait: 2.6 };
       }
       if (e.type === 'police') this.policeEvent(e.how);
+      if (e.type === 'ask') this.askEvent(e);
       this.petLine(e);
       this.wishLine(e);
       this.spotter.onEvent(e);
@@ -930,7 +933,9 @@ export class WalkScene implements Scene {
       // One thing to read at a time: choices, then whoever's talking, then messages.
       const { hud } = this;
       this.shoutFor = this.sim.theft ? this.shoutFor + frameDt : 0;
-      hud.shouting = this.shoutFor > 0 && this.shoutFor < SHOUT_FIRST_S;
+      hud.shouting =
+        (this.shoutFor > 0 && this.shoutFor < SHOUT_FIRST_S) ||
+        (this.sim.chatting && this.sim.asking!.t < TUNING.asks.gossip.opening);
       if (hud.crowded) {
         this.owner.hush();
         this.keeper.bubble.hush();
@@ -976,6 +981,11 @@ export class WalkScene implements Scene {
       }
       // (A queued line waits while they're in a shop: nobody can see her say it.)
       this.chatAt = Math.max(0, this.chatAt - frameDt);
+      const { news } = this;
+      if (news && (news.wait -= frameDt) <= 0 && !this.othersTalking) {
+        this.news = null;
+        hud.toast(news.text, 4, 1);
+      }
       const next = this.nextLine;
       if (next && !this.inShop) {
         next.wait -= frameDt;
@@ -1142,6 +1152,7 @@ export class WalkScene implements Scene {
       sc
         ? { ...sc, look: (sc.look ?? 0) * wd }
         : ((sim.halted ? GUILTY : null) ??
+            this.askScript ??
             this.waitingScript ??
             this.pawScript ??
             this.petScript ??
@@ -1683,6 +1694,47 @@ export class WalkScene implements Scene {
     this.police.update(police, { alpha, dt, offset, tint: this.actorTint }, () =>
       this.audio?.policeBark(this.panX(this.police!.shiba.root.x)),
     );
+  }
+
+  /** Sitting for her portrait; or sitting through a long story. */
+  private get askScript(): ShibaScript | null {
+    const { asking, chatting } = this.sim;
+    if (!asking) return null;
+    if (!chatting) return { sit: 1, head: -0.12, ears: 0.5, tail: -0.1, wag: 0.6 };
+    const yawn = Math.max(0, Math.sin((asking.t - 1.5) * 2.6));
+    const jaw = asking.t > 1.5 && asking.t < 2.7 ? yawn : 0;
+    return { sit: 1, head: 0.12 - 0.4 * jaw, ears: -0.3 - 0.3 * jaw, look: 0.5, jaw, wag: 0 };
+  }
+
+  /** People with something for you: what comes of it, and what whoever's walking her says. */
+  private askEvent(e: Extract<SimEvent, { type: 'ask' }>): void {
+    const { sim } = this;
+    this.foundAt = sim.time;
+    this.owner.hush();
+    if (e.how === 'start') {
+      this.nextLine = null;
+      return;
+    }
+    if (e.kind === 'swap' && e.what) {
+      const from = this.people.handOver(e.chunk, this.treatPt);
+      if (from) {
+        const g = new Graphics();
+        drawItem(g, e.what, 0, 6, 1, 0, sim.seed);
+        this.finds.toBasket(g, from);
+      }
+      this.boughtThisVisit = null;
+      this.loot = { kind: e.what, left: 0.7 };
+    }
+    const { tip } = sim;
+    if (e.kind === 'gossip' && e.how === 'done' && tip) {
+      const way = tip.x > sim.owner.x ? '▶' : '◀';
+      const what = itemName(tip.kind, sim.seed, this.ownerId);
+      this.news = { text: `${what}: follow the arrow ${way}`, wait: 0.7 }; // (once she's said her bit)
+    }
+    if (sim.won) return;
+    const how = e.how === 'done' ? e.kind : e.how;
+    // (Them first: it's their moment.)
+    this.nextLine = { text: this.line(this.voice.asks[how]), wait: 2.2 };
   }
 
   private policeEvent(how: 'halt' | 'ticket' | 'bribed' | 'ran'): void {

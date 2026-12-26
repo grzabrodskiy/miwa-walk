@@ -132,6 +132,9 @@ export class StandingView {
     this.hops = 0;
   }
 
+  /** What they say goes at least this high (px): over the head of whoever's stopped by them. */
+  talkOver = 0;
+
   /** Not pleased with her: a frown, and a fist in the air instead of a wave. */
   cross = false;
 
@@ -185,9 +188,15 @@ export class StandingView {
 
   /** They've brought her a biscuit. */
   bringBiscuit(): void {
-    this.biscuit = drawTreat(new Graphics());
-    this.biscuit.scale.set(BISCUIT_SIZE);
-    this.underHands(this.biscuit);
+    this.bring(drawTreat(new Graphics()), BISCUIT_SIZE);
+  }
+
+  /** Something in their hand, for you. */
+  bring(g: Graphics, size: number): void {
+    this.biscuit?.destroy();
+    this.biscuit = g;
+    g.scale.set(size);
+    this.underHands(g);
   }
 
   /** …and there it goes: where from (global), or null if they haven't one. */
@@ -421,6 +430,7 @@ export class StandingView {
       0.007 * Math.sin(t * 0.7) + (held === 'guitar' ? 0.012 * Math.sin(t * 2.5) : 0);
     // (Crouching, what they say stays up where the owner's head isn't in the way.)
     this.bubble.root.y = (0.25 * low - lerp(this.crown + 8, this.canopy + 16, u)) * sy;
+    this.bubble.root.y = Math.min(this.bubble.root.y, -this.talkOver);
     this.bubble.update(bubbleScale, dt);
   }
 

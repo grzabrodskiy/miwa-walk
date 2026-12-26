@@ -438,6 +438,11 @@ that the director fills based on day, weather and time of day.
   friendly again, today and next time), a treat for the officer (no ticket; the shops stay cross), or run for it (a lot of strength; "STOP!", and
   Kuma gives up after 3.5 s). The cards offer the ticket, and the treat if there is one (else running). Holding the walk down as they're
   stopped isn't running off. Never with under 4 minutes left.
+- **People with something for you** (`sim/asks.ts`, `TUNING.asks`; each at most once a walk, 26 to 44 m apart, a gold arrow over them). They help, at a
+  price, or hold you up. **A photographer**: stand still and it's about 3 minutes for 2 treats. **A neighbour** holding up something from your list:
+  2 treats and it's yours (the Treat button, or tap them; standing there isn't giving). **The street gossip** stops you as you pass: hear her out (about
+  2 minutes) and an arrow leads to the nearest shop with something you need, which will have it; a scream sends her off (also before you get
+  there); out of breath, walk off, for some strength. Her line first, then the choices. Never while there's something in Miwa's mouth, a theft or the police.
 - **Every shop's a gamble, the right one or not** (`TUNING.shops.turns`, `sim/shopTurns.test.ts`): something comes of most visits, once a shop,
   and it says what in one line. Good: a treat for Miwa's good looks, your watch was fast (3 more minutes), they had something else on your
   list. Not so good: they keep you talking (3 minutes gone), or Miwa brings a shelf down and you tidy up (strength). Where there's food she may be

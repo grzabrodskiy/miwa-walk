@@ -1,3 +1,4 @@
+import type { AskHow, AskKind } from '@/sim/asks';
 import type { FriendId } from '@/sim/Friend';
 import type { OwnerId } from '@/scenes/voices';
 import type { FindKind } from '@/sim/Finds';
@@ -52,6 +53,8 @@ export class WalkDiary {
   fedAt: ShopKind[] = [];
   /** The Shiba police: how that went. */
   police: 'ticket' | 'bribed' | 'ran' | null = null;
+  /** People with something for you: what came of each. */
+  asks: { kind: AskKind; how: AskHow }[] = [];
   /** What else came of the visits. */
   turns: { turn: ShopTurn; at: ShopKind }[] = [];
   /** What she got up to in the shops. */
@@ -222,6 +225,9 @@ export class WalkDiary {
       case 'theftEnd':
         if (this.theft) this.theft.how = e.how;
         break;
+      case 'ask':
+        if (e.how !== 'start') this.asks.push({ kind: e.kind, how: e.how });
+        break;
       case 'police':
         if (e.how !== 'halt') this.police = e.how;
         break;
@@ -322,6 +328,13 @@ const TURN_STORIES: Partial<Record<ShopTurn, string>> = {
   back: 'She pulled you back to the {shop}: seconds, please.',
   chat: 'They kept you talking at the {shop}. About Miwa, of course.',
   broke: 'She had a shelf over at the {shop}. You tidied up.',
+};
+
+const ASK_STORIES: Record<string, string> = {
+  'photo done': 'A photographer took her portrait, and paid the model in treats.',
+  'swap done': 'You swapped two treats for something on your list.',
+  'gossip done': 'The street gossip told you everything, and where a shop was.',
+  'gossip shooed': 'She screamed the street gossip into silence.',
 };
 
 const GAG_STORIES: Record<GagId, string> = {
@@ -471,6 +484,10 @@ export function writeStory(d: WalkDiary, f: WalkFacts): WalkStory {
   }
   if (d.settled)
     add(8, `You settled up at the ${SHOP_ITEMS[d.settled].shop} for last time. All forgiven.`);
+  for (const { kind, how } of d.asks) {
+    const story = ASK_STORIES[`${kind} ${how}`];
+    if (story) add(8, story);
+  }
   if (d.metAgain) add(8, 'Whoever got their glove back had a biscuit waiting for her.');
   if (d.gags.length) add(7, GAG_STORIES[d.gags[d.gags.length - 1]!]);
   const turn = [...d.turns].reverse().find((t) => TURN_STORIES[t.turn]);

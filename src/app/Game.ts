@@ -1,3 +1,4 @@
+import { ASK_KINDS } from '@/sim/asks';
 import { GameAudio } from '@/audio/GameAudio';
 import { Haptics } from './haptics';
 import {
@@ -102,6 +103,7 @@ export class Game {
   /** Debug: which surprise F puts down next. */
   private nextFind = 0;
   private nextGag = 0;
+  private nextAsk = 0;
   private readonly albumPanel = new AlbumPanel(this.album);
   private readonly haptics = new Haptics();
   private readonly audio = new GameAudio();
@@ -539,6 +541,9 @@ export class Game {
         return;
       case 'KeyK':
         this.debugPast();
+        return;
+      case 'KeyU':
+        this.walk.sim.spawnAsk(ASK_KINDS[this.nextAsk++ % ASK_KINDS.length]!);
         return;
       case 'KeyV':
         this.walk.sim.callPolice();

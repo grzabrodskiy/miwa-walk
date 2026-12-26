@@ -93,6 +93,8 @@ export interface Voice {
   paid: readonly string[];
   /** Stopped by the Shiba police: took the ticket, gave the officer a treat, or ran. */
   police: Readonly<Record<'ticket' | 'bribed' | 'ran', readonly string[]>>;
+  /** A photo of Miwa, a swap, a chat with the gossip; or a scream, or their back, instead. */
+  asks: Readonly<Record<'photo' | 'swap' | 'gossip' | 'shooed' | 'left', readonly string[]>>;
   barred: readonly string[];
   snubbed: readonly string[];
   /** Another walk: setting out owing a {shop}, or in its good books; and what comes of it. */
@@ -1003,6 +1005,38 @@ const WOMAN: Voice = {
     'I’ve never run from a shop in my life!',
     'My heart! Was that wrong? That was wrong.',
   ],
+  asks: {
+    photo: [
+      'Two minutes, two treats, one star. Fair!',
+      'She held that pose like a professional.',
+      'I blinked. Miwa didn’t.',
+      'My dog has a portfolio now!',
+    ],
+    swap: [
+      'Paid in biscuits! One thing off the list.',
+      'Swapped! Sorry, Miwa, those were yours.',
+      'Best deal on the street!',
+      'Who needs shops? We have neighbours!',
+    ],
+    gossip: [
+      'I know everything about everyone now. And one shop!',
+      'That took a while. But now we know where to go!',
+      'Miwa nodded the whole way through. So polite!',
+      'Worth it. Follow the arrow, Miwa!',
+    ],
+    shooed: [
+      'Sorry! She does that! Bye!',
+      'Miwa ends conversations better than anyone.',
+      'Not subtle. Very quick, though!',
+      'Oops! We’ll send flowers!',
+    ],
+    left: [
+      'Sorry! Got to run! Love the shawl!',
+      'So rude of us. So late, though!',
+      'We’ll catch up next time!',
+      'Smile, wave, keep walking, Miwa!',
+    ],
+  },
   police: {
     ticket: [
       'Fair’s fair. It’s going on the fridge!',
@@ -2047,6 +2081,38 @@ const SAMURAI: Voice = {
     'The wind took us. That is my story.',
     'Run now. Meditate later.',
   ],
+  asks: {
+    photo: [
+      'Two minutes of stillness. Two treats. Balance.',
+      'She sat like a mountain. A fluffy one.',
+      'I had my chin ready. They wanted hers.',
+      'A portrait worthy of a castle wall.',
+    ],
+    swap: [
+      'A fair trade between honourable folk.',
+      'Biscuits are the oldest currency.',
+      'One less door to face. Thank you, Miwa.',
+      'She gave up two treats for the cause. A hero.',
+    ],
+    gossip: [
+      'A long tale. At the end of it, a shop.',
+      'Patience is a map, Miwa.',
+      'I have listened. I have aged. I know the way.',
+      'The wise ask the way. The lucky are told it.',
+    ],
+    shooed: [
+      'One cry. The field is ours.',
+      'Forgive her, madam. She is very direct.',
+      'Miwa has ended the council.',
+      'Brief. Loud. Effective.',
+    ],
+    left: [
+      'Forgive me, duty calls!',
+      'I bow while walking. It is a skill.',
+      'A strategic farewell.',
+      'My ears apologise. My feet do not.',
+    ],
+  },
   police: {
     ticket: [
       'The law is the law. We bow.',

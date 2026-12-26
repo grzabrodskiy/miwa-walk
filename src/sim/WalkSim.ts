@@ -9,6 +9,7 @@ import { Officer } from './Police';
 import { NO_PAST, type Past, type Regular, regularsOn } from './past';
 import { Play } from './Play';
 import { NpcDog, type Breed, type Temperament } from './NpcDog';
+import { type Ask, type AskHow, type AskKind, placeAsks } from './asks';
 import { standerAt, type Stander } from './people';
 import { Owner } from './Owner';
 import { Shiba } from './Shiba';
@@ -67,6 +68,8 @@ export interface WalkSimOptions {
   finds?: boolean;
   /** People outside the shops, and Miwa giving them (and you) her paw. Default on. */
   people?: boolean;
+  /** Some of them with something for you (sim/asks.ts). Default true. */
+  asks?: boolean;
   /** The time limit (sim seconds). Default: fitted to the list (see TUNING.deadline). */
   deadline?: number;
   /** Short, normal or long walk (TUNING.durations). Default normal. */
@@ -100,7 +103,9 @@ const BREEDS = Object.keys(TUNING.dogs.breeds) as Breed[];
 
 /** Something along the street worth stopping for, and where it is (m). */
 export interface Special {
-  kind: 'glove' | 'biscuits' | 'ball' | 'butterfly' | 'kittens' | 'puppy' | 'shy';
+  kind: 'glove' | 'biscuits' | 'ball' | 'butterfly' | 'kittens' | 'puppy' | 'shy' | AskKind;
+  /** …who it is, if it's somebody with something for you. */
+  ask?: Ask;
   /** Hiding from a scream: not just now. */
   hiding?: boolean;
   x: number;
@@ -195,6 +200,11 @@ export class WalkSim {
   private readonly sociable: boolean;
   /** Whoever she's made her mind up about; when she may next, by turns; how long you've stood. */
   private readonly pawSeen = new Set<number>();
+  /** People with something for you; the one you're with (since when, and where you stood); and
+   * the shop the gossip told you about. */
+  readonly asks: Ask[];
+  asking: { ask: Ask; t: number; spot: number; holding: boolean } | null = null;
+  tip: { chunk: number; x: number; kind: ShopKind } | null = null;
   private pawAt = 0;
   private yourPawAt = 0;
   private stoodFor = 0;
@@ -425,6 +435,12 @@ export class WalkSim {
       if (p) people.push({ chunk: i, x: p.x, side: p.side });
     }
     this.people = people;
+    this.asks = placeAsks(
+      opts.seed,
+      (opts.asks ?? true) ? people : [],
+      this.list.map((e) => e.kind),
+    );
+    for (const a of this.asks) this.pawSeen.add(a.chunk); // (they've something else in mind)
     this.wishRng = new Rng(opts.seed ^ 0x3155);
     const wish = opts.wish === undefined ? rollWish(opts.seed, opts.lastWish) : null;
     this.wish = opts.wish ? newWish(opts.wish, TUNING.wish.firstAt[0]) : wish;
@@ -525,6 +541,8 @@ export class WalkSim {
     const { shiba, owner } = this;
     const phase = this.visit?.phase;
     if (phase && phase !== 'balk' && !(phase === 'out' && verb === 'walk')) return false;
+    if (this.asking)
+      return verb === 'walk' || (verb === 'scream' && this.chatting && shiba.canScream);
     if (this.halted) return verb === 'walk' || (verb === 'treat' && this.treats > 0);
     switch (verb) {
       case 'walk':
@@ -573,6 +591,7 @@ export class WalkSim {
     this.stepFinds(dt);
     this.stepTheft();
     this.stepPolice(dt);
+    this.stepAsks(dt);
 
     owner.actualVelocity = (owner.x - owner.prevX) / dt;
     shiba.actualVelocity = (shiba.x - shiba.prevX) / dt;
@@ -634,6 +653,7 @@ export class WalkSim {
       const door = this.doorNearby;
       if (this.shyOne && this.treats > 0) this.shareTreat(this.shyOne);
       else if (door && door.chunk === this.refusedDoor && this.treats > 0) this.reconsider(door);
+      else if (this.swapHere && this.treats >= TUNING.asks.swap.treats) this.swap(this.swapHere);
       else {
         if (this.paw?.given && this.treats > 0) this.shaken(); // (what a good girl)
         this.giveTreat();
@@ -1140,7 +1160,12 @@ export class WalkSim {
 
   /** While they are, that's all the buttons do. */
   private stopped(input: InputFrame): InputFrame {
-    const { police } = this;
+    const { police, asking } = this;
+    if (asking) {
+      if (input.move === 0 || asking.t > TUNING.asks.grace) asking.holding = false;
+      const screamPressed = this.chatting && input.screamPressed;
+      return { ...EMPTY_INPUT, move: asking.holding ? 0 : input.move, screamPressed };
+    }
     if (!police || !this.halted) return input;
     if (input.move === 0 || police.t > TUNING.police.grace) police.holding = false;
     if (input.treatPressed && this.treats > 0) {
@@ -1157,10 +1182,134 @@ export class WalkSim {
     this.events.push({ type: 'police', how });
   }
 
+  /** Nothing else going on. */
+  private get calm(): boolean {
+    const { shiba, owner } = this;
+    return !this.visit && !owner.exhausted && !shiba.screaming && shiba.behavior === 'trot';
+  }
+
+  /** The gossip's got hold of you. */
+  get chatting(): boolean {
+    return this.asking?.ask.kind === 'gossip';
+  }
+
+  /** What they've got to spare, if it's still on the list (else the next thing that is). */
+  spare(ask: Ask): ShopKind | null {
+    if (ask.what && !this.needs(ask.what)) ask.what = this.list.find((e) => !e.got)?.kind ?? null;
+    return ask.what;
+  }
+
+  /** The neighbour with something to spare, if you're right there. */
+  private get swapHere(): Ask | null {
+    const it = this.special;
+    return it?.kind === 'swap' && this.inReach(it) ? it.ask! : null;
+  }
+
+  private beginAsk(ask: Ask): void {
+    this.asking = { ask, t: 0, spot: this.owner.x, holding: true };
+    this.shiba.absorbed = true;
+    this.askEvent(ask, 'start');
+  }
+
+  private askEvent(ask: Ask, how: AskHow): void {
+    if (how !== 'start') ask.done = true;
+    const { kind, chunk, what } = ask;
+    this.events.push({ type: 'ask', kind, how, chunk, what });
+  }
+
+  private endAsk(how: AskHow): void {
+    const { asking } = this;
+    if (!asking) return;
+    this.asking = null;
+    this.shiba.absorbed = this.company !== null;
+    this.askEvent(asking.ask, how);
+  }
+
+  /** Yours for a couple of treats. */
+  private swap(ask: Ask): void {
+    const what = this.spare(ask);
+    if (!what || this.treats < TUNING.asks.swap.treats) return;
+    this.treats -= TUNING.asks.swap.treats;
+    this.treatAt = this.time;
+    this.askEvent(ask, 'done');
+    this.buy(what);
+  }
+
+  private stepAsks(dt: number): void {
+    const { owner, shiba, asking } = this;
+    const A = TUNING.asks;
+    if (this.tip && !this.needs(this.tip.kind)) this.tip = null;
+    if (!asking) {
+      for (const ask of this.asks) {
+        if (ask.kind !== 'gossip' || ask.done) continue;
+        const off = Math.abs(ask.x - owner.x);
+        if (shiba.screaming && off < TUNING.finds.tellFrom) this.askEvent(ask, 'shooed');
+        else if (off < A.gossip.near && this.askable && !shiba.recovering) this.beginAsk(ask);
+      }
+      return;
+    }
+    asking.t += dt;
+    if (this.won || this.timeUp) return this.endAsk('left');
+    if (shiba.screaming) return this.endAsk('shooed');
+    if (shiba.behavior !== 'trot') shiba.force('trot', 'active');
+    if (asking.holding) asking.spot = owner.x;
+    const chat = this.chatting;
+    if (Math.abs(owner.x - asking.spot) > A.leftAt) {
+      const G = A.gossip;
+      if (chat)
+        owner.strength = Math.max(
+          Math.min(owner.strength, G.strengthLeft),
+          owner.strength - G.strength,
+        );
+      this.endAsk('left');
+    } else if (asking.t >= A[chat ? 'gossip' : 'photo'].takes) {
+      this.lost += (A[chat ? 'gossip' : 'photo'].minutes * this.deadline) / this.deadlineMinutes;
+      if (!chat) this.pocketTreats(A.photo.treats);
+      else if ((this.tip = this.nearestNeeded())) this.outOf.delete(this.tip.kind); // (she'd know)
+      this.endAsk('done');
+    }
+  }
+
+  /** Free to stop for somebody: nothing in her mouth, nobody after you, nothing else going on. */
+  private get askable(): boolean {
+    const { company } = this;
+    const free = !company || company.kind === 'butterfly' || company.kind === 'friend';
+    return free && this.calm && !this.play && !this.theft && !this.police && !this.pet && !this.paw;
+  }
+
+  /** The nearest shop with something still on the list, that will have her. */
+  private nearestNeeded(): { chunk: number; x: number; kind: ShopKind } | null {
+    let best: { chunk: number; x: number; kind: ShopKind } | null = null;
+    for (let chunk = 1; chunk * FACADE_CHUNK_M < this.routeLength; chunk++) {
+      const { kind } = shopAt(this.seed, chunk);
+      if (!this.needs(kind) || this.soldOutDoors.has(chunk) || this.barred.has(chunk)) continue;
+      const { x } = doorAt(this.seed, chunk);
+      if (!best || Math.abs(x - this.owner.x) < Math.abs(best.x - this.owner.x))
+        best = { chunk, x, kind };
+    }
+    return best;
+  }
+
+  /** Debug hook: this one, at the next person along. */
+  spawnAsk(kind: AskKind): Ask | null {
+    const { shiba } = this;
+    const p = this.people
+      .filter((o) => (o.x - shiba.x) * shiba.heading > 6) // (still off the screen)
+      .sort((a, b) => Math.abs(a.x - shiba.x) - Math.abs(b.x - shiba.x))[0];
+    if (!p) return null;
+    const old = this.asks.findIndex((a) => a.chunk === p.chunk);
+    if (old >= 0) this.asks.splice(old, 1);
+    this.pawSeen.add(p.chunk);
+    const what = kind === 'swap' ? (this.list.find((e) => !e.got)?.kind ?? null) : null;
+    const ask = { kind, chunk: p.chunk, x: p.x, done: false, what };
+    this.asks.push(ask);
+    return ask;
+  }
+
   private stepPolice(dt: number): void {
     const { shiba, owner } = this;
     const P = TUNING.police;
-    const calm = !this.visit && !owner.exhausted && !shiba.screaming && shiba.behavior === 'trot';
+    const calm = this.calm && !this.asking;
     if (this.policeAt !== null && this.time >= this.policeAt && calm && !this.theft) {
       this.policeAt = null;
       if (this.minutesLeft > P.lateAt && !this.won)
@@ -1376,11 +1525,11 @@ export class WalkSim {
   }
 
   /** Whatever's worth stopping for close by, if Miwa's free to go and see. */
-  private specials(): { it: Special; go: () => void }[] {
+  private specials(): { it: Special; go: (pressed: boolean) => void }[] {
     const { shiba } = this;
     if (this.visit || this.theft || this.won || this.timeUp) return [];
     if (shiba.behavior !== 'trot') return [];
-    const all: { it: Special; go: () => void }[] = [];
+    const all: { it: Special; go: (pressed: boolean) => void }[] = [];
     for (const cat of this.cats)
       if (cat.kittens && !cat.kittensOut)
         all.push({
@@ -1401,6 +1550,16 @@ export class WalkSim {
           it: { kind: dog.lost ? 'puppy' : 'shy', x: dog.x },
           go: () => this.goToHelp(dog),
         });
+    if (this.askable)
+      for (const ask of this.asks) {
+        if (ask.done || (ask.kind === 'swap' && !this.spare(ask))) continue;
+        // (Standing there with your treats out isn't giving them: that takes a press.)
+        const go =
+          ask.kind === 'swap'
+            ? (pressed: boolean) => pressed && this.swap(ask)
+            : () => this.beginAsk(ask);
+        all.push({ it: { kind: ask.kind, x: ask.x, ask }, go });
+      }
     const far = (s: { it: Special }) => Math.abs(s.it.x - shiba.x);
     return all.filter((s) => far(s) < TUNING.finds.tellFrom).sort((a, b) => far(a) - far(b));
   }
@@ -1436,13 +1595,14 @@ export class WalkSim {
     if (this.pressing !== 0) this.askedAt = null;
     const since = this.askedAt === null ? F.standFor : this.askedAt + F.standAgain;
     const stopped = owner.standTime >= since;
-    if (!(stopped || buffered.see > 0) || this.pet || this.paw) return;
+    if (!(stopped || buffered.see > 0) || this.pet || this.paw || this.asking) return;
     if (shiba.recovering || shiba.screaming) return;
     const near = this.specials().find(({ it }) => !it.hiding && this.inReach(it));
     if (!near) return;
     this.askedAt = owner.standTime;
+    const pressed = buffered.see > 0;
     buffered.see = 0;
-    near.go();
+    near.go(pressed);
   }
 
   /** Returns and clears events produced since the last call. */

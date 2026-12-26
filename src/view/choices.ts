@@ -33,18 +33,24 @@ const SPECIALS: Record<Special['kind'], readonly [string, string]> = {
   kittens: ['A box of kittens!', 'Miwa will say hello'],
   puppy: ['A lost puppy!', 'Miwa will go to her'],
   shy: ['Somebody shy…', 'Miwa will wait with them'],
+  photo: ['A photographer!', 'have Miwa’s picture taken'],
+  swap: ['A neighbour with something on your list!', 'swap'],
+  gossip: ['The street gossip! She’ll stop you for a chat.', 'chat'],
 };
 
 /** The very next thing to do about it, from where you are: it has to work if you do just that. */
 function whatToDo(sim: WalkSim, it: Special): string {
   if (it.hiding) return 'Scared of the scream! Give them a moment';
+  if (it.kind === 'gossip') return 'A scream puts her off';
   if (sim.inReach(it)) return `Stand still and ${SPECIALS[it.kind][1]}`;
   const passed = (it.x - sim.owner.x) * sim.owner.heading < 0;
-  return passed ? 'Go back to it' : 'Walk up to it';
+  const whom = it.ask ? 'them' : 'it';
+  return passed ? `Go back to ${whom}` : `Walk up to ${whom}`;
 }
 
 /** All there is to read just now, side by side: choices, or a notice. */
 export function cardsFor(sim: WalkSim): readonly (Choice | Notice)[] | null {
+  if (sim.asking && !sim.chatting) return [{ title: 'Smile, Miwa! Hold still for the camera' }];
   const it = sim.special;
   const notice = it && [{ title: `${SPECIALS[it.kind][0]} ${whatToDo(sim, it)}` }];
   // (On an errand, it's the errand that counts, but for what's right here.)
@@ -97,9 +103,15 @@ export const odds = (p: number): string =>
 export function choicesFor(sim: WalkSim): Choice[] | null {
   const { shiba, visit } = sim;
   if (visit) return visit.phase === 'balk' ? atDoor(sim) : null;
+  if (sim.asking) return sim.chatting ? chat(sim) : null;
   if (sim.halted) return police(sim);
   if (sim.shyOne) return shy(sim);
   if (sim.theft) return unpaid();
+  const here = sim.special;
+  if (here && sim.inReach(here)) {
+    if (here.kind === 'photo') return photo(sim);
+    if (here.kind === 'swap') return swap(sim);
+  }
   if (sim.takeBack) return errand(sim, sim.takeBack);
   const door = sim.doorNearby;
   if (!shiba.misbehaving || shiba.sweet) {
@@ -182,6 +194,62 @@ function police(sim: WalkSim): Choice[] {
           cost: `1 of your ${sim.treats}`,
         }
       : { act: 'stay', title: 'Run for it', gain: 'no ticket', cost: 'a lot of strength' },
+  ];
+}
+
+/** What standing about with somebody costs, all told. */
+const visitCost = (sim: WalkSim, a: { takes: number; minutes: number }): string =>
+  minutes(sim, a.takes + (a.minutes * sim.deadline) / sim.deadlineMinutes);
+
+/** A picture of Miwa? */
+function photo(sim: WalkSim): Choice[] {
+  const { treats } = TUNING.asks.photo;
+  const full = sim.treats >= TUNING.shops.treatsMax;
+  return [
+    {
+      act: 'stay',
+      title: 'Stand still for a photo',
+      gain: full ? 'your bag’s full of treats' : `${treats} treats for Miwa`,
+      cost: visitCost(sim, TUNING.asks.photo),
+    },
+    { act: 'stay', title: 'Walk on', gain: 'no time lost', cost: 'no treats' },
+  ];
+}
+
+/** Something on the list, for some of your treats. */
+function swap(sim: WalkSim): Choice[] {
+  const { treats: price } = TUNING.asks.swap;
+  const short = sim.treats < price;
+  return [
+    {
+      act: 'treat',
+      title: `Swap it for ${price} treats`,
+      gain: short ? 'not enough treats' : 'one less thing to find',
+      cost: short ? `you have ${sim.treats || 'none'}` : `${price} of your ${sim.treats}`,
+      off: short,
+    },
+    { act: 'stay', title: 'Walk on', gain: 'keep your treats', cost: 'a shop to find' },
+  ];
+}
+
+/** She's got you by the sleeve. */
+function chat(sim: WalkSim): Choice[] {
+  const act = 'stay';
+  return [
+    {
+      act,
+      title: 'Stand still and listen',
+      gain: 'she tells you where a shop is',
+      cost: visitCost(sim, TUNING.asks.gossip),
+    },
+    sim.shiba.canScream
+      ? {
+          act: 'scream',
+          title: 'Scream',
+          gain: 'off she goes',
+          cost: `no breath for ${minutes(sim, TUNING.scream.cooldown)}`,
+        }
+      : { act, title: 'Walk off', gain: 'no time lost', cost: 'some strength' },
   ];
 }
 

@@ -270,6 +270,9 @@ export class GameAudio {
       case 'police':
         if (ev.how === 'halt') S.policeWhistle(e, shiba);
         break;
+      case 'ask':
+        if (ev.kind === 'photo' && ev.how === 'done') S.shutter(e);
+        break;
       case 'shopCrash':
         S.crash(e, shiba);
         break;

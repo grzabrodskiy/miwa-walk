@@ -39,9 +39,98 @@ export type PeopleMoment =
   /** A treat for the shy dog. */
   | 'kind'
   /** She's given them her paw. */
-  | 'paw';
+  | 'paw'
+  /** They've something for you, at a price (sim/asks.ts); and how that went. */
+  | 'photoAsk'
+  | 'photoDone'
+  | 'swapAsk'
+  | 'swapped'
+  | 'chat'
+  | 'chatDone'
+  | 'shooed'
+  | 'askLeft';
 
 const EVERYONE: Record<PeopleMoment, readonly string[]> = {
+  photoAsk: [
+    'Oh, that face! One picture?',
+    'May I? She’s cover material!',
+    'Hold it! That tail! That light!',
+    'A portrait? I pay in biscuits!',
+    'My camera’s in love. One shot?',
+    'Please! A photo of Her Fluff?',
+    'One click! She was born for it',
+    'Stop! That profile! A picture?',
+  ],
+  photoDone: [
+    'Perfect! Treats for the star!',
+    'That’s the one! Bravo, Miwa!',
+    'A masterpiece! Here, biscuits!',
+    'She didn’t blink once! A pro!',
+    'That’s going on my wall!',
+    'Front page! Here’s her fee!',
+    'The camera ADORES her!',
+    'Exquisite! Two treats, as said',
+  ],
+  swapAsk: [
+    'I bought two! Swap for treats?',
+    'This? Yours, for two treats!',
+    'My own dog’s out of treats…',
+    'One too many! Care to swap?',
+    'For that lovely dog? A swap!',
+    'Two treats and it’s yours!',
+    'I’ve a spare! And a hungry pug',
+    'Swap? My poodle would thank you',
+  ],
+  swapped: [
+    'A pleasure, madam! Sir! Miwa!',
+    'My pug will be overjoyed!',
+    'Fair trade! Good day, Miwa!',
+    'Splendid! Enjoy it, all of you!',
+    'What a well-bred negotiator!',
+    'Done! And such a pretty dog!',
+    'Treats! I’ll be a hero at home!',
+    'A deal sealed by a shiba!',
+  ],
+  chat: [
+    'Is that MIWA? Come here, dear!',
+    'You’ll never guess what I heard',
+    'There you are! Now, listen…',
+    'Miwa! Sit, dear. So, yesterday…',
+    'Such ears! They’ll love this…',
+    'Have you heard? No? Well!',
+    'Just a minute, dears! Just one!',
+    'Oh, I must tell Miwa this!',
+  ],
+  chatDone: [
+    'Follow my finger. Bye, Miwa!',
+    'Tell them I sent you, dears!',
+    'It’s just there! Off you go!',
+    'Such a good listener, that dog!',
+    'I know every shop here, dears!',
+    'Miwa won’t tell a soul. Bless!',
+    'That’s where! I never forget!',
+    'Ta-ta! Kisses to that nose!',
+  ],
+  shooed: [
+    'Goodness! What LUNGS, dear!',
+    'I’ll tell you tomorrow, then!',
+    'Oh my! She has opinions!',
+    'Heavens! Brava, but heavens!',
+    'All right, superstar! I’m off!',
+    'My hearing aid! What a voice!',
+    'Well! I can take a hint, Miwa!',
+    'Magnificent! I’m off, dears!',
+  ],
+  askLeft: [
+    'Another time, beautiful!',
+    'Oh! Always in a hurry, Miwa!',
+    'Come back soon, lovely girl!',
+    'But I hadn’t finished! Bye!',
+    'There she goes. What a trot!',
+    'Such a busy little star!',
+    'Next time, Miwa! Promise?',
+    'Off she sails! Just look at her',
+  ],
   paw: [
     'A handshake! From MIWA!',
     'Pleased to meet you too!',

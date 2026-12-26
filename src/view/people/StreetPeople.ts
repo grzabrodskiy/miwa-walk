@@ -1,12 +1,16 @@
-import type { Container, Point } from 'pixi.js';
+import { type Container, Graphics, type Point } from 'pixi.js';
 import { hash2, Rng } from '@/core/Rng';
-import { FACADE_CHUNK_M } from '@/sim/street';
+import { FACADE_CHUNK_M, type ShopKind } from '@/sim/street';
 import type { SimEvent } from '@/sim/types';
 import type { WalkSim } from '@/sim/WalkSim';
 import type { LineMemory } from '../LineMemory';
 import { personScale, laneY, PX_PER_M } from '../projection';
 import { approach } from '@/core/math';
+import type { Ask, AskHow } from '@/sim/asks';
+import { TUNING } from '@/sim/tuning';
+import { drawItem } from '../shopItems';
 import {
+  ASKERS,
   gloveOwnerAt,
   pupOwnerAt,
   type Look,
@@ -53,6 +57,23 @@ const MUST_SAY: ReadonlySet<PeopleMoment> = new Set<PeopleMoment>([
   'paid',
   'settled',
 ]);
+/** …and these wait for the choices to clear, rather than go unsaid. */
+const WORTH_WAITING: ReadonlySet<PeopleMoment> = new Set<PeopleMoment>([
+  ...(['photoAsk', 'photoDone', 'swapAsk', 'swapped'] as const),
+  ...(['chat', 'chatDone', 'shooed', 'askLeft'] as const),
+]);
+/** What they say when they see you coming, and once it's done. */
+const ASK_LINES = {
+  photo: ['photoAsk', 'photoDone'],
+  swap: ['swapAsk', 'swapped'],
+  gossip: ['chat', 'chatDone'],
+} as const;
+/** Their words clear the owner's head (px up from their feet). */
+const TALK_OVER = 415;
+/** The camera goes up this long before the picture's taken (s). */
+const AIM_S = 0.75;
+/** What they're holding out (figure scale). */
+const GOODS_SIZE = 1.25;
 
 export interface PeopleFrame {
   anchorX: number;
@@ -106,6 +127,8 @@ export class StreetPeople {
   private quiet = 0;
   /** Till they wave, once Miwa has her biscuit (s). */
   private fanWaves = 0;
+  /** What whoever stands there is holding out. */
+  private readonly goods = new Map<number, ShopKind>();
   private waiting: { who: Someone; text: string; left: number; must: boolean } | null = null;
 
   constructor(
@@ -140,7 +163,8 @@ export class StreetPeople {
       s.greeted = true;
       this.quiet = Math.min(this.quiet, 0.8); // (once they've got hold of it)
       this.say(s, 'paw');
-    } else if (e.type === 'metAgain') this.fanWaves = FAN_WAVE_S;
+    } else if (e.type === 'ask') this.asked(e.chunk, e.kind, e.how);
+    else if (e.type === 'metAgain') this.fanWaves = FAN_WAVE_S;
     else if (e.type === 'findEnd' && e.how === 'returned') {
       const puppy = e.kind === 'puppy';
       const s = this.standing.get(puppy ? PUP_OWNER : GLOVE_OWNER);
@@ -163,6 +187,39 @@ export class StreetPeople {
       s.greeted = true;
       this.say(s, 'settled');
     }
+  }
+
+  private asked(chunk: number, kind: Ask['kind'], how: AskHow): void {
+    const s = this.standing.get(chunk);
+    if (!s || (how === 'start' && kind === 'photo')) return;
+    s.greeted = true;
+    this.quiet = Math.min(this.quiet, 0.3);
+    const [ask, done] = ASK_LINES[kind];
+    this.say(s, how === 'start' ? ask : how === 'done' ? done : how === 'left' ? 'askLeft' : how);
+  }
+
+  /** …and it's yours: where from (global), if they're about. */
+  handOver = (chunk: number, out: Point): Point | null => {
+    const at = this.standing.get(chunk)?.view.tossBiscuit(out) ?? null;
+    this.goods.delete(chunk);
+    return at;
+  };
+
+  /** Whoever has something for you: holding it out, or lining up the picture. */
+  private attend(s: Someone & { view: StandingView }, ask: Ask, d: number | null): void {
+    const { asking } = this.sim;
+    s.view.talkOver = TALK_OVER;
+    if (asking?.ask === ask && ask.kind === 'photo' && asking.t > TUNING.asks.photo.takes - AIM_S)
+      s.view.wave();
+    if (ask.kind !== 'swap') return;
+    const what = ask.done ? null : ask.what;
+    if (what && this.goods.get(ask.chunk) !== what) {
+      this.goods.set(ask.chunk, what);
+      const g = new Graphics();
+      drawItem(g, what, 0, 6, 1, 0, this.sim.seed);
+      s.view.bring(g, GOODS_SIZE);
+    }
+    s.view.askFor(what !== null && d !== null && Math.abs(d) < ASK_M + 1.5);
   }
 
   /** The biscuit's away: where from (global), if whoever brought it is about. */
@@ -218,12 +275,15 @@ export class StreetPeople {
       if (s.x < left - OFF_M || s.x > right + OFF_M) {
         s.view.root.destroy({ children: true });
         this.standing.delete(chunk);
+        this.goods.delete(chunk);
         if (this.waiting?.who === s) this.waiting = null;
       }
     const last = Math.floor((right + OFF_M) / FACADE_CHUNK_M);
     for (let i = Math.floor((left - OFF_M) / FACADE_CHUNK_M); i <= last; i++) {
       if (this.standing.has(i)) continue;
-      this.stand(i, standingAt(this.sim.seed, i, this.busy), left, right);
+      const ask = this.sim.asks.find((a) => a.chunk === i);
+      const who = ask && ASKERS[ask.kind];
+      this.stand(i, standingAt(this.sim.seed, i, this.busy, who), left, right);
     }
     const { gloveOwner, fan, gloveWho, pupOwner, seed } = this.sim;
     if (pupOwner && !this.standing.has(PUP_OWNER))
@@ -237,7 +297,7 @@ export class StreetPeople {
     const raining = this.sim.weather.intensity > 0.2;
     const { paw } = this.sim;
     const shaking = paw?.given && paw.chunk !== null ? this.standing.get(paw.chunk) : undefined;
-    for (const s of this.standing.values()) {
+    for (const [key, s] of this.standing) {
       s.view.takePaw(s === shaking ? f.paw : null);
       put(s.view.root, f, s.x, STAND_LANE);
       const d = f.miwaX === null ? null : f.miwaX - s.x;
@@ -246,9 +306,11 @@ export class StreetPeople {
         s.view.askFor(this.sim.company?.kind === 'glove' && d !== null && Math.abs(d) < ASK_M);
       if (fan && s === this.standing.get(FAN))
         s.view.askFor(!fan.met && d !== null && Math.abs(d) < ASK_M);
+      const ask = this.sim.asks.find((a) => a.chunk === key);
+      if (ask) this.attend(s, ask, d);
       // (Somebody looking for a glove speaks up sooner: Miwa may well have it. So does
       // somebody who's been hoping to see her.)
-      const eager = [GLOVE_OWNER, FAN, PUP_OWNER].some((k) => s === this.standing.get(k));
+      const eager = [GLOVE_OWNER, FAN, PUP_OWNER].some((k) => s === this.standing.get(k)) || ask;
       const within = eager ? HELLO_M + 1 : HELLO_M;
       if (d !== null && !s.greeted && Math.abs(d) < within) this.greet(s);
     }
@@ -323,6 +385,13 @@ export class StreetPeople {
 
   private greet(s: Someone): void {
     s.greeted = true;
+    const ask =
+      s.view instanceof StandingView &&
+      this.sim.asks.find((a) => a.chunk === (s.view as StandingView).person.chunk && !a.done);
+    if (ask && s === this.standing.get(ask.chunk) && !this.sim.theft) {
+      if (ask.kind !== 'gossip') this.say(s, ASK_LINES[ask.kind][0]);
+      return;
+    }
     if (s === this.standing.get(GLOVE_OWNER) && !this.sim.gloveOwner!.happy) {
       this.say(s, this.sim.past.glove?.how === 'kept' ? 'lostAgain' : 'lost');
       return;
@@ -391,7 +460,7 @@ export class StreetPeople {
     this.waiting = {
       who,
       text: this.memory.pick(own, others),
-      left: PATIENCE_S,
+      left: WORTH_WAITING.has(moment) ? 2 * PATIENCE_S : PATIENCE_S,
       must: MUST_SAY.has(moment),
     };
   }
