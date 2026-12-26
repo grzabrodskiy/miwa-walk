@@ -38,21 +38,22 @@ import type { WalkDiary } from './walkDiary';
 import type { OwnerId } from '@/scenes/voices';
 
 const U = PALETTE.ui;
-const BAR_W = 380;
-const BAR_H = 20;
-/** The two top-left cards (hers, then Miwa's): tops and height. */
-const CARD1_Y = 16;
-const CARD_H = 92;
-const CARD2_Y = CARD1_Y + CARD_H + 10;
+/** The card in the top-left corner: a face and a bar each, hers and then Miwa's. */
+const CARD = { x: 16, y: 16, w: 286, h: 92 } as const;
+const BAR = { x: 72, w: 214, h: 28 } as const;
+const ROWS = [CARD.y + 27, CARD.y + 65] as const;
+/** What's in the corners, for laying out round it. */
+const CARD_R = CARD.x + CARD.w;
+const CARD_B = CARD.y + CARD.h;
 /** Action buttons (bottom right): radius. */
 const BUTTON_R = 42;
-/** The options (gear) button, bottom-left corner beside the clock: radius (the pill's height). */
 /** Swipe up to go in: at least this share of the screen height, within this time. */
 const SWIPE_FRAC = 0.09;
 const SWIPE_MS = 450;
 /** A new photo's print: its width, and how long it stays (s). */
 const PRINT_W = 250;
 const PRINT_S = 3.2;
+/** The options (gear) button, along the bottom: radius. */
 const OPTIONS_R = 23;
 const OPTIONS_R_TOUCH = 36;
 
@@ -66,6 +67,15 @@ const label = (text: string, size: number, color: number = U.text, weight = '600
       fill: color,
     },
   });
+
+/** Written in a bar: cream, with a soft dark shadow, to read on it full or empty. */
+function barWord(text: string): Text {
+  const t = label(text, 18, 0xffffff, '700');
+  t.style.letterSpacing = 0.6;
+  t.style.dropShadow = { color: 0x1a1512, alpha: 0.85, angle: Math.PI / 2, distance: 1, blur: 4 };
+  t.anchor.set(0, 0.5);
+  return t;
+}
 
 interface ButtonSpec {
   action: Exclude<Verb, 'walk'>;
@@ -121,14 +131,18 @@ export class Hud {
   private readonly fsIcon = new Graphics();
   private fsShown: boolean | null = null;
   private readonly bar = new Graphics();
-  private readonly treatText = label('', 26);
+  /** What's written in her bar. */
+  private readonly strengthWord = barWord('Strength');
+  /** How many treats there are, on their button. */
+  private readonly treatBadge = new Container();
+  private readonly treatCount = label('', 19, U.text, '700');
   /** Miwa's mood: a bar that runs from grumpy (cool) to delighted (warm), and a word. */
   private readonly moodBar = new Graphics();
-  private readonly moodWord = label('', 22, U.text, '600');
+  private readonly moodWord = barWord('');
   private shownMood = -1;
   private moodNudge = 0;
-  private readonly moodNudgeText = label('', 22, U.text, '600');
-  /** The shopping list (top centre): what to buy, ticked off as it goes in the basket. */
+  private readonly moodNudgeText = barWord('');
+  /** The errand (top right): how long there is, and what to buy, ticked off as it's bought. */
   private readonly list = new Container();
   private readonly listBg = new Graphics();
   private readonly listIcons = new Graphics();
@@ -136,22 +150,23 @@ export class Hud {
   private listKey = '';
   private readonly listPulse = new Graphics();
   private listW = LIST_W;
-  /** Folded down to its header ("Shopping list 2/6 ▸"): tap / click the card to toggle. */
-  private listCollapsed = false;
-  private readonly listCount = label('', 17, U.text, '600');
-  private readonly listTitle = label('Shopping list', 17, U.textDim, '600');
+  /**
+   * Folded, it's just the pictures; tap / click for the names. (null: till somebody does,
+   * it's open as the walk starts, and then folds itself.)
+   */
+  private listFolded: boolean | null = null;
+  private folded = false;
+  private readonly listAt: { x: number; y: number }[] = [];
+  private readonly listCount = label('', 18, U.textDim, '600');
   /** Whose walk it is (his book on the list is to his taste). */
   private ownerId: OwnerId = 'woman';
-  /** The clock, in its own pill bottom left: story minutes till she must be home. */
+  /** The clock, at the head of the list: story minutes till she must be home. */
   private readonly clockPill = new Container();
   private readonly clockBg = new Graphics();
-  private readonly timer = label('', 22, U.text, '500');
-  private clockW = 0;
+  private readonly timer = label('', 22, U.text, '600');
   private clockLevel = '';
   private shownLeft: number | null = null;
   private clockJump = 0;
-  /** What she has to be home for ("your nap"), set by the scene. */
-  reason = '';
   private tickKind: string | null = null;
   private tickPop = 0;
   /** The win card, once everything's in the basket. */
@@ -261,15 +276,14 @@ export class Hud {
     this.walkArea.on('pointerupoutside', holdEnd);
     this.walkArea.on('pointercancel', holdEnd);
 
-    // Two cards, so it's clear whose is whose: hers (strength, treats in her pocket) and
-    // Miwa's (her mood), each with a little face.
-    const title = label('Your strength', 18, U.textDim, '600');
-    title.position.set(70, CARD1_Y + 16);
-    this.treatText.anchor.set(1, 0);
-    this.treatText.position.set(BAR_W + 36, CARD1_Y + 10);
-    this.ownerButton.position.set(48, CARD1_Y + 28);
+    // One card: hers (strength) and Miwa's (mood), a little face by each.
+    const [mine, hers] = ROWS;
+    this.ownerButton.position.set(44, mine);
     this.ownerButton.addChild(this.ownerFace);
-    // The options button: a gear in the bottom-left corner, by the clock (also O / Esc).
+    this.strengthWord.position.set(BAR.x + 12, mine);
+    this.moodWord.position.set(BAR.x + 12, hers);
+    this.moodNudgeText.position.set(BAR.x + BAR.w - 12, hers);
+    // The options button: a gear, out of the way along the bottom (also O / Esc).
     const gear = new Graphics().circle(0, 0, OPTIONS_R).fill({ color: U.panel, alpha: 0.86 });
     for (let i = 0; i < 8; i++) {
       const a = (i / 8) * Math.PI * 2;
@@ -309,7 +323,7 @@ export class Hud {
     });
 
     this.setOwner('woman');
-    drawMiwaFace(this.faces, 48, CARD2_Y + 28);
+    drawMiwaFace(this.faces, 44, hers);
 
     this.toastText.anchor.set(0.5);
     this.toastText.alpha = 0;
@@ -317,34 +331,27 @@ export class Hud {
     this.root.addChild(this.walkArea);
     if (isTouch) this.addPad();
     this.root.addChild(this.stats);
-    this.stats.addChild(this.panel, this.faces, this.ownerButton, title, this.bar, this.treatText);
-    const moodTitle = label("Miwa's mood", 18, U.textDim, '600');
-    moodTitle.position.set(70, CARD2_Y + 16);
-    this.moodWord.anchor.set(1, 0.5);
+    this.stats.addChild(this.panel, this.faces, this.ownerButton, this.bar, this.strengthWord);
     this.moodNudgeText.anchor.set(1, 0.5);
     this.moodNudgeText.alpha = 0;
-    const listTitle = this.listTitle;
-    listTitle.position.set(18, 10); // ("Shopping list")
     this.timer.anchor.set(0, 0.5);
-    this.timer.x = 18;
+    this.clockPill.position.set(18, LIST_TOP / 2 + 2);
     this.clockPill.addChild(this.clockBg, this.timer);
-    this.listCount.anchor.set(1, 0);
-    this.listCount.y = 10;
-    this.list.addChild(this.listBg, this.listIcons, this.listPulse, listTitle, this.listCount);
+    this.listCount.anchor.set(1, 0.5);
+    this.listCount.y = LIST_TOP / 2 + 2;
+    this.list.addChild(this.listBg, this.listIcons, this.listPulse, this.clockPill, this.listCount);
     this.list.eventMode = 'static';
     this.list.cursor = 'pointer';
     this.list.on('pointerdown', (ev) => {
       ev.stopPropagation(); // (a tap on the list doesn't walk her)
-      this.listCollapsed = !this.listCollapsed;
-      this.listKey = '';
+      this.listFolded = !this.folded;
     });
     this.win.visible = false;
-    this.stats.addChild(moodTitle, this.moodBar, this.moodWord, this.moodNudgeText);
+    this.stats.addChild(this.moodBar, this.moodWord, this.moodNudgeText);
     this.root.addChild(
       this.list,
       this.optionsButton,
       this.fsButton,
-      this.clockPill,
       this.toastBg,
       this.toastText,
       this.choices.root,
@@ -352,6 +359,14 @@ export class Hud {
     );
 
     for (const spec of BUTTONS) this.buttons.push(this.makeButton(spec, isTouch));
+    const badge = new Graphics()
+      .circle(0, 0, 15)
+      .fill(U.panel)
+      .stroke({ width: 2.5, color: U.treat });
+    this.treatCount.anchor.set(0.5);
+    this.treatBadge.addChild(badge, this.treatCount);
+    this.treatBadge.eventMode = 'none';
+    this.root.addChild(this.treatBadge);
   }
 
   private print: { c: Container; t: number; drop: Spring } | null = null;
@@ -440,37 +455,23 @@ export class Hud {
     this.stats.position.set(insets.left, insets.top);
     this.panel
       .clear()
-      .roundRect(16, CARD1_Y, BAR_W + 40, CARD_H, 18)
-      .fill({ color: U.panel, alpha: 0.86 })
-      .roundRect(16, CARD2_Y, BAR_W + 40, CARD_H, 18)
+      .roundRect(CARD.x, CARD.y, CARD.w, CARD.h, 18)
       .fill({ color: U.panel, alpha: 0.86 });
     this.stats.scale.set(ui);
     this.list.scale.set(ui);
     this.optionsButton.scale.set(ui);
-    // The clock sits in the bottom-left corner (the buttons are bottom right).
-    this.clockPill.scale.set(ui);
-    // The options gear in the very corner, the clock beside it (both out of the action).
+    // The gear's along the bottom: in the corner, or (thumbs go there) in the middle.
     const r = this.gearR;
-    const rowY = height - (16 + Math.max(r, CLOCK_H / 2)) * ui;
-    this.optionsButton.position.set((16 + r) * ui, rowY);
+    const step2 = (r * 2 + (this.touch ? 24 : 12)) * ui;
+    const both = this.fsButton.visible ? step2 : 0;
+    const gearX = this.touch
+      ? (this.touch.padZone.x + this.touch.padZone.w + this.touch.buttonZone.x - both) / 2
+      : (16 + r) * ui;
+    const rowY = height - insets.bottom - (16 + r) * ui;
     this.fsButton.scale.set(ui);
-    this.fsButton.position.set((16 + r * 3 + 12) * ui, rowY);
-    const buttonsW = this.fsButton.visible ? r * 4 + 12 : r * 2;
-    this.clockPill.position.set((16 + buttonsW + 12) * ui, rowY);
-    if (this.touch) {
-      // On a phone the bottom corners are for thumbs: these go along the top, between the
-      // two cards (or under hers, if there isn't the room).
-      const between = insets.left + (16 + BAR_W + 40 + 14) * ui;
-      const need = (buttonsW + 12 + CLOCK_ROOM) * ui;
-      const fits = between + need < width - insets.right - (LIST_W + 40) * ui;
-      const x0 = fits ? between : insets.left + 16 * ui;
-      const y0 = insets.top + (fits ? CARD1_Y + r : CARD2_Y + CARD_H + 12 + r) * ui;
-      this.optionsButton.position.set(x0 + r * ui, y0);
-      // (Far enough apart for a fingertip each.)
-      const more = this.fsButton.visible ? 12 : 0;
-      this.fsButton.position.set(x0 + (r * 3 + 12 + more) * ui, y0);
-      this.clockPill.position.set(x0 + (buttonsW + 12 + more) * ui, y0);
-    }
+    this.optionsButton.position.set(gearX, rowY);
+    this.fsButton.position.set(gearX + step2, rowY);
+    this.optionsButton.alpha = this.fsButton.alpha = 0.7;
     // Toasts grow less (they're long), and wrap rather than run off a narrow screen.
     // (About the size of the choices' print.)
     const toastUi = Math.min(ui, 1.25) * (this.isTouch ? 1.25 : 1);
@@ -478,17 +479,16 @@ export class Hud {
     this.toastText.style.align = 'center';
     // Between the two top cards when there's room (wide screens), else below them.
     const inner = width - insets.left - insets.right;
-    const gap = inner - (BAR_W + 40 + 16 + LIST_W + 16) * ui;
+    const gap = inner - (CARD_R + LIST_W + 16) * ui;
     if (gap > width * 0.3) {
       // Up high, clear of her, centred in the gap (wrapping to fit it).
-      this.toastMaxW = Math.min(width * 0.62, gap - 100);
-      const x = insets.left + (BAR_W + 56) * ui + gap / 2; // (centred in the gap, clear of both cards)
+      this.toastMaxW = Math.min(width * 0.62, gap - 40 - BOX_PAD.x * 2 * toastUi);
+      const x = insets.left + CARD_R * ui + gap / 2; // (centred in the gap, clear of both cards)
       this.toastText.x = x;
-      // (On a phone it hangs from under the clock's row.)
-      this.boxTop = this.touch ? insets.top + (CARD1_Y + this.gearR * 2 + 6) * ui : 100 * ui;
+      this.boxTop = insets.top + CARD.y * ui; // (level with the cards)
     } else {
       this.toastMaxW = width * 0.9;
-      const cards = (Math.max(CARD2_Y + CARD_H - 16, LIST_H) + 16) * ui;
+      const cards = Math.max(CARD_B, LIST_H + 16) * ui;
       this.toastText.x = width / 2;
       this.boxTop = cards + 30 * toastUi;
     }
@@ -522,7 +522,7 @@ export class Hud {
     // Room: the panel and the list side by side across the top, and the list plus the
     // buttons under it down the height.
     const { insets } = this;
-    const across = (width - insets.left - insets.right - 48) / (BAR_W + 40 + LIST_W + 16);
+    const across = (width - insets.left - insets.right - 48) / (CARD_R + LIST_W + 16);
     // (keeping a clear band of street between them for the walk itself).
     const street = (height - 330) / (16 + LIST_H + 70 + BUTTON_R);
     const down = (this.touch.top - insets.top - 8) / (16 + LIST_H);
@@ -559,8 +559,8 @@ export class Hud {
     this.shownStrength = damp(this.shownStrength, owner.strength, 14, frameDt);
     this.flash = Math.max(0, this.flash - frameDt * 2);
 
-    const x = 36;
-    const y = CARD1_Y + 54;
+    const { x, w: BAR_W, h: BAR_H } = BAR;
+    const y = ROWS[0] - BAR_H / 2;
     const low = owner.strength < 25 || owner.exhausted;
     const pulse = low ? 0.5 + 0.5 * Math.sin(performance.now() * 0.012) : 0;
     const enduranceW = (owner.endurance / max) * BAR_W;
@@ -582,8 +582,10 @@ export class Hud {
       });
     }
 
-    const treats = `🦴 ${sim.treats}`;
-    if (this.treatText.text !== treats) this.treatText.text = treats;
+    const word = owner.exhausted ? 'Out of breath' : 'Strength';
+    if (this.strengthWord.text !== word) this.strengthWord.text = word;
+    const treats = `${sim.treats}`;
+    if (this.treatCount.text !== treats) this.treatCount.text = treats;
 
     this.updateMood(sim.shiba.mood, sim.shiba.moodState, frameDt);
     this.updateList(sim, frameDt);
@@ -651,6 +653,9 @@ export class Hud {
     for (const b of this.buttons) {
       const { action } = b.spec;
       if (action === 'treat') {
+        const k = b.cost.scale.x;
+        this.treatBadge.position.set(b.c.x + 31 * k, b.c.y - 31 * k);
+        this.treatBadge.scale.set(k);
         const n = Math.max(TUNING.shops.treatsMax, sim.treats);
         // (Dimmer while she's full: the next one won't go as far.)
         const full = shiba.treatFocus < TUNING.treats.focusTime * 0.75;
@@ -744,11 +749,9 @@ export class Hud {
     }
     this.moodNudge = Math.max(0, this.moodNudge - dt);
     this.moodNudgeText.alpha = clamp01(this.moodNudge);
-    // A bar across the card (like her strength bar); the word, and any ▲/▼, top right
-    // (where the treats are on her card).
-    const x = 36;
-    const y = CARD2_Y + 54;
-    const w = BAR_W;
+    // A bar like her strength's, with how she's feeling written in it, and any ▲/▼.
+    const { x, w, h: BAR_H } = BAR;
+    const y = ROWS[1] - BAR_H / 2;
     const m = clamp01(this.shownMood);
     const color = lerpColor(MOOD_GRUMPY, MOOD_HAPPY, m);
     this.moodBar
@@ -762,14 +765,10 @@ export class Hud {
       this.moodBar.rect(x + w * at - 1, y + 3, 2, BAR_H - 6).fill({ color: 0xffffff, alpha: 0.55 });
     const word = moodWord(state);
     if (this.moodWord.text !== word) this.moodWord.text = word;
-    this.moodWord.position.set(BAR_W + 36, CARD2_Y + 26);
-    this.moodNudgeText.position.set(BAR_W + 36 - this.moodWord.width - 8, CARD2_Y + 26);
-    this.moodWord.style.fill = color;
   }
 
-  /** Shopping list: each thing to buy (a picture and its name), ticked off once bought. */
+  /** The errand: how long there is, and each thing to buy (its picture; opened, its name too). */
   private updateList(sim: WalkSim, dt: number): void {
-    // A small card in the top-right corner: one row per thing, ticked off as it's bought.
     const n = sim.list.length;
     if (this.listRows.length !== n) {
       for (const r of this.listRows) r.destroy();
@@ -781,65 +780,83 @@ export class Hud {
         this.listRows.push(name);
       }
     }
-    const key = sim.list.map((e) => `${e.kind}${e.got}`).join() + n + this.listCollapsed;
+    const folded = (this.folded = this.listFolded ?? sim.time > LIST_OPEN_S);
+    const key = sim.list.map((e) => `${e.kind}${e.got}`).join() + n + folded;
     if (key !== this.listKey) {
       this.listKey = key;
       const got = sim.list.filter((e) => e.got).length;
-      const folded = this.listCollapsed;
-      this.listCount.text = `${got}/${n}  ${folded ? '▸' : '▾'}`;
-      this.listCount.style.fill = got === n ? DONE : U.text;
-      for (const r of this.listRows) r.visible = !folded;
-      this.listIcons.visible = !folded;
+      this.listCount.text = `${got}/${n} ${folded ? '▸' : '▾'}`;
+      this.listCount.style.fill = got === n ? DONE : U.textDim;
       // Wide enough for this walk's longest name ("The Brothers Karamazov").
       sim.list.forEach(
         (e, i) => (this.listRows[i]!.text = itemName(e.kind, sim.seed, this.ownerId)),
       );
       const w = folded
-        ? 18 + this.listTitle.width + 22 + this.listCount.width + 16
+        ? LIST_FOLDED_W
         : Math.max(LIST_W, 66 + Math.max(...this.listRows.map((r) => r.width)) + 24);
+      const across = n % 3 ? 4 : 3;
+      const rows = folded ? Math.ceil(n / across) : n;
       this.listW = w;
       this.listCount.x = w - 16;
       this.listBg
         .clear()
-        .roundRect(0, 0, w, folded ? LIST_FOLDED_H : LIST_TOP + n * LIST_ROW + 12, 16)
+        .roundRect(0, 0, w, LIST_TOP + rows * LIST_ROW + 8, 18)
         .fill({ color: U.panel, alpha: 0.86 });
       this.listIcons.clear();
+      this.listAt.length = 0;
       sim.list.forEach((e, i) => {
-        const cy = LIST_TOP + i * LIST_ROW + LIST_ROW / 2;
+        const cell = (w - 20) / across;
+        const cx = folded ? 10 + cell * ((i % across) + 0.5) : 34;
+        const cy = LIST_TOP + ((folded ? Math.floor(i / across) : i) + 0.5) * LIST_ROW;
+        this.listAt.push({ x: cx, y: cy });
         this.listIcons
-          .roundRect(16, cy - 18, 36, 36, 8)
+          .roundRect(cx - 18, cy - 18, 36, 36, 8)
           .fill({ color: e.got ? 0x3d5a4a : 0x2a3236, alpha: 0.9 });
-        drawItem(this.listIcons, e.kind, 34, cy + 15, 0.62, 0, sim.seed);
+        drawItem(this.listIcons, e.kind, cx, cy + 15, 0.62, 0, sim.seed);
         const name = this.listRows[i]!;
-        name.text = itemName(e.kind, sim.seed, this.ownerId);
+        name.visible = !folded;
         name.style.fill = e.got ? DONE : U.text;
         name.alpha = e.got ? 0.8 : 1;
         name.position.set(64, cy);
-        if (e.got) {
-          // A tick, and the name struck through.
-          this.listIcons.circle(50, cy - 15, 9).fill(DONE);
-          this.listIcons
-            .moveTo(46, cy - 15)
-            .lineTo(49, cy - 12)
-            .lineTo(54, cy - 19)
-            .stroke({ width: 2.5, color: U.panel, cap: 'round', join: 'round' });
+        if (!e.got) return;
+        // A tick, and the name struck through.
+        this.listIcons.circle(cx + 16, cy - 15, 9).fill(DONE);
+        this.listIcons
+          .moveTo(cx + 12, cy - 15)
+          .lineTo(cx + 15, cy - 12)
+          .lineTo(cx + 20, cy - 19)
+          .stroke({ width: 2.5, color: U.panel, cap: 'round', join: 'round' });
+        if (!folded)
           this.listIcons.rect(62, cy - 1, name.width + 4, 2.5).fill({ color: DONE, alpha: 0.8 });
-        }
       });
     }
-    // The clock: story minutes till she has to be home: amber in the last five, red in
-    // the last two (and a pulse each story minute, so you feel it running out).
+    this.updateClock(sim, dt);
+    this.list.position.set(
+      this.width - this.insets.right - (this.listW + 16) * this.ui,
+      this.insets.top + CARD.y * this.ui,
+    );
+    // A ring that pops out from the item just ticked off.
+    this.tickPop = Math.max(0, this.tickPop - dt / 0.6);
+    this.listPulse.clear();
+    const at = this.listAt[sim.list.findIndex((e) => e.kind === this.tickKind)];
+    if (this.tickPop > 0 && at)
+      this.listPulse
+        .circle(at.x, at.y, 22 + (1 - this.tickPop) * 18)
+        .stroke({ width: 3, color: DONE, alpha: this.tickPop });
+  }
+
+  /**
+   * Story minutes till she has to be home: amber in the last five, red in the last two (and
+   * a pulse each story minute, so you feel it running out).
+   */
+  private updateClock(sim: WalkSim, dt: number): void {
     const left = sim.minutesLeft;
     // (Minutes gone or come back all at once: it jumps, and says which.)
     if (this.shownLeft !== null && Math.abs(left - this.shownLeft) > 1)
       this.clockJump = left > this.shownLeft ? 1 : -1;
     this.shownLeft = left;
     this.clockJump = Math.sign(this.clockJump) * Math.max(0, Math.abs(this.clockJump) - dt / 1.6);
-    const time = sim.won
-      ? `Home in time for ${this.reason} ✓`
-      : sim.timeUp
-        ? `Time for ${this.reason}`
-        : `⏱ ${Math.ceil(left)} min till ${this.reason}`;
+    const time = sim.won ? 'In time ✓' : sim.timeUp ? 'Time’s up' : `⏱ ${Math.ceil(left)} min`;
     const level = sim.won
       ? 'done'
       : left <= LATE_MIN
@@ -848,41 +865,21 @@ export class Hud {
           ? 'low'
           : 'ok';
     const color = { done: DONE, late: LATE, low: HURRY, ok: U.text }[level];
+    const hurry = level === 'late' || level === 'low';
     if (this.timer.text !== time || this.clockLevel !== level) {
       this.timer.text = time;
       this.clockLevel = level;
-      this.clockW = this.timer.width + 36;
-      this.clockBg
-        .clear()
-        .roundRect(0, -CLOCK_H / 2, this.clockW, CLOCK_H, CLOCK_H / 2)
-        .fill({ color: U.panel, alpha: 0.86 });
-      if (level === 'late' || level === 'low')
+      this.clockBg.clear();
+      if (hurry)
         this.clockBg
-          .roundRect(0, -CLOCK_H / 2, this.clockW, CLOCK_H, CLOCK_H / 2)
+          .roundRect(-10, -17, this.timer.width + 20, 34, 17)
           .stroke({ width: 2.5, color, alpha: 0.9 });
     }
     this.timer.style.fill = this.clockJump > 0 ? DONE : this.clockJump < 0 ? LATE : color;
-    const hurry = level === 'late' || level === 'low';
     const beat = hurry && !sim.timeUp ? Math.max(0, 1 - (Math.ceil(left) - left) * 4) : 0;
     this.clockPill.scale.set(
-      this.ui * (1 + (level === 'late' ? 0.1 : 0.05) * beat + 0.28 * Math.abs(this.clockJump)),
+      1 + (level === 'late' ? 0.1 : 0.05) * beat + 0.12 * Math.abs(this.clockJump),
     );
-    this.list.position.set(
-      this.width - this.insets.right - (this.listW + 16) * this.ui,
-      this.insets.top + 16 * this.ui,
-    );
-    // A ring that pops out from the item just ticked off.
-    this.tickPop = Math.max(0, this.tickPop - dt / 0.6);
-    this.listPulse.clear();
-    const at = sim.list.findIndex((e) => e.kind === this.tickKind);
-    // Folded, the count itself pops instead.
-    this.listCount.scale.set(this.listCollapsed ? 1 + 0.3 * this.tickPop : 1);
-    if (this.tickPop > 0 && at >= 0 && !this.listCollapsed) {
-      const r = 22 + (1 - this.tickPop) * 18;
-      this.listPulse
-        .circle(34, LIST_TOP + at * LIST_ROW + LIST_ROW / 2, r)
-        .stroke({ width: 3, color: DONE, alpha: this.tickPop });
-    }
   }
 
   /** The walk's over (everything bought in time, or out of time): the end card. */
@@ -939,7 +936,7 @@ export class Hud {
     p.c.scale.set(s);
     p.c.position.set(
       this.insets.left + (16 + PRINT_W / 2 + 6) * this.ui,
-      this.insets.top + (CARD2_Y + CARD_H + 26 + polaroidHeight(PRINT_W) / 2 + drop * 70) * this.ui,
+      this.insets.top + (CARD_B + 26 + polaroidHeight(PRINT_W) / 2 + drop * 70) * this.ui,
     );
     p.c.rotation = -0.05 - drop * 0.12;
     if (p.t < PRINT_S) return;
@@ -1027,7 +1024,7 @@ export class Hud {
     const { choices, toastText: t } = this;
     const s = this.toastScale;
     const over = this.winShown || sim.won || sim.timeUp || this.shouting;
-    choices.update(over ? null : this.cardsNow(sim, dt), s, this.toastMaxW, dt);
+    choices.update(over ? null : this.cardsNow(sim, dt), s, this.toastMaxW + BOX_PAD.x * 2 * s, dt);
     choices.root.position.set(t.x, this.boxTop);
     this.away = damp(this.away, this.crowded ? 1 : 0, 24, dt);
   }
@@ -1227,13 +1224,15 @@ const HUD_TEXT = 1.15;
 /** Buttons and key hints: the UI face, bold. */
 const KEY_FONT = UI_FONT;
 /** Shopping list card: width, header height, row height. */
-const LIST_W = 260;
-const LIST_TOP = 46;
+const LIST_W = 276;
+const LIST_TOP = 48;
 const LIST_ROW = 46;
 /** The list card at its longest (the long walk's list), for laying out round it. */
 const LIST_H =
   LIST_TOP + Math.max(...Object.values(TUNING.durations).map((l) => l.count)) * LIST_ROW + 12;
-const LIST_FOLDED_H = 42;
+/** Folded (just the pictures), this wide; and it's open this long as you set off (s). */
+const LIST_FOLDED_W = 232;
+const LIST_OPEN_S = 12;
 /** What says a button was used. (Enter: they set off for the door.) */
 const USED: Partial<Record<SimEvent['type'], Action>> = {
   praise: 'praise',
@@ -1249,12 +1248,8 @@ let petted = false;
 const LIT_S = 0.3;
 /** How faint a control is while it does nothing. */
 const OFF_ALPHA = 0.35;
-/** Room to leave for the clock pill ("Home in time for Miwa's playdate"). */
-const CLOCK_ROOM = 400;
 /** The walking pad's outline, and its lit half: a soft cream, like the street. */
 const PAD_LIT = 0xd9cdb8;
-/** The clock pill's height. */
-const CLOCK_H = 46;
 const MOOD_GRUMPY = 0x7d8fa6;
 const MOOD_HAPPY = 0xf2c46b;
 

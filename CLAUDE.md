@@ -54,4 +54,4 @@ Run the dev server and check in the browser at /?debug&seed=42. Debug keys:
 - **One place for words, one at a time.** Choices, hints and messages all go at the top, same spot, same box, same print (`view/messageBox.ts`), never two
   together. On the street: only a small arrow over the thing.
   Never slow or pause the walk for reading: it looks like a bug.
-- Keep the HUD minimal. The owners' lines are upbeat and specific.
+- Keep the HUD minimal: top left strength and mood, top right time and list, words between them; nothing else at the top. The owners' lines are upbeat and specific.

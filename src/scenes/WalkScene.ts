@@ -472,7 +472,6 @@ export class WalkScene implements Scene {
     this.hud.setOwner(this.ownerId);
     this.hud.snowy = snowy;
     this.hud.onOptions = opts.onOptions ?? (() => this.switchOwner());
-    this.hud.reason = this.reason.shown;
     const fs = opts.fullscreen;
     this.hud.setFullscreen(
       fs
@@ -2107,7 +2106,6 @@ export class WalkScene implements Scene {
     this.ownerId = id;
     this.voice = VOICES[id];
     this.reason = deadlineReason(id, this.sim.seed, this.daylight);
-    this.hud.reason = this.reason.shown;
     this.heldLine = null;
     this.nextLine = null;
     this.hud.setOwner(id);

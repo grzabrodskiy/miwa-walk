@@ -34,7 +34,7 @@ patience, while your own strength drains as the walk goes on.
   is the same. Same body, gait and strength as hers; only the look, the voice
   and the bow differ. The options screen
   picks who walks Miwa (and how long a walk): it comes up before the first walk, and
-  over a paused walk from the gear button (bottom left, beside the clock; on phones, along the top) or
+  over a paused walk from the gear button (bottom left; on touch screens bottom middle, between the thumbs) or
   O / Esc. Picking the other owner mid-walk hands over the leash: a puff
   of dust covers the swap and the newcomer says hello. Both choices are
   remembered for the next walks; `?owner=samurai` and `?duration=long` force them,
@@ -210,6 +210,11 @@ A two-layer stamina model:
 - Restoring endurance: a coffee at the café, a bench rest _(M4)_, home.
 
 HUD: a strength bar, with the endurance lost so far shown as a dark tail.
+
+**The top of the screen** has three things and no more: a slim card top left (the owner's face and strength, Miwa's face and mood, the word written in
+the bar); a card top right for the errand (the time left, and the list: names as you set off, then folded to its pictures; tap for the names); and
+between them the one place for words. How many treats there are is on the Treat button. Settings are at the bottom.
+
 Long-term, the owner's body shows it instead: posture, breathing, an arm
 tremble.
 
