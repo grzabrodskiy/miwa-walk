@@ -80,15 +80,14 @@ describe('a stolen cheese', () => {
     expect(sim.theft).toBeNull();
   });
 
-  it('make a run for it: quicker, thrilled, and not welcome back', () => {
+  it('make a run for it: quicker, and not welcome back', () => {
     const { sim, chunk } = caught(['cheese', 'books']);
-    const { bond, mood } = sim.shiba;
+    const { bond } = sim.shiba;
     const t = sim.time;
     const seen = run(sim, 10, { move: 1 }, 'theftEnd');
     expect(find(seen, 'theftEnd')).toMatchObject({ how: 'away' });
     expect(sim.time - t).toBeLessThan(5);
     expect(sim.needs('cheese')).toBe(false);
-    expect(sim.shiba.mood).toBeGreaterThan(Math.min(0.95, mood + H.awayMood * 0.5));
     expect(sim.shiba.bond).toBeLessThan(bond + 1);
     expect(sim.owner.hurry).toBe(1);
     // That door's shut to them.

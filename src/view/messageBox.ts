@@ -6,21 +6,41 @@ const GOLD = 0xf2c46b;
 export const BOX_PAD = { x: 18, y: 8 } as const;
 
 /** The one box for everything the game tells you, always in the same place: choices and messages. */
-export function messageBox(g: Graphics, x: number, y: number, w: number, h: number): void {
-  g.roundRect(x, y, w, h, 14)
+export function messageBox(g: Graphics, x: number, y: number, w: number, h: number, r = 14): void {
+  g.roundRect(x, y, w, h, r)
     .fill({ color: PALETTE.ui.panel, alpha: 0.92 })
-    .roundRect(x, y, w, h, 14)
+    .roundRect(x, y, w, h, r)
     .stroke({ width: 2, color: GOLD, alpha: 0.75 });
 }
 
-/** Words for a box: a heading, plain text, or the small print under it. The same everywhere. */
-export function boxText(kind: 'heading' | 'text' | 'detail' | 'cost', words = ''): Text {
+/** The same box with a tail: an animal's saying it. (People talk in cream bubbles.) The tail's from `x0` to `x1` on the bottom edge, down to its tip. */
+export function speechBox(
+  g: Graphics,
+  box: { x: number; y: number; w: number; h: number },
+  tail: { x0: number; x1: number; x: number; y: number } | null,
+): void {
+  messageBox(g, box.x, box.y, box.w, box.h);
+  if (!tail) return;
+  const b = box.y + box.h;
+  g.poly([tail.x0, b - 3, tail.x1, b - 3, tail.x, tail.y])
+    .fill({ color: PALETTE.ui.panel, alpha: 0.98 })
+    .moveTo(tail.x0, b)
+    .lineTo(tail.x, tail.y)
+    .lineTo(tail.x1, b)
+    .stroke({ width: 2, color: GOLD, alpha: 0.75, join: 'round' });
+}
+
+/** Words for a box, the same size and weight everywhere; `small` print is dimmer: what a choice gets you, and costs. */
+export function boxText(words = '', small = false): Text {
   const U = PALETTE.ui;
-  const fill = kind === 'heading' ? GOLD : kind === 'cost' ? U.textDim : U.text;
-  const size = kind === 'heading' || kind === 'text' ? 26 : 22;
   return new Text({
     text: words,
-    style: { fontFamily: UI_FONT, fontWeight: '600', fontSize: size * UI_FONT_SCALE, fill },
+    style: {
+      fontFamily: UI_FONT,
+      fontWeight: '600',
+      fontSize: 25 * UI_FONT_SCALE,
+      fill: small ? U.textDim : U.text,
+    },
   });
 }
 

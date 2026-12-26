@@ -4,8 +4,6 @@ import type { Choice, Notice } from './choices';
 import { BOX_PAD, boxText, messageBox } from './messageBox';
 
 const GAP = 10;
-/** The lines of a card, from its top (px). */
-const LINES = [8, 41, 69] as const;
 /** She's changed her mind already: anything shorter than this isn't worth showing (s). */
 const SETTLE_S = 0.12;
 /** What you can do about her, side by side: the name, what you get (+), what it costs (−). */
@@ -60,18 +58,22 @@ export class ChoiceStrip {
     for (const c of choices) {
       const chip = new Container();
       const off = 'act' in c && c.off;
-      const lines = [boxText('heading', c.title)];
-      if ('line' in c) lines.push(boxText('detail', c.line));
-      else {
-        lines.push(boxText('detail', off ? c.gain : `+ ${c.gain}`));
-        lines.push(boxText('cost', off ? c.cost : `− ${c.cost}`));
+      // (A notice is a message like any other: one line, as in Hud.placeToast.)
+      const lines = [boxText(c.title)];
+      if ('act' in c) {
+        lines.push(boxText(off ? c.gain : `+ ${c.gain}`, true));
+        lines.push(boxText(off ? c.cost : `− ${c.cost}`, true));
       }
-      for (const l of lines) l.anchor.set(0.5, 0);
-      const w = Math.max(150, ...lines.map((l) => l.width)) + BOX_PAD.x * 2;
+      const w = Math.max(...lines.map((l) => l.width)) + BOX_PAD.x * 2;
+      let y = BOX_PAD.y;
+      for (const l of lines) {
+        l.anchor.set(0.5, 0);
+        l.position.set(w / 2, y);
+        y += l.height;
+      }
       const bg = new Graphics();
-      messageBox(bg, 0, 0, w, lines.length > 2 ? 104 : 76);
+      messageBox(bg, 0, 0, w, y + BOX_PAD.y);
       chip.addChild(bg, ...lines);
-      lines.forEach((l, i) => l.position.set(w / 2, LINES[i]!));
       chip.x = x;
       if (off) chip.alpha = 0.5;
       this.chips.addChild(chip);

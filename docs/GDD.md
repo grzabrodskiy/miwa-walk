@@ -299,15 +299,19 @@ stalk, then let go of walk. Keep walking and she drags you along after it.
   up at the top of the screen, side by side, each with what you get (+) and what it costs (−), read off the sim: "Stand still: let her sniff + happier − 1 min",
   "Treat (Space) + works for 2 min − 1 of your 3". The titles say what to do, with the key. Gone as soon as there's nothing to decide.
   Walking on while she hangs back turns the first card into "Drag her + she gives in, slowly − strength, her mood".
-  Also before she's seen a cat or pigeons ahead (walk on, scream or treat): you see them from 6.6 m, the camera glides
-  1.6 m up the street, and she notices about 3 s later (`TUNING.sight`), so there's time to choose. And a stroke when you stand with her
-  and she hasn't had one lately ("+ happier, trusts you more − ½ min").
-  With somebody's glove or puppy, or something that isn't paid for, both ways are up till it's settled, with arrows and how long it takes.
+  Also before she's seen a cat or pigeons ahead (walk on, or scream; a treat if she's out of breath): you see them from 6.6 m, the camera glides
+  1.6 m up the street, and she notices about 3 s later (`TUNING.sight`), so there's time to choose.
+  With somebody's glove or puppy, or something that isn't paid for, both ways are up, with arrows and how long it takes.
+  **Two cards never give the same thing**: what one gives, the other costs. Something she'd love is your time against your strength and her
+  goodwill (let her, or walk on); her being stubborn is your time against a treat. After 7 s cards are out of the way, and the little things
+  she does all the time (sniffs, hellos, pulling) are explained twice, then left to you.
 - **Time to read** (`view/reading.ts`): the walk never slows down for you to read (it did, and it looked like a bug). Messages stay up as long as they take to read, and wait for each other.
 - **One place for words, one thing to read at a time**: choices, what to do about something special, and messages all come up at the top, in the
   same spot, in the same box with the same print, never two together. Choices win; a message waits its turn (small talk is dropped after 3 s,
   news after 12 s). On the street there's only a small gold arrow over what the words are about, or over a door you can go in. While there's
-  something to read, passers-by don't start chatting. (Speech bubbles are people talking: they stay by whoever's talking.)
+  something to read nobody chats, and while somebody's talking messages wait. (People talk in cream bubbles, by whoever's talking; every
+  other box is the dark one with a gold edge, `view/messageBox.ts`.) The owners make small talk every 9 s at most. A message has to say
+  something you can't already see: no "just browsing", no "praise!".
 - **Something special? Stand still** (`WalkSim.special`): by a surprise, a lost puppy, the kittens or a shy dog, stopping for half a
   second within 2.7 m sends Miwa over, whatever else she had in mind. The words at the top say what it is and the very next thing to do
   from where you are: walk up to it, stand still, or go back to it. An arrow's over it. Pressing it, or the words, works too. Called away on
@@ -423,18 +427,18 @@ that the director fills based on day, weather and time of day.
   - **The lost glove** (four walks in ten): first you pass somebody looking
     for it; 13 to 19 m further on Miwa finds it. **Take it back** (some twenty seconds) and
     they give you two treats, Miwa trusts you a lot more, and people greet her as a hero.
-    **Walk on** and it's her toy: a much happier Miwa, and no thanks.
+    **Walk on** and it's her toy, and you've lost no time; but no treats, and Miwa trusts you a bit less.
   - **Not paid for**: once a walk she may stroll out of a shop with a wedge of cheese, a
     baguette, a fried prawn or a carrot (if nobody fed her in there). Whoever keeps the shop is
     at the door at once, a fist in the air. **Go back in and pay** (another visit) and she
-    trusts you more. **Run for it** (you're quicker till you're 4.5 m off) and she's thrilled, and
+    trusts you more. **Run for it** (you're quicker till you're 4.5 m off) and
     you have what you came for; but that shop won't have you back, no other shop gives her a titbit or
     you treats today, and the shopkeepers have all heard.
   - **The lost puppy** (four walks in ten, never with the glove): a child is calling for Kinako; 13 to
     19 m further on there she sits, all alone, mouth turned down. Let Miwa say hello and she comes along.
     **Walk her home** and she tears off to sit by her child: Miwa trusts you far more, you get a
     treat, and the street talks of nothing else. **Walk on** and (once you've rung her people) she's with you for the
-    day: a happier Miwa, and a puppy who trots behind, waits outside the shops, and every half a minute or so
+    day: no going back, and a puppy who trots behind, waits outside the shops, and every half a minute or so
     bows and gets Miwa tearing about. Let them play it out and she's happier still, or walk on and save the
     time. Change your mind, and going back takes her home after all.
   - **A dog too shy to come out** (a third of walks): two eyes behind a planter of lavender. Miwa sits down

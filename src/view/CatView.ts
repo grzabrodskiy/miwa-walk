@@ -1,10 +1,11 @@
-import { Container, Graphics, Text } from 'pixi.js';
+import { Container, Graphics } from 'pixi.js';
 import { clamp01 } from '@/core/math';
 import { Spring } from '@/core/Spring';
 import type { Cat } from '@/sim/Cat';
 import { TUNING } from '@/sim/tuning';
 import { KittenBox } from './finds/KittenBox';
-import { BUBBLE, PALETTE, UI_FONT, UI_FONT_SCALE } from './palette';
+import { boxText, speechBox } from './messageBox';
+import { BUBBLE } from './palette';
 
 interface Coat {
   fur: number;
@@ -118,10 +119,7 @@ export class CatView {
   /** "Meow" speech bubble (unscaled, so it reads at the same size as everyone else's). */
   private readonly bubble = new Container({ label: BUBBLE });
   private readonly bubbleBg = new Graphics();
-  private readonly bubbleText = new Text({
-    text: '',
-    style: { fontFamily: UI_FONT, fontWeight: '600', fontSize: 28 * UI_FONT_SCALE, fill: 0xf4ead8 },
-  });
+  private readonly bubbleText = boxText();
   private readonly bubblePop = new Spring(0, 260, 16);
   private bubbleTimer = 0;
   private nextMeow: number;
@@ -281,12 +279,11 @@ export class CatView {
     if (this.bubbleText.text !== text) {
       this.bubbleText.text = text;
       const w = this.bubbleText.width + 26;
-      this.bubbleBg
-        .clear()
-        .roundRect(-w / 2, -24, w, 48, 20)
-        .fill(PALETTE.ui.panel)
-        .poly([-6, 22, 8, 22, -2, 36])
-        .fill(PALETTE.ui.panel);
+      speechBox(
+        this.bubbleBg.clear(),
+        { x: -w / 2, y: -24, w, h: 48 },
+        { x0: -6, x1: 8, x: -2, y: 36 },
+      );
     }
     if (this.bubbleTimer <= 0) this.bubblePop.impulse(7);
     this.bubbleTimer = seconds;

@@ -381,7 +381,8 @@ export const TUNING = {
     /**
      * Either, or: a glove lies at one of the first posts, this often, and whoever lost it is
      * back the way you came, this far (m). They get it back within `reach`, for treats and a
-     * lot of trust; carry it `keepAfter` (m) further from them and it's Miwa's toy.
+     * lot of trust; carry it `keepAfter` (m) further from them and it's Miwa's toy, and she
+     * thinks a bit less of you for it (`keepBond`).
      */
     gloveChance: 0.7,
     gloveWithin: [17, 75] as const,
@@ -389,7 +390,7 @@ export const TUNING = {
     gloveThanks: 2,
     gloveBond: 14,
     keepAfter: 7,
-    keepMood: 0.25,
+    keepBond: 10,
     gloveOwnerRoom: 1.6,
     reach: 0.98,
     /** Biscuits in the bag (treats, up to shops.treatsMax). */
@@ -495,7 +496,6 @@ export const TUNING = {
     awayAt: 4.5,
     /** Making a run for it: the owner's this much quicker till they're away. */
     hurry: 1.25,
-    awayMood: 0.3,
     paidMood: 0.05,
     paidBond: 14,
   },
@@ -523,7 +523,6 @@ export const TUNING = {
     thanks: 1,
     /** Carry on this much further from home (m), and she's coming with you. */
     keepAfter: 7,
-    keepMood: 0.25,
     /** Trotting behind the two of you: this far back from the owner, and from Miwa (m). */
     behindOwner: 0.85,
     behindMiwa: 1.2,

@@ -7,6 +7,7 @@ import type { WishId } from '@/sim/Wish';
 import type { Shiba } from '@/sim/Shiba';
 import type { BehaviorId, Feeling, MoodState, RecoverKind, SimEvent } from '@/sim/types';
 import { PX_PER_M } from './projection';
+import { messageBox, speechBox } from './messageBox';
 import { BUBBLE, PALETTE, UI_FONT, UI_FONT_SCALE } from './palette';
 import {
   Gait,
@@ -1550,19 +1551,11 @@ export class ShibaView {
       this.emoteKey = key;
       this.emoteText.text = glyph;
       const w = Math.max(56, this.emoteText.width + 28);
-      this.emoteBubble
-        .clear()
-        .roundRect(-w / 2, -30, w, 60, 26)
-        .fill(PALETTE.ui.panel);
-      if (!thought) this.emoteBubble.poly([-10, 28, 10, 28, -6, 44]).fill(PALETTE.ui.panel);
-      this.emoteBubble.roundRect(-w / 2, -30, w, 60, 26).stroke({ width: 3, color, alpha: 0.9 });
+      const tail = thought ? null : { x0: -10, x1: 10, x: -6, y: 44 };
+      speechBox(this.emoteBubble.clear(), { x: -w / 2, y: -30, w, h: 60 }, tail);
       if (thought)
         for (const [x, y, r] of THOUGHT_TRAIL)
-          this.emoteBubble
-            .circle(x, y, r)
-            .fill(PALETTE.ui.panel)
-            .circle(x, y, r)
-            .stroke({ width: 2.5, color, alpha: 0.9 });
+          messageBox(this.emoteBubble, x - r, y - r, r * 2, r * 2, r);
       if (this.emoteTimer <= 0) this.springs.emote.impulse(8);
     }
     this.emoteText.style.fill = color;

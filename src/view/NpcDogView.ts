@@ -1,10 +1,11 @@
-import { Container, Graphics, Point, Text, type PointData } from 'pixi.js';
+import { Container, Graphics, Point, type Text, type PointData } from 'pixi.js';
 import { clamp, clamp01, smoothstep } from '@/core/math';
 import { Spring } from '@/core/Spring';
 import type { DogReply, NpcDog } from '@/sim/NpcDog';
 import { BREED_LOOKS, COLLARS, type BreedLook, type DogCoat } from './dogBreeds';
 import { Planter } from './Planter';
-import { BUBBLE, PALETTE, UI_FONT, UI_FONT_SCALE } from './palette';
+import { boxText, speechBox } from './messageBox';
+import { BUBBLE } from './palette';
 
 const POST_X = -80;
 const POST_RING_Y = -52;
@@ -104,15 +105,7 @@ export class NpcDogView {
     this.flip.addChild(this.body);
     this.flip.scale.set(dog.size);
 
-    this.bubbleText = new Text({
-      text: 'yap!',
-      style: {
-        fontFamily: UI_FONT,
-        fontWeight: '600',
-        fontSize: 30 * UI_FONT_SCALE,
-        fill: 0xf4ead8,
-      },
-    });
+    this.bubbleText = boxText('yap!');
     this.bubbleText.anchor.set(0.5);
     this.bubble.addChild(this.bubbleBg, this.bubbleText);
     this.bubble.y = (this.head.y - 60) * dog.size - 30;
@@ -328,12 +321,11 @@ export class NpcDogView {
     if (this.bubbleText.text === text && this.bubbleBg.width > 1) return;
     this.bubbleText.text = text;
     const w = Math.max(48, this.bubbleText.width + 28);
-    this.bubbleBg
-      .clear()
-      .roundRect(-w / 2, -26, w, 52, 22)
-      .fill(PALETTE.ui.panel)
-      .poly([-8, 24, 8, 24, -4, 38])
-      .fill(PALETTE.ui.panel);
+    speechBox(
+      this.bubbleBg.clear(),
+      { x: -w / 2, y: -26, w, h: 52 },
+      { x0: -8, x1: 8, x: -4, y: 38 },
+    );
   }
 
   /** How far into its answer (0..1 each): head thrown back; bolt upright; head on one side. */

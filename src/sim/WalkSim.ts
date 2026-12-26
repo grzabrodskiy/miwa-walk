@@ -980,7 +980,6 @@ export class WalkSim {
     this.owner.hurry = 1;
     shiba.absorbed = this.company !== null;
     if (how === 'paid') shiba.delight(H.paidMood, H.paidBond);
-    else shiba.delight(H.awayMood, 0);
     this.events.push({ type: 'theftEnd', kind: theft.kind, chunk: theft.chunk, how });
   }
 
@@ -2001,7 +2000,7 @@ export class WalkSim {
       waiting &&
       Math.abs(shiba.x - waiting.x) >= Math.abs(company.from - waiting.x) + F.keepAfter
     ) {
-      shiba.delight(F.keepMood, 0);
+      shiba.delight(0, -F.keepBond);
       this.partWith('kept');
     } else if (!inMouth(kind) && this.weather.raining) this.partWith('left');
     else if (company.t >= company.stay) this.partWith('done');
@@ -2023,7 +2022,6 @@ export class WalkSim {
       !pupOwner ||
       Math.abs(shiba.x - pupOwner.x) >= Math.abs(c.from - pupOwner.x) + P.keepAfter
     ) {
-      shiba.delight(P.keepMood, 0);
       this.partWith('kept');
       this.tagalong = puppy;
       puppy.state = 'tagging';

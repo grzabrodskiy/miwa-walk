@@ -11,7 +11,7 @@ import {
 import { clamp01, damp, lerp } from '@/core/math';
 import type { Action, InputManager } from '@/input/InputManager';
 import { TUNING } from '@/sim/tuning';
-import type { MoodState, SimEvent } from '@/sim/types';
+import type { BehaviorId, MoodState, SimEvent } from '@/sim/types';
 import type { Verb, WalkSim } from '@/sim/WalkSim';
 import { Notes } from './reading';
 import { BOX_PAD, boxText, messageBox } from './messageBox';
@@ -32,7 +32,7 @@ import {
   type TouchLayout,
 } from './touchLayout';
 import { ChoiceStrip } from './ChoiceStrip';
-import { cardsFor, type Choice, type Notice } from './choices';
+import { cardsFor, type Choice, littleThing, type Notice } from './choices';
 import { polaroid, polaroidHeight } from './photos/polaroid';
 import type { WalkDiary } from './walkDiary';
 import type { OwnerId } from '@/scenes/voices';
@@ -80,6 +80,12 @@ const BUTTONS: ButtonSpec[] = [
   { action: 'treat', title: 'Treat', key: 'Space', color: U.treat },
   { action: 'scream', title: 'Scream', key: 'S', color: 0xa77bc8 },
 ];
+
+/** Choices and notices are up this long (s), then out of the way. */
+const CARDS_S = 7;
+/** A little thing she does all the time is explained this many times (till the page's shut). */
+const TOLD = 2;
+const told = new Map<BehaviorId, number>();
 
 /**
  * Minimal HUD. Long-term most of this goes diegetic (owner posture shows
@@ -154,7 +160,7 @@ export class Hud {
   private winShown = false;
   /** Called when the player asks for a new walk from the win card. */
   onNewWalk: (() => void) | null = null;
-  private readonly toastText = boxText('text');
+  private readonly toastText = boxText();
   private visiting = false;
   private readonly buttons: {
     c: Container;
@@ -178,12 +184,21 @@ export class Hud {
   /** The top of the one place for words, whatever they are; and the toast's gone for a choice (0..1). */
   private boxTop = 0;
   private away = 0;
+  /** What the cards are about, for how long now (s); and which little thing she's up to. */
+  private cardsAbout = '';
+  private cardsUp = 0;
+  private little: BehaviorId | null = null;
+  /** Set by the scene: somebody's talking (messages wait), or shouting (choices do too). */
+  talking = false;
+  shouting = false;
   private holdHintShown = false;
   private doorHintShown = false;
   /** It's a snowy day. */
   snowy = false;
   private petHintShown = false;
   private duckHintShown = false;
+  private grumpyHintShown = false;
+  private fullHintShown = false;
   /** How long they've stood about, and she'd have let you stroke her (s). */
   private idle = 0;
   private flash = 0;
@@ -571,7 +586,7 @@ export class Hud {
     this.updateMood(sim.shiba.mood, sim.shiba.moodState, frameDt);
     this.updateList(sim, frameDt);
 
-    this.notes.update(frameDt, this.crowded);
+    this.notes.update(frameDt, this.crowded || this.talking);
     this.placeChoices(sim, frameDt);
     this.placeToast();
 
@@ -674,46 +689,30 @@ export class Hud {
       case 'heldFirm':
         if (!this.holdHintShown) {
           this.holdHintShown = true;
-          this.toast("Held her! Stand still before she bolts and she can't run off", 2.8);
-        } else this.toast('Held her!', 1.2);
+          this.toast('Held her! Stand still and she can’t bolt', 2.8);
+        }
         break;
       case 'petted':
         petted = true;
         break;
-      case 'umbrellaShare':
-        this.toast('Sharing the umbrella: she sticks close now', 2.4);
-        break;
       case 'ownerExhausted':
-        this.toast('Out of breath! Miwa takes you back the way you came till you recover', 2.8, 1);
+        this.toast('Out of breath! Miwa leads you back till you recover', 2.8, 1);
         this.flash = 1;
         break;
       case 'treatEmpty':
         this.toast('Out of treats: the pet shop has more', 1.8, 1);
         break;
       case 'treat':
-        this.toast(
-          e.lasts < TUNING.treats.focusTime * 0.75
-            ? `She’s getting full: this one won’t hold her long · ${e.left} left`
-            : e.kind === 'reward'
-              ? 'Good girl! Eyes on your pocket now'
-              : e.kind === 'lure'
-                ? `Treat! For a bit she ignores everything · ${e.left} left`
-                : 'Snack time: eyes on your pocket for a bit',
-          2,
-        );
+        if (e.lasts < TUNING.treats.focusTime * 0.75 && !this.fullHintShown) {
+          this.fullHintShown = true;
+          this.toast('She’s getting full: a treat won’t hold her for long', 2);
+        }
         break;
       case 'moodShift':
-        if (e.state === 'happy')
-          this.toast('Shiba smile! Miwa makes less trouble and refuses fewer doors', 2.6);
-        else if (e.state === 'grumpy')
-          this.toast(
-            "Miwa's gone stubborn: she'll dig in. Praise, treats and sniffs win her round",
-            3,
-          );
-        else if (e.from === 'grumpy') this.toast('Miwa is coming round', 1.8);
-        break;
-      case 'praise':
-        if (e.bondGain > 0) this.toast('Praise! She’s proud: she’ll stick by you for a bit', 1.8);
+        if (e.state === 'grumpy' && !this.grumpyHintShown) {
+          this.grumpyHintShown = true;
+          this.toast('Miwa’s gone stubborn: praise, treats and sniffs win her round', 3);
+        }
         break;
       case 'bought':
         // The tick lands with a pop (the scene's toast says what it was).
@@ -953,6 +952,11 @@ export class Hud {
     return this.choices.up;
   }
 
+  /** Something's up there to read (or about to be). */
+  get reading(): boolean {
+    return this.crowded || this.notes.showing;
+  }
+
   /** The message, on a panel like the choices' so it reads against any shopfront. */
   private placeToast(): void {
     const { toastText: t, toastBg: bg, notes } = this;
@@ -978,17 +982,30 @@ export class Hud {
   }
 
   /** What there is to read, and which key does it (a phone's buttons say so themselves). */
-  private cardsNow(sim: WalkSim): (Choice | Notice)[] | null {
-    const cards = cardsFor(sim);
+  private cardsNow(sim: WalkSim, dt: number): (Choice | Notice)[] | null {
+    const cards = sim.special && sim.inReach(sim.special) ? cardsFor(sim) : this.newCards(sim);
+    // (Long enough to read, then out of the way, till there's something else to say.)
+    const about = cards?.map((c) => c.title.replace(/[◀▶]/, '')).join() ?? '';
+    this.cardsUp = about === this.cardsAbout ? this.cardsUp + dt : 0;
+    this.cardsAbout = about;
+    if (this.cardsUp > CARDS_S) return null;
     return (
       cards?.map((c) => {
         if (!('act' in c) || c.off || c.act === 'stay') return c;
-        if (c.act === 'pet')
-          return { ...c, title: this.isTouch ? 'Tap Miwa: pet her' : 'Pet her (↓)' };
         const { key } = BUTTONS.find((b) => b.action === c.act)!;
         return { ...c, title: this.key(c.title, key) };
       }) ?? null
     );
+  }
+
+  /** The little things she does all the time you're told about once or twice. */
+  private newCards(sim: WalkSim): readonly (Choice | Notice)[] | null {
+    const little = littleThing(sim);
+    if (little !== this.little) {
+      this.little = little;
+      if (little) told.set(little, (told.get(little) ?? 0) + 1);
+    }
+    return little && told.get(little)! > TOLD ? null : cardsFor(sim);
   }
 
   /** Whether a screen point's on the words at the top. */
@@ -1000,8 +1017,8 @@ export class Hud {
   private placeChoices(sim: WalkSim, dt: number): void {
     const { choices, toastText: t } = this;
     const s = this.toastScale;
-    const over = this.winShown || sim.won || sim.timeUp;
-    choices.update(over ? null : this.cardsNow(sim), s, this.toastMaxW, dt);
+    const over = this.winShown || sim.won || sim.timeUp || this.shouting;
+    choices.update(over ? null : this.cardsNow(sim, dt), s, this.toastMaxW, dt);
     choices.root.position.set(t.x, this.boxTop);
     this.away = damp(this.away, this.crowded ? 1 : 0, 24, dt);
   }

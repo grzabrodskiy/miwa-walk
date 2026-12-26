@@ -37,6 +37,8 @@ export interface KeeperFrame {
   light: { facade: number; glass: number; rooms: number; actors: number };
   textScale: number;
   ownerTalking: boolean;
+  /** There's a choice to read. */
+  busy: boolean;
   dt: number;
 }
 
@@ -156,7 +158,7 @@ export class DoorKeeper {
     const toMiwa = visit ? null : sim.shiba.x - d.x;
     if (dt > 0) view.update(toMiwa, false, f.textScale, dt);
 
-    const again = !this.leaving && !f.ownerTalking && this.t - this.lastSaid > AGAIN_S;
+    const again = !this.leaving && !f.ownerTalking && !f.busy && this.t - this.lastSaid > AGAIN_S;
     if (this.say === null && again) this.say = 'stolen';
     if (
       this.say &&

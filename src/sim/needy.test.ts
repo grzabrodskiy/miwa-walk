@@ -108,10 +108,10 @@ describe('a lost puppy', () => {
 
   it('walk on, and she trots along behind the two of you, whatever the weather', () => {
     const sim = found();
-    const { mood } = sim.shiba;
+    const { bond } = sim.shiba;
     const seen = walk(sim, has('findEnd'));
     expect(seen).toContainEqual(expect.objectContaining({ kind: 'puppy', how: 'kept' }));
-    expect(sim.shiba.mood).toBeGreaterThan(mood);
+    expect(sim.shiba.bond).toBeLessThan(bond + 1); // (no thanks for it: company, and games)
     const pup = sim.tagalong!;
     let speed = 0;
     walk(sim, never, undefined, 5); // (she lets them go by first)

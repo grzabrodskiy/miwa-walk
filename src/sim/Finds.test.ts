@@ -293,16 +293,15 @@ describe('surprises', () => {
     }
   });
 
-  it('…or walk on, and it’s hers: a happier Miwa, and no thanks', () => {
+  it('…or walk on, and it’s hers: no going back, no thanks, and she trusts you less', () => {
     for (const sim of withGlove()) {
       const { treats } = sim;
-      const { bond, mood } = sim.shiba;
+      const { bond } = sim.shiba;
       const seen = walk(sim, has('findEnd'), () => ({ move: 1 }), 40);
       expect(ended(seen)).toMatchObject({ kind: 'glove', how: 'kept' });
       expect(sim.gloveOwner!.happy).toBe(false);
       expect(sim.treats).toBe(treats);
-      expect(sim.shiba.bond).toBeLessThan(bond + 1);
-      expect(sim.shiba.mood).toBeGreaterThan(Math.min(0.95, mood + F.keepMood * 0.5));
+      expect(sim.shiba.bond).toBeLessThan(bond - 5);
     }
   });
 

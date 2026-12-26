@@ -200,6 +200,15 @@ export class StreetPeople {
     this.atDoor = going;
   }
 
+  /** Somebody's in the middle of saying something. */
+  get talking(): boolean {
+    return this.everyone().some((s) => s.bubble.talking);
+  }
+
+  hush(): void {
+    for (const s of this.everyone()) s.bubble.hush();
+  }
+
   private everyone(): Someone[] {
     return [...this.standing.values(), ...(this.walker ? [this.walker] : [])];
   }
