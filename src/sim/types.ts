@@ -191,9 +191,14 @@ export type SimEvent =
       fed: boolean;
       gag: GagId | null;
       snubbed?: boolean;
+      /** …and what else came of it, good or bad (`also`: what they had that you needed). */
+      turn?: ShopTurn;
+      also?: ShopKind;
       /** They knew them from last time: settled up, or given what they'd saved for her. */
       regular?: Regular;
     }
+  /** In the shop: there goes a shelf. */
+  | { type: 'shopCrash' }
   /** Whoever got their glove back on an earlier walk: a biscuit for Miwa. */
   | { type: 'metAgain' }
   /** Out with something unpaid for in her mouth (`needed`: it's what you came for). */
@@ -217,6 +222,14 @@ export type SimEvent =
   | { type: 'shopBalk'; kind: ShopKind }
   /** She held out: the errand is off. */
   | { type: 'shopGiveUp'; kind: ShopKind };
+
+/**
+ * What came of a visit, besides the shopping. Good: Miwa's fed and walks nicely after (`meal`), a
+ * treat (`gift`), your watch was fast (`clock`), they had something else on the list (`item`).
+ * Not so good: fed so well she won't leave (`stays`), or wants to go back (`back`), they
+ * wouldn't stop talking (`chat`), or she's had a shelf over and you've tidied up (`broke`).
+ */
+export type ShopTurn = 'meal' | 'gift' | 'clock' | 'item' | 'stays' | 'back' | 'chat' | 'broke';
 
 /** What a shop visit did for the owner: restocked treats, a hot drink, or nothing. */
 export type ShopGift = 'treats' | 'coffee' | 'browse';

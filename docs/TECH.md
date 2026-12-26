@@ -94,6 +94,7 @@ draws what lies at the posts, what's in her mouth, the butterfly and the pigeon,
 whoever lost the glove stands with the street people. What anybody says goes through
 `view/LineMemory`, which remembers lines from walk to walk.
 
+What comes of a visit: `WalkSim.rollTurn` / `takeTurn` (types `ShopTurn`, numbers `TUNING.shops.turns`, words `view/shopNews.ts`; `nextTurn` forces one).
 Shop moments: `sim/gags.ts` lists them and `WalkSim.rollGag` picks (own random stream);
 `ShopVisit.pace` says how long they're inside (`TUNING.shops.insideTime`), and
 `doorChoreo.insideClock` plays the same beats at that pace. `view/gags/gagActs` is Miwa's

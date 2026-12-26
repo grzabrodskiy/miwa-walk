@@ -37,7 +37,15 @@ import {
   WISH_IDS,
   type WishId,
 } from './Wish';
-import type { Feeling, FindEnd, InputFrame, ShopGift, SimEvent, SimSnapshot } from './types';
+import type {
+  ShopTurn,
+  Feeling,
+  FindEnd,
+  InputFrame,
+  ShopGift,
+  SimEvent,
+  SimSnapshot,
+} from './types';
 
 export interface WalkSimOptions {
   seed: number;
@@ -136,6 +144,8 @@ export class WalkSim {
   /** Ran out of time before the list was done: the walk's over. */
   timeUp = false;
   private warned = 0;
+  /** Time that's gone, or come back, in one go (s): somebody kept you talking; your watch was fast. */
+  lost = 0;
 
   private events: SimEvent[] = [];
   private wasTaut = false;
@@ -241,10 +251,19 @@ export class WalkSim {
   /** Whether somebody in a shop feeds Miwa: its own stream. */
   private readonly feedRng: Rng;
   private readonly gagRng: Rng;
+  /** What comes of a visit: its own stream; and the shops where something has. */
+  private readonly turnRng: Rng;
+  private readonly turned = new Set<number>();
+  /** The shop she won't leave; the one she'll want to go back to; and once she's pulled for that. */
+  private staysAt: number | null = null;
+  private backTo: { chunk: number; x: number; kind: ShopKind } | null = null;
+  private seconds: number | null = null;
   /** What she's got up to already: never the same trick twice in a walk. */
   private readonly gagsDone = new Set<GagId>();
   /** Debug: this one, next time they're in a shop (whatever the shop). */
   nextGag: GagId | null = null;
+  /** Debug: this comes of the next visit (wherever it is). */
+  nextTurn: ShopTurn | null = null;
   /**
    * The door she last refused: her mind's made up about it until she's been to another
    * shop's door (asking again gets the same "nope"; a treat may change it).
@@ -274,6 +293,7 @@ export class WalkSim {
     this.shopWhims = opts.shopWhims ?? true;
     this.feedRng = new Rng(opts.seed ^ 0xfeed);
     this.gagRng = new Rng(opts.seed ^ 0x9a95);
+    this.turnRng = new Rng(opts.seed ^ 0x7042);
     this.theftRng = new Rng(opts.seed ^ 0x7e1f);
     this.pupRng = new Rng(opts.seed ^ 0x61a7);
     this.pawRng = new Rng(opts.seed ^ 0x9a3d);
@@ -555,12 +575,15 @@ export class WalkSim {
 
   /** Story minutes left before she has to be home (0 once time's up). */
   get minutesLeft(): number {
-    return Math.max(0, ((this.deadline - this.time) / this.deadline) * this.deadlineMinutes);
+    return Math.max(
+      0,
+      ((this.deadline - this.time - this.lost) / this.deadline) * this.deadlineMinutes,
+    );
   }
 
   private stepClock(): void {
     if (this.won || this.timeUp) return;
-    if (this.time >= this.deadline) {
+    if (this.time + this.lost >= this.deadline) {
       this.timeUp = true;
       this.events.push({ type: 'timeUp' });
       return;
@@ -623,6 +646,7 @@ export class WalkSim {
     if (this.visit) return; // just started an errand: the visit takes over next tick
     this.stopFor();
     this.perceive(dt);
+    this.perceiveBack();
     this.perceiveShops();
     this.perceiveScents();
     this.perceiveSnow();
@@ -903,9 +927,10 @@ export class WalkSim {
             this.soldOutKinds.add(v.kind);
           }
           v.gag = this.rollGag(v);
+          v.turn = this.rollTurn(v);
           v.stolen = v.gag !== null && STOLEN.has(v.gag) && v.kind === gagShop(v.gag);
           v.buying = needed && !v.soldOut && !v.stolen;
-          const moment = v.fed || v.soldOut || v.regular || v.snubbed || v.paying;
+          const moment = v.fed || v.soldOut || v.regular || v.snubbed || v.paying || v.turn;
           v.pace = v.gag ? 'gag' : moment ? 'moment' : needed ? 'buying' : 'looking';
           if (v.eager) {
             shiba.mood = Math.min(1, shiba.mood + S.eagerMood);
@@ -914,6 +939,10 @@ export class WalkSim {
         }
         break;
       case 'inside':
+        if (v.turn === 'broke' && !v.crashed && v.t >= S.turns.crashAt) {
+          v.crashed = true;
+          this.events.push({ type: 'shopCrash' });
+        }
         if (v.t >= S.insideTime[v.pace ?? 'looking']) {
           v.phase = 'out';
           v.t = 0;
@@ -924,6 +953,7 @@ export class WalkSim {
         // her at its turnSide beat): onward, or whichever way you're holding.
         owner.heading = input.move !== 0 ? input.move : v.onward;
         if (v.t >= S.outTime) {
+          const also = v.turn && this.takeTurn(v, v.turn);
           if (v.buying) this.buy(v.kind);
           if (v.soldOut) this.events.push({ type: 'soldOut', kind: v.kind });
           this.events.push({
@@ -934,6 +964,8 @@ export class WalkSim {
             fed: v.fed === true,
             gag: v.gag ?? null,
             snubbed: v.snubbed === true,
+            turn: v.turn ?? undefined,
+            also: also ?? undefined,
             regular: v.regular,
           });
           if (v.regular) this.regulars.delete(v.chunk);
@@ -942,9 +974,110 @@ export class WalkSim {
           shiba.force('trot');
           if (v.paying) this.settle('paid');
           if (v.stolen) this.steal(v);
+          if (v.turn === 'stays') this.stayPut(v.chunk);
         }
         break;
     }
+  }
+
+  /** Something comes of most visits, good or bad: what it'll be this time (once a shop). */
+  private rollTurn(v: ShopVisit): ShopTurn | null {
+    const T = TUNING.shops.turns;
+    // (Always the same rolls a visit, so one walk's luck doesn't shift another's.)
+    const roll = this.turnRng.next();
+    const pick = this.turnRng.next();
+    const more = this.seconds === v.chunk;
+    this.seconds = this.backTo = null;
+    if (more) {
+      v.fed = true;
+      return 'meal';
+    }
+    if (this.nextTurn) {
+      const turn = this.nextTurn;
+      this.nextTurn = v.gag = null;
+      v.fed = turn in T.fed;
+      return turn;
+    }
+    const been = this.turned.has(v.chunk);
+    this.turned.add(v.chunk);
+    if (!this.shopWhims || been || v.paying || v.stolen) return null;
+    if (v.regular || v.snubbed || v.soldOut || (v.gift !== 'browse' && !v.fed)) return null;
+    const odds = new Map(Object.entries(v.fed ? T.fed : T.other)) as Map<ShopTurn, number>;
+    if (!v.fed && roll >= T.chance) return null;
+    if (this.treats >= TUNING.shops.treatsMax) odds.delete('gift');
+    if (!this.other(v.kind)) odds.delete('item');
+    if (this.minutesLeft < T.lateAt) odds.delete('chat');
+    let at = pick * [...odds.values()].reduce((a, b) => a + b, 0);
+    const turn = [...odds].find(([, w]) => (at -= w) < 0)?.[0] ?? null;
+    if (turn && v.gag) {
+      this.gagsDone.delete(v.gag); // (one thing at a time)
+      v.gag = null;
+    }
+    return turn;
+  }
+
+  /** Something else you still need: what they might have in here too. */
+  private other(kind: ShopKind): ShopKind | null {
+    return this.list.find((e) => !e.got && e.kind !== kind)?.kind ?? null;
+  }
+
+  /** …and what it does for you, or costs. Returns what else they had for you, if anything. */
+  private takeTurn(v: ShopVisit, turn: ShopTurn): ShopKind | null {
+    const { shiba, owner } = this;
+    const T = TUNING.shops.turns;
+    const minute = this.deadline / this.deadlineMinutes;
+    if (turn === 'meal') shiba.heelLeft = Math.max(shiba.heelLeft, T.heel);
+    else if (turn === 'gift') this.pocketTreats(1);
+    else if (turn === 'clock') this.lost -= T.minutes.clock * minute;
+    else if (turn === 'chat') this.lost += T.minutes.chat * minute;
+    else if (turn === 'broke')
+      owner.strength = Math.max(
+        Math.min(owner.strength, T.strengthLeft),
+        owner.strength - T.strength,
+      );
+    else if (turn === 'back') this.backTo = { chunk: v.chunk, x: v.doorX, kind: v.kind };
+    else if (turn === 'item') {
+      const kind = this.other(v.kind);
+      if (kind) this.buy(kind);
+      return kind;
+    }
+    return null;
+  }
+
+  /** That was the best meal of her life, and she's not going anywhere. */
+  private stayPut(chunk: number): void {
+    this.shiba.force('plant', 'active');
+    this.shiba.phaseDuration = TUNING.shops.turns.stays;
+    this.staysAt = chunk;
+  }
+
+  /** Won't leave the place that fed her. */
+  get staying(): boolean {
+    return this.staysAt !== null && this.shiba.behavior === 'plant';
+  }
+
+  /** Pulling to go back in for more. */
+  get wantsSeconds(): boolean {
+    return this.pulling && this.pullDoor!.chunk === this.seconds;
+  }
+
+  /** A little way on, and she's still thinking about it. */
+  private perceiveBack(): void {
+    const { shiba, owner, backTo: door } = this;
+    if (this.staysAt !== null && shiba.behavior !== 'plant') this.staysAt = null;
+    if (this.seconds !== null && shiba.behavior === 'trot') this.seconds = null;
+    if (!door) return;
+    const T = TUNING.shops.turns;
+    const off = Math.abs(shiba.x - door.x);
+    if (off > T.backAt[1]) this.backTo = null;
+    if (off < T.backAt[0] || off > T.backAt[1] || Math.abs(owner.x - door.x) < T.backOwner) return;
+    if (shiba.behavior !== 'trot' || shiba.recovering || shiba.screaming || shiba.focused) return;
+    this.backTo = null;
+    this.pullDoor = door;
+    this.seconds = door.chunk;
+    shiba.fixate(door.x, 'shopPull');
+    this.events.push({ type: 'shopPull', kind: door.kind, chunk: door.chunk });
+    this.react('excited');
   }
 
   /** She has it in her mouth and they're out on the street: now what? */
@@ -1345,6 +1478,7 @@ export class WalkSim {
 
   /** Somebody standing there! She likes to give people her paw; or you, if you're not going anywhere. */
   private perceivePeople(dt: number): void {
+    if (this.backTo) return; // (all she can think about is that bowl)
     const { shiba, owner, time, weather } = this;
     const K = TUNING.paw;
     const standing = this.pressing === 0 && Math.abs(owner.velocity) < 0.05;
@@ -2327,6 +2461,9 @@ export interface ShopVisit {
   fed?: boolean;
   /** …or she's getting up to something (see sim/gags.ts). */
   gag?: GagId | null;
+  /** What else comes of it, good or bad. */
+  turn?: ShopTurn | null;
+  crashed?: boolean;
   /** …with something that isn't paid for, or they're here to pay for it. */
   stolen?: boolean;
   paying?: boolean;

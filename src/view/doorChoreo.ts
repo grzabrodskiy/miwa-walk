@@ -413,6 +413,7 @@ function browsing(v: ShopVisit, t: number): Partial<DoorBeat> {
     nod += 0.3 * back;
     turnExtra = 0.1 * back;
   }
+  if (v.turn === 'chat') nod += 0.3 * Math.max(0, Math.sin((t - 3.3) * 7)) * during(t, 3.3, 5); // yes… yes…
   // Then a look down at Miwa before they go (if there's anything to say to her).
   const lookMiwa = v.pace === 'looking' ? 0 : pulse(t, 4.34, 4.63, 4.7, 4.99);
   nod += 0.9 * lookMiwa;
@@ -449,6 +450,8 @@ function browsing(v: ShopVisit, t: number): Partial<DoorBeat> {
         snuffle: t >= 3.95 && t < 4.3,
       };
     }
+    if (v.turn === 'broke' && t > TUNING.shops.turns.crashAt)
+      script = { sit: 0, head: 0.1, ears: -0.95, tail: -0.6, look: 0.4 }; // (it was like that already)
     if (lookMiwa > 0.3) script = { ...script, look: 0.6, head: -0.5, ears: 0.6, wag: 1 };
   } else {
     script = { sit: 0, ears: 0.3 }; // up first: she knows what comes next

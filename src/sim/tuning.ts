@@ -766,6 +766,28 @@ export const TUNING = {
     fedBond: 0.5,
     /** Miwa gets up to something in there (sim/gags.ts): chance per visit, if nobody fed her. */
     gagChance: 0.6,
+    /**
+     * Something comes of most visits, needed or not (once a shop). Fed in a food shop, she
+     * walks at heel for `heel` s after; or she won't leave (`stays`: she sits tight this long, s);
+     * or a little way on she pulls to go back in for more (`back`), if you're this far off (m).
+     * Otherwise it's one of `other`, by weight, this often. Minutes are story minutes.
+     */
+    turns: {
+      chance: 0.7,
+      fed: { meal: 1, stays: 1, back: 1 },
+      other: { gift: 1, clock: 1, item: 0.6, chat: 1.4, broke: 1.2 },
+      heel: 14,
+      stays: 9,
+      backAt: [1.5, 6] as const,
+      backOwner: 0.7,
+      minutes: { chat: 3, clock: 3 },
+      /** Nobody keeps you talking with less than this long to go (story minutes). */
+      lateAt: 7,
+      /** What a shelf takes out of you to put back up (strength), and what it leaves you. */
+      strength: 30,
+      strengthLeft: 12,
+      crashAt: 3.05,
+    },
     /** Pet shop: refill treats to this many. */
     treatsMax: 5,
     /**
@@ -850,7 +872,7 @@ export const TUNING = {
   deadline: {
     pace: 1.5,
     perShop: 16.5,
-    spare: 50,
+    spare: 56,
     roundTo: 5,
     secondsPerMinute: 7,
     warnAt: [10, 5],

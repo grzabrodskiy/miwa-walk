@@ -259,6 +259,9 @@ export class GameAudio {
       case 'ownerExhausted':
         S.puff(e, owner);
         break;
+      case 'shopCrash':
+        S.crash(e, shiba);
+        break;
       case 'shopEnter':
       case 'shopExit':
         S.doorBell(e, owner);

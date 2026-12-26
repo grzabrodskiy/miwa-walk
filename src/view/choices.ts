@@ -1,3 +1,4 @@
+import { shopClass } from '@/sim/street';
 import { TUNING } from '@/sim/tuning';
 import type { BehaviorId } from '@/sim/types';
 import type { Special, WalkSim } from '@/sim/WalkSim';
@@ -214,8 +215,25 @@ function stay(sim: WalkSim): Choice {
         };
   if (behavior === 'takeCover')
     return { act, title: 'Walk up to her', gain: 'umbrella: off you both go', cost: 'a few steps' };
-  if (behavior === 'shopPull' && sim.allows('enter'))
-    return { act: 'enter', title: 'Go in', gain: 'happier', cost: '2 min' };
+  if (behavior === 'shopPull' && sim.allows('enter')) {
+    const door = sim.doorNearby;
+    const food = door && shopClass(door.kind) === 'food';
+    return sim.wantsSeconds
+      ? { act: 'enter', title: 'Back in for more', gain: 'then she walks nicely', cost: '2 min' }
+      : {
+          act: 'enter',
+          title: 'Go in',
+          gain: food ? 'she may be fed' : 'happier',
+          cost: food ? '2 min, she may not leave' : '2 min',
+        };
+  }
+  if (sim.staying)
+    return {
+      act,
+      title: 'She won’t leave: wait',
+      gain: 'she’ll get up',
+      cost: minutes(sim, shiba.waitLeft),
+    };
   // (Walking on with her hanging back: that's a choice too, and it's the dear one.)
   const back = (shiba.x - sim.owner.x) * sim.owner.heading < 0;
   if (sim.owner.walking && back && sim.leash.strain > 0.3)

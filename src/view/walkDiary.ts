@@ -4,7 +4,7 @@ import type { FindKind } from '@/sim/Finds';
 import type { GagId } from '@/sim/gags';
 import type { Breed } from '@/sim/NpcDog';
 import type { ShopKind } from '@/sim/street';
-import type { SimEvent } from '@/sim/types';
+import type { ShopTurn, SimEvent } from '@/sim/types';
 import type { WalkSim } from '@/sim/WalkSim';
 import type { WishId } from '@/sim/Wish';
 import { SHOP_ITEMS } from './shopItems';
@@ -50,6 +50,8 @@ export class WalkDiary {
   shopVisits = 0;
   /** Where somebody slipped her a titbit. */
   fedAt: ShopKind[] = [];
+  /** What else came of the visits. */
+  turns: { turn: ShopTurn; at: ShopKind }[] = [];
   /** What she got up to in the shops. */
   gags: GagId[] = [];
   soldOut: ShopKind[] = [];
@@ -168,6 +170,7 @@ export class WalkDiary {
         break;
       case 'shopExit':
         if (e.fed) this.fedAt.push(e.kind);
+        if (e.turn) this.turns.push({ turn: e.turn, at: e.kind });
         if (e.regular === 'owed') this.settled = e.kind;
         if (e.gag) this.gags.push(e.gag);
         break;
@@ -306,6 +309,14 @@ const WISH_STORIES: Record<WishId, readonly [string, string]> = {
     'Her secret wish was a stick you’d walked past, and you went back for it.',
     'She’s still thinking about that stick you walked past. Next time!',
   ],
+};
+
+const TURN_STORIES: Partial<Record<ShopTurn, string>> = {
+  item: 'The {shop} had something else on your list, too.',
+  stays: 'She sat down outside the {shop} and wouldn’t leave.',
+  back: 'She pulled you back to the {shop}: seconds, please.',
+  chat: 'They kept you talking at the {shop}. About Miwa, of course.',
+  broke: 'She had a shelf over at the {shop}. You tidied up.',
 };
 
 const GAG_STORIES: Record<GagId, string> = {
@@ -451,6 +462,8 @@ export function writeStory(d: WalkDiary, f: WalkFacts): WalkStory {
     add(8, `You settled up at the ${SHOP_ITEMS[d.settled].shop} for last time. All forgiven.`);
   if (d.metAgain) add(8, 'Whoever got their glove back had a biscuit waiting for her.');
   if (d.gags.length) add(7, GAG_STORIES[d.gags[d.gags.length - 1]!]);
+  const turn = [...d.turns].reverse().find((t) => TURN_STORIES[t.turn]);
+  if (turn) add(7, TURN_STORIES[turn.turn]!.replace('{shop}', SHOP_ITEMS[turn.at].shop));
   if (d.fedAt.length) {
     const where = SHOP_ITEMS[d.fedAt[0]!].shop;
     add(

@@ -148,6 +148,8 @@ export class Hud {
   private readonly timer = label('', 22, U.text, '500');
   private clockW = 0;
   private clockLevel = '';
+  private shownLeft: number | null = null;
+  private clockJump = 0;
   /** What she has to be home for ("your nap"), set by the scene. */
   reason = '';
   private tickKind: string | null = null;
@@ -828,6 +830,11 @@ export class Hud {
     // The clock: story minutes till she has to be home: amber in the last five, red in
     // the last two (and a pulse each story minute, so you feel it running out).
     const left = sim.minutesLeft;
+    // (Minutes gone or come back all at once: it jumps, and says which.)
+    if (this.shownLeft !== null && Math.abs(left - this.shownLeft) > 1)
+      this.clockJump = left > this.shownLeft ? 1 : -1;
+    this.shownLeft = left;
+    this.clockJump = Math.sign(this.clockJump) * Math.max(0, Math.abs(this.clockJump) - dt / 1.6);
     const time = sim.won
       ? `Home in time for ${this.reason} ✓`
       : sim.timeUp
@@ -854,10 +861,12 @@ export class Hud {
           .roundRect(0, -CLOCK_H / 2, this.clockW, CLOCK_H, CLOCK_H / 2)
           .stroke({ width: 2.5, color, alpha: 0.9 });
     }
-    this.timer.style.fill = color;
+    this.timer.style.fill = this.clockJump > 0 ? DONE : this.clockJump < 0 ? LATE : color;
     const hurry = level === 'late' || level === 'low';
     const beat = hurry && !sim.timeUp ? Math.max(0, 1 - (Math.ceil(left) - left) * 4) : 0;
-    this.clockPill.scale.set(this.ui * (1 + (level === 'late' ? 0.1 : 0.05) * beat));
+    this.clockPill.scale.set(
+      this.ui * (1 + (level === 'late' ? 0.1 : 0.05) * beat + 0.28 * Math.abs(this.clockJump)),
+    );
     this.list.position.set(
       this.width - this.insets.right - (this.listW + 16) * this.ui,
       this.insets.top + 16 * this.ui,

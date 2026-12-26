@@ -421,6 +421,11 @@ that the director fills based on day, weather and time of day.
     and refuses no doors: as good as a treat. A treat or the scream makes her drop what's
     in her mouth; the scream or the rain sends the butterfly and the pigeon off (a
     shiba friend stays, and screams along).
+- **Every shop's a gamble, the right one or not** (`TUNING.shops.turns`, `sim/shopTurns.test.ts`): something comes of most visits, once a shop,
+  and it says what in one line. Good: a treat for Miwa's good looks, your watch was fast (3 more minutes), they had something else on your
+  list. Not so good: they keep you talking (3 minutes gone), or Miwa brings a shelf down and you tidy up (strength). Where there's food she may be
+  fed, and then: she walks nicely for 14 s; or **she won't leave** (9 s, or a treat); or a little way on **she pulls to go back in** (seconds, and
+  then she's an angel; or walk on). The clock jumps, green or red, when minutes come or go.
 - **Either, or**: moments with two good answers, and you can't have both. No menus: you
   choose by where you walk, or with a treat. Most walks have at least one, and people
   on the street treat you accordingly for the rest of the walk.

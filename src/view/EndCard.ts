@@ -185,7 +185,7 @@ export function buildEndCard(o: EndCardOptions): EndCard {
 
   // ---- Right: title, stamp, against the clock, the story.
   const spare = won
-    ? Math.floor(((sim.deadline - sim.wonAt) / sim.deadline) * sim.deadlineMinutes)
+    ? Math.floor(((sim.deadline - sim.wonAt - sim.lost) / sim.deadline) * sim.deadlineMinutes)
     : 0;
   const story = writeStory(diary, {
     won,

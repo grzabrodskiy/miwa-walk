@@ -673,6 +673,18 @@ export function flutter(e: AudioEngine, pan: number): void {
   chirps(e, pan, 2);
 }
 
+/** A shelf coming down: a crack, then everything that was on it. */
+export function crash(e: AudioEngine, pan: number): void {
+  e.noise({ dur: 0.18, gain: 0.34, filter: 'lowpass', freq: 1800, freq1: 300, pan });
+  e.tone({ f0: 150, f1: 60, dur: 0.16, gain: 0.14, pan });
+  for (let i = 0; i < 7; i++) {
+    const at = 0.08 + i * rnd(0.05, 0.09);
+    const f0 = rnd(700, 2600);
+    e.tone({ f0, f1: f0 * 0.8, dur: 0.07, gain: 0.05, pan, at });
+    e.noise({ dur: 0.04, gain: 0.1, filter: 'bandpass', freq: rnd(1200, 3600), q: 2, pan, at });
+  }
+}
+
 /** A shop door: the bell over it. */
 export function doorBell(e: AudioEngine, pan: number): void {
   for (let i = 0; i < 2; i++) {

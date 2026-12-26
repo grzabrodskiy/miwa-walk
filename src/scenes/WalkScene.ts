@@ -13,6 +13,7 @@ import { createSnapshot, type BehaviorId, type InputFrame, type SimEvent } from 
 import type { Past } from '@/sim/past';
 import type { WishId } from '@/sim/Wish';
 import { WalkSim } from '@/sim/WalkSim';
+import { shopNews } from '@/view/shopNews';
 import { itemName, itemPhrase, SHOP_ITEMS, shopkeeper } from '@/view/shopItems';
 import { drawTreat } from '@/view/treatArt';
 import { type ShopKind, doorAt, FACADE_CHUNK_M, GROUND_SALT, shopAt } from '@/sim/street';
@@ -739,6 +740,7 @@ export class WalkScene implements Scene {
       }
       if (e.type === 'behaviorStart' && (e.behavior === 'zoomies' || e.behavior === 'snowDive'))
         this.speak(this.line(this.sim.snowy ? this.voice[e.behavior] : this.voice.romp));
+      if (e.type === 'shopCrash') this.trauma = Math.min(1, this.trauma + 0.4);
       if (e.type === 'scream') this.trauma = Math.min(1, this.trauma + 0.3);
       if (e.type === 'leashSnap') {
         this.owner.snapJolt(e.shibaAhead, e.intensity);
@@ -1528,6 +1530,10 @@ export class WalkScene implements Scene {
     if (e.type === 'soldOut') this.soldOutThisVisit = e.kind;
     if (e.type === 'shopExit') {
       if (e.regular) this.foundAt = this.sim.time; // (that's the news, not her mood)
+      if (e.also) {
+        this.basket.push(e.also);
+        this.owner.setBasket(this.basket, this.sim.seed);
+      }
       const bought = this.boughtThisVisit;
       const soldOut = this.soldOutThisVisit;
       this.boughtThisVisit = this.soldOutThisVisit = null;
@@ -1542,9 +1548,22 @@ export class WalkScene implements Scene {
             : e.fed
               ? this.line(fed[e.kind] ?? fedAny)
               : null;
+      // (What was bought is ticked off the list, and what they think of it she says herself.)
+      const { turns } = TUNING.shops;
+      const also = e.also ? itemPhrase(e.also, this.sim.seed, this.ownerId) : null;
+      const mins = turns.minutes[e.turn === 'clock' ? 'clock' : 'chat'];
+      const news = e.turn
+        ? shopNews(e.turn, e.kind, mins, Math.random(), also)
+        : e.gift === 'treats'
+          ? `Treats restocked: ${TUNING.shops.treatsMax}`
+          : e.gift === 'coffee'
+            ? 'A hot drink: strength restored'
+            : null;
       if (this.sim.won && !this.hud.winVisible) {
         this.speak(this.fill(this.line(this.voice.done)), true);
         this.winDelay = 1.8; // let her line land, then the card
+      } else if (news) {
+        this.hud.toast(news, 2.4, 1); // (that's what there is to read)
       } else if (e.gag) {
         // What you've just seen her do. (What was bought is in the toast.)
         const line = this.line(this.voice.gags[e.gag]);
@@ -1571,19 +1590,6 @@ export class WalkScene implements Scene {
         const eager = this.lastVisitEager && Math.random() < 0.4;
         this.speak(eager ? this.line(this.voice.eager) : exitLine);
       }
-      // (What was bought is ticked off the list, and what they thought of it she's told you.)
-      const news = soldOut
-        ? `Try another ${SHOP_ITEMS[soldOut].shop} for ${itemPhrase(soldOut, this.sim.seed, this.ownerId)}`
-        : e.snubbed
-          ? 'They’ve heard about Miwa: nothing for her here'
-          : e.regular === 'owed'
-            ? 'Last time’s paid for too'
-            : e.gift === 'treats'
-              ? `Treats restocked: ${TUNING.shops.treatsMax}`
-              : e.gift === 'coffee'
-                ? 'A hot drink: strength restored'
-                : null;
-      if (news) this.hud.toast(news, 2.4, 1);
     }
     if (e.type === 'theft' || e.type === 'theftEnd') this.foundAt = this.sim.time;
     if (e.type === 'theftEnd' && e.how === 'away') {
