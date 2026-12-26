@@ -262,6 +262,18 @@ export const BEHAVIORS: Record<BehaviorId, BehaviorDef> = {
     desiredVelocity: (c) =>
       Math.sign(c.toTarget) * Math.min(TUNING.dogs.approachSpeed, Math.abs(c.toTarget) * 4),
   },
+  drill: {
+    id: 'drill',
+    // The shiba drill: paws planted, and shake, nose to tail. (Nothing to do about it but look.)
+    cooperative: true,
+    tell: 0,
+    duration: [TUNING.drill.lasts, TUNING.drill.lasts],
+    anchor: 0.5,
+    resolve: 0,
+    facing: 1,
+    utility: () => 0,
+    desiredVelocity: () => 0,
+  },
   wish: {
     id: 'wish',
     // She isn't up to anything: she's trying to tell you something. (See WalkSim.stepWish.)

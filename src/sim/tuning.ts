@@ -224,6 +224,14 @@ export const TUNING = {
     screamScare: 9,
   },
   /**
+   * The drill: a shiba shakes it off, nose to tail, once the rain's over, or she's met a dog, a
+   * cat or something loud. She stands for it (`lasts` s), and she's the better for it (`mood`).
+   * This often after an encounter, not twice within `rest` s, and only if she gets to it within
+   * `within` s (wet, she always does), trotting along again for `settle` s.
+   */
+  drill: { settle: 0.6, lasts: 1.35, chance: 0.8, rest: 14, within: 4, mood: 0.04 },
+
+  /**
    * Recover: after a strike ends she takes it for a beat (s, by kind), trotting along.
    * Nothing new sets her off until it's over, so strikes don't chain back to back.
    */

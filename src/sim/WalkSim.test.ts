@@ -985,7 +985,7 @@ describe('WalkSim', () => {
           run(sim, 0.2, () => input({ move: 1 }));
           if (sim.shiba.behavior !== 'greet') continue;
           let sniffed = false;
-          run(sim, 6, () => {
+          run(sim, 6 + TUNING.drill.lasts, () => {
             if (sim.shiba.behavior === 'greet') {
               // Never past Miwa toward the dog (a little slack for the leash's give).
               expect(sim.owner.x).toBeLessThan(sim.shiba.x - TUNING.dogs.greetWaitGap + 0.1);
@@ -1187,6 +1187,44 @@ describe('WalkSim', () => {
       expect(types).toContain('rainStop');
       expect(types).toContain('shakeOff');
       expect(sim.shiba.behavior).not.toBe('takeCover');
+    });
+
+    it('the drill: she stands for it, once, and trots on', () => {
+      const sim = inTheOpen(3, true);
+      sim.weather.forceShower(sim.time, 12);
+      let drills = 0;
+      let still = true;
+      let after = false;
+      run(sim, 12 + TUNING.rain.ramp + 8, () => {
+        for (const e of sim.drainEvents()) if (e.type === 'shakeOff' && e.wet) drills++;
+        if (sim.shiba.behavior === 'drill' && sim.shiba.phaseTime > 0.3)
+          still &&= Math.abs(sim.shiba.actualVelocity) < 0.1;
+        after ||= drills > 0 && sim.shiba.behavior === 'trot';
+        return input();
+      });
+      expect(drills).toBe(1);
+      expect(still).toBe(true);
+      expect(after).toBe(true);
+    });
+
+    it('and after a dog or a cat, mostly; not after every one', () => {
+      let drills = 0;
+      for (let seed = 1; seed <= 30; seed++) {
+        const sim = walk({ seed, shopWhims: false, finds: false, people: false, wish: null });
+        sim.weather.step = () => {};
+        sim.cats.length = sim.dogs.length = sim.birds.length = 0;
+        sim.shiba.force('trot', 'active');
+        sim.spawnDog(3, 'friendly');
+        sim.shiba.mood = 1;
+        const kinds: string[] = [];
+        run(sim, 16, () => {
+          for (const e of sim.drainEvents()) if (e.type === 'shakeOff') kinds.push(`${e.wet}`);
+          return input({ move: sim.shiba.behavior === 'trot' ? 1 : 0 });
+        });
+        expect(kinds.length).toBeLessThan(2);
+        if (kinds[0] === 'false') drills++;
+      }
+      expect(drills).toBeGreaterThan(8);
     });
 
     it('with no awning in reach she stays out in it, and her mood sinks', () => {

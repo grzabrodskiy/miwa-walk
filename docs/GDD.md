@@ -270,6 +270,10 @@ glyph). The tell is the time to decide: let her, treat her, or stand firm. The r
 (about 1 s) where she shows how she took the ending, trotting along: pulled out of it, chin up and away
 ("hmph"); let her finish a sniff, a greet or a post, a contented "😋"; the cat
 or the shop got away, a deflated "…"; up from a plant or a flop, a shake.
+
+**The drill** (`TUNING.drill`). What a shiba does when it's all over: paws planted, eyes shut, and she shakes it off, head first, then shoulders,
+then tail, ears flapping, for 1.35 s. Always once the rain has stopped (drops fly), and four times in five after a hello, a chase, a big dog or a
+yapper (not twice in 14 s, not with something in her mouth). Walking on, you wait behind her. She's a little happier for it.
 Nothing new sets her off during it, so strikes never chain back to back.
 
 **Holding firm.** If you're already standing still when she bolts on a chase and

@@ -220,6 +220,11 @@ export class WalkSim {
   private lastScentAt = -Infinity;
   /** Rain bookkeeping: seconds soaked this shower, retry time, last tick's cover state. */
   private soaked = 0;
+  /** Something to shake off: the rain, or somebody she's met (till when, s). */
+  private wet = false;
+  private rattledTill = 0;
+  private drilledAt = -Infinity;
+  private readonly drillRng: Rng;
   /** This shower she's walking under the owner's umbrella (trots close beside her). */
   sharingUmbrella = false;
   /** Out of breath, Miwa leads: back the way you came (set when it happens). */
@@ -301,6 +306,7 @@ export class WalkSim {
     this.gagRng = new Rng(opts.seed ^ 0x9a95);
     this.turnRng = new Rng(opts.seed ^ 0x7042);
     this.theftRng = new Rng(opts.seed ^ 0x7e1f);
+    this.drillRng = new Rng(opts.seed ^ 0xd2111);
     this.policeRng = new Rng(opts.seed ^ 0x90c1);
     this.pupRng = new Rng(opts.seed ^ 0x61a7);
     this.pawRng = new Rng(opts.seed ^ 0x9a3d);
@@ -578,6 +584,7 @@ export class WalkSim {
       this.events.push({ type: 'ownerExhausted' });
     }
     if (change === 'recovered') this.events.push({ type: 'ownerRecovered' });
+    this.stepDrill(before);
     this.stepPet(dt, input);
     this.stepWish(dt, input, before);
     this.stepClock();
@@ -729,6 +736,7 @@ export class WalkSim {
         shiba.behavior === 'shopPull' ||
         shiba.behavior === 'paw' ||
         shiba.behavior === 'pet' ||
+        shiba.behavior === 'drill' ||
         shiba.behavior === 'wish')
     );
   }
@@ -2027,7 +2035,7 @@ export class WalkSim {
       this.events.push({ type: 'rainStop' });
       this.sharingUmbrella = false;
       if (shiba.behavior === 'takeCover') shiba.loseTarget(this.time);
-      if (this.soaked >= R.shakeAfter) this.events.push({ type: 'shakeOff' });
+      if (this.soaked >= R.shakeAfter) this.wet = true;
       this.soaked = 0;
     }
     if (!weather.raining) return;
@@ -2144,6 +2152,30 @@ export class WalkSim {
     }
   }
 
+  /** Rained on, or face to face with somebody: once it's over, she shakes it off. */
+  private stepDrill(before: number): void {
+    const { shiba, time } = this;
+    const D = TUNING.drill;
+    for (const e of this.events.slice(before)) {
+      const met =
+        (e.type === 'behaviorEnd' &&
+          (e.behavior === 'chase' || (e.behavior === 'greet' && e.reason === 'finished'))) ||
+        (e.type === 'reaction' && (e.feeling === 'startled' || e.feeling === 'wary'));
+      if (met && time - this.drilledAt > D.rest && this.drillRng.chance(D.chance))
+        this.rattledTill = time + D.within;
+    }
+    if (!this.wet && time >= this.rattledTill) return;
+    if (this.visit || shiba.absorbed || this.pet || this.weather.raining) return;
+    if (shiba.behavior !== 'trot' || shiba.recovering || shiba.screaming) return;
+    if (shiba.phaseTime < TUNING.drill.settle) return; // (not while she's still coming round)
+    this.events.push({ type: 'shakeOff', wet: this.wet });
+    this.wet = false;
+    this.rattledTill = 0;
+    this.drilledAt = time;
+    shiba.force('drill', 'active');
+    shiba.mood = Math.min(1, shiba.mood + D.mood);
+  }
+
   /** By its planter: she'll wait a while for you to think of something. */
   private waitForShy(dt: number, dog: NpcDog): void {
     const { shiba } = this;
@@ -2169,7 +2201,7 @@ export class WalkSim {
     // (Shaking hands with somebody, she may be on the far side of them: still, wait.)
     const shaking = shiba.behavior === 'paw' && this.paw !== null;
     const saying = shiba.behavior === 'greet' && met !== null && h * (met.x - shiba.x) > 0;
-    if (!shaking && !saying) return;
+    if (!shaking && !saying && shiba.behavior !== 'drill') return;
     const D = TUNING.dogs;
     const room = Math.max(0, h * (shiba.x - h * D.greetWaitGap - owner.x));
     const allowed = room * D.greetWaitEase;

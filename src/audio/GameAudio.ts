@@ -209,7 +209,7 @@ export class GameAudio {
         else if (ev.kind === 'content') S.boof(e, shiba);
         break;
       case 'shakeOff':
-        S.shake(e, shiba);
+        S.shake(e, shiba, 16);
         break;
       case 'scentSpotted':
       case 'greetSniff':

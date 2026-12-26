@@ -343,9 +343,9 @@ function rasp(drive: number): Float32Array<ArrayBuffer> {
   return c;
 }
 
-/** The shake-off: a flappy whirr, and the tag rattling. */
-export function shake(e: AudioEngine, pan: number): void {
-  for (let i = 0; i < 7; i++)
+/** The shake-off: a flappy whirr (`flaps` of it), and the tag rattling. */
+export function shake(e: AudioEngine, pan: number, flaps = 7): void {
+  for (let i = 0; i < flaps; i++)
     e.noise({
       dur: 0.06,
       gain: 0.192,

@@ -52,6 +52,7 @@ export type BehaviorId =
   | 'paw'
   /** Come over to be stroked, because you asked. */
   | 'pet'
+  | 'drill'
   /** Showing you what she's wishing for. */
   | 'wish';
 
@@ -110,8 +111,8 @@ export type SimEvent =
   | { type: 'rainStop' }
   /** The owner got Miwa under her umbrella: she loves it and sticks close. */
   | { type: 'umbrellaShare' }
-  /** The rain's over and she was soaked: a full-body shake. */
-  | { type: 'shakeOff' }
+  /** The drill: a full-body shake, after the rain (`wet`), or a dog, a cat, a fright. */
+  | { type: 'shakeOff'; wet: boolean }
   | { type: 'greetSniff'; id: number }
   | { type: 'behaviorStart'; behavior: BehaviorId }
   /** A fresh scent on a lamp post or hydrant ahead: she's going to go and read it. */

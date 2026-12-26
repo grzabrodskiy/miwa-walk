@@ -193,6 +193,8 @@ const NEUTRAL: Pose = { sit: 0, body: 0, head: 0, ears: 0, frontLegs: 0, backLeg
 /** Target poses per behavior while active. Tells override ears/head for readability. */
 const ACTIVE_POSES: Record<BehaviorId, Partial<Pose>> = {
   trot: {},
+  // The drill: braced on four planted paws, a little low, chin tucked.
+  drill: { sit: -0.25, head: 0.14, frontLegs: -0.18, backLegs: 0.2 },
   lured: { head: -0.25, ears: 0.15 },
   pullAhead: { body: 0.1, head: 0.12, ears: 0.25, backLegs: 0.2 },
   sniff: { head: 0.6, body: 0.08, ears: 0.1 },
@@ -227,6 +229,7 @@ const ACTIVE_POSES: Record<BehaviorId, Partial<Pose>> = {
 
 const TELL_POSES: Record<BehaviorId, Partial<Pose>> = {
   trot: {},
+  drill: {},
   lured: {},
   pullAhead: { ears: 0.35, body: 0.05 },
   sniff: { head: 0.25, ears: 0.15 },
@@ -317,6 +320,10 @@ const MOOD_GLYPHS: Record<MoodState, { glyph: string; color: number } | null> = 
 
 /** Length of the post-rain shake-off (s). */
 const SHAKE_S = 0.8;
+/** The drill: how fast she goes (Hz), how long each part of her takes, and how far apart they start (of the whole). */
+const DRILL_HZ = 6.5;
+const DRILL_PART = 0.62;
+const DRILL_LAG = 0.19;
 /** The leap after take-off pigeons: how long, how high (px). */
 const JUMP_S = 0.5;
 const JUMP_PX = 46;
@@ -431,6 +438,11 @@ export class ShibaView {
   /** She's coming to be stroked, but she'll duck. */
   private wary = false;
   private shakeT = 0;
+  /** …of so long, this hard (a proper drill: 1). */
+  private shakeFor = SHAKE_S;
+  private shakeHard = 1;
+  /** Little marks flying off her as she goes. */
+  private readonly shakeG = new Graphics();
   /** A paw just landed (for footstep sounds). */
   onFootfall: (() => void) | null = null;
   /** A leap up after pigeons as they take off: seconds into it (−1 = on the ground). */
@@ -550,7 +562,16 @@ export class ShibaView {
     this.buildHead();
     this.head.scale.set(this.coat.puppy?.head ?? 1);
 
-    this.pose.addChild(this.tail, this.bodyG, this.bibSide, this.bib, this.collar, this.head);
+    this.pose.addChild(
+      this.tail,
+      this.bodyG,
+      this.bibSide,
+      this.bib,
+      this.collar,
+      this.head,
+      this.shakeG,
+    );
+    this.shakeG.zIndex = 200;
     this.pose.pivot.set(HIP.x, HIP.y);
     this.pose.position.set(HIP.x, HIP.y);
 
@@ -642,7 +663,7 @@ export class ShibaView {
       target.sit = 0;
     }
     const sc = this.script;
-    const asleep = sc?.sleep === true;
+    const asleep = sc?.sleep === true || (this.shakeT > 0 && this.shakeHard >= 1);
     for (const e of this.eyesOpen) e.visible = !asleep;
     for (const e of this.eyesShut) e.visible = asleep;
     if (sc) {
@@ -725,10 +746,16 @@ export class ShibaView {
     // Pitch happens in the body's own plane: it reads as a rotation only in profile.
     // Out in the rain she shivers; when it stops she shakes off nose to tail.
     this.shakeT = Math.max(0, this.shakeT - dt);
-    const shake =
-      this.shakeT > 0
-        ? Math.sin(this.time * 46) * 0.09 * Math.sin((this.shakeT / SHAKE_S) * Math.PI)
-        : 0;
+    // Head first, then her shoulders and back, then the tail: each a bit behind the last.
+    const at = this.shakeT > 0 ? 1 - this.shakeT / this.shakeFor : -1;
+    const wave = (part: number): number => {
+      const u = (at - part * DRILL_LAG) / DRILL_PART;
+      if (at < 0 || u <= 0 || u >= 1) return 0;
+      const swing = Math.sin((this.time - part * 0.05) * Math.PI * 2 * DRILL_HZ);
+      return swing * Math.sin(u * Math.PI) ** 0.6 * this.shakeHard;
+    };
+    const [headShake, bodyShake, tailShake] = [wave(0), wave(1), wave(2)];
+    const shake = bodyShake * 0.035;
     const shiver = Math.sin(this.time * 61) * 0.012 * this.wetness;
     // The leap: up off all fours, nose high at take-off, levelling as she comes down.
     if (this.jumpWanted) {
@@ -769,11 +796,14 @@ export class ShibaView {
       (this.sniffTarget || sc?.snuffle ? Math.sin(this.time * 19) * 0.045 : 0) + // snuffling
       Math.sin(this.gait * 2) * 0.03 * speed +
       Math.sin(this.time * 52) * 0.035 * open; // a full-body yell trembles
-    const ear = s.ears.update(target.ears, dt) + shake * 2.5;
-    this.tail.rotation = (s.tail.update(target.tail, dt) + wag) * cy;
+    const ear = s.ears.update(target.ears, dt) - headShake * 1.25;
+    this.tail.rotation = (s.tail.update(target.tail, dt) + wag + tailShake * 1.05) * cy;
 
     // ---- 2.5D projection of every part: screen x = u·cos − v·sin, depth = u·sin + v·cos.
     this.bodyG.scale.x = flipSign * Math.hypot(cy, BODY_WIDTH_RATIO * sy);
+    // (Her coat goes one way and then the other round her: from the side, it swells and tucks.)
+    this.bodyG.scale.y = 1 + bodyShake * 0.11;
+    this.bodyG.skew.x = bodyShake * 0.17;
     this.bodyG.zIndex = 0;
     // Chest fur: the crescent in profile, the shield as she turns to face the camera.
     // (A short crossfade, only mid-turn: held part-way, the two half-transparent shapes
@@ -799,16 +829,21 @@ export class ShibaView {
     const wide = Math.max(Math.abs(cy), 0.35);
     this.collar.scale.x = flipSign * wide;
     if (this.throat) this.throat.scale.x = 1 / wide;
-    this.head.x = (46 - DUCK.back * duck) * cy;
-    this.head.y = -92 + DUCK.down * duck;
-    this.head.rotation = nod * cy;
+    // (Her shoulders take her head with them, and her coat her bib and collar.)
+    const sway = bodyShake * 7;
+    this.bibSide.x += sway * 0.6;
+    this.collar.x += sway;
+    this.head.x = (46 - DUCK.back * duck) * cy + sway;
+    this.head.y = -92 + DUCK.down * duck + Math.abs(headShake) * 5;
+    this.head.rotation = (nod + headShake * 0.3) * cy;
     this.head.zIndex = 46 * sy + 20;
     this.collar.zIndex = this.head.zIndex - 0.5;
     // Sitting, the chest is in front and the forelegs come down from under it (their
     // tops drawn over the cream read as orange chevrons on her chest).
     if (sit > 0.45) this.bibSide.zIndex = this.collar.zIndex - 0.5;
     this.shadow.scale.x = Math.hypot(cy, 0.45 * sy);
-    this.poseHead(headYaw, ear);
+    this.poseHead(headYaw + headShake * 0.95, ear);
+    this.drawShake(cy, Math.abs(headShake), Math.abs(bodyShake), Math.abs(tailShake));
     const sad = clamp01(s.sad.update(sc?.sad ?? 0, dt));
     this.lips.g.scale.y = 1 - 2.1 * sad;
     for (const { g } of this.brows)
@@ -1000,10 +1035,9 @@ export class ShibaView {
         this.answer(RAIN_FACES.stop, 0xf2b544, 1.6);
         break;
       case 'shakeOff':
-        this.shakeT = SHAKE_S;
-        this.showEmote('~', 0x8fb3d9, 0.9);
+        this.startShake(TUNING.drill.lasts, 1);
         if (this.pendingAnswer)
-          this.pendingAnswer.delay = Math.max(this.pendingAnswer.delay, SHAKE_S);
+          this.pendingAnswer.delay = Math.max(this.pendingAnswer.delay, this.shakeFor);
         break;
       case 'birdsFlew':
         this.jumpWanted = true; // (if she's lunging for them, she leaps after them)
@@ -1031,7 +1065,7 @@ export class ShibaView {
         // (Called back, the owner speaks first and she answers "♪": no second bubble.)
         const r = RECOVER_GLYPHS[e.kind];
         if (r) this.showEmote(r.glyph, r.color, r.seconds);
-        if (e.kind === 'shake') this.shakeT = SHAKE_S; // (up she gets, and shakes it off)
+        if (e.kind === 'shake') this.startShake(SHAKE_S, 0.6); // (up she gets, and shakes it off)
         if (e.kind === 'huff') this.springs.head.impulse(-3);
         if (e.kind === 'proud') this.springs.ears.impulse(3);
         break;
@@ -1539,6 +1573,30 @@ export class ShibaView {
         p.g.zIndex = 0; // skull
       }
     }
+  }
+
+  private startShake(seconds: number, hard: number): void {
+    this.shakeT = this.shakeFor = seconds;
+    this.shakeHard = hard;
+  }
+
+  /** The drill's too quick to see properly: a few short arcs off whichever end is going. */
+  private drawShake(cy: number, head: number, body: number, tail: number): void {
+    const g = this.shakeG.clear();
+    if (this.shakeT <= 0 || this.shakeHard < 1 || Math.abs(cy) < 0.5) return;
+    const flip = Math.sign(cy);
+    const arc = (u: number, y: number, r: number, from: number, k: number) => {
+      if (k < 0.25) return;
+      const a = flip > 0 ? from : Math.PI - from - 0.7;
+      g.moveTo(u * flip + Math.cos(a) * r, y + Math.sin(a) * r)
+        .arc(u * flip, y, r, a, a + 0.7)
+        .stroke({ width: 4, color: 0xffffff, alpha: Math.min(1, 1.1 * k), cap: 'round' });
+    };
+    arc(66, -112, 58 + 6 * head, -2.5, head);
+    arc(66, -112, 58 + 6 * head, -0.75, head);
+    arc(-4, -74, 60 + 6 * body, -2.0, body);
+    arc(-72, -104, 46 + 6 * tail, -2.9, tail);
+    arc(-72, -104, 46 + 6 * tail, -1.4, tail);
   }
 
   /** A scream, put her own way. (The pose comes from the state's `screaming`.) */

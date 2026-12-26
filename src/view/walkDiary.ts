@@ -162,7 +162,7 @@ export class WalkDiary {
         this.umbrella++;
         break;
       case 'shakeOff':
-        this.soaked++;
+        if (e.wet) this.soaked++;
         break;
       case 'ownerExhausted':
         this.outOfBreath++;

@@ -723,7 +723,8 @@ export class WalkScene implements Scene {
       this.animalLine(e);
       if (e.type === 'rainStart') this.speak(this.line(this.voice.rainStart));
       if (e.type === 'rainStop') this.speak(this.line(this.voice.rainStop));
-      if (e.type === 'shakeOff') this.rain.shakeSpray(this.sim.shiba.x, this.shiba.root.y - 70);
+      if (e.type === 'shakeOff' && e.wet)
+        this.rain.shakeSpray(this.sim.shiba.x, this.shiba.root.y - 70);
       if (e.type === 'scentSpotted') this.speak(this.line(this.voice.scent));
       if (e.type === 'heldFirm') this.speak(this.line(this.voice.held));
       // (A find that lifts her mood is news enough.)
