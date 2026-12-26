@@ -93,6 +93,25 @@ function midBlocks(rng: Rng, w: number) {
   return blocks;
 }
 
+/** How wide the blocks' chunks are, and how much slower than the street they go by. */
+export const MID_W = 900;
+export const MID_FACTOR = 0.45;
+const MID_SALT = 0x3;
+/** That layer's seed. */
+export const midSeed = (seed: number): number => seed ^ MID_SALT;
+
+/** The highest roof (px) over this stretch of the blocks across the way (their own px). */
+export function midRoofline(seed: number, from: number, to: number): number {
+  let top = GROUND_Y;
+  // (A block can run on into the next chunk.)
+  for (let i = Math.floor(from / MID_W) - 1; i <= Math.floor(to / MID_W); i++)
+    for (const b of midBlocks(new Rng(hash2(midSeed(seed), i)), MID_W)) {
+      const x = i * MID_W + b.x;
+      if (x + b.w + 10 > from && x - 10 < to) top = Math.min(top, b.top - (b.tank ? 50 : b.roof));
+    }
+  return top;
+}
+
 export function buildMid(_i: number, rng: Rng, w: number, snowy = false): Container {
   const g = new Graphics();
   for (const b of midBlocks(rng, w)) {

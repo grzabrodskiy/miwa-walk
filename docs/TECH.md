@@ -96,6 +96,7 @@ whoever lost the glove stands with the street people. What anybody says goes thr
 
 The Shiba police: `sim/Police.ts` (the officer), `WalkSim.stepPolice` / `stopped` (what the buttons do meanwhile), `view/PoliceView.ts`; event `police`.
 People with something for you: `sim/asks.ts` (who, where), `WalkSim.stepAsks` / `swap` / `tip`, `StreetPeople.attend`, `WalkScene.askEvent`; event `ask`; `spawnAsk` forces one.
+Strange sightings: `view/sightings/plan.ts` (which, where: seeded), `Sightings.ts` (when they start and how they move), `sightingArt.ts`. Presentation only; the sim doesn't know.
 What comes of a visit: `WalkSim.rollTurn` / `takeTurn` (types `ShopTurn`, numbers `TUNING.shops.turns`, words `view/shopNews.ts`; `nextTurn` forces one).
 Shop moments: `sim/gags.ts` lists them and `WalkSim.rollGag` picks (own random stream);
 `ShopVisit.pace` says how long they're inside (`TUNING.shops.insideTime`), and

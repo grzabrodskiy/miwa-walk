@@ -37,6 +37,8 @@ import { OwnerView, TREAT_SCALE } from '@/view/OwnerView';
 import { type Daylight, daylightFor, lerpColor, lightAt } from '@/view/light';
 import { BUBBLE, PALETTE } from '@/view/palette';
 import { ParallaxLayer } from '@/view/ParallaxLayer';
+import { planSightings, SIGHTINGS } from '@/view/sightings/plan';
+import { Sightings } from '@/view/sightings/Sightings';
 import { StreetPeople } from '@/view/people/StreetPeople';
 import { bestOf, MOMENTS, type PhotoKind, PhotoSpotter } from '@/view/photos/moments';
 import { ALBUM_KINDS, type AlbumKind } from '@/view/photos/pages';
@@ -54,6 +56,9 @@ import {
   GROUND_CHUNK_M,
   buildMid,
   buildMidLights,
+  MID_FACTOR,
+  MID_W,
+  midSeed,
 } from '@/view/streetGraybox';
 import {
   type Bake,
@@ -168,6 +173,10 @@ export class WalkScene implements Scene {
   /** The street's light on the walkers (a tint). */
   private actorTint = 0xffffff;
   private groundTint = 0xffffff;
+  private light = lightAt('day', 0);
+  /** Something odd in the scenery. (Nobody mentions it.) */
+  private readonly sightings: Sightings;
+  private nextSighting = 0;
   private readonly world = new Container();
   private readonly actors = new Container({ sortableChildren: true });
   /** Wisps over fresh scent spots (behind everyone on the pavement). */
@@ -300,9 +309,9 @@ export class WalkScene implements Scene {
   private readonly memory: LineMemory;
   private doorLight = { facade: 0xffffff, glass: 1, rooms: 0xffffff, actors: 0xffffff };
   private winDelay = 0;
-  /** A second line she says once the first has landed (seconds to wait). */
   /** Something to read, once whoever's talking has finished. */
   private news: { text: string; wait: number } | null = null;
+  /** A second line she says once the first has landed (seconds to wait). */
   private nextLine: { text: string; wait: number } | null = null;
   /** Till she'd make small talk again (s). */
   private chatAt = 0;
@@ -372,8 +381,10 @@ export class WalkScene implements Scene {
     const lit = (this.lit = {
       clouds: new ParallaxLayer(0.04, 1600, s ^ 0x1, buildClouds),
       far: new ParallaxLayer(0.15, 1400, s ^ 0x2, buildFar),
-      mid: new ParallaxLayer(0.45, 900, s ^ 0x3, (i, rng, w) => buildMid(i, rng, w, snowy)),
-      midLights: new ParallaxLayer(0.45, 900, s ^ 0x3, buildMidLights),
+      mid: new ParallaxLayer(MID_FACTOR, MID_W, midSeed(s), (i, rng, w) =>
+        buildMid(i, rng, w, snowy),
+      ),
+      midLights: new ParallaxLayer(MID_FACTOR, MID_W, midSeed(s), buildMidLights),
       facade: new ParallaxLayer(1, facadeW, s ^ 0x4, facadeBuilder(s, snowy)),
       glass: new ParallaxLayer(1, facadeW, s, glassBuilder(s)),
       glazing: new ParallaxLayer(1, facadeW, s, glazingBuilder(s)),
@@ -392,20 +403,31 @@ export class WalkScene implements Scene {
     this.sun.tint = 0xffc583;
     this.sun.width = this.sun.height = 1500;
 
+    this.sightings = new Sightings(
+      s,
+      planSightings(s, Math.floor(this.sim.routeLength / FACADE_CHUNK_M), {
+        evening: this.daylight === 'evening',
+        snowy,
+      }),
+    );
+    const odd = this.sightings;
     this.world.addChild(
       this.sunDisc,
       lit.clouds.container,
       lit.far.container,
+      odd.far,
       lit.mid.container,
       this.haze,
       lit.midLights.container,
       this.sun,
+      odd.gaps,
       lit.facade.container,
       this.rooms.container,
       lit.glass.container,
       lit.glazing.container,
       lit.upstairs.container,
       lit.ground.container,
+      odd.ground,
     );
     this.owner.root.zIndex = 10;
     this.shiba.root.zIndex = 11;
@@ -531,6 +553,11 @@ export class WalkScene implements Scene {
       this.vignette,
       this.hud.root,
     );
+  }
+
+  /** Debug: the next odd thing (cycles), at the next house along. */
+  debugSighting(): void {
+    this.sightings.spawn(SIGHTINGS[this.nextSighting++ % SIGHTINGS.length]!, this.sim.owner.x);
   }
 
   enter(): void {
@@ -928,6 +955,17 @@ export class WalkScene implements Scene {
         ground: this.groundTint,
         dt: frameDt,
       });
+      this.sightings.update({
+        ownerX: this.sim.owner.x,
+        shibaX: this.sim.shiba.x,
+        heading: this.sim.owner.heading,
+        anchorX,
+        cameraPx,
+        viewW: this.viewW,
+        light: this.light,
+        away: this.inShop,
+        dt: frameDt,
+      });
       this.updateDust(frameDt);
       this.updateShake(frameDt);
       // One thing to read at a time: choices, then whoever's talking, then messages.
@@ -1007,6 +1045,7 @@ export class WalkScene implements Scene {
     };
     const l = lightAt(when, clock, sim.weather.intensity, sim.snowy);
     this.groundTint = l.ground;
+    this.light = l;
     this.goldenSky.alpha = l.goldenSky;
     this.duskSky.alpha = l.duskSky;
     this.goldenSky.visible = l.goldenSky > 0;

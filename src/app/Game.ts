@@ -542,6 +542,9 @@ export class Game {
       case 'KeyK':
         this.debugPast();
         return;
+      case 'KeyZ':
+        this.walk.debugSighting();
+        return;
       case 'KeyU':
         this.walk.sim.spawnAsk(ASK_KINDS[this.nextAsk++ % ASK_KINDS.length]!);
         return;

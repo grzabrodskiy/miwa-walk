@@ -443,6 +443,10 @@ that the director fills based on day, weather and time of day.
   2 treats and it's yours (the Treat button, or tap them; standing there isn't giving). **The street gossip** stops you as you pass: hear her out (about
   2 minutes) and an arrow leads to the nearest shop with something you need, which will have it; a scream sends her off (also before you get
   there); out of breath, walk off, for some strength. Her line first, then the choices. Never while there's something in Miwa's mouth, a theft or the police.
+- **Strange sightings** (`view/sightings/`). Two or three a walk, never the same one twice: something very big with spines behind the skyline, a saucer
+  coming up from behind a roof, a tall shaggy somebody strolling past a gap (with the famous glance), big dark eyes round a corner, a tentacle down a
+  drain, folded wings on a roof at dusk, enormous bare footprints in the snow. Easy to miss, unmistakable once seen. **Nobody ever mentions them**: no
+  words, arrow, sound, photo or diary line, and they change nothing. Don't explain them.
 - **Every shop's a gamble, the right one or not** (`TUNING.shops.turns`, `sim/shopTurns.test.ts`): something comes of most visits, once a shop,
   and it says what in one line. Good: a treat for Miwa's good looks, your watch was fast (3 more minutes), they had something else on your
   list. Not so good: they keep you talking (3 minutes gone), or Miwa brings a shelf down and you tidy up (strength). Where there's food she may be
