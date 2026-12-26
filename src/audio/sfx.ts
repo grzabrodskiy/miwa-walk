@@ -404,6 +404,17 @@ export function whistle(e: AudioEngine, pan: number, samurai: boolean): void {
   e.tone({ f0: base * 1.12, f1: base * 1.5, dur: 0.2, gain: 0.08, pan, at: 0.2, vib: [6, 8] });
 }
 
+/** The Shiba police: two sharp blasts on a pea whistle. */
+export function policeWhistle(e: AudioEngine, pan: number): void {
+  for (const [at, dur] of [
+    [0, 0.16],
+    [0.24, 0.42],
+  ] as const) {
+    e.tone({ f0: 2350, f1: 2420, dur, gain: 0.07, pan, at, vib: [34, 90] });
+    e.noise({ dur, gain: 0.03, filter: 'bandpass', freq: 2500, q: 5, pan, at });
+  }
+}
+
 /** Praise: a warm little rising chime. */
 export function praise(e: AudioEngine): void {
   [659, 880, 1046].forEach((f, i) =>

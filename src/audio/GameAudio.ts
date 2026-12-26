@@ -104,6 +104,11 @@ export class GameAudio {
     if (this.engine.ready) S.stroke(this.engine, this.pans.shiba);
   }
 
+  /** Officer Kuma, after them. */
+  policeBark(pan: number): void {
+    if (this.engine.ready) S.bark(this.engine, pan, false);
+  }
+
   /** A photo was taken. */
   shutter(): void {
     if (this.engine.ready) S.shutter(this.engine);
@@ -261,6 +266,9 @@ export class GameAudio {
         break;
       case 'ownerExhausted':
         S.puff(e, owner);
+        break;
+      case 'police':
+        if (ev.how === 'halt') S.policeWhistle(e, shiba);
         break;
       case 'shopCrash':
         S.crash(e, shiba);

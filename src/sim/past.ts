@@ -28,6 +28,8 @@ export function learn(past: Past, e: SimEvent, who: number): Past {
         ? { ...past, owed: e.kind, fond: not(past.fond) }
         : { ...past, fond: e.kind, owed: not(past.owed) };
     }
+    case 'police':
+      return e.how === 'ticket' ? { ...past, owed: null } : past; // (that settled it)
     case 'shopExit':
       return e.regular && past[e.regular] === e.kind ? { ...past, [e.regular]: null } : past;
     case 'findEnd':

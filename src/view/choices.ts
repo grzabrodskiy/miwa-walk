@@ -97,6 +97,7 @@ export const odds = (p: number): string =>
 export function choicesFor(sim: WalkSim): Choice[] | null {
   const { shiba, visit } = sim;
   if (visit) return visit.phase === 'balk' ? atDoor(sim) : null;
+  if (sim.halted) return police(sim);
   if (sim.shyOne) return shy(sim);
   if (sim.theft) return unpaid();
   if (sim.takeBack) return errand(sim, sim.takeBack);
@@ -157,8 +158,30 @@ function unpaid(): Choice[] {
       act: 'stay',
       title: 'Run for it',
       gain: 'no time lost',
-      cost: 'no shop treats today',
+      cost: 'shops cross, Shiba police',
     },
+  ];
+}
+
+/** Stopped by the Shiba police. */
+function police(sim: WalkSim): Choice[] {
+  const P = TUNING.police;
+  const time = P.write + (P.minutes * sim.deadline) / sim.deadlineMinutes;
+  return [
+    {
+      act: 'stay',
+      title: 'Stand still: a ticket',
+      gain: 'the shops forgive her',
+      cost: minutes(sim, time),
+    },
+    sim.treats > 0
+      ? {
+          act: 'treat',
+          title: 'A treat for the officer',
+          gain: 'no ticket',
+          cost: `1 of your ${sim.treats}`,
+        }
+      : { act: 'stay', title: 'Run for it', gain: 'no ticket', cost: 'a lot of strength' },
   ];
 }
 

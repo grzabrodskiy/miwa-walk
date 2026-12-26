@@ -540,6 +540,9 @@ export class Game {
       case 'KeyK':
         this.debugPast();
         return;
+      case 'KeyV':
+        this.walk.sim.callPolice();
+        return;
       case 'KeyN':
         this.walk.debugLight();
         return;

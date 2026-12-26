@@ -50,6 +50,8 @@ export class WalkDiary {
   shopVisits = 0;
   /** Where somebody slipped her a titbit. */
   fedAt: ShopKind[] = [];
+  /** The Shiba police: how that went. */
+  police: 'ticket' | 'bribed' | 'ran' | null = null;
   /** What else came of the visits. */
   turns: { turn: ShopTurn; at: ShopKind }[] = [];
   /** What she got up to in the shops. */
@@ -219,6 +221,9 @@ export class WalkDiary {
         break;
       case 'theftEnd':
         if (this.theft) this.theft.how = e.how;
+        break;
+      case 'police':
+        if (e.how !== 'halt') this.police = e.how;
         break;
       case 'moodShift':
         if (e.state === 'happy') this.smiles++;
@@ -455,7 +460,13 @@ export function writeStory(d: WalkDiary, f: WalkFacts): WalkStory {
       10,
       how === 'paid'
         ? `She walked out with ${goods}, and you went back and paid.`
-        : `She stole ${goods} and you made a run for it. The whole street knows.`,
+        : d.police === 'ticket'
+          ? `She stole ${goods}, and the Shiba police gave you a ticket for it.`
+          : d.police === 'bribed'
+            ? `She stole ${goods}. The Shiba police took a treat and saw nothing.`
+            : d.police === 'ran'
+              ? `She stole ${goods}, and you outran the Shiba police.`
+              : `She stole ${goods} and you made a run for it. The whole street knows.`,
     );
   }
   if (d.settled)

@@ -161,6 +161,7 @@ const DIG: Pose = {
 
 /** Where something can sit on her head (see `wear`): facing right, from the neck pivot. */
 const WEAR_AT = {
+  cap: { u: 27, v: 0, y: -45, nu: 1, nv: 0, z: 3.45, stretch: 0.8 },
   nose: { u: 57, v: 0, y: -12, nu: 1, nv: 0, z: 5.5, stretch: 0.85 },
   tongue: { u: 57, v: 0, y: 1, nu: 1, nv: 0, z: 6, stretch: 0.8 },
   ear: { u: 17, v: 21, y: -43, nu: 0.45, nv: 0.89, z: 3.4, stretch: 0 },

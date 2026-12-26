@@ -428,6 +428,12 @@ that the director fills based on day, weather and time of day.
     and refuses no doors: as good as a treat. A treat or the scream makes her drop what's
     in her mouth; the scream or the rain sends the butterfly and the pigeon off (a
     shiba friend stays, and screams along).
+- **The Shiba police** (`sim/Police.ts`, `TUNING.police`). Get away without paying and, more often than not, Officer Kuma (a silver sesame in a
+  peaked cap) trots up some 9 to 18 s later, "HALT!", ticket in mouth. Miwa sits down and looks as if it was like that already. Nothing else works
+  while they're stopped, but three ways out do, each with its own price: stand still for the ticket (3 min in all; that settles it: every shop's
+  friendly again, today and next time), a treat for the officer (no ticket; the shops stay cross), or run for it (a lot of strength; "STOP!", and
+  Kuma gives up after 3.5 s). The cards offer the ticket, and the treat if there is one (else running). Holding the walk down as they're
+  stopped isn't running off. Never with under 4 minutes left.
 - **Every shop's a gamble, the right one or not** (`TUNING.shops.turns`, `sim/shopTurns.test.ts`): something comes of most visits, once a shop,
   and it says what in one line. Good: a treat for Miwa's good looks, your watch was fast (3 more minutes), they had something else on your
   list. Not so good: they keep you talking (3 minutes gone), or Miwa brings a shelf down and you tidy up (strength). Where there's food she may be

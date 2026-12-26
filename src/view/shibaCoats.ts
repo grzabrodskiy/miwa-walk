@@ -91,6 +91,20 @@ export const KINAKO: ShibaCoat = {
   puppy: { head: 1.24 },
 };
 
+/** Officer Kuma, silver sesame: a grey old hand, whiskers and all. */
+export const KUMA: ShibaCoat = {
+  fur: 0x8e8b8a,
+  furShade: 0x6b6968,
+  cream: 0xf3efe8,
+  creamShade: 0xd6d1c9,
+  nose: 0x1a1a1c,
+  collar: 0x2c3e5e,
+  tag: 0xe8b64a,
+  tips: 0x45454a,
+  fluff: 1.2,
+  eye: 1,
+};
+
 /** A colour `t` of the way from `a` to `b` (0xRRGGBB). */
 export function mixColor(a: number, b: number, t: number): number {
   const ch = (shift: number) =>

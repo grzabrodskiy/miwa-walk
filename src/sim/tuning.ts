@@ -509,6 +509,34 @@ export const TUNING = {
   },
 
   /**
+   * Got away without paying: this often the Shiba police (Officer Kuma) catch up with them, so
+   * long after (s), from this far ahead (m). Stand still for the ticket (`write` s, and this many
+   * story minutes): that settles it, and every shop's friendly again. Or a treat; or run.
+   */
+  police: {
+    chance: 0.85,
+    after: [9, 18] as const,
+    from: 13,
+    /** Not with less than this to go (story minutes). */
+    lateAt: 4,
+    speed: 2.7,
+    accel: 7,
+    /** Stands this far in front of Miwa (m). */
+    stand: 1.35,
+    write: 6.5,
+    minutes: 2,
+    /** Holding the walk down as they're stopped isn't running off, for this long (s). */
+    grace: 2.2,
+    /** This far from where they were stopped (m) is. */
+    ranAt: 0.7,
+    /** Running takes this much strength (and leaves this much), and Kuma gives up after (s). */
+    strength: 35,
+    strengthLeft: 12,
+    chase: 3.5,
+    gone: 14,
+  },
+
+  /**
    * Either, or: Kinako, lost, on this many walks (then nobody's lost a glove). Whoever's
    * looking for her is back the way you came. Walk her home and Miwa trusts you a lot more;
    * walk on and she comes along for the rest of the day: company, and a puppy who wants to

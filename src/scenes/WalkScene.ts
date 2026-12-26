@@ -1,6 +1,7 @@
 import type { GameAudio } from '@/audio/GameAudio';
 import type { LineMemory } from '@/view/LineMemory';
 import { GagView } from '@/view/gags/GagView';
+import { drawTicket, GUILTY, PoliceView } from '@/view/PoliceView';
 import { FindsView } from '@/view/finds/FindsView';
 import { Marker } from '@/view/finds/Marker';
 import { STOLEN } from '@/sim/gags';
@@ -282,7 +283,8 @@ export class WalkScene implements Scene {
   /** Somebody on the street is tossing her one. */
   private biscuitDue = false;
   /** This one's for the shy dog (its id), not for Miwa. */
-  private treatFor: number | null = null;
+  private treatFor: number | 'police' | null = null;
+  private police: PoliceView | null = null;
   private readonly treatPt = new Point();
   /** Shops that remember them, already pointed out. */
   private readonly pointedOut = new Set<number>();
@@ -708,6 +710,7 @@ export class WalkScene implements Scene {
         if (you) this.speak(this.line(this.voice.pawMe));
         else this.nextLine = { text: this.line(this.voice.paw), wait: 2.6 };
       }
+      if (e.type === 'police') this.policeEvent(e.how);
       this.petLine(e);
       this.wishLine(e);
       this.spotter.onEvent(e);
@@ -861,6 +864,7 @@ export class WalkScene implements Scene {
         indoors: this.inShop,
         dt: frameDt,
       });
+      this.placePolice(anchorX - cameraPx, alpha, frameDt);
       this.gags.update({
         anchorX,
         cameraPx,
@@ -1136,7 +1140,8 @@ export class WalkScene implements Scene {
     this.shiba.setScript(
       sc
         ? { ...sc, look: (sc.look ?? 0) * wd }
-        : (this.waitingScript ??
+        : ((sim.halted ? GUILTY : null) ??
+            this.waitingScript ??
             this.pawScript ??
             this.petScript ??
             this.wishScript ??
@@ -1463,7 +1468,12 @@ export class WalkScene implements Scene {
    * in and snaps it out of the air.
    */
   private updateTreatToss(dt: number): void {
-    const shy = this.treatFor === null ? undefined : this.dogViews.get(this.treatFor);
+    const shy =
+      this.treatFor === null
+        ? undefined
+        : this.treatFor === 'police'
+          ? this.police?.shiba
+          : this.dogViews.get(this.treatFor);
     const mouth = () => {
       if (shy) return this.actors.toLocal(shy.mouthGlobal(this.treatPt), undefined, this.treatPt);
       const p = this.actors.toLocal(this.shiba.noseGlobal(this.treatPt), undefined, this.treatPt);
@@ -1658,6 +1668,40 @@ export class WalkScene implements Scene {
       else if (e.feeling === 'wary') say('bigDog');
       else say('dogIgnored');
     }
+  }
+
+  /** Officer Kuma, coming, stopping them, and going. */
+  private placePolice(offset: number, alpha: number, dt: number): void {
+    const { police } = this.sim;
+    if (!police) {
+      this.police?.destroy();
+      this.police = null;
+      return;
+    }
+    this.police ??= new PoliceView(this.actors);
+    this.police.update(police, { alpha, dt, offset, tint: this.actorTint }, () =>
+      this.audio?.policeBark(this.panX(this.police!.shiba.root.x)),
+    );
+  }
+
+  private policeEvent(how: 'halt' | 'ticket' | 'bribed' | 'ran'): void {
+    const view = this.police;
+    this.foundAt = this.sim.time;
+    if (how === 'halt') {
+      this.nextLine = null;
+      view?.halt();
+      return;
+    }
+    const from = view?.takePad(this.treatPt);
+    if (how === 'ticket' && from) {
+      this.finds.toBasket(drawTicket(new Graphics()), from);
+      this.hud.toast(`A ticket: −${TUNING.police.minutes} min. But the shops forgive her`, 3, 1);
+    }
+    if (how === 'bribed') {
+      this.treatFor = 'police';
+      this.owner.tossTreat();
+    }
+    if (!this.sim.won) this.speak(this.line(this.voice.police[how]), true);
   }
 
   /** …and about the ones who need a little help. */

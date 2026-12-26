@@ -5,6 +5,7 @@ import { Birds } from './Birds';
 import { Cat, type CatTraits } from './Cat';
 import { hideFinds, inMouth, type Company, type FindKind, type ScentSpot } from './Finds';
 import { Friend, type FriendId, type Heel, LOST_PUPPY } from './Friend';
+import { Officer } from './Police';
 import { NO_PAST, type Past, type Regular, regularsOn } from './past';
 import { Play } from './Play';
 import { NpcDog, type Breed, type Temperament } from './NpcDog';
@@ -37,6 +38,7 @@ import {
   WISH_IDS,
   type WishId,
 } from './Wish';
+import { EMPTY_INPUT } from './types';
 import type {
   ShopTurn,
   Feeling,
@@ -247,6 +249,10 @@ export class WalkSim {
   /** When she was last sent to have a look at something, this stop (its `standTime`). */
   private askedAt: number | null = null;
   private readonly theftRng: Rng;
+  /** The Shiba police, if they're about; and when they will be. */
+  police: Officer | null = null;
+  private policeAt: number | null = null;
+  private readonly policeRng: Rng;
   private readonly soldOutKinds = new Set<ShopKind>();
   /** Whether somebody in a shop feeds Miwa: its own stream. */
   private readonly feedRng: Rng;
@@ -295,6 +301,7 @@ export class WalkSim {
     this.gagRng = new Rng(opts.seed ^ 0x9a95);
     this.turnRng = new Rng(opts.seed ^ 0x7042);
     this.theftRng = new Rng(opts.seed ^ 0x7e1f);
+    this.policeRng = new Rng(opts.seed ^ 0x90c1);
     this.pupRng = new Rng(opts.seed ^ 0x61a7);
     this.pawRng = new Rng(opts.seed ^ 0x9a3d);
     this.petRng = new Rng(opts.seed ^ 0x57e0);
@@ -512,6 +519,7 @@ export class WalkSim {
     const { shiba, owner } = this;
     const phase = this.visit?.phase;
     if (phase && phase !== 'balk' && !(phase === 'out' && verb === 'walk')) return false;
+    if (this.halted) return verb === 'walk' || (verb === 'treat' && this.treats > 0);
     switch (verb) {
       case 'walk':
         return phase !== undefined || !owner.exhausted; // (out of breath, Miwa leads)
@@ -541,6 +549,7 @@ export class WalkSim {
     this.tick++;
     if (input.treatPressed && this.treatCooldown > 0 && this.treats > 0)
       input = { ...input, treatPressed: false }; // (a double tap doesn't waste one)
+    input = this.stopped(input);
     owner.prevX = owner.x;
     shiba.prevX = shiba.x;
     const before = this.events.length;
@@ -557,6 +566,7 @@ export class WalkSim {
     this.stepDogs(dt);
     this.stepFinds(dt);
     this.stepTheft();
+    this.stepPolice(dt);
 
     owner.actualVelocity = (owner.x - owner.prevX) / dt;
     shiba.actualVelocity = (shiba.x - shiba.prevX) / dt;
@@ -891,8 +901,11 @@ export class WalkSim {
           v.phase = 'inside';
           v.t = 0;
           v.paying = this.theft !== null;
+          // (Her eye's on the cheese: nobody gets to feed her first.)
+          v.tempted = this.theftRng.chance(TUNING.theft.chance) && this.couldSteal(v);
           v.fed =
             this.feedRng.chance(S.feedChance[shopClass(v.kind)]) &&
+            !v.tempted &&
             !inMouth(this.company?.kind) &&
             !v.paying;
           // (They'd have given her something, but word gets round.)
@@ -1093,7 +1106,7 @@ export class WalkSim {
     const { theft, owner } = this;
     const H = TUNING.theft;
     const away = theft !== null && !this.visit && owner.heading * (owner.x - theft.x) > 0;
-    owner.hurry = away ? H.hurry : 1;
+    owner.hurry = away || this.police?.state === 'chasing' ? H.hurry : 1;
     if (away && Math.abs(owner.x - theft.x) >= H.awayAt) this.getAway();
   }
 
@@ -1102,7 +1115,77 @@ export class WalkSim {
     const { chunk, kind, needed } = this.theft;
     this.barred.add(chunk);
     this.settle('away');
+    if (this.policeRng.chance(TUNING.police.chance))
+      this.policeAt = this.time + this.policeRng.range(...TUNING.police.after);
     if (needed) this.buy(kind); // (in a manner of speaking)
+  }
+
+  /** Debug, tests: here they come. */
+  callPolice(): void {
+    this.policeAt = this.time;
+  }
+
+  /** Stopped by the Shiba police: nothing to do but stand there, find a treat, or run. */
+  get halted(): boolean {
+    return this.police?.state === 'stop';
+  }
+
+  /** While they are, that's all the buttons do. */
+  private stopped(input: InputFrame): InputFrame {
+    const { police } = this;
+    if (!police || !this.halted) return input;
+    if (input.move === 0 || police.t > TUNING.police.grace) police.holding = false;
+    if (input.treatPressed && this.treats > 0) {
+      this.treats--;
+      this.treatAt = this.time;
+      this.letGo('bribed');
+    }
+    return { ...EMPTY_INPUT, move: police.holding ? 0 : input.move };
+  }
+
+  private letGo(how: 'ticket' | 'bribed' | 'ran'): void {
+    this.police?.go(how === 'ran' ? 'chasing' : 'leaving', this.shiba.x);
+    this.shiba.absorbed = this.company !== null;
+    this.events.push({ type: 'police', how });
+  }
+
+  private stepPolice(dt: number): void {
+    const { shiba, owner } = this;
+    const P = TUNING.police;
+    const calm = !this.visit && !owner.exhausted && !shiba.screaming && shiba.behavior === 'trot';
+    if (this.policeAt !== null && this.time >= this.policeAt && calm && !this.theft) {
+      this.policeAt = null;
+      if (this.minutesLeft > P.lateAt && !this.won)
+        this.police = new Officer(shiba.x + owner.heading * P.from, owner.heading);
+    }
+    const { police } = this;
+    if (!police) return;
+    police.step(dt, shiba.x, shiba.velocity, owner.x);
+    const over = this.won || this.timeUp;
+    if (police.state === 'coming') {
+      if (over) police.go('leaving', shiba.x);
+      else if (calm && !this.pet && !this.paw && !shiba.recovering && police.near(shiba.x)) {
+        police.go('stop');
+        shiba.absorbed = true;
+        this.events.push({ type: 'police', how: 'halt' });
+      }
+    } else if (police.state === 'stop') {
+      if (shiba.behavior !== 'trot') shiba.force('trot', 'active'); // (this comes first)
+      if (police.holding || police.spot === null) police.spot = owner.x;
+      if (Math.abs(owner.x - police.spot) > P.ranAt) {
+        owner.strength = Math.max(
+          Math.min(owner.strength, P.strengthLeft),
+          owner.strength - P.strength,
+        );
+        this.letGo('ran');
+      } else if (police.t >= P.write) {
+        this.lost += (P.minutes * this.deadline) / this.deadlineMinutes;
+        this.barred.clear();
+        this.letGo('ticket');
+      }
+    } else if (police.state === 'chasing' && police.t >= P.chase) police.go('leaving', shiba.x);
+    else if (police.state === 'leaving' && Math.abs(police.x - shiba.x) > P.gone)
+      this.police = null;
   }
 
   private settle(how: 'paid' | 'away'): void {
@@ -1114,6 +1197,13 @@ export class WalkSim {
     shiba.absorbed = this.company !== null;
     if (how === 'paid') shiba.delight(H.paidMood, H.paidBond);
     this.events.push({ type: 'theftEnd', kind: theft.kind, chunk: theft.chunk, how });
+  }
+
+  /** There's something in here she'd walk off with (once a walk; and not with her mouth full). */
+  private couldSteal({ kind, chunk, paying }: ShopVisit): boolean {
+    if (!this.shopWhims || paying || inMouth(this.company?.kind)) return false;
+    if (this.regulars.has(chunk) || [...this.gagsDone].some((g) => STOLEN.has(g))) return false;
+    return GAGS[kind].some((g) => STOLEN.has(g));
   }
 
   /** Does she get up to something in here? Not if she's been fed, or has her mouth full. */
@@ -1129,7 +1219,7 @@ export class WalkSim {
       gag = left[Math.floor(pick * left.length)]!;
       // (Where she's done it before, they've got their eye on her.)
       const does = STOLEN.has(gag)
-        ? this.theftRng.chance(TUNING.theft.chance) && v.regular !== 'owed'
+        ? v.tempted === true && v.regular !== 'owed'
         : roll < TUNING.shops.gagChance;
       if (!does) gag = null;
     }
@@ -2463,6 +2553,8 @@ export interface ShopVisit {
   fed?: boolean;
   /** …or she's getting up to something (see sim/gags.ts). */
   gag?: GagId | null;
+  /** She means to walk off with something. */
+  tempted?: boolean;
   /** What else comes of it, good or bad. */
   turn?: ShopTurn | null;
   crashed?: boolean;

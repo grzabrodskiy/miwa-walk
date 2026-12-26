@@ -198,6 +198,10 @@ export type SimEvent =
       /** They knew them from last time: settled up, or given what they'd saved for her. */
       regular?: Regular;
     }
+  /**
+   * The Shiba police: they're stopped; and they took the ticket, gave the officer a treat, or ran.
+   */
+  | { type: 'police'; how: 'halt' | 'ticket' | 'bribed' | 'ran' }
   /** In the shop: there goes a shelf. */
   | { type: 'shopCrash' }
   /** Whoever got their glove back on an earlier walk: a biscuit for Miwa. */

@@ -91,6 +91,8 @@ export interface Voice {
   /** Got away with it; paid up; not welcome there; and none too welcome anywhere else. */
   away: readonly string[];
   paid: readonly string[];
+  /** Stopped by the Shiba police: took the ticket, gave the officer a treat, or ran. */
+  police: Readonly<Record<'ticket' | 'bribed' | 'ran', readonly string[]>>;
   barred: readonly string[];
   snubbed: readonly string[];
   /** Another walk: setting out owing a {shop}, or in its good books; and what comes of it. */
@@ -1001,6 +1003,26 @@ const WOMAN: Voice = {
     'I’ve never run from a shop in my life!',
     'My heart! Was that wrong? That was wrong.',
   ],
+  police: {
+    ticket: [
+      'Fair’s fair. It’s going on the fridge!',
+      'A ticket! With a paw stamp. I love it.',
+      'Sorry, officer! Worth every minute.',
+      'Well, Miwa, now you have a record.',
+    ],
+    bribed: [
+      'Nice doing business, officer!',
+      'What ticket? Exactly. Good dog!',
+      'Every shiba has a price. It’s a biscuit.',
+      'Lovely cap, officer! Bye!',
+    ],
+    ran: [
+      'Go, go, go! We’re outlaws!',
+      'Sorry, officer! We’re late!',
+      'Run, Miwa! Not that way! This way!',
+      'I can’t believe we’re running from a shiba!',
+    ],
+  },
   paid: [
     'There. All paid for!',
     'Now it tastes even better, doesn’t it?',
@@ -2025,6 +2047,26 @@ const SAMURAI: Voice = {
     'The wind took us. That is my story.',
     'Run now. Meditate later.',
   ],
+  police: {
+    ticket: [
+      'The law is the law. We bow.',
+      'An honest ticket, honestly earned.',
+      'I shall frame it beside my sword.',
+      'We were wrong. The cap was right.',
+    ],
+    bribed: [
+      'A gift between warriors. Nothing more.',
+      'Even the law gets hungry.',
+      'Wisdom looks the other way.',
+      'He who has biscuits has friends.',
+    ],
+    ran: [
+      'Forgive me, officer! I am late!',
+      'A tactical withdrawal. Again.',
+      'Now we are truly ronin, Miwa.',
+      'Swiftly! The law has four legs!',
+    ],
+  },
   paid: [
     'The debt is settled.',
     'Honour restored. Eat in peace.',
