@@ -1,7 +1,7 @@
 import { Container, Graphics, type PointData } from 'pixi.js';
 import { clamp01, lerp, smoothstep } from '@/core/math';
 import { Spring } from '@/core/Spring';
-import { drawArrow } from './messageBox';
+import { drawArrow, drawNoGo } from './messageBox';
 import { PALETTE, shade } from './palette';
 import { GROUND_Y } from './projection';
 import {
@@ -51,6 +51,7 @@ export class DoorView {
   private readonly interiorMask = new Graphics();
   private readonly g = new Graphics();
   private readonly promptArrow = drawArrow(new Graphics());
+  private readonly promptNoGo = drawNoGo(new Graphics());
   private promptTime = 0;
   /** Bigger on phones, where the world is drawn small (set by the scene). */
   promptScale = 1;
@@ -73,7 +74,9 @@ export class DoorView {
     );
     this.interior.mask = this.interiorMask;
     this.interior.visible = this.interiorMask.visible = false;
-    this.prompt.addChild(this.promptArrow);
+    this.prompt.addChild(this.promptArrow, this.promptNoGo);
+    this.promptNoGo.y = 26;
+    this.promptNoGo.visible = false;
     this.prompt.scale.set(0);
     for (const m of this.masks) m.visible = false; // an unused mask draws as a white rect
   }
@@ -118,7 +121,7 @@ export class DoorView {
 
   /**
    * Whether a screen point is on the door (with a finger's worth of margin) or its
-   * arrow. Only meaningful while the arrow is up (a door you can enter). `shift`:
+   * arrow. Only meaningful at a door in reach. `shift`:
    * ask about the door this far along the street instead (px).
    */
   hit(global: PointData, shift = 0): boolean {
@@ -143,13 +146,17 @@ export class DoorView {
 
   /**
    * `open`: door swing 0 (shut) .. 1 (open); `lit`: shop lights showing through the
-   * glass (0..1); `prompt`: an arrow over it: in here.
+   * glass (0..1); `prompt`: over it, an arrow (in here), or a no-go sign (not just now).
    */
-  update(open: number, lit: number, prompt: boolean, dt: number): void {
+  update(open: number, lit: number, prompt: 'in' | 'no' | null, dt: number): void {
     this.draw(clamp01(open), clamp01(lit));
 
     this.promptTime += dt;
     this.promptArrow.y = 26 + Math.sin(this.promptTime * 4) * 6;
+    if (prompt) {
+      this.promptArrow.visible = prompt === 'in';
+      this.promptNoGo.visible = prompt === 'no';
+    }
     const p = this.promptPop.pop(prompt ? 1 : 0, dt);
     this.prompt.scale.set(Math.max(0, p) * this.promptScale);
     this.prompt.visible = p > 0.01;

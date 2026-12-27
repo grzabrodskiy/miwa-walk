@@ -788,6 +788,8 @@ export const TUNING = {
      * nearer one is the one you go into.
      */
     enterRange: 1.6,
+    /** This close (m), you're right in front of it: it's the door you mean, whatever else is about. */
+    inFront: 0.6,
     /** Miwa waits this far behind her at the door (m). */
     doorGap: 0.45,
     /** Owner walks to the door at this speed (m/s); Miwa follows at up to followSpeed. */

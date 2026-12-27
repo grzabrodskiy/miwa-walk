@@ -194,7 +194,7 @@ export function choicesFor(sim: WalkSim): Choice[] | null {
   if (sim.takeBack) return errand(sim, sim.takeBack);
   const door = sim.doorNearby;
   if (!shiba.misbehaving || shiba.sweet) {
-    if (shiba.behavior === 'trot' && door && door.chunk === sim.refusedDoorChunk)
+    if (shiba.behavior === 'trot' && door && door.chunk === sim.refusedDoorChunk && !sim.deed)
       return atDoor(sim);
     const tempting = shiba.behavior === 'trot' ? temptationAhead(sim) : null;
     if (tempting) return ahead(sim, tempting);
@@ -264,9 +264,11 @@ function errand(sim: WalkSim, { kind, x }: { kind: 'glove' | 'puppy'; x: number 
 
 /** She's walked out with something nobody paid for. */
 function unpaid(sim: WalkSim): Choice[] {
+  const there = sim.deed?.id === 'pay';
   return [
     {
-      act: 'enter',
+      act: there ? 'enter' : 'stay',
+      go: there ? undefined : sim.theft!.x < sim.owner.x ? -1 : 1,
       title: 'Go back and pay',
       gain: 'the shops stay friendly',
       cost: 'takes 2 min',

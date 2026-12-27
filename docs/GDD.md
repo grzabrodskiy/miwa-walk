@@ -317,17 +317,22 @@ stalk, then let go of walk. Keep walking and she drags you along after it.
 - **Time to read** (`view/reading.ts`): the walk never slows down for you to read (it did, and it looked like a bug). Messages stay up as long as they take to read, and wait for each other.
 - **One place for words, one thing to read at a time**: choices, what to do about something special, and messages all come up at the top, in the
   same spot, in the same box with the same print, never two together. Choices win; a message waits its turn (small talk is dropped after 3 s,
-  news after 12 s). On the street there's only a small gold arrow over what the words are about, or over a door you can go in. While there's
+  news after 12 s). On the street there's only a small gold arrow over what the button's for, or a no-go sign over a door. While there's
   something to read nobody chats, and while somebody's talking messages wait. (People talk in cream bubbles, by whoever's talking; every
   other box is the dark one with a gold edge, `view/messageBox.ts`.) The owners make small talk every 9 s at most. A message has to say
   something you can't already see: no "just browsing", no "praise!". Cards are plain phrases anybody would say ("uses 1 of your 3 treats", not "1 of your 3"),
   name who it's for, wrap rather than shrink, and pressing one does what it says.
 - **One button for the street** (`WalkSim.deed`; W / ↑, or press the thing or its card). It always does the one thing under the arrow, and says what: Enter (a door), Pay
   (unpaid goods), Fetch (glove, ball, stick, biscuits), Meet (kittens, butterfly), Help (a lost puppy, the gentleman), Share (the shy dog), Pose (the photographer),
-  Give (back to whoever's it is), Listen (the gossip); greyed "Enter" when there's nothing. It hops when the word changes. Things on the pavement come before a
-  door, people and doors by whichever's nearer. Nothing starts because you stood still; what Miwa does off her own bat she still does.
+  Give (back to whoever's it is), Listen (the gossip); greyed "Enter" when there's nothing. It hops when the word changes.
+  **One action at a time, and the arrow is always over it**: pointing down means press; there's never a second one, never none while the button's lit, and
+  tapping anything else is just walking. Things on the pavement come before a door (the lost puppy and the gentleman from as far off as their arrow shows, the rest within
+  2.7 m), but for a door you're right in front of (0.6 m), so there's always a way in; the gentleman's own shop never comes before him. With nothing to press, an arrow
+  pointing sideways is only the way to go (to whoever's missing the glove or the puppy, or the shop you've been told of).
+  **A door in range and no going in** (she's refused it, they won't have her, or she's busy or digging her heels in): a no-go sign with her paw on it, in place of the arrow;
+  pressing it says why. She never refuses the shop you're going into for the gentleman. Nothing starts because you stood still; what Miwa does off her own bat she still does.
 - **Something special? Press the button** (`WalkSim.special`): by a surprise, a stick, a lost puppy, the kittens or a shy dog, the button
-  is lit for as long as the arrow's up (from 4.6 m), unless you're at a door, which comes first till you're within 2.7 m of the thing. One press is a yes:
+  is lit for as long as the arrow's up (from 4.6 m). One press is a yes:
   Miwa drops whatever she was up to (not a chase, a door she's set on, or lying down in protest), the owner walks up to it (or back to it) and waits there till
   it's done, even with the walk still held down. Let go and walk on, and that's a no after all. Meanwhile the button stays lit and the words say what's happening. The words at the top say what it is and the very next thing to do
   from where you are: press the button (by name), or with a door in the way, walk up or go back to it. An arrow's over it. Kittens she'll see whoever's with her; for anything else a friend goes home. Walking on is a no. Once she has a glove or a puppy, the arrow is over whoever's missing it, or at the edge of

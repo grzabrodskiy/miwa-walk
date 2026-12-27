@@ -510,18 +510,13 @@ export class WalkScene implements Scene {
           }
         : null,
     );
-    // Tap the door you're at (the one with the "Enter" sign) to go in.
+    // Tap the door you're at to go in, if that's what the arrow says (with a no-go sign on it, you're
+    // told why). Any other door, you walk toward.
     this.hud.hitDoor = (g) => {
-      const { visit, doorNearby: near, seed } = this.sim;
-      if (visit) return this.door.hit(g) ? 'busy' : null;
-      if (!near) return null;
-      if (this.door.hit(g)) return near.chunk;
-      // (Two doors can be in reach: the one that's pressed is the one they go to.)
-      const x0 = (chunk: number) => doorAt(seed, chunk).x0;
-      const other = [near.chunk - 1, near.chunk + 1].find(
-        (c) => this.sim.doorInReach(c) && this.door.hit(g, (x0(c) - x0(near.chunk)) * PX_PER_M),
-      );
-      return other ?? null;
+      const { visit, doorNearby: near, deed, noGo } = this.sim;
+      if (!this.door.hit(g)) return null;
+      if (visit) return 'busy';
+      return near && (deed?.chunk === near.chunk || noGo === near.chunk) ? near.chunk : null;
     };
     // Press Miwa to stroke her (if she's busy being difficult, she'll say so).
     this.hud.hitMiwa = (g) => {
@@ -531,10 +526,9 @@ export class WalkScene implements Scene {
     };
     // Press something special, or the words about it, and it's the same as the button.
     this.hud.hitSpecial = (g) => {
-      const it = this.sim.special;
-      if (this.sim.deed?.id === 'give' && this.marker.hit(g)) return true;
-      if (!it || it.hiding || this.sim.seeing) return false;
-      return this.marker.hit(g) || (!it.ask && this.hud.onCards(g));
+      const { deed } = this.sim;
+      if (!deed || deed.chunk !== null) return false;
+      return this.marker.hit(g) || (!!deed.it && !deed.it.ask && this.hud.onCards(g));
     };
     // Press the street and they walk toward your finger.
     this.hud.streetSide = (g) => {
@@ -1113,21 +1107,12 @@ export class WalkScene implements Scene {
     }
     const beat = doorBeat(visit, this.people.hold);
     this.owner.setTurnTime(visit?.phase === 'balk' ? BALK_TURN_S : null);
-    // An arrow over the door, if there's a way in: which shops are worth it is the list's job,
-    // and the words are all at the top. With something else to read, only if it's about this door.
-    const { theft } = sim;
-    const { deed } = sim;
-    const about = sim.shiba.behavior === 'shopPull' || (deed?.id === 'help' && deed.chunk !== null);
-    const elsewhere = this.hud.crowded && !about;
-    const open =
-      near !== null &&
-      (theft
-        ? theft.chunk === near.chunk
-        : sim.willComeIn &&
-          !elsewhere &&
-          !sim.barred.has(near.chunk) &&
-          near.chunk !== sim.refusedDoorChunk);
-    if (frameDt > 0) this.door.update(beat?.door ?? 0, beat?.lit ?? 0, open, frameDt);
+    // Over the door: an arrow if it's what the button's for, a no-go sign if there's no going in.
+    // (Which shops are worth it is the list's job, and the words are all at the top.)
+    const { deed, noGo } = sim;
+    const sign =
+      near === null ? null : deed?.chunk === near.chunk ? 'in' : noGo === near.chunk ? 'no' : null;
+    if (frameDt > 0) this.door.update(beat?.door ?? 0, beat?.lit ?? 0, sign, frameDt);
     // Inside, the beats assume the window is to the right; mirror them if it's left.
     const wd = this.door.windowDir;
     const mirrorYaw = (y: number) =>

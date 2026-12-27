@@ -122,6 +122,8 @@ interface Job {
   id: Deed;
   /** The door it's about (its building), or null: something, or somebody, on the pavement. */
   chunk: number | null;
+  /** Where it is (m): the arrow's there. */
+  x: number;
   /** …which this is. */
   it?: Special;
   /** Can't, just now (nothing to share). */
@@ -732,8 +734,8 @@ export class WalkSim {
       this.tryEnter(enter);
     } else if (buf.see > 0) {
       // Pressed the thing itself: the same.
-      const it = this.job(false);
-      if (it) {
+      const it = this.job();
+      if (it && it.chunk === null) {
         buf.see = 0;
         it.go();
       }
@@ -875,7 +877,11 @@ export class WalkSim {
     if (forgiven) this.forgivenDoor = null;
     // (With company, or something in her mouth, she'd follow you anywhere.)
     // (And where they know her, she knows them: she's dying to go in.)
-    const cheerful = this.company !== null || this.theft !== null || this.regulars.has(door.chunk);
+    // (And if you've said you'll help somebody, she won't stand in the way.)
+    const { swapping } = this;
+    const helping = swapping?.chunk === door.chunk && !swapping.got;
+    const cheerful =
+      helping || this.company !== null || this.theft !== null || this.regulars.has(door.chunk);
     // (A shiba friend sits and waits outside; a butterfly or a pigeon won't come in.)
     if (this.company && !inMouth(this.company.kind) && !this.company.friend) this.partWith('left');
     const balk =
@@ -1666,14 +1672,17 @@ export class WalkSim {
     if (free && !this.play && !this.police)
       for (const ask of this.asks) {
         if (ask.done) continue;
-        if (ask.kind === 'swap' && (!this.spare(ask) || (!ask.got && this.barred.has(ask.chunk))))
+        if (ask.kind === 'swap' && (!this.spare(ask) || (!ask.got && this.shutOut(ask.chunk))))
           continue;
         const go = () => {
           if (ask.kind !== 'swap') {
             if (!this.asking) this.beginAsk(ask);
             if (this.chatting) this.asking!.heardAt = this.asking!.t; // (you've said you'll listen)
           } else if (ask.got) this.swap(ask);
-          else this.tryEnter(this.doorOf(ask));
+          else {
+            ask.told = true; // (you've said you'd help: it's his errand now)
+            this.tryEnter(this.doorOf(ask));
+          }
         };
         all.push({ it: { kind: ask.kind, x: ask.x, ask }, go });
       }
@@ -1782,11 +1791,9 @@ export class WalkSim {
   /** What the arrow and the words are about, if it isn't a door. */
   get special(): Special | null {
     if (this.saidYes) return this.saidYes.it;
-    // (At a door that's nearer than whoever's waiting: it's about the door, for now.)
+    // (While the button's for a door, or for whoever's missing something, that's all there is to it.)
     const job = this.job();
-    if (job?.it) return job.it;
-    const it = this.specials()[0]?.it ?? null;
-    return it && job && job.chunk !== null && this.inReach(it) ? null : it;
+    return job ? (job.it ?? null) : (this.specials()[0]?.it ?? null);
   }
 
   /** Where to take what she's found, till that's settled. */
@@ -1806,43 +1813,59 @@ export class WalkSim {
   }
 
   /** What the button would do now, if anything (the view has the words for it). */
-  get deed(): Pick<Job, 'id' | 'chunk' | 'off' | 'it'> | null {
+  get deed(): Pick<Job, 'id' | 'chunk' | 'x' | 'off' | 'it'> | null {
     return this.job();
   }
 
   /**
-   * The one thing there is to do here. Something on the pavement comes before a door (it's
-   * soon seen to, and a door can always be pressed); with somebody waiting, whoever or whatever's nearer.
-   * With nothing right here, it's whatever the arrow's over further along: you'll walk up to it.
-   * `doors` false: only what's on the pavement (you pressed the thing itself).
+   * The one thing there is to do here; the arrow's over it, and nothing else can be done meanwhile.
+   * Something on the pavement comes before a door, but for the door you're right in front of: so
+   * there's always a way in. Somebody to help (or with something to give them) comes first from
+   * as far off as you can see the arrow; anything else once it's in reach.
    */
-  private job(doors = true): Job | null {
+  private job(): Job | null {
     const { owner, asking } = this;
     if (this.visit || this.won || this.timeUp || this.halted || this.saidYes) return null;
     if (asking) {
+      const { x } = asking.ask;
       const hear = () => (asking.heardAt = asking.t);
       return this.chatting && asking.heardAt === null
-        ? { id: 'listen', chunk: null, go: hear }
+        ? { id: 'listen', chunk: null, x, go: hear }
         : null;
     }
     const { shyMet } = this;
     if (shyMet) return this.sharing(shyMet);
-    if (this.gloveInReach) return { id: 'give', chunk: null, go: () => this.giveBack() };
-    const door = doors ? this.doorJob() : null;
+    if (this.gloveInReach)
+      return { id: 'give', chunk: null, x: this.gloveOwner!.x, go: () => this.giveBack() };
+    const door = this.doorJob();
     const off = (x: number) => Math.abs(x - owner.x);
     const all = this.specials().filter(({ it }) => !it.hiding);
     const near = all
       .filter(({ it }) => this.inReach(it))
       .sort((a, b) => off(a.it.x) - off(b.it.x))[0];
-    // (With something to take back, the arrow's over whoever's missing it.)
-    const next = near ?? (door || this.takeBack ? undefined : all[0]);
+    const helps = ({ it }: { it: Special }) => it.kind === 'puppy' || it.kind === 'swap';
+    // (With something to take back, that's where you're off to.)
+    const far = this.takeBack ? undefined : door ? all.find(helps) : all[0];
+    const next = near ?? far;
     if (!next) return door;
     const { it, go } = next;
-    const theirs = it.ask !== undefined || it.kind === 'shy';
-    if (door && theirs && off(doorAt(this.seed, door.chunk!).x) < off(it.x)) return door;
+    if (door) {
+      const d = off(door.x);
+      // (His own shop's no reason not to see to him.)
+      const his = it.kind === 'swap' && it.ask?.chunk === door.chunk;
+      if (!his && d < off(it.x) && d <= TUNING.shops.inFront) return door;
+    }
     if (it.kind === 'shy') return this.sharing(this.dogs.find((d) => d.x === it.x)!);
     const id = it.ask?.got ? 'give' : DEEDS[it.kind];
-    return { id, chunk: null, it, go: () => this.sayYes(it, go) };
+    return { id, chunk: null, x: it.x, it, go: () => this.sayYes(it, go) };
+  }
+
+  /** The door you're at, if there's no going in just now: Miwa won't, or they won't have her. */
+  get noGo(): number | null {
+    if (this.visit || this.won || this.timeUp || this.halted) return null;
+    if (this.asking || this.saidYes) return null;
+    const door = this.doorNearby;
+    return door && !this.doorJob() ? door.chunk : null;
   }
 
   private sharing(dog: NpcDog): Job {
@@ -1852,18 +1875,23 @@ export class WalkSim {
       if (this.greeting !== dog) this.goToHelp(dog);
     };
     const go = () => (off ? hello() : this.sayYes(it, () => this.shareTreat(dog)));
-    return { id: 'share', chunk: null, off, it, go };
+    return { id: 'share', chunk: null, x: dog.x, off, it, go };
+  }
+
+  /** Not in there: she's refused it, or they won't have her. */
+  private shutOut(chunk: number): boolean {
+    return chunk === this.refusedDoor || this.barred.has(chunk);
   }
 
   /** In at the door you're at, if it'll have you, and she'll come. */
   private doorJob(): Job | null {
     const door = this.doorNearby;
-    if (!door || door.chunk === this.refusedDoor || this.barred.has(door.chunk)) return null;
+    if (!door || this.shutOut(door.chunk)) return null;
     if (!this.willComeIn) return null;
     const { swapping, theft } = this;
     const errand = swapping?.chunk === door.chunk && !swapping.got;
     const id = theft?.chunk === door.chunk ? 'pay' : errand ? 'help' : 'enter';
-    return { id, chunk: door.chunk, go: () => this.tryEnter(door) };
+    return { id, chunk: door.chunk, x: door.x, go: () => this.tryEnter(door) };
   }
 
   /** Returns and clears events produced since the last call. */

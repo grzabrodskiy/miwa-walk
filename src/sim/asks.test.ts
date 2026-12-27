@@ -101,6 +101,7 @@ describe('people with something for you', () => {
       run(1);
       expect(how()).toEqual(['bought']);
       run(DT, { enterPressed: true });
+      for (let t = 0; t < 4 && !ask.done; t += DT) run(DT); // (up to him you walk)
       expect(how()).toEqual(['bought', 'done']);
       expect(sim.needs(what)).toBe(false);
       expect(sim.treats).toBe(treats); // (nothing to do with treats)

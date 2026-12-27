@@ -114,6 +114,8 @@ export class Hud {
   /** She's just earned some praise: the button gives a pop (1 → 0). */
   private praisePop = 0;
   private deedPop = 0;
+  /** There's a door here, and no going in. */
+  private noGo = false;
   /** Edges to keep out of (HUD units). */
   private insets: Insets = NO_INSETS;
   private readonly panel = new Graphics();
@@ -599,7 +601,8 @@ export class Hud {
     if (fsOn !== this.fsShown) this.drawFullscreenIcon(fsOn);
 
     const atDoor = sim.doorNearby !== null;
-    if (atDoor && !this.doorHintShown && !this.notes.showing && !this.crowded) {
+    this.noGo = sim.noGo !== null;
+    if (sim.deed?.id === 'enter' && !this.doorHintShown && !this.notes.showing && !this.crowded) {
       this.doorHintShown = true; // (once: the first door you reach)
       const how = this.isTouch ? 'tap it, or Enter,' : this.key('Enter', 'W / ↑');
       this.toast(`An arrow over a door: ${how} to go in`, 2.6);
@@ -1247,7 +1250,8 @@ export class Hud {
     const b = { c, spec, ring, glow, cost, costKey: '', title, on: true, lit: 0 };
     c.on('pointerdown', (e) => {
       e.stopPropagation();
-      if (b.on) this.input.press(spec.action, source(e));
+      // (At a no-go door, she'll say why not.)
+      if (b.on || (spec.action === 'enter' && this.noGo)) this.input.press(spec.action, source(e));
     });
     const up = (e: FederatedPointerEvent) => this.input.release(spec.action, source(e));
     c.on('pointerup', up);

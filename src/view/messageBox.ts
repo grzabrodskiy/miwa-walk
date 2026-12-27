@@ -47,6 +47,28 @@ export function boxText(words = '', small = false): Text {
   });
 }
 
+/** No going in: a barred ring in place of the arrow, its foot at 0, 0. (Not red: that's hers and Miwa's.) */
+export function drawNoGo(g: Graphics): Graphics {
+  const r = 23;
+  const d = r * Math.SQRT1_2;
+  const y = -r - 5;
+  const bar = () => g.moveTo(-d, y - d).lineTo(d, y + d);
+  g.circle(0, y, r + 5).fill({ color: PALETTE.ui.panel, alpha: 0.95 });
+  // (Her paw: it's Miwa who says so.)
+  g.ellipse(0, y + 5, 7.5, 6);
+  for (const [px, py] of [
+    [-9.5, -2],
+    [-3.7, -8],
+    [3.7, -8],
+    [9.5, -2],
+  ] as const)
+    g.ellipse(px, y + py, 2.9, 3.7);
+  g.fill(GOLD);
+  bar().stroke({ width: 10, color: PALETTE.ui.panel });
+  bar().stroke({ width: 5, color: PALETTE.ui.text, cap: 'round' });
+  return g.circle(0, y, r).stroke({ width: 5, color: PALETTE.ui.text });
+}
+
 /** An arrow pointing down at what the words are about, its tip at 0, 0. */
 export function drawArrow(g: Graphics): Graphics {
   return g

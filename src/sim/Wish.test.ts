@@ -129,6 +129,11 @@ describe('her secret wish', () => {
         sim.owner.heading = way;
         sim.shiba.x = sim.shiba.prevX = x + off + way * TUNING.shiba.trotOffset;
         sim.step(DT, on());
+        const door = sim.doorNearby;
+        if (door && Math.abs(door.x - sim.owner.x) <= TUNING.shops.inFront) {
+          expect(sim.deed?.chunk).toBe(door.chunk); // (right in front of a door, it's the door)
+          continue;
+        }
         expect(sim.special?.kind).toBe('stick');
         expect(sim.deed?.id).toBe('fetch');
         sim.step(DT, on({ enterPressed: true }));

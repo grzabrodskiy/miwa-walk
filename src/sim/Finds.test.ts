@@ -415,6 +415,7 @@ describe('surprises', () => {
   it('pressed, she goes at once; from further off, you walk up to it first', () => {
     const sim = street('kittens');
     sim.cats[0]!.noticed = true;
+    for (let i = 0; i < 6; i++) sim.barred.add(i); // (no doors in the way)
     walk(sim, () => sim.special !== null, undefined, 8);
     expect(sim.inReach(sim.special!)).toBe(false);
     const tap = { move: 0, seePressed: true } as const;

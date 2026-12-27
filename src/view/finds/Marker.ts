@@ -11,6 +11,8 @@ const OVER_PERSON_Y = 510;
 /** Off the screen, it waits this near the edge, this high: between the list and the buttons. */
 const EDGE = 34;
 const EDGE_Y = 600;
+/** …and on it, this far short of whoever it is (px). */
+const SHORT = 70;
 /** Half the width of what's under it, for a fingertip (px). */
 const TAP_HALF = 90;
 
@@ -18,21 +20,24 @@ interface Mark {
   /** Street metres. */
   x: number;
   y: number;
-  /** Off the screen, it waits at the edge, pointing. */
-  follow: boolean;
+  /** Not something to press: it points the way there (from the edge, if it's off the screen). */
+  way: boolean;
 }
 
-/** What the words at the top are about: something to stop for, or whoever's missing what she has. */
+/**
+ * Over whatever the button's for, pointing down at it; never over anything else. (Over a door,
+ * it's DoorView's.) With nothing to press, which way to go: sideways, toward where you're wanted.
+ */
 export function markFor(sim: WalkSim): Mark | null {
-  if (sim.asking) return null; // (you're with them now)
-  const it = sim.special;
-  const home = sim.takeBack;
-  // (On an errand, it's the errand that counts, but for what's right here.)
-  if (it && (!home || sim.inReach(it)))
-    return { x: it.x, y: it.ask ? OVER_PERSON_Y : TIP_Y, follow: false };
-  // (…or the shop you've been told about.)
-  const to = home ?? sim.owed ?? (sim.visit || sim.theft ? null : sim.tip);
-  return to && { x: to.x, y: OVER_PERSON_Y, follow: true };
+  const { deed, seeing } = sim;
+  if (seeing) return { x: seeing.x, y: seeing.ask ? OVER_PERSON_Y : TIP_Y, way: false };
+  if (deed && !deed.off) {
+    if (deed.chunk !== null) return null;
+    return { x: deed.x, y: deed.it && !deed.it.ask ? TIP_Y : OVER_PERSON_Y, way: false };
+  }
+  if (sim.asking || sim.visit || sim.theft) return null; // (you're with them now)
+  const to = sim.takeBack ?? sim.owed ?? sim.tip;
+  return to && { x: to.x, y: OVER_PERSON_Y, way: true };
 }
 
 /** A small gold arrow over it. The words are all at the top of the screen. */
@@ -55,12 +60,12 @@ export class Marker {
     this.time += dt;
     this.root.visible = this.on > 0.02 && this.mark !== null;
     if (!this.root.visible) return;
-    const { x, y, follow } = this.mark!;
+    const { x, y, way } = this.mark!;
     const at = x * PX_PER_M + offset;
-    const side = !follow ? 0 : at < EDGE ? -1 : at > viewW - EDGE ? 1 : 0;
+    const side = way ? (x < sim.owner.x ? -1 : 1) : 0;
     const bob = Math.sin(this.time * 4) * 6;
     this.root.position.set(
-      side ? clamp(at, EDGE, viewW - EDGE) + side * bob : at,
+      side ? clamp(at - side * SHORT, EDGE, viewW - EDGE) + side * bob : at,
       side ? EDGE_Y : y + bob,
     );
     this.root.rotation = (-side * Math.PI) / 2; // (pointing the way to go)

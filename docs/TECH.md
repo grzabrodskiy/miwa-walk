@@ -95,7 +95,8 @@ whoever lost the glove stands with the street people. What anybody says goes thr
 `view/LineMemory`, which remembers lines from walk to walk.
 
 The Shiba police: `sim/Police.ts` (the officer), `WalkSim.stepPolice` / `stopped` (what the buttons do meanwhile), `view/PoliceView.ts`; event `police`.
-What the button does: `WalkSim.job` / `deed` (one thing, or null), words in `choices.ts` `DEED_WORDS`, drawn by `Hud.nameDeed`; the arrow, sentences and taps all follow it.
+What the button does: `WalkSim.job` / `deed` (one thing, or null), words in `choices.ts` `DEED_WORDS`, drawn by `Hud.nameDeed`; the arrow (`markFor` for things and people, `DoorView.prompt` for doors), sentences and taps all follow it, and nothing else may
+draw a down arrow (`Marker.test.ts` checks every tick). `WalkSim.noGo` is the door with the no-go sign.
 Pressing it for something on the pavement is a commitment (`WalkSim.sayYes` / `seeTo`, read as `seeing`): it steers the owner's `move` until it's done or you walk off.
 People with something for you: `sim/asks.ts` (who, where), `WalkSim.stepAsks` / `swap` / `swapping` / `owed` / `tip`, `StreetPeople.attend`, `WalkScene.askEvent`; event `ask`; `spawnAsk` forces one.
 Strange sightings: `view/sightings/plan.ts` (which, where: seeded), `Sightings.ts` (when they start and how they move), `sightingArt.ts`. Presentation only; the sim doesn't know.
