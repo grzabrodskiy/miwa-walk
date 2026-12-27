@@ -651,7 +651,7 @@ export const TUNING = {
     gap: 0.8,
     tolerance: 0.05,
     /** One press is this long a stroke (s); hold, and it goes on, up to `most`. */
-    forS: 1.9,
+    forS: 2.4,
     most: 9,
     /** Your hand's on its way there, and back, in this long (s). */
     reach: 0.35,

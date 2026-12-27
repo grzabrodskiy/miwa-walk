@@ -2482,19 +2482,28 @@ describe('stroking her', () => {
     expect(sim.owner.strength).toBeGreaterThan(strength - 2);
   });
 
-  it('isn’t to be had in the rain, or in the middle of a strike (she says so)', () => {
-    expect(standing(5).allows('pet')).toBe(true);
-
+  it('is to be had any time she isn’t on strike, walking or not, rain or shine', () => {
+    for (const doing of ['trot', 'sniff', 'snub', 'drill', 'zoomies'] as const) {
+      const sim = standing(5);
+      sim.shiba.mood = 0.9;
+      sim.shiba.force(doing, 'active');
+      expect(sim.allows('pet')).toBe(true);
+      sim.step(DT, input({ move: 1, petPressed: true }));
+      run(sim, 6, () => input({ move: 1 }));
+      expect(sim.drainEvents().some((e) => e.type === 'petted')).toBe(true);
+    }
     const wet = standing(5);
     wet.weather.start = 0;
     run(wet, 2, () => input());
     expect(wet.weather.raining).toBe(true);
-    expect(wet.allows('pet')).toBe(false);
+    expect(wet.allows('pet')).toBe(true);
+  });
 
+  it('is refused in the middle of a strike, and she says so, walking or not', () => {
     const strike = standing(5);
     strike.shiba.force('plant', 'active');
     strike.drainEvents();
-    strike.step(DT, press);
+    strike.step(DT, input({ move: 1, petPressed: true }));
     expect(strike.pet).toBeNull();
     expect(strike.shiba.behavior).toBe('plant');
     expect(strike.drainEvents().some((e) => e.type === 'petNo')).toBe(true);

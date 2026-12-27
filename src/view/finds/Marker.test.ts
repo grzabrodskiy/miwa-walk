@@ -119,4 +119,22 @@ describe('the arrow', () => {
     at(sim, x + 1.9);
     expect(sim.noGo).toBeNull();
   });
+
+  it('has the stop sign up the whole time Miwa’s refusing on the step', () => {
+    let refusals = 0;
+    for (let seed = 1; seed <= 25; seed++) {
+      const sim = new WalkSim({ seed });
+      while (sim.time < 90 && !sim.won) {
+        const refusing = sim.visit?.phase === 'balk';
+        const enterPressed = sim.deed?.id === 'enter' && sim.tick % 60 === 0;
+        sim.step(DT, { ...EMPTY_INPUT, move: refusing ? 0 : 1, enterPressed });
+        const { visit } = sim;
+        if (visit?.phase === 'balk') {
+          if (!refusing) refusals++;
+          expect(sim.noGo).toBe(visit.chunk);
+        } else if (visit) expect(sim.noGo).toBeNull();
+      }
+    }
+    expect(refusals).toBeGreaterThan(5);
+  });
 });

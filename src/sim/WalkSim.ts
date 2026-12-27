@@ -148,6 +148,12 @@ const DROPS: ReadonlySet<BehaviorId> = new Set<BehaviorId>([
   ...(['zoomies', 'snowDive', 'pullAhead', 'pullBack', 'takeCover'] as const),
 ]);
 
+/** …and for a stroke: anything but a strike. (Those take a treat, or patience.) */
+const LEAVES: ReadonlySet<BehaviorId> = new Set<BehaviorId>([
+  ...(['trot', 'lured', 'snub', 'sniff', 'scent', 'greet', 'wish', 'drill'] as const),
+  ...(['zoomies', 'snowDive', 'takeCover'] as const),
+]);
+
 /** Something along the street worth stopping for, and where it is (m). */
 export interface Special {
   kind: (typeof LYING)[number] | 'stick' | 'kittens' | 'puppy' | 'shy' | AskKind;
@@ -1311,18 +1317,18 @@ export class WalkSim {
     this.askEvent(ask, 'start');
   }
 
-  private askEvent(ask: Ask, how: AskHow): void {
+  private askEvent(ask: Ask, how: AskHow, treats?: number): void {
     if (how !== 'start' && how !== 'bought') ask.done = true;
     const { kind, chunk, what } = ask;
-    this.events.push({ type: 'ask', kind, how, chunk, what });
+    this.events.push({ type: 'ask', kind, how, chunk, what, treats });
   }
 
-  private endAsk(how: AskHow): void {
+  private endAsk(how: AskHow, treats?: number): void {
     const { asking } = this;
     if (!asking) return;
     this.asking = null;
     this.shiba.absorbed = this.company !== null;
-    this.askEvent(asking.ask, how);
+    this.askEvent(asking.ask, how, treats);
   }
 
   /** Theirs for them, and yours for you. */
@@ -1367,9 +1373,9 @@ export class WalkSim {
       this.endAsk('left');
     } else if (asking.t >= (chat ? (asking.heardAt ?? Infinity) + A.gossip.takes : A.photo.takes)) {
       this.lost += (A[chat ? 'gossip' : 'photo'].minutes * this.deadline) / this.deadlineMinutes;
-      if (!chat) this.pocketTreats(A.photo.treats);
-      else if ((this.tip = this.nearestNeeded())) this.outOf.delete(this.tip.kind); // (she'd know)
-      this.endAsk('done');
+      const treats = chat ? undefined : this.pocketTreats(A.photo.treats);
+      if (chat && (this.tip = this.nearestNeeded())) this.outOf.delete(this.tip.kind); // (she'd know)
+      this.endAsk('done', treats);
     }
   }
 
@@ -1866,8 +1872,9 @@ export class WalkSim {
 
   /** The door you're at, if there's no going in just now: Miwa won't, or they won't have her. */
   get noGo(): number | null {
-    if (this.visit || this.won || this.timeUp || this.halted) return null;
-    if (this.asking || this.saidYes) return null;
+    // (Digging her heels in on the step.)
+    if (this.visit) return this.visit.phase === 'balk' ? this.visit.chunk : null;
+    if (this.won || this.timeUp || this.halted || this.asking || this.saidYes) return null;
     const door = this.doorNearby;
     return door && !this.doorJob() ? door.chunk : null;
   }
@@ -2118,14 +2125,13 @@ export class WalkSim {
     if (paw.given && due) shiba.earnPraise(); // (unless you've said so already)
   }
 
-  /** She'd come and be stroked: you're both standing about, and nobody's cross or getting wet. */
+  /** She'd come and be stroked: any time but on strike (or with her mind on running). */
   get canPet(): boolean {
     const { shiba, owner, paw } = this;
     if (this.visit || this.pet || this.saidYes || this.asking || this.halted) return false;
-    if (owner.exhausted || this.weather.raining || shiba.screaming) return false;
+    if (owner.exhausted || shiba.screaming) return false;
     if (shiba.behavior === 'paw') return paw?.given || paw?.chunk === null; // (what a good girl)
-    const sulking = shiba.recoverKind === 'huff' || shiba.recoverKind === 'deflated';
-    return shiba.behavior === 'wish' || (shiba.behavior === 'trot' && !sulking);
+    return LEAVES.has(shiba.behavior);
   }
 
   /** A stroke would do her good (it's been a while since the last). */
@@ -2137,9 +2143,8 @@ export class WalkSim {
   get petMinded(): boolean {
     const { shiba } = this;
     if (this.canPet || this.pet) return true;
-    if (this.visit || this.pressing !== 0 || shiba.screaming) return false;
-    if (this.owner.exhausted || this.weather.raining) return false;
-    return shiba.misbehaving || shiba.recovering;
+    if (this.visit || shiba.screaming || this.owner.exhausted) return false;
+    return shiba.misbehaving;
   }
 
   /** Stroking her, you're standing: the walk still held down from before doesn't count. */
@@ -2208,7 +2213,7 @@ export class WalkSim {
       return;
     }
     const off = this.pressing !== 0 && !pet.held;
-    if (off || this.weather.raining || shiba.screaming || owner.exhausted) {
+    if (off || shiba.screaming || owner.exhausted) {
       this.petOver();
       return;
     }
@@ -2767,9 +2772,9 @@ export class WalkSim {
   private giveBack(): void {
     const F = TUNING.finds;
     this.gloveOwner!.happy = true;
-    this.pocketTreats(F.gloveThanks);
+    const treats = this.pocketTreats(F.gloveThanks);
     this.shiba.delight(F.mood, F.gloveBond);
-    this.partWith('returned');
+    this.partWith('returned', treats);
   }
 
   private get byPupOwner(): boolean {
@@ -2805,14 +2810,15 @@ export class WalkSim {
     const clear = (s: number) =>
       clearOfDoors(this.seed, pupOwner.x + s * P.besideThem, 0.3, 0) !== null;
     puppy.home = pupOwner.x + (clear(side) || !clear(-side) ? side : -side) * P.besideThem;
-    this.pocketTreats(P.thanks);
+    const treats = this.pocketTreats(P.thanks);
     shiba.delight(P.homeMood, P.homeBond);
-    if (this.company?.friend === puppy) this.partWith('returned');
+    if (this.company?.friend === puppy) this.partWith('returned', treats);
     else {
       this.tagalong = null;
       puppy.move = null;
       puppy.state = 'home';
-      this.events.push({ type: 'findEnd', kind: 'puppy', how: 'returned', friend: puppy.id });
+      const { id: friend } = puppy;
+      this.events.push({ type: 'findEnd', kind: 'puppy', how: 'returned', friend, treats });
     }
   }
 
@@ -2901,18 +2907,21 @@ export class WalkSim {
     }
   }
 
-  private partWith(how: FindEnd): void {
+  private partWith(how: FindEnd, treats?: number): void {
     const c = this.company;
     if (!c) return;
     this.company = null;
     this.shiba.absorbed = this.theft !== null;
     if (c.friend) c.friend.state = 'home';
-    this.events.push({ type: 'findEnd', kind: c.kind, how, friend: c.friend?.id });
+    this.events.push({ type: 'findEnd', kind: c.kind, how, friend: c.friend?.id, treats });
   }
 
-  private pocketTreats(n: number = TUNING.finds.treats): void {
+  /** Into the bag, as many as there's room for: how many that was. */
+  private pocketTreats(n: number = TUNING.finds.treats): number {
     const max = TUNING.shops.treatsMax;
-    this.treats = Math.max(this.treats, Math.min(max, this.treats + n));
+    const before = this.treats;
+    this.treats = Math.max(before, Math.min(max, before + n));
+    return this.treats - before;
   }
 
   private stepCats(dt: number): void {

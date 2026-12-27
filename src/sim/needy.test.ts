@@ -95,6 +95,7 @@ describe('a lost puppy', () => {
       type: 'findEnd',
       kind: 'puppy',
       how: 'returned',
+      treats: sim.treats - treats,
       friend: LOST_PUPPY,
     });
     expect(sim.pupOwner!.happy).toBe(true);

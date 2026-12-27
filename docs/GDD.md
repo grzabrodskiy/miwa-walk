@@ -175,7 +175,7 @@ lights up its button.
 One rule for every control, on every device: it's always there, bright when pressing it would
 do something and grey (and dead) when it wouldn't. Enter: a door they can go in now (not one
 Miwa's refused, nor while she's busy). Scream: when she's got her breath back. Treat: when
-there's one left and she's done with the last. Pet: when she'd come (not in the rain, or mid-strike). Walking: unless the owner's out of breath and Miwa leads. In a shop everything's
+there's one left and she's done with the last. Pet: when she'd come (any time but mid-strike). Walking: unless the owner's out of breath and Miwa leads. In a shop everything's
 grey, except Treat and walking at a door Miwa balks at, and walking as they come out.
 
 Every input is buffered so taps are never lost: a press that can't act yet
@@ -211,7 +211,7 @@ A two-layer stamina model:
 HUD: a strength bar, with the endurance lost so far shown as a dark tail.
 
 **The top of the screen** has three things and no more: a slim card top left (the owner's face and strength, Miwa's face and mood, the word written in
-the bar); a card top right for the errand (the time left, and the list: names as you set off, then folded to its pictures; tap for the names); and
+the bar); a card top right for the errand (the time left, and the list: names as you set off, then folded to its pictures; tap for the names), with the walk's good deeds in a card of their own right under it, once there are any (each one's picture and what came of it: treats, something off the list, or her trust; a new one's written out for 6 s, then it folds with the list); and
 between them the one place for words. How many treats there are is on the Treat button. Settings are at the bottom.
 
 Long-term, the owner's body shows it instead: posture, breathing, an arm
@@ -328,7 +328,7 @@ stalk, then let go of walk. Keep walking and she drags you along after it.
   tapping anything else is just walking. Things on the pavement come before a door (the lost puppy and the gentleman from as far off as their arrow shows, the rest within
   2.7 m), but for a door you're right in front of (0.6 m), so there's always a way in; the gentleman's own shop never comes before him. With nothing to press, an arrow
   pointing sideways is only the way to go (to whoever's missing the glove or the puppy, or the shop you've been told of).
-  **A door in range and no going in** (she's refused it, they won't have her, or she's busy or digging her heels in): a no-go sign with her paw on it, in place of the arrow;
+  **A door in range and no going in** (she's refused it, they won't have her, or she's busy or digging her heels in): an eight-sided stop sign with her paw crossed out on it, in place of the arrow (while she's refusing on the step, too, till she's been talked round or you walk on);
   pressing it says why. She never refuses the shop you're going into for the gentleman. Nothing starts because you stood still; what Miwa does off her own bat she still does.
 - **Something special? Press the button** (`WalkSim.special`): by a surprise, a stick, a lost puppy, the kittens or a shy dog, the button
   is lit for as long as the arrow's up (from 4.6 m). One press is a yes:

@@ -1110,8 +1110,8 @@ export class WalkScene implements Scene {
     // Over the door: an arrow if it's what the button's for, a no-go sign if there's no going in.
     // (Which shops are worth it is the list's job, and the words are all at the top.)
     const { deed, noGo } = sim;
-    const sign =
-      near === null ? null : deed?.chunk === near.chunk ? 'in' : noGo === near.chunk ? 'no' : null;
+    const at = visit?.chunk ?? near?.chunk ?? null;
+    const sign = at === null ? null : deed?.chunk === at ? 'in' : noGo === at ? 'no' : null;
     if (frameDt > 0) this.door.update(beat?.door ?? 0, beat?.lit ?? 0, sign, frameDt);
     // Inside, the beats assume the window is to the right; mirror them if it's left.
     const wd = this.door.windowDir;

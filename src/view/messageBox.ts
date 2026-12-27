@@ -47,26 +47,30 @@ export function boxText(words = '', small = false): Text {
   });
 }
 
-/** No going in: a barred ring in place of the arrow, its foot at 0, 0. (Not red: that's hers and Miwa's.) */
+/** No going in: a stop sign in place of the arrow, its foot at 0, 0. (Not red: that's hers and Miwa's.) */
 export function drawNoGo(g: Graphics): Graphics {
-  const r = 23;
-  const d = r * Math.SQRT1_2;
-  const y = -r - 5;
-  const bar = () => g.moveTo(-d, y - d).lineTo(d, y + d);
-  g.circle(0, y, r + 5).fill({ color: PALETTE.ui.panel, alpha: 0.95 });
+  const r = 30;
+  const y = -r - 3;
+  const eight = (size: number) =>
+    Array.from({ length: 8 }, (_, i) => {
+      const a = ((i + 0.5) * Math.PI) / 4;
+      return [Math.cos(a) * size, y + Math.sin(a) * size];
+    }).flat();
+  const bar = () => g.moveTo(-15, y - 15).lineTo(15, y + 15);
+  g.poly(eight(r + 5)).fill({ color: PALETTE.ui.panel, alpha: 0.95 });
   // (Her paw: it's Miwa who says so.)
-  g.ellipse(0, y + 5, 7.5, 6);
+  g.ellipse(0, y + 6, 9, 7.2);
   for (const [px, py] of [
-    [-9.5, -2],
-    [-3.7, -8],
-    [3.7, -8],
-    [9.5, -2],
+    [-11.4, -2.4],
+    [-4.4, -9.6],
+    [4.4, -9.6],
+    [11.4, -2.4],
   ] as const)
-    g.ellipse(px, y + py, 2.9, 3.7);
+    g.ellipse(px, y + py, 3.5, 4.4);
   g.fill(GOLD);
-  bar().stroke({ width: 10, color: PALETTE.ui.panel });
-  bar().stroke({ width: 5, color: PALETTE.ui.text, cap: 'round' });
-  return g.circle(0, y, r).stroke({ width: 5, color: PALETTE.ui.text });
+  bar().stroke({ width: 11, color: PALETTE.ui.panel });
+  bar().stroke({ width: 5.5, color: PALETTE.ui.text, cap: 'round' });
+  return g.poly(eight(r)).stroke({ width: 5.5, color: PALETTE.ui.text, join: 'round' });
 }
 
 /** An arrow pointing down at what the words are about, its tip at 0, 0. */

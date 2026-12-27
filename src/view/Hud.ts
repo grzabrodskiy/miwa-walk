@@ -35,6 +35,8 @@ import { ChoiceStrip } from './ChoiceStrip';
 import { cardsFor, type Choice, DEED_WORDS, littleThing, type Notice, PRESS } from './choices';
 import { polaroid, polaroidHeight } from './photos/polaroid';
 import type { WalkDiary } from './walkDiary';
+import { WinsCard } from './WinsCard';
+import { winOf } from './wins';
 import type { OwnerId } from '@/scenes/voices';
 
 const U = PALETTE.ui;
@@ -154,6 +156,11 @@ export class Hud {
   private listKey = '';
   private readonly listPulse = new Graphics();
   private listW = LIST_W;
+  private listH = 0;
+  /** How far down there's room for cards on the right (HUD units). */
+  private cardsEnd = Infinity;
+  /** Under it, what she's won along the way. */
+  private readonly wins = new WinsCard(label);
   /**
    * Folded, it's just the pictures; tap / click for the names. (null: till somebody does,
    * it's open as the walk starts, and then folds itself.)
@@ -343,6 +350,7 @@ export class Hud {
     this.listCount.anchor.set(1, 0.5);
     this.listCount.y = LIST_TOP / 2 + 2;
     this.list.addChild(this.listBg, this.listIcons, this.listPulse, this.clockPill, this.listCount);
+    this.list.addChild(this.wins.root);
     this.list.eventMode = 'static';
     this.list.cursor = 'pointer';
     this.list.on('pointerdown', (ev) => {
@@ -499,6 +507,9 @@ export class Hud {
     this.toastText.y = this.boxTop + BOX_PAD.y * toastUi;
     this.fitToast();
     this.listKey = ''; // re-lay out the list
+    this.wins.reset();
+    const end = this.touch ? this.touch.top : height - 130 * ui;
+    this.cardsEnd = (end - insets.top) / ui - CARD.y;
     if (this.winShown) this.placeWin();
     if (this.touch) {
       this.placeTouch(this.touch);
@@ -600,7 +611,7 @@ export class Hud {
     const fsOn = this.fullscreen?.isOn() ?? false;
     if (fsOn !== this.fsShown) this.drawFullscreenIcon(fsOn);
 
-    this.noGo = sim.noGo !== null;
+    this.noGo = sim.noGo !== null && !sim.visit;
     if (sim.deed?.id === 'enter' && !this.doorHintShown && !this.notes.showing && !this.crowded) {
       this.doorHintShown = true; // (once: the first door you reach)
       const how = this.isTouch ? 'tap it, or Enter,' : this.key('Enter', 'W / ↑');
@@ -721,6 +732,8 @@ export class Hud {
   }
 
   onEvent(e: SimEvent): void {
+    const win = winOf(e);
+    if (win) this.wins.add(win);
     // Used (by button, key or door): lit for a moment before it goes grey.
     const used = USED[e.type];
     for (const b of this.buttons) if (b.spec.action === used) b.lit = LIT_S;
@@ -813,7 +826,7 @@ export class Hud {
       }
     }
     const folded = (this.folded = this.listFolded ?? sim.time > LIST_OPEN_S);
-    const key = sim.list.map((e) => `${e.kind}${e.got}`).join() + n + folded;
+    const key = sim.list.map((e) => `${e.kind}${e.got}`).join() + n + folded + this.wins.need;
     if (key !== this.listKey) {
       this.listKey = key;
       const got = sim.list.filter((e) => e.got).length;
@@ -825,15 +838,17 @@ export class Hud {
       );
       const w = folded
         ? LIST_FOLDED_W
-        : Math.max(LIST_W, 66 + Math.max(...this.listRows.map((r) => r.width)) + 24);
+        : Math.max(
+            LIST_W,
+            66 + Math.max(...this.listRows.map((r) => r.width)) + 24,
+            this.wins.need,
+          );
       const across = n % 3 ? 4 : 3;
       const rows = folded ? Math.ceil(n / across) : n;
       this.listW = w;
       this.listCount.x = w - 16;
-      this.listBg
-        .clear()
-        .roundRect(0, 0, w, LIST_TOP + rows * LIST_ROW + 8, 18)
-        .fill({ color: U.panel, alpha: 0.86 });
+      this.listH = LIST_TOP + rows * LIST_ROW + 8;
+      this.listBg.clear().roundRect(0, 0, w, this.listH, 18).fill({ color: U.panel, alpha: 0.86 });
       this.listIcons.clear();
       this.listAt.length = 0;
       sim.list.forEach((e, i) => {
@@ -867,6 +882,14 @@ export class Hud {
       this.width - this.insets.right - (this.listW + 16) * this.ui,
       this.insets.top + CARD.y * this.ui,
     );
+    this.wins.update({
+      top: this.listH,
+      width: this.listW,
+      room: this.cardsEnd - this.listH - 16,
+      folded,
+      seed: sim.seed,
+      dt,
+    });
     // A ring that pops out from the item just ticked off.
     this.tickPop = Math.max(0, this.tickPop - dt / 0.6);
     this.listPulse.clear();

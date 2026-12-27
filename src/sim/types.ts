@@ -152,7 +152,8 @@ export type SimEvent =
    * good, or she's coming along for the day (`kept`), she let go of it for a treat or a scream (`dropped`), or
    * it took fright, or they went indoors (`left`).
    */
-  | { type: 'findEnd'; kind: FindKind; how: FindEnd; friend?: FriendId }
+  /** (`treats`: how many you got for it, as far as there was room.) */
+  | { type: 'findEnd'; kind: FindKind; how: FindEnd; friend?: FriendId; treats?: number }
   /** She bolted and hit the end of the leash with your feet planted: stopped dead. */
   | { type: 'heldFirm' }
   /** A strike's over: how she takes it, for a beat (see RecoverKind). */
@@ -203,7 +204,14 @@ export type SimEvent =
    */
   | { type: 'police'; how: 'halt' | 'ticket' | 'bribed' | 'ran' }
   /** Somebody with something for you (sim/asks.ts), and how that's going. */
-  | { type: 'ask'; kind: AskKind; how: AskHow; chunk: number; what: ShopKind | null }
+  | {
+      type: 'ask';
+      kind: AskKind;
+      how: AskHow;
+      chunk: number;
+      what: ShopKind | null;
+      treats?: number;
+    }
   /** In the shop: there goes a shelf. */
   | { type: 'shopCrash' }
   /** Whoever got their glove back on an earlier walk: a biscuit for Miwa. */

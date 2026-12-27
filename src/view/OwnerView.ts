@@ -329,6 +329,7 @@ export class OwnerView {
   /** 0 = put away, 1 = raised and open. Arm rises over the first half, canopy opens over the second. */
   private readonly umbrella = new Spring(0, 40, 9);
   private umbrellaWanted = false;
+  private petting = false;
   /** Holding it out over Miwa: tipped forward so it covers her too. */
   private sharing = false;
   private readonly shareTilt = new Spring(0, 30, 9);
@@ -1254,7 +1255,7 @@ export class OwnerView {
     dt: number,
   ): void {
     // (Hand back from Miwa first.)
-    const wanted = this.umbrellaWanted && this.petHand < 0.03;
+    const wanted = this.umbrellaWanted && !this.petting && this.petHand < 0.03;
     const u = clamp01(this.umbrella.update(wanted ? 1 : 0, dt));
     const raise = smoothstep(clamp01(u / 0.55));
     const open = smoothstep(clamp01((u - 0.45) / 0.55));
@@ -1363,9 +1364,12 @@ export class OwnerView {
 
   /** Her free hand, down on Miwa's head (or on its way there or back). */
   private updatePet(pet: OwnerPoseInput['pet'], farUpper: number, farElbow: number, dt: number) {
-    this.petHand = damp(this.petHand, pet?.k ?? 0, 9, dt);
+    // (That hand holds the umbrella: it's folded away first, then out it goes.)
+    this.petting = pet !== null;
+    const free = this.umbrella.value <= 0.04;
+    this.petHand = damp(this.petHand, free ? (pet?.k ?? 0) : 0, 9, dt);
     const k = smoothstep(this.petHand);
-    if (k < 0.004 || this.shownView !== 'side' || this.umbrella.value > 0.04) return;
+    if (k < 0.004 || this.shownView !== 'side' || !free) return;
     if (pet) {
       this.body.toLocal(pet.at, undefined, this.petAt);
       // (The palm's what's on her, not the wrist.)
