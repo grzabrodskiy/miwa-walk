@@ -33,7 +33,7 @@ describe('WalkSim', () => {
     const script = (t: number) =>
       input({
         move: t % 7 < 5 ? 1 : 0,
-        praisePressed: Math.abs((t % 4) - 2) < DT / 2,
+        petPressed: Math.abs((t % 4) - 2) < DT / 2,
         treatPressed: Math.abs(t - 10) < DT / 2,
       });
     const a = walk({ seed: 1234 });
@@ -123,24 +123,6 @@ describe('WalkSim', () => {
   });
 
   describe('input buffer', () => {
-    it('praise a moment too soon (still on cooldown) is heard as soon as it can be', () => {
-      const sim = walk({ seed: 31, shopWhims: false });
-      sim.cats.length = 0;
-      sim.dogs.length = 0;
-      sim.birds.length = 0;
-      sim.shiba.force('trot', 'active');
-      sim.shiba.phaseDuration = 999;
-      sim.shiba.earnPraise();
-      sim.step(DT, input({ praisePressed: true }));
-      sim.drainEvents();
-      // Run until the cooldown's nearly over, then press again just before it ends.
-      run(sim, TUNING.praise.cooldown - TUNING.inputBuffer / 2, () => input());
-      sim.shiba.earnPraise();
-      sim.step(DT, input({ praisePressed: true }));
-      run(sim, TUNING.inputBuffer, () => input());
-      expect(sim.drainEvents().filter((e) => e.type === 'praise')).toHaveLength(1);
-    });
-
     it('Enter pressed just before the door is in range still goes in; long before, it does not', () => {
       const atShop = (seed: number) => {
         const sim = walk({ seed, shopWhims: false });
@@ -293,11 +275,13 @@ describe('WalkSim', () => {
       return { sim, kind: null };
     };
 
-    it('pulled out of it: a huff; a flop she gets up from: a shake; praised: proud', () => {
+    it('pulled out of it: a huff; a flop she gets up from: a shake; petted for being good: proud', () => {
       const sim = walk({ seed: 3, shopWhims: false });
+      sim.weather.start = Infinity;
       sim.shiba.force('trot', 'active');
       sim.shiba.earnPraise();
-      sim.step(DT, input({ praisePressed: true }));
+      sim.step(DT, input({ petPressed: true }));
+      for (let t = 0; t < 8 && sim.pet; t += DT) sim.step(DT, input());
       expect(sim.shiba.recoverKind).toBe('proud');
       const flop = kindAfter(
         (sim) => {
@@ -642,7 +626,7 @@ describe('WalkSim', () => {
       return sim;
     };
     const uses = [
-      ['praise', 'praisePressed', ['praise']],
+      ['pet', 'petPressed', ['petStart']],
       ['treat', 'treatPressed', ['treat']],
       ['scream', 'screamPressed', ['scream']],
     ] as const;
@@ -661,16 +645,14 @@ describe('WalkSim', () => {
           expect(sim.allows(verb)).toBe(false);
           expect(does()).toBe(false);
         }
-        run(sim, Math.max(TUNING.praise.goodAfter, TUNING.scream.cooldown) + 0.5, () => input());
+        run(sim, TUNING.scream.cooldown + 0.5, () => input());
       }
     }
-    // Praise is for something: not when she's just had some, nor when she's being naughty.
+    // No petting her when she's being naughty.
     const sim = quiet();
-    sim.step(DT, input({ praisePressed: true }));
-    run(sim, TUNING.praise.cooldown + 0.1, () => input());
-    expect(sim.allows('praise')).toBe(false);
+    expect(sim.allows('pet')).toBe(true);
     sim.shiba.force('plant', 'active');
-    expect(sim.allows('praise')).toBe(false);
+    expect(sim.allows('pet')).toBe(false);
     // No treats left; out of breath (Miwa leads); no door about.
     sim.treats = 0;
     expect(sim.allows('treat')).toBe(false);
@@ -1521,21 +1503,22 @@ describe('WalkSim', () => {
           expect(sim.allows('treat')).toBe(phase === 'balk' && sim.treatCooldown <= 0);
           expect(sim.allows('enter')).toBe(false);
           expect(sim.allows('walk')).toBe(phase === 'balk' || phase === 'out');
-          expect(sim.allows('praise') || sim.allows('scream')).toBe(false);
-          // Mash everything that isn't allowed: no treat goes, nobody praises or screams.
+          expect(sim.allows('pet') || sim.allows('scream')).toBe(false);
+          // Mash everything that isn't allowed: no treat goes, nobody pets or screams.
           const treats = sim.treats;
           sim.drainEvents();
           const coax = phase === 'balk' && sim.visit.t > 1;
           sim.step(
             DT,
             input({
-              praisePressed: true,
+              petPressed: true,
               screamPressed: true,
               treatPressed: phase !== 'balk' || coax,
             }),
           );
           if (phase !== 'balk') expect(sim.treats).toBe(treats);
-          for (const e of sim.drainEvents()) expect(['praise', 'scream']).not.toContain(e.type);
+          for (const e of sim.drainEvents())
+            expect(['petStart', 'praise', 'scream']).not.toContain(e.type);
         }
         expect(sim.visit).toBeNull();
       }
@@ -2005,43 +1988,85 @@ describe('WalkSim', () => {
       return sim;
     };
 
-    it('praise is earned: by coming along by herself, not by being dragged; and said once', () => {
-      const sim = quiet(3);
+    /** Pets her, start to finish; what was said. */
+    const fuss = (sim: WalkSim, move: 0 | 1 = 0) => {
+      sim.drainEvents();
+      sim.step(DT, input({ move, petPressed: true }));
+      for (let t = 0; t < 8 && sim.pet; t += DT) sim.step(DT, input({ move }));
+      return sim.drainEvents();
+    };
+    const dry = (seed: number) => {
+      const sim = quiet(seed);
+      sim.weather.start = Infinity;
+      return sim;
+    };
+
+    it('petting her is also a “good girl”, if she’s earned it: by coming along by herself, not by being dragged', () => {
+      const sim = dry(3);
       sim.shiba.force('sniff', 'active');
       for (let t = 0; t < 20 && sim.shiba.behavior === 'sniff'; t += DT) sim.step(DT, input());
-      expect(sim.allows('praise')).toBe(true);
+      expect(sim.shiba.praiseDue).toBe(true);
       const { bond, mood } = sim.shiba;
-      sim.step(DT, input({ praisePressed: true }));
-      expect(sim.shiba.bond).toBeGreaterThan(bond + TUNING.praise.bond - 0.01);
-      expect(sim.shiba.mood).toBeGreaterThan(mood + TUNING.praise.mood - 0.01);
-      run(sim, TUNING.praise.cooldown + 0.1, () => input());
-      expect(sim.allows('praise')).toBe(false);
-      const dragged = quiet(3);
+      const said = fuss(sim);
+      expect(said).toContainEqual(expect.objectContaining({ type: 'praise', spoiled: false }));
+      expect(said).toContainEqual({ type: 'petted', fresh: true, praised: true });
+      expect(sim.shiba.bond).toBeGreaterThan(bond + TUNING.praise.bond + TUNING.pet.bond - 0.01);
+      expect(sim.shiba.mood).toBeGreaterThan(mood + TUNING.praise.mood);
+      expect(sim.shiba.praiseDue).toBe(false);
+      // (Again straight away: nice, but she's done nothing for it, so no walking at heel.)
+      run(sim, 1.5, () => input());
+      sim.shiba.heelLeft = 0;
+      expect(fuss(sim).some((e) => e.type === 'praise')).toBe(false);
+      expect(sim.shiba.heelLeft).toBe(0);
+      const dragged = dry(3);
       dragged.shiba.force('sniff', 'active');
       dragged.shiba.phaseDuration = 999;
       for (let t = 0; t < 30 && dragged.shiba.behavior === 'sniff'; t += DT)
         dragged.step(DT, input({ move: 1 }));
       expect(dragged.shiba.behavior).toBe('trot');
-      expect(dragged.allows('praise')).toBe(false);
+      expect(dragged.shiba.praiseDue).toBe(false);
     });
 
-    it('praised too often, it goes to her head: no heel, and soon up to something', () => {
-      const sim = quiet(8);
-      const P = TUNING.praise;
-      const say = () => {
+    it('one press is enough, with the walk still held down: you stop, and then on you go', () => {
+      const sim = dry(8);
+      sim.shiba.force('trot', 'active');
+      run(sim, 1, () => input({ move: 1 }));
+      sim.shiba.force('trot', 'active');
+      sim.shiba.earnPraise();
+      const said = fuss(sim, 1);
+      expect(said.some((e) => e.type === 'petted')).toBe(true);
+      expect(sim.shiba.heelLeft).toBeGreaterThan(TUNING.praise.heel - 0.1);
+      const { x } = sim.owner;
+      run(sim, 1.5, () => input({ move: 1 }));
+      expect(sim.owner.x).toBeGreaterThan(x + 0.8);
+    });
+
+    it('when she’s earned it she never ducks, whatever her mood', () => {
+      for (let seed = 1; seed <= 12; seed++) {
+        const sim = dry(seed);
+        sim.shiba.mood = 0.1;
+        sim.shiba.syncMoodState();
         sim.shiba.force('trot', 'active');
         sim.shiba.earnPraise();
-        run(sim, P.cooldown + 0.1, () => input());
-        sim.shiba.earnPraise();
-        sim.drainEvents();
-        sim.step(DT, input({ praisePressed: true }));
-        return sim.drainEvents().find((e) => e.type === 'praise')!;
+        expect(fuss(sim).some((e) => e.type === 'petted')).toBe(true);
+      }
+    });
+
+    it('petted too often, it goes to her head: no heel, and soon up to something', () => {
+      const sim = dry(8);
+      const P = TUNING.praise;
+      sim.shiba.mood = 0.95;
+      const said = (earned: boolean) => {
+        sim.shiba.force('trot', 'active');
+        if (earned) sim.shiba.earnPraise();
+        return fuss(sim).find((e) => e.type === 'praise');
       };
-      for (let i = 0; i < P.room; i++) expect(say()).toMatchObject({ spoiled: false });
+      // (Earned or not, each one's a piece of the ring.)
+      expect(said(true)).toMatchObject({ spoiled: false });
+      expect(said(false)).toBeUndefined();
+      expect(said(true)).toMatchObject({ spoiled: false });
       expect(sim.shiba.praisedOut).toBe(true);
-      const { bond } = sim.shiba;
-      expect(say()).toMatchObject({ spoiled: true, bondGain: 0 });
-      expect(sim.shiba.bond).toBeCloseTo(bond, 1);
+      expect(said(true)).toMatchObject({ spoiled: true, bondGain: 0 });
       expect(sim.shiba.heelLeft).toBe(0);
       expect(sim.shiba.recoverKind).toBe('smug');
       run(sim, 8, () => input({ move: 1 }));
@@ -2071,11 +2096,11 @@ describe('WalkSim', () => {
       expect(stops(0)).toBeGreaterThan(3);
     });
 
-    it('praised, she trots at heel: no new whims for a bit', () => {
-      const sim = quiet(8);
+    it('petted for being good, she trots at heel: no new whims for a bit', () => {
+      const sim = dry(8);
       sim.shiba.force('trot', 'active');
       sim.shiba.earnPraise();
-      sim.step(DT, input({ praisePressed: true }));
+      fuss(sim);
       sim.shiba.phaseDuration = 0; // (her trot's up: she'd pick a whim now)
       sim.drainEvents();
       run(sim, TUNING.praise.heel - 0.2, () => input({ move: 1 }));
@@ -2318,18 +2343,26 @@ describe('giving people her paw', () => {
     expect(until(sim, K.you.after + 6, input(), () => sim.paw?.chunk === null)).toBe(false);
   });
 
-  it('giving it to you, she hears praise (once)', () => {
-    const { sim } = near(3);
-    sim.owner.x = sim.owner.prevX = sim.owner.x - 3;
-    sim.shiba.x = sim.shiba.prevX = sim.shiba.x - 3;
-    expect(until(sim, 15, input(), () => sim.paw?.given === true)).toBe(true);
-    sim.drainEvents();
-    sim.step(DT, input({ praisePressed: true }));
-    const heard = sim.drainEvents().map((e) => e.type);
-    expect(heard).toContain('praise');
-    expect(sim.shiba.behavior).toBe('paw');
-    run(sim, TUNING.praise.cooldown + 0.1, () => input());
-    expect(sim.allows('praise')).toBe(false);
+  it('giving it, to you or anybody, she’s earned a stroke and a good word', () => {
+    for (const you of [true, false]) {
+      const { sim } = near(3);
+      if (you) {
+        sim.owner.x = sim.owner.prevX = sim.owner.x - 3;
+        sim.shiba.x = sim.shiba.prevX = sim.shiba.x - 3;
+      } else sim.nextPaw();
+      sim.weather.start = Infinity;
+      const given = () => sim.paw?.given === true;
+      expect(until(sim, 15, input(), given)).toBe(true);
+      expect(sim.paw!.chunk === null).toBe(you);
+      expect(sim.allows('pet')).toBe(true);
+      sim.drainEvents();
+      sim.step(DT, input({ petPressed: true }));
+      expect(sim.shiba.behavior).toBe('pet');
+      for (let t = 0; t < 8 && sim.pet; t += DT) sim.step(DT, input());
+      const heard = sim.drainEvents().map((e) => e.type);
+      expect(heard).toContain('praise');
+      expect(heard).toContain('petted');
+    }
   });
 
   it('never yanks the leash to get to somebody while you’re standing still', () => {
@@ -2449,12 +2482,8 @@ describe('stroking her', () => {
     expect(sim.owner.strength).toBeGreaterThan(strength - 2);
   });
 
-  it('isn’t to be had walking, in the rain, or in the middle of a strike (she says so)', () => {
-    const sim = standing(5);
-    expect(sim.allows('pet')).toBe(true);
-    sim.step(DT, input({ move: 1, petPressed: true }));
-    expect(sim.allows('pet')).toBe(false);
-    expect(sim.pet).toBeNull();
+  it('isn’t to be had in the rain, or in the middle of a strike (she says so)', () => {
+    expect(standing(5).allows('pet')).toBe(true);
 
     const wet = standing(5);
     wet.weather.start = 0;

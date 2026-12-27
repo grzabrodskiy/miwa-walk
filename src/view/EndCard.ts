@@ -164,7 +164,7 @@ export function buildEndCard(o: EndCardOptions): EndCard {
     ['Walked', storyDistance(diary.distance * storyScale)],
     ['Took', `${minutes} min`],
     ['Shops', `${diary.shopVisits}`],
-    ['Praised', `${diary.praise}`],
+    ['Petted', `${diary.strokes}`],
     ['Treats', `${diary.treats}`],
     ['Held firm', `${diary.held}`],
     ['Cats chased', `${diary.chases}`],

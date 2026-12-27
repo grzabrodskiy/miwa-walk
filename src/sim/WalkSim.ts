@@ -233,9 +233,19 @@ export class WalkSim {
   private readonly pawRng: Rng;
   /**
    * You're stroking her, or about to: on which side of you she is, whether your hand's out,
-   * for how long (s), how long's left, and whether she's leaning out of its way.
+   * for how long (s), how long's left, and whether she's leaning out of its way. `due`: she'd earned
+   * it; `held`: the walk's still held down from before; `after`: how she takes it.
    */
-  pet: { side: -1 | 1; given: boolean; t: number; left: number; ducks: boolean } | null = null;
+  pet: {
+    side: -1 | 1;
+    given: boolean;
+    t: number;
+    left: number;
+    ducks: boolean;
+    readonly due: boolean;
+    held: boolean;
+    after: 'proud' | 'smug' | null;
+  } | null = null;
   private readonly petRng: Rng;
   /** When a stroke next counts; and when she'll next say she's busy. */
   private petCountsAt = 0;
@@ -345,7 +355,7 @@ export class WalkSim {
   /** When she last got a treat. */
   private treatAt = -Infinity;
   /** Buffered presses (s left): they act as soon as they can (TUNING.inputBuffer). */
-  private readonly buffered = { praise: 0, enter: 0, pet: 0, see: 0 };
+  private readonly buffered = { enter: 0, pet: 0, see: 0 };
   /** The door that was pressed, for a buffered Enter (null: the nearest). */
   private wantedDoor: number | null = null;
   /** The door she refused, after you've been to another shop: she'll go in this time. */
@@ -605,12 +615,11 @@ export class WalkSim {
         return phase !== undefined || !owner.exhausted; // (out of breath, Miwa leads)
       case 'treat':
         return this.treats > 0 && this.treatCooldown <= 0 && !this.pet?.given; // (hands full)
-      case 'praise':
-        return !phase && shiba.canPraise;
       case 'scream':
         return !phase && shiba.canScream;
       case 'pet':
-        return this.canPet;
+        // (And in the middle of it: hold, or press again, and it goes on.)
+        return this.canPet || (this.pet?.given === true && !this.pet.ducks);
       case 'enter': {
         const { deed } = this;
         return deed !== null && !deed.off;
@@ -624,7 +633,7 @@ export class WalkSim {
     this.tick++;
     if (input.treatPressed && this.treatCooldown > 0 && this.treats > 0)
       input = { ...input, treatPressed: false }; // (a double tap doesn't waste one)
-    input = this.stopped(this.seeTo(dt, input));
+    input = this.stopped(this.seeTo(dt, this.standFor(input)));
     owner.prevX = owner.x;
     shiba.prevX = shiba.x;
     const before = this.events.length;
@@ -693,16 +702,11 @@ export class WalkSim {
     owner.updateIntent(dt, input, shiba.x);
     const buf = this.buffered;
     const win = TUNING.inputBuffer;
-    buf.praise = input.praisePressed ? win : Math.max(0, buf.praise - dt);
     buf.enter = input.enterPressed ? win : Math.max(0, buf.enter - dt);
     buf.pet = input.petPressed ? win : Math.max(0, buf.pet - dt);
     if (buf.pet > 0 && this.askToPet()) buf.pet = 0;
     buf.see = input.seePressed ? win : Math.max(0, buf.see - dt);
     if (input.enterPressed) this.wantedDoor = input.enterDoor ?? null;
-    if (buf.praise > 0 && shiba.canPraise) {
-      buf.praise = 0;
-      shiba.praise();
-    }
     if (input.treatPressed && !this.pet?.given) {
       const door = this.doorNearby;
       if (this.shyNear && this.treats > 0) this.shareTreat(this.shyNear);
@@ -912,7 +916,7 @@ export class WalkSim {
     const { owner, shiba, leash } = this;
     const S = TUNING.shops;
     v.t += dt;
-    for (const k of ['praise', 'enter', 'pet', 'see'] as const) this.buffered[k] = 0; // (not saved for after)
+    for (const k of ['enter', 'pet', 'see'] as const) this.buffered[k] = 0; // (not saved for after)
     shiba.phaseDuration = Math.max(shiba.phaseDuration, shiba.phaseTime + 1); // no new whims
     // Owner: to the door, walking like a person: a normal pace, then a firm stop over the
     // last step, landing on the door exactly. Miwa: just behind her, then in after her.
@@ -2117,9 +2121,9 @@ export class WalkSim {
   /** She'd come and be stroked: you're both standing about, and nobody's cross or getting wet. */
   get canPet(): boolean {
     const { shiba, owner, paw } = this;
-    if (this.visit || this.pet || this.pressing !== 0) return false;
+    if (this.visit || this.pet || this.saidYes || this.asking || this.halted) return false;
     if (owner.exhausted || this.weather.raining || shiba.screaming) return false;
-    if (shiba.behavior === 'paw') return paw?.chunk === null; // (she's asking for it)
+    if (shiba.behavior === 'paw') return paw?.given || paw?.chunk === null; // (what a good girl)
     const sulking = shiba.recoverKind === 'huff' || shiba.recoverKind === 'deflated';
     return shiba.behavior === 'wish' || (shiba.behavior === 'trot' && !sulking);
   }
@@ -2138,7 +2142,15 @@ export class WalkSim {
     return shiba.misbehaving || shiba.recovering;
   }
 
-  /** You've pressed her. True if that settles it (else it's tried again, for a moment). */
+  /** Stroking her, you're standing: the walk still held down from before doesn't count. */
+  private standFor(input: InputFrame): InputFrame {
+    const { pet } = this;
+    if (!pet) return input;
+    if (input.move === 0) pet.held = false;
+    return pet.held ? { ...input, move: 0 } : input;
+  }
+
+  /** You've pressed her, or the button. True if that settles it (else it's tried again, for a moment). */
   private askToPet(): boolean {
     const { shiba, owner, time, pet } = this;
     const K = TUNING.pet;
@@ -2153,13 +2165,16 @@ export class WalkSim {
       this.petNoAt = time + K.noEvery;
       return true;
     }
+    const due = shiba.praiseDue;
+    // (She's shaking hands with somebody: that's nicely done, and then over to you.)
+    if (this.paw && this.paw.chunk !== null) this.shaken();
     // (Her paw's on your knee: she'd hardly duck now.)
     const asked = this.paw?.given === true;
     if (asked) shiba.delight(TUNING.paw.you.mood, TUNING.paw.you.bond);
     this.paw = null;
     // (Nor if it's what she's been asking for all along.)
     const longed = this.wish?.id === 'stroke' && this.wish.level > 0 && !this.wish.granted;
-    const willing = asked || longed || shiba.focusLeft > 0;
+    const willing = asked || longed || due || shiba.focusLeft > 0;
     const ducks = this.petRng.chance(K.ducks[shiba.moodState]) && !willing;
     this.pet = {
       side: shiba.x >= owner.x ? 1 : -1,
@@ -2167,6 +2182,9 @@ export class WalkSim {
       t: 0,
       left: ducks ? K.duckFor : K.forS,
       ducks,
+      due,
+      held: this.pressing !== 0,
+      after: null,
     };
     this.events.push({ type: 'petStart', ducks });
     shiba.force('pet', asked ? 'active' : 'tell');
@@ -2189,7 +2207,8 @@ export class WalkSim {
       this.pet = null;
       return;
     }
-    if (this.pressing !== 0 || this.weather.raining || shiba.screaming || owner.exhausted) {
+    const off = this.pressing !== 0 && !pet.held;
+    if (off || this.weather.raining || shiba.screaming || owner.exhausted) {
       this.petOver();
       return;
     }
@@ -2207,6 +2226,7 @@ export class WalkSim {
       if (!there || time - this.treatAt < K.afterTreat) return;
       pet.given = true;
       this.events.push({ type: 'petGiven', ducks: pet.ducks, mood: shiba.moodState });
+      if (!pet.ducks) pet.after = shiba.praise(pet.due);
       return;
     }
     const before = pet.t;
@@ -2220,7 +2240,7 @@ export class WalkSim {
           shiba.delight(K.mood, K.bond);
           this.petCountsAt = time + K.rest;
         }
-        this.events.push({ type: 'petted', fresh });
+        this.events.push({ type: 'petted', fresh, praised: pet.after !== null });
       }
     }
     if (pet.left <= 0) this.petOver();
@@ -2234,6 +2254,7 @@ export class WalkSim {
     this.yourPawAt = Math.max(this.yourPawAt, time + TUNING.paw.you.after * 2);
     this.events.push({ type: 'petEnd', ducks: pet.ducks });
     shiba.satisfied(time);
+    if (pet.after) shiba.fussedOver(pet.after);
   }
 
   // ---------------------------------------------------------------- her secret wish
@@ -2398,9 +2419,7 @@ export class WalkSim {
             ? 'scream'
             : e.type === 'treat' && e.kind !== 'lure'
               ? 'treat'
-              : e.type === 'praise'
-                ? 'praise'
-                : null;
+              : null;
       if (!tried || w.granted) continue;
       if (tried === RIGHT[w.id]) {
         if (tried !== 'scream') return this.grant(w);
@@ -3158,4 +3177,4 @@ export function rollList(seed: number, count: number = TUNING.durations.normal.c
 }
 
 /** What the player can do; each has its button. */
-export type Verb = 'walk' | 'praise' | 'treat' | 'scream' | 'enter' | 'pet';
+export type Verb = 'walk' | 'treat' | 'scream' | 'enter' | 'pet';

@@ -11,7 +11,7 @@ export const WISH_IDS = ['stroke', 'howl', 'sit', 'stick'] as const;
 export type WishId = (typeof WISH_IDS)[number];
 
 /** What you might try, on the off chance. */
-export type Guess = 'treat' | 'scream' | 'pet' | 'praise';
+export type Guess = 'treat' | 'scream' | 'pet';
 /** The one that's right (the other two wishes take a little patience instead). */
 export const RIGHT: Readonly<Partial<Record<WishId, Guess>>> = { stroke: 'pet', howl: 'scream' };
 

@@ -123,7 +123,7 @@ screen (the play HUD steps aside):
 Bond (her trust in you) is never shown as a number, in the HUD or on the card. It
 resets each walk and only moves a little, so a score would mean nothing; it works
 quietly through her mood and how much trouble she makes.
-- The walk in numbers: metres walked, minutes taken, shops visited, times praised,
+- The walk in numbers: metres walked, minutes taken, shops visited, times petted,
   treats, times you held firm, cats chased, dogs met.
 
 **Photos and Miwa's album** (built): twelve kinds of moment are photographed by
@@ -158,15 +158,14 @@ One action layer; keyboard and touch from day one, gamepad later.
 | ------- | ---------- | ------------- | ------------------------------------------------------------------------------------ |
 | Walk    | hold → / D | hold ▶ (◀ back) or the street | Releasing = stop and wait. Waiting is often the right call, and it holds her when she bolts. Walking on against her pulls her along (§6). |
 | Scream  | S          | Scream button | Miwa stops dead and does the shiba scream. Scares off cats and pigeons ahead; never costs her mood (she loves it), but it's 15 s till she has the breath for another. |
-| Praise  | C          | Praise button | "Good girl!" Only when she has earned it (§6), and grey till then.                     |
+| Pet     | C / ↓      | Pet button, or press Miwa | You stop, she comes over, and it's a stroke and a "Good girl!" in one (§6). Shines when she's earned it. Hold to go on. |
 | Treat   | Space / T  | Treat button  | Effect depends on timing (see §6). A second press within 1 s is a double tap and isn't given. |
 | Enter   | W / ↑ / E / Enter | Enter button | At a shop door: pop in (also swipe up, or tap / click the door). See §8. |
-| Pet     | ↓          | press Miwa    | Standing still. Hold to go on. No button on screen: she's the button (a click works too). |
 | Options | O / Esc    | gear button   | Options screen (pauses): who walks Miwa, and the walk duration.                              |
 
 **On phones** information goes along the top and the bottom corners belong to the
 thumbs. Left: a back/forward pad (slide across to change direction; straying off it is fine).
-Right: Treat and Praise under the thumb, Enter and Scream above them, all
+Right: Treat and Pet under the thumb, Enter and Scream above them, all
 the same size. Buttons are about 60 real pixels across on every phone, a near miss
 never sets her walking, and everything keeps clear of the notch, corners and home bar.
 Holding the street works too, with a finger or a mouse: they walk toward it (left of the owner
@@ -176,11 +175,11 @@ lights up its button.
 One rule for every control, on every device: it's always there, bright when pressing it would
 do something and grey (and dead) when it wouldn't. Enter: a door they can go in now (not one
 Miwa's refused, nor while she's busy). Scream: when she's got her breath back. Treat: when
-there's one left and she's done with the last. Praise: when she's earned it. Walking: unless the owner's out of breath and Miwa leads. In a shop everything's
+there's one left and she's done with the last. Pet: when she'd come (not in the rain, or mid-strike). Walking: unless the owner's out of breath and Miwa leads. In a shop everything's
 grey, except Treat and walking at a door Miwa balks at, and walking as they come out.
 
 Every input is buffered so taps are never lost: a press that can't act yet
-(praise still on cooldown, Enter just before you reach the door) waits up to 0.18 s and acts as soon as it can. Keys are bound by
+(Enter just before you reach the door) waits up to 0.18 s and acts as soon as it can. Keys are bound by
 physical position, and all controls will be remappable.
 
 On phones that can vibrate (Android), the leash buzzes when it snaps taut, when
@@ -340,15 +339,17 @@ stalk, then let go of walk. Keep walking and she drags you along after it.
   **Anything new you can do something about goes through `special`**: an arrow, a plain sentence, a word on the button, and it works from either side, whichever
   way you're walking. While you're beside somebody waiting for an answer, the words stay up and Miwa doesn't start on her paw.
 - The ring round a button is what's left of what it costs: Treat, a piece for each one you
-  have; Scream, her breath; Praise, how much more of it she can take.
+  have; Scream, her breath; Pet, how much more fuss she can take.
 - Every choice is consequential and obvious: each verb has a cost or a limit, an effect of its own, and a sign of both on
   screen. No free, unlimited verb does a scarce one's job.
-- **Praise** is to be used with care. She has to earn it: it's there for 5 s after she comes along by herself (you waited, or let her have
-  her fun), lets an animal by or gives her paw (while she's giving it, too), or once she's trotted nicely for 12 s. She's
-  happier, trusts you more, and proud of it she sticks at heel for 8 s: no whims, and straight past posts and shop doors (cats and dogs still take a treat). Dragged along, she's earned nothing.
-  And she can only take so much: three pieces of ring, one back every 24 s. Praised with none left (the last piece is mauve), it goes to her
-  head: nose in the air, "♛", nothing gained, no heel, and for 16 s she's up to something every few steps. So save it for when a few seconds at heel count.
-  The button pops and lights up when it's due.
+- **Pet** is praise and a stroke in one (there were two verbs, and they said the same thing). One press, walking or not: you stop, she comes over
+  and sits, you stroke her and tell her what a good girl she is. It takes about 3 s, and walking on (let go first) ends it.
+  - **Earned**, the button pops and shines: for 5 s after she comes along by herself (you waited, or let her have her fun), lets an animal by or gives her paw
+    (while she's giving it, too), or once she's trotted nicely for 12 s. Then she never ducks; she's happier, trusts you more, and proud of it she
+    sticks at heel for 12 s after: no whims, and straight past posts and shop doors (cats and dogs still take a treat). Dragged along, she's earned nothing.
+  - **Not earned**, it's just nice (a little mood and trust, once every 25 s), and in a bad mood she may duck.
+  - Either way she can only take so much: three pieces of ring, one back every 24 s. With none left (the last piece is mauve), it goes to her
+    head: nose in the air, "♛", nothing gained, no heel, and for 16 s she's up to something every few steps. So save it for when a few seconds at heel count.
 - There is no Call. (There was: a free press that worked by luck, with an attention meter to stop you mashing it. It wasn't
   much of a choice; without it you let her, wait, drag her or spend a treat.) The owners still say "Miwa, come!" when she digs in,
   for all the good it does.
@@ -493,7 +494,7 @@ that the director fills based on day, weather and time of day.
   - The end card says which you did, and each way has its own ending (a treat shared, only if it was the last).
   - Whoever's been robbed shouts compliments ("Stop that beautiful thief!", "This noble wolf
     took my cheese!"): nobody can be cross with Miwa for long.
-- **You can stroke her** (built). Stand still and press her (or ↓): she comes over and sits, you bend down, and
+- **You can stroke her** (built). Press Pet, or Miwa herself: you stop, she comes over and sits, you bend down, and
   she shuts her eyes with her ears flat. Hold to go on, up to 9 s. It lifts her mood and her trust, but only once
   every 25 s; after that it's just for the love of it. She's a shiba, so it's up to her: Stubborn, she nearly always
   leans out of reach ("nope"), Aloof now and then, Smiley never. The tell is "♡?" or, ears back, "…?"; a treat,
@@ -507,7 +508,7 @@ that the director fills based on day, weather and time of day.
   - **To watch the street with you**: she sits down facing the road. Stop, and stay four seconds.
   - **A stick**: there's one on the pavement. It has an arrow like anything else: Fetch (there's another further on).
     She carries it for a while.
-  Granted: a big lift in mood and trust, and she walks at heel for 10 s. A wrong guess (a treat, a stroke, a scream, praise)
+  Granted: a big lift in mood and trust, and she walks at heel for 10 s. A wrong guess (a treat, a stroke, a scream)
   gets "…no", a line, and another look soon after; it costs nothing. The end card always tells you what it was. She keeps it to herself in the rain,
   with company or something in her mouth, and mostly while there's something else to look at. Won by the basic bot
   (150 to 300 walks each, measured with an earlier build): 66% never working it out; Normal 76% if it does.

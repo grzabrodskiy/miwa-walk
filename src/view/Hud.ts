@@ -86,7 +86,7 @@ interface ButtonSpec {
 
 const BUTTONS: ButtonSpec[] = [
   { action: 'enter', title: 'Enter', key: 'W / ↑', color: 0xf2c46b },
-  { action: 'praise', title: 'Praise', key: 'C', color: 0x8fc6a8 },
+  { action: 'pet', title: 'Pet', key: 'C / ↓', color: 0x8fc6a8 },
   { action: 'treat', title: 'Treat', key: 'Space', color: U.treat },
   { action: 'scream', title: 'Scream', key: 'S', color: 0xa77bc8 },
 ];
@@ -113,6 +113,7 @@ export class Hud {
   private praiseHintShown = false;
   /** She's just earned some praise: the button gives a pop (1 → 0). */
   private praisePop = 0;
+  private due = false;
   private deedPop = 0;
   /** There's a door here, and no going in. */
   private noGo = false;
@@ -215,7 +216,6 @@ export class Hud {
   private doorHintShown = false;
   /** It's a snowy day. */
   snowy = false;
-  private petHintShown = false;
   private duckHintShown = false;
   private grumpyHintShown = false;
   private fullHintShown = false;
@@ -600,18 +600,11 @@ export class Hud {
     const fsOn = this.fullscreen?.isOn() ?? false;
     if (fsOn !== this.fsShown) this.drawFullscreenIcon(fsOn);
 
-    const atDoor = sim.doorNearby !== null;
     this.noGo = sim.noGo !== null;
     if (sim.deed?.id === 'enter' && !this.doorHintShown && !this.notes.showing && !this.crowded) {
       this.doorHintShown = true; // (once: the first door you reach)
       const how = this.isTouch ? 'tap it, or Enter,' : this.key('Enter', 'W / ↑');
       this.toast(`An arrow over a door: ${how} to go in`, 2.6);
-    }
-    // (Once, standing about with nothing else going on, and only till you've tried it.)
-    this.idle = sim.allows('pet') && !atDoor ? this.idle + frameDt : 0;
-    if (this.idle > PET_HINT_S && !this.petHintShown && !petted && !this.notes.showing) {
-      this.petHintShown = true;
-      this.toast(this.isTouch ? 'Tap Miwa to pet her' : 'Click Miwa (or press ↓) to pet her', 3, 3);
     }
     // One rule for all of them: always there, bright when pressing would do something, grey
     // (and dead) when it wouldn't.
@@ -619,10 +612,11 @@ export class Hud {
     const wentIn = visiting && !this.visiting;
     this.visiting = visiting;
     this.praisePop = damp(this.praisePop, 0, 5, frameDt);
-    const due = sim.allows('praise') && !sim.shiba.praisedOut;
+    // (She's earned a stroke and a good word: the button shines till she's had it.)
+    const due = sim.canPet && sim.shiba.praiseDue && !sim.shiba.praisedOut;
     if (due && !this.praiseHintShown && !this.notes.showing && !this.choices.up) {
       this.praiseHintShown = true; // (once: the first time she's earned it)
-      this.toast(`Good girl! ${this.key('Praise', 'C')} her now and she’ll stick by you`, 2.6);
+      this.toast(`Good girl! ${this.key('Pet', 'C')} her now and she’ll stick by you`, 2.6);
     }
     for (const b of this.buttons) {
       const { action } = b.spec;
@@ -631,20 +625,29 @@ export class Hud {
         if (wentIn || sim.seeing) b.lit = LIT_S; // (pressed, and it's happening)
         this.nameDeed(b, sim, frameDt);
       }
-      if (on && !b.on && action === 'praise') this.praisePop = 1; // (she's earned it!)
+      if (action === 'pet') {
+        if (sim.pet) b.lit = LIT_S;
+        if (due && !this.due) this.praisePop = 1; // (she's earned it!)
+        this.due = due;
+      }
       b.on = on;
       b.lit = Math.max(0, b.lit - frameDt);
       const down = b.lit > 0 || (on && this.input.isDown(action));
       b.c.alpha = down ? 1 : damp(b.c.alpha, on ? 1 : OFF_ALPHA, 10, frameDt);
       b.c.cursor = on ? 'pointer' : 'default';
       const pop =
-        0.22 * (action === 'praise' ? this.praisePop : action === 'enter' ? this.deedPop : 0);
+        0.22 * (action === 'pet' ? this.praisePop : action === 'enter' ? this.deedPop : 0);
       const size = (down ? 0.92 : 1) + pop;
       b.ring.scale.set(size);
       b.cost.position.copyFrom(b.c.position);
       b.cost.scale.set(b.c.scale.x * size);
       b.glow.scale.set(size);
-      b.glow.alpha = down ? 1 : Math.max(pop * 3, damp(b.glow.alpha, 0, 12, frameDt));
+      b.glow.alpha = down
+        ? 1
+        : Math.max(
+            pop * 3,
+            damp(b.glow.alpha, action === 'pet' && due ? DUE_GLOW : 0, 12, frameDt),
+          );
     }
     this.showCosts(sim);
     const walks = sim.allows('walk');
@@ -670,7 +673,7 @@ export class Hud {
 
   /**
    * The ring round a button is what's left of what it costs. Treat: a piece for each one in
-   * your pocket. Scream: her breath. Praise: how much more of it she can take before it goes
+   * your pocket. Scream: her breath. Pet: how much more fuss she can take before it goes
    * to her head.
    */
   private showCosts(sim: WalkSim): void {
@@ -689,7 +692,7 @@ export class Hud {
       } else if (action === 'scream') {
         const breath = 1 - clamp01(shiba.screamCooldown / TUNING.scream.cooldown);
         this.drawRing(b, breath.toFixed(2), breath, b.spec.color);
-      } else if (action === 'praise') {
+      } else if (action === 'pet') {
         // (How much more she can take; mauve when the next one's too much.)
         const room = Math.floor(shiba.praiseRoom + 1e-6);
         const n = TUNING.praise.room;
@@ -730,10 +733,7 @@ export class Hud {
         break;
       case 'praise':
         if (e.spoiled)
-          this.toast('Too much praise! It’s gone to her head: she’ll do as she pleases', 3, 1);
-        break;
-      case 'petted':
-        petted = true;
+          this.toast('Too much fuss! It’s gone to her head: she’ll do as she pleases', 3, 1);
         break;
       case 'ownerExhausted':
         this.toast('Out of breath! Miwa leads you back till you recover', 2.8, 1);
@@ -751,7 +751,7 @@ export class Hud {
       case 'moodShift':
         if (e.state === 'grumpy' && !this.grumpyHintShown) {
           this.grumpyHintShown = true;
-          this.toast('Miwa’s gone stubborn: praise, treats and sniffs win her round', 3);
+          this.toast('Miwa’s gone stubborn: treats and sniffs win her round', 3);
         }
         break;
       case 'bought':
@@ -764,7 +764,6 @@ export class Hud {
 
   /** She wouldn't be stroked: what might help. */
   petDucked(): void {
-    petted = true;
     if (this.duckHintShown) return;
     this.duckHintShown = true;
     this.toast(`Not in the mood! A ${this.key('Treat', 'Space')} first might change her mind`, 3);
@@ -1296,17 +1295,15 @@ const LIST_FOLDED_W = 232;
 const LIST_OPEN_S = 12;
 /** What says a button was used. (Enter: they set off for the door.) */
 const USED: Partial<Record<SimEvent['type'], Action>> = {
-  praise: 'praise',
+  petStart: 'pet',
   treat: 'treat',
   treatShared: 'treat',
   scream: 'scream',
 };
-/** Standing about this long, a word about petting her (s): before she gives you her paw. */
-const PET_HINT_S = 1.8;
-/** They've found out how (this visit to the page): no more hints. */
-let petted = false;
 /** A used button stays lit this long before it goes grey (s). */
 const LIT_S = 0.3;
+/** How brightly Pet shines when she's earned it. */
+const DUE_GLOW = 0.7;
 /** How faint a control is while it does nothing. */
 const OFF_ALPHA = 0.35;
 /** The walking pad's outline, and its lit half: a soft cream, like the street. */

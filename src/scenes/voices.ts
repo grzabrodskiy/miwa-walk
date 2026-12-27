@@ -991,11 +991,6 @@ const WOMAN: Voice = {
       'You liked it. But it’s something else, hm?',
       'Not a cuddle? Now I’m really curious.',
     ],
-    praise: [
-      'Yes, you’re wonderful. You knew that already.',
-      'Compliments are nice, but no. I see.',
-      'Not that? I meant every word, you know.',
-    ],
   },
   away: [
     'Run, Miwa! Oh, we’re terrible!',
@@ -2067,11 +2062,6 @@ const SAMURAI: Voice = {
       'Pleasant, your ears say. But not it.',
       'Not my hand, then. I shall think again.',
       'You enjoyed that. It answers nothing.',
-    ],
-    praise: [
-      'My praise is not what you seek.',
-      'You knew you were good. Something else, then.',
-      'Fine words. Wrong words.',
     ],
   },
   away: [

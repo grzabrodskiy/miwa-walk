@@ -11,7 +11,6 @@ import type { Guess, WishId } from './Wish';
 export interface InputFrame {
   /** Walk direction: 1 = on along the street, -1 = back toward home, 0 = stand. */
   move: -1 | 0 | 1;
-  praisePressed: boolean;
   treatPressed: boolean;
   screamPressed: boolean;
   /** Go into the shop whose door she's standing at. */
@@ -27,7 +26,6 @@ export interface InputFrame {
 
 export const EMPTY_INPUT: Readonly<InputFrame> = Object.freeze({
   move: 0,
-  praisePressed: false,
   treatPressed: false,
   screamPressed: false,
   enterPressed: false,
@@ -134,7 +132,7 @@ export type SimEvent =
   /** Your hand's out: she's having it, or she leans away from it. */
   | { type: 'petGiven'; ducks: boolean; mood: MoodState }
   /** A proper stroke, enjoyed (`fresh`: it's a while since the last, so it means more). */
-  | { type: 'petted'; fresh: boolean }
+  | { type: 'petted'; fresh: boolean; praised: boolean }
   | { type: 'petEnd'; ducks: boolean }
   /** Pressed while she's busy being difficult: no. */
   | { type: 'petNo' }

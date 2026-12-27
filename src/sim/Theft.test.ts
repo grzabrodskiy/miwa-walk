@@ -153,7 +153,7 @@ describe('the Shiba police', () => {
   it('stand still: a ticket, time gone, and every shop friendly again', () => {
     const { sim, chunk } = stopped();
     expect(sim.allows('treat')).toBe(true);
-    expect(sim.allows('scream') || sim.allows('praise') || sim.allows('enter')).toBe(false);
+    expect(sim.allows('scream') || sim.allows('pet') || sim.allows('enter')).toBe(false);
     const { minutesLeft } = sim;
     const seen = run(sim, P.write + 1, {}, 'police');
     expect(find(seen, 'police')).toMatchObject({ how: 'ticket' });

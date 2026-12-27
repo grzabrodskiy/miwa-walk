@@ -54,12 +54,10 @@ describe('touch controls', () => {
 
   it('put Treat and Praise nearest the resting thumb, and Scream further off', () => {
     const { l, width, height } = setup(844, 390, NOTCH);
-    const { treat, praise, scream, enter } = l.buttons;
-    expect(treat.x + treat.y).toBe(
-      Math.max(...[treat, praise, scream, enter].map((b) => b.x + b.y)),
-    );
-    expect(praise.y).toBe(treat.y);
-    expect(scream.y).toBeLessThan(praise.y);
+    const { treat, pet, scream, enter } = l.buttons;
+    expect(treat.x + treat.y).toBe(Math.max(...[treat, pet, scream, enter].map((b) => b.x + b.y)));
+    expect(pet.y).toBe(treat.y);
+    expect(scream.y).toBeLessThan(pet.y);
     expect(width).toBeGreaterThan(height);
   });
 

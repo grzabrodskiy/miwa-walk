@@ -77,15 +77,13 @@ export class Shiba {
   recoverKind: RecoverKind | null = null;
   screamCooldown = 0;
 
-  /** Giving somebody her paw: something to praise (`told`: you have). */
+  /** Giving somebody her paw: something to praise. */
   sweet = false;
-  private told = false;
   /** She's just done something worth praising: how long that's fresh (s). */
   private earnedLeft = 0;
   /** Trotting along nicely, this long since she was last naughty or praised (s). */
   private goodFor = 0;
   private lastComplianceAt = -Infinity;
-  private praiseCooldown = 0;
   /** How many more times she can be praised before it goes to her head (it grows back). */
   praiseRoom: number = PR.room;
   /** It has: she does as she pleases for this long (s). */
@@ -149,7 +147,6 @@ export class Shiba {
    * `against`: the owner's walking away from her, pulling her out of it.
    */
   think(dt: number, strain: number, against: boolean, time: number): void {
-    this.praiseCooldown = Math.max(0, this.praiseCooldown - dt);
     this.praiseRoom = Math.min(PR.room, this.praiseRoom + dt / PR.roomEvery);
     this.spoiledLeft = Math.max(0, this.spoiledLeft - dt);
     this.screamTime = Math.max(0, this.screamTime - dt);
@@ -277,7 +274,7 @@ export class Shiba {
   force(id: BehaviorId, phase: BehaviorPhase = 'tell'): void {
     if (id === 'trot') return this.setTrot();
     this.behavior = id;
-    this.sweet = this.told = false;
+    this.sweet = false;
     this.phase = 'tell';
     this.phaseTime = 0;
     this.emit({ type: 'behaviorTell', behavior: id });
@@ -305,7 +302,7 @@ export class Shiba {
 
   /** She's been good, just now or for a while, and hasn't been told. */
   get praiseDue(): boolean {
-    if (this.sweet) return !this.told;
+    if (this.sweet) return true;
     if (this.misbehaving) return false;
     return this.earnedLeft > 0 || this.goodFor >= PR.goodAfter;
   }
@@ -315,43 +312,32 @@ export class Shiba {
     this.earnedLeft = PR.freshFor;
   }
 
-  /** Whether there's anything to praise. */
-  get canPraise(): boolean {
-    if (this.praiseCooldown > 0) return false;
-    // (Wishing for something, she'll listen to anything you suggest.)
-    return this.praiseDue || this.behavior === 'wish';
-  }
-
   /** The next one's one too many. */
   get praisedOut(): boolean {
     return this.praiseRoom < 1;
   }
 
   /**
-   * Good girl! Happier, closer to you, and proud of it: she sticks by you for a bit. Told so
-   * too often, she starts to believe it.
+   * Good girl! Said with every stroke. If she's earned it (`due`) she's happier and closer to you,
+   * and sticks by you afterwards (see `fussedOver`); too much of it, earned or not, goes to her head.
    */
-  praise(): void {
-    if (!this.canPraise) return;
-    this.praiseCooldown = PR.cooldown;
-    const due = this.praiseDue;
-    const spoiled = due && this.praisedOut;
-    if (due) this.praiseRoom = Math.max(0, this.praiseRoom - 1);
+  praise(due: boolean): 'proud' | 'smug' | null {
+    const spoiled = this.praisedOut;
+    this.praiseRoom = Math.max(0, this.praiseRoom - 1);
+    this.earnedLeft = this.goodFor = 0;
+    if (!due && !spoiled) return null;
     if (spoiled) {
       this.spoiledLeft = PR.spoiled;
       this.heelLeft = 0;
-      if (this.behavior === 'trot') {
-        this.setTrot();
-        this.recover('smug');
-      }
-    } else if (due) {
-      this.delight(PR.mood, PR.bond);
-      this.heelLeft = Math.max(this.heelLeft, PR.heel);
-      if (this.behavior === 'trot' && !this.recovering) this.recover('proud');
-    }
-    this.earnedLeft = this.goodFor = 0;
-    this.told = this.sweet;
-    this.emit({ type: 'praise', bondGain: due && !spoiled ? PR.bond : 0, spoiled });
+    } else this.delight(PR.mood, PR.bond);
+    this.emit({ type: 'praise', bondGain: spoiled ? 0 : PR.bond, spoiled });
+    return spoiled ? 'smug' : 'proud';
+  }
+
+  /** …and on you go: at heel, or nose in the air. */
+  fussedOver(how: 'proud' | 'smug'): void {
+    if (how === 'proud') this.heelLeft = Math.max(this.heelLeft, PR.heel);
+    this.recover(how);
   }
 
   /** About how long (s) till she's done with this by herself. */
@@ -452,7 +438,7 @@ export class Shiba {
     if (reason === 'finished' && this.def.cooperative === false) {
       this.lastComplianceAt = time;
       // You waited, and she's come along by herself (a cat got away from her? Hardly).
-      if (ended !== 'chase' && !this.told) this.earnPraise();
+      if (ended !== 'chase') this.earnPraise();
     }
     const kind = this.def.cooperative ? null : recoverKind(ended, reason, this.sniffedTarget);
     this.setTrot();
@@ -473,7 +459,7 @@ export class Shiba {
     this.targetX = null;
     this.lookX = null;
     this.sniffedTarget = false;
-    this.sweet = this.told = false;
+    this.sweet = false;
     this.phase = 'active';
     this.phaseTime = 0;
     this.phaseDuration =

@@ -1453,7 +1453,7 @@ export class OwnerView {
   }
 
   /**
-   * A slight, respectful bow toward Miwa when she's been good (the samurai's way of
+   * A slight, respectful bow toward Miwa when she's let somebody go by (the samurai's way of
    * praising her). Ignored mid-bow and for a few seconds after, so it never nods along.
    */
   bow(): void {

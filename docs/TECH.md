@@ -69,7 +69,7 @@ the sim is unaware of them.
 - **Her secret wish:** `sim/Wish.ts` (what, and where the sticks lie) and `WalkSim.stepWish` (showing it, wrong guesses,
   granting it; events `wishHint`, `wishNo`, `wishGranted`; numbers in `TUNING.wish`). The poses are `WalkScene.wishScript`,
   the thought bubbles `ShibaView`. `WalkSimOptions.wish` picks one, or none (`null`).
-- **Stroking her:** `Hud.hitMiwa` turns a press on her into the `pet` action; `WalkSim.askToPet` / `stepPet` run it
+- **Stroking her:** the Pet button, or a press on her (`Hud.hitMiwa`), is the `pet` action; the "good girl" is `Shiba.praise`, said as your hand lands, and she's at heel from when you're done (`fussedOver`); `WalkSim.askToPet` / `stepPet` run it
   (events `petStart`, `petGiven`, `petted`, `petEnd`, `petNo`; numbers in `TUNING.pet`). The hand follows
   `ShibaView.strokePoint` every frame, so it stays on her head as it moves; `OwnerView` stoops and reaches by IK.
 - **People** (`view/people`) are presentation only, except where they stand: that's

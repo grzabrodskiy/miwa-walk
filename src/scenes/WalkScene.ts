@@ -1469,7 +1469,7 @@ export class WalkScene implements Scene {
   /** What you say to her as you do. */
   private petLine(e: SimEvent): void {
     if (e.type === 'petGiven') this.strokes = -1;
-    if (e.type === 'petted') this.speak(this.line(this.voice.pet));
+    if (e.type === 'petted' && !e.praised) this.speak(this.line(this.voice.pet));
     if (e.type === 'petEnd' && e.ducks) {
       this.speak(this.line(this.voice.petDuck));
       if (this.sim.treats > 0) this.hud.petDucked();
@@ -1944,11 +1944,10 @@ export class WalkScene implements Scene {
       this.speak(this.line(this.voice.treat[e.kind]));
       this.owner.tossTreat();
     }
-    // The samurai bows to her when she's been good: praised, or let
+    // The samurai bows to her when she's been good: let
     // a cat, birds or a dog go by.
     if (this.ownerId !== 'samurai') return;
     const good =
-      (e.type === 'praise' && !e.spoiled) ||
       ((e.type === 'catSpotted' || e.type === 'birdsSpotted') && e.ignored) ||
       (e.type === 'reaction' && this.dogPending && e.feeling === 'ignore');
     if (good) this.owner.bow();

@@ -117,9 +117,9 @@ export const TUNING = {
   },
 
   /**
-   * Praise: only when she's earned it. It makes her proud: happier, more trusting, and she
-   * sticks close for a bit. But she can only take so much of it: `room` praises, one more every
-   * `roomEvery` s. Beyond that it goes to her head, and she does as she pleases for `spoiled` s:
+   * "Good girl!", said with every stroke (see `pet`). If she's earned it, it makes her proud: happier,
+   * more trusting, and she sticks close for a bit. But she can only take so much fuss: `room` times, one more
+   * every `roomEvery` s. Beyond that it goes to her head, and she does as she pleases for `spoiled` s:
    * whims this much likelier, and this much sooner.
    */
   praise: {
@@ -128,7 +128,6 @@ export const TUNING = {
     spoiled: 16,
     spoiledOdds: 5,
     spoiledSooner: 0.35,
-    cooldown: 1.2,
     /** It's fresh this long (s) after she's come along by herself, let an animal be, given her paw… */
     freshFor: 5,
     /** …or once she's trotted along nicely for this long (s). */
@@ -136,7 +135,7 @@ export const TUNING = {
     bond: 1.5,
     mood: 0.06,
     /** At heel this long (s): no whims, and straight past posts and shop doors. (Not cats or dogs: that takes a treat.) */
-    heel: 8,
+    heel: 12,
   },
 
   /**
@@ -652,7 +651,7 @@ export const TUNING = {
     gap: 0.8,
     tolerance: 0.05,
     /** One press is this long a stroke (s); hold, and it goes on, up to `most`. */
-    forS: 2.4,
+    forS: 1.9,
     most: 9,
     /** Your hand's on its way there, and back, in this long (s). */
     reach: 0.35,
