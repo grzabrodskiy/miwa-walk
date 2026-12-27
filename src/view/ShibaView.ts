@@ -355,6 +355,7 @@ const RAIN_FACES = { start: '😖', stop: '😄' } as const;
 /** What she makes of each surprise. */
 const FIND_GLYPHS: Record<FindKind, { glyph: string; color: number }> = {
   glove: { glyph: '✨!', color: 0xf2c46b },
+  wallet: { glyph: '✨!', color: 0xf2c46b },
   biscuits: { glyph: '😋', color: 0xf2c46b },
   ball: { glyph: '✨!!', color: 0xc9da5c },
   stick: { glyph: '✨!!', color: 0xe3b778 },

@@ -41,6 +41,7 @@ export const DEED_WORDS: Readonly<Record<Deed, string>> = {
   pose: 'Pose',
   give: 'Give',
   listen: 'Listen',
+  ask: 'Ask',
 };
 /** "Press Fetch": how a notice names it (the HUD adds the key, if there's a keyboard). */
 export const PRESS = /Press (\w+)/;
@@ -48,6 +49,7 @@ export const PRESS = /Press (\w+)/;
 /** What each special thing is, and what Miwa does about it if you press the button. */
 const SPECIALS: Record<Exclude<Special['kind'], 'gossip' | 'swap'>, readonly [string, string]> = {
   glove: ['Somebody lost a glove!', 'pick it up'],
+  wallet: ['Somebody lost a wallet!', 'pick it up'],
   biscuits: ['A bag of dog biscuits!', 'fetch them'],
   ball: ['A ball!', 'pick it up'],
   stick: ['A very good stick!', 'pick it up'],
@@ -61,6 +63,7 @@ const SPECIALS: Record<Exclude<Special['kind'], 'gossip' | 'swap'>, readonly [st
 /** …and while she's about it. */
 const DOING: Readonly<Record<Special['kind'], string>> = {
   glove: 'Miwa’s picking up the glove',
+  wallet: 'Miwa’s picking up the wallet',
   biscuits: 'Miwa’s fetching the biscuits',
   ball: 'Miwa’s fetching the ball',
   stick: 'Miwa’s fetching the stick',
@@ -126,6 +129,7 @@ export function cardsFor(sim: WalkSim): readonly (Choice | Notice)[] | null {
     return [{ title: 'It’s a long story… Walk off if you’ve heard enough' }];
   if (sim.takeBack && sim.deed?.id === 'give')
     return [{ title: `Press ${DEED_WORDS.give} to hand the glove back`, press: true }];
+  if (sim.deed?.id === 'ask') return whose(sim);
   const it = sim.special;
   const notice = it && [sign(sim, it)];
   // (On an errand, it's the errand that counts, but for what's right here.)
@@ -135,6 +139,8 @@ export function cardsFor(sim: WalkSim): readonly (Choice | Notice)[] | null {
   if (notice && sim.shiba.misbehaving && sim.deed?.it && !weighed) return notice;
   const choices = choicesFor(sim);
   if (choices || notice) return choices ?? notice;
+  if (sim.company?.kind === 'wallet' && !sim.visit)
+    return [{ title: 'Whose wallet? Look at the photo ▶ and ask whoever’s in it' }];
   if (sim.owed) return [forThem(sim, sim.owed)];
   const door = sim.shiba.behavior === 'trot' && !sim.theft ? sim.doorNearby : null;
   return door && sim.barred.has(door.chunk)
@@ -260,6 +266,25 @@ function errand(sim: WalkSim, { kind, x }: { kind: 'glove' | 'puppy'; x: number 
           cost: 'Miwa trusts you less',
         },
       ];
+}
+
+/** Somebody right here, and a wallet with a photo in it. */
+function whose(sim: WalkSim): Choice[] {
+  return [
+    {
+      act: 'enter',
+      title: 'Ask if it’s their wallet',
+      gain: 'if it is, you’ve made a friend',
+      cost: `if it isn’t, takes ${TUNING.finds.walletWrong} min`,
+    },
+    {
+      act: 'stay',
+      go: onward(sim),
+      title: 'Walk on',
+      gain: 'no time lost',
+      cost: 'if it was theirs, you’ve kept it',
+    },
+  ];
 }
 
 /** She's walked out with something nobody paid for. */

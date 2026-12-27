@@ -215,7 +215,15 @@ export type SimEvent =
   /** In the shop: there goes a shelf. */
   | { type: 'shopCrash' }
   /** Whoever got their glove back on an earlier walk: a biscuit for Miwa. */
-  | { type: 'metAgain' }
+  /** …or somebody whose wallet it was: with something off the list (`what`), or a grudge (`kept`). */
+  | {
+      type: 'metAgain';
+      from: 'glove' | 'wallet';
+      how: 'returned' | 'kept';
+      what: ShopKind | null;
+    }
+  /** Asked if it's their wallet, and it isn't. */
+  | { type: 'notTheirs'; chunk: number }
   /** Out with something unpaid for in her mouth (`needed`: it's what you came for). */
   | { type: 'theft'; kind: ShopKind; chunk: number; needed: boolean }
   /** …and you went back and paid, or got away with it. */

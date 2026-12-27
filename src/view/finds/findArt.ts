@@ -30,6 +30,19 @@ export function drawGlove(g: Graphics): Graphics {
   return g.stroke({ width: 1.6, color: CUFF_LIGHT, cap: 'round' });
 }
 
+/** Brown leather, a corner of a photo showing: centred on (0, 0), about 40 × 28 px. */
+export const WALLET_TIP = 15;
+export function drawWallet(g: Graphics): Graphics {
+  g.roundRect(-8, -20, 17, 16, 1.5).fill(0xf6efe0); // (the photo, peeping out)
+  g.roundRect(-5.5, -17.5, 12, 10, 1).fill(0x9fc0c4);
+  g.circle(0.5, -11.5, 3.4).fill(0xe6b48d);
+  g.roundRect(-20, -13, 40, 27, 5).fill(0x6e4a30);
+  g.roundRect(-20, -13, 40, 23, 5).fill(0x8a5f3e);
+  g.roundRect(-17, -10, 34, 17, 3).stroke({ width: 1.3, color: 0xc79a6b, alpha: 0.9 });
+  g.roundRect(9, -4, 13, 9, 3).fill(0x6e4a30);
+  return g.circle(14.5, 0.5, 2.2).fill(0xf2c46b);
+}
+
 /** A tennis ball, 10 px round, well loved. */
 export const BALL_R = 10;
 export function drawBall(g: Graphics): Graphics {

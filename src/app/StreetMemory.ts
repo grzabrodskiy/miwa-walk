@@ -16,8 +16,8 @@ export class StreetMemory {
     this.past = this.read();
   }
 
-  onEvent(e: SimEvent, gloveWho: number): void {
-    const next = learn(this.past, e, gloveWho);
+  onEvent(e: SimEvent, gloveWho: number, seed: number): void {
+    const next = learn(this.past, e, gloveWho, seed);
     if (next === this.past) return;
     this.past = next;
     try {
@@ -31,12 +31,16 @@ export class StreetMemory {
     try {
       const raw = JSON.parse(this.storage?.getItem(KEY) ?? 'null') as Partial<Past> | null;
       const shop = (kind: unknown) => SHOP_KINDS.find((k) => k === kind) ?? null;
-      const { who, how } = raw?.glove ?? {};
+      const lost = (it: { who?: unknown; how?: unknown } | null | undefined) => {
+        const { who, how } = it ?? {};
+        if (typeof who !== 'number' || (how !== 'returned' && how !== 'kept')) return null;
+        return { who, how } as const;
+      };
       return {
         owed: shop(raw?.owed),
         fond: shop(raw?.fond),
-        glove:
-          typeof who === 'number' && (how === 'returned' || how === 'kept') ? { who, how } : null,
+        glove: lost(raw?.glove),
+        wallet: lost(raw?.wallet),
       };
     } catch {
       return NO_PAST; // (blocked, or not something we wrote)

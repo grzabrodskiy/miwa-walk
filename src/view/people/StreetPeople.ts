@@ -16,7 +16,9 @@ import {
   type Look,
   standingAt,
   type StandingPerson,
+  type StandingRole,
   walkerAt,
+  walletOwnerAt,
   type WalkerRole,
 } from './cast';
 import { doorTraffic, holdFor, PACE_ACCEL, paceBy } from './giveWay';
@@ -56,6 +58,7 @@ const MUST_SAY: ReadonlySet<PeopleMoment> = new Set<PeopleMoment>([
   'away',
   'paid',
   'settled',
+  ...(['notMine', 'walletBack', 'friend', 'robbed'] as const),
 ]);
 /** …and these wait for the choices to clear, rather than go unsaid. */
 const WORTH_WAITING: ReadonlySet<PeopleMoment> = new Set<PeopleMoment>([
@@ -165,14 +168,21 @@ export class StreetPeople {
       this.say(s, 'paw');
     } else if (e.type === 'ask') this.asked(e.chunk, e.kind, e.how);
     else if (e.type === 'metAgain') this.fanWaves = FAN_WAVE_S;
-    else if (e.type === 'findEnd' && e.how === 'returned') {
+    else if (e.type === 'notTheirs') {
+      const s = this.standing.get(e.chunk);
+      if (!s) return;
+      s.greeted = true;
+      this.quiet = Math.min(this.quiet, 0.3);
+      this.say(s, 'notMine');
+    } else if (e.type === 'findEnd' && e.how === 'returned') {
       const puppy = e.kind === 'puppy';
-      const s = this.standing.get(puppy ? PUP_OWNER : GLOVE_OWNER);
+      const wallet = e.kind === 'wallet';
+      const s = puppy ? this.standing.get(PUP_OWNER) : this.loser(wallet ? 'wallet' : 'glove');
       if (!s) return;
       if (puppy) s.view.wave(); // (jumping up and down)
       s.greeted = true;
       this.quiet = Math.min(this.quiet, 0.7); // (it has to reach them first)
-      this.say(s, puppy ? 'pupHome' : 'thanks');
+      this.say(s, puppy ? 'pupHome' : wallet ? 'walletBack' : 'thanks');
     } else if ((e.type === 'theft' || e.type === 'theftEnd') && this.keeperOut(e.chunk)) {
       const s = this.standing.get(e.chunk)!;
       s.view.cross = !(e.type === 'theftEnd' && e.how === 'paid');
@@ -231,16 +241,22 @@ export class StreetPeople {
   /** The biscuit's away: where from (global), if whoever brought it is about. */
   tossBiscuit = (out: Point): Point | null => this.standing.get(FAN)?.view.tossBiscuit(out) ?? null;
 
+  /** …or whatever else they had for you. */
+  fanGift = this.tossBiscuit;
+
   /** Whoever keeps this shop is standing out in front of it. */
   keeperOut = (chunk: number): boolean => this.standing.get(chunk)?.role === 'keeper';
 
   /** Where whoever lost the glove has a hand out (global), if they're about. */
-  gloveHand = (out: Point): Point | null =>
-    this.standing.get(GLOVE_OWNER)?.view.handGlobal(out) ?? null;
+  gloveHand = (out: Point, kind: 'glove' | 'wallet'): Point | null =>
+    this.loser(kind)?.view.handGlobal(out) ?? null;
+  private loser(kind: 'glove' | 'wallet') {
+    return this.standing.get(kind === 'wallet' ? (this.sim.wallet?.chunk ?? NaN) : GLOVE_OWNER);
+  }
 
   /** …and they have it. */
-  gloveTaken = (size: number, dir: 1 | -1): void =>
-    this.standing.get(GLOVE_OWNER)?.view.takeGlove(size, dir);
+  gloveTaken = (size: number, dir: 1 | -1, kind: 'glove' | 'wallet'): void =>
+    this.loser(kind)?.view.takeGlove(size, dir, kind);
 
   update(f: PeopleFrame): void {
     const left = (f.cameraPx - f.anchorX) / PX_PER_M;
@@ -289,7 +305,7 @@ export class StreetPeople {
       if (this.standing.has(i)) continue;
       const ask = this.sim.asks.find((a) => a.chunk === i);
       const who = ask && ASKERS[ask.kind];
-      this.stand(i, standingAt(this.sim.seed, i, this.busy, who), left, right);
+      this.stand(i, this.whoAt(i, who), left, right);
     }
     const { gloveOwner, fan, gloveWho, pupOwner, seed } = this.sim;
     if (pupOwner && !this.standing.has(PUP_OWNER))
@@ -297,8 +313,13 @@ export class StreetPeople {
     if (gloveOwner && !this.standing.has(GLOVE_OWNER))
       this.stand(GLOVE_OWNER, gloveOwnerAt(gloveWho, gloveOwner.x), left, right);
     if (fan && !this.standing.has(FAN)) {
-      this.stand(FAN, gloveOwnerAt(gloveWho, fan.x), left, right);
-      if (!fan.met) this.standing.get(FAN)?.view.bringBiscuit();
+      const them = fan.from === 'wallet' ? walletOwnerAt : gloveOwnerAt;
+      this.stand(FAN, them(fan.who, fan.x), left, right);
+      const view = this.standing.get(FAN)?.view;
+      if (view) view.cross = fan.how === 'kept';
+      const what = this.sim.savedForYou;
+      if (!fan.met && what) view?.bring(drawnItem(what, seed), GOODS_SIZE);
+      else if (!fan.met && fan.how === 'returned') view?.bringBiscuit();
     }
     const raining = this.sim.weather.intensity > 0.2;
     const { paw } = this.sim;
@@ -311,7 +332,7 @@ export class StreetPeople {
       if (s === this.standing.get(GLOVE_OWNER))
         s.view.askFor(this.sim.company?.kind === 'glove' && d !== null && Math.abs(d) < ASK_M);
       if (fan && s === this.standing.get(FAN))
-        s.view.askFor(!fan.met && d !== null && Math.abs(d) < ASK_M);
+        s.view.askFor(!fan.met && fan.how === 'returned' && d !== null && Math.abs(d) < ASK_M);
       const ask = this.sim.asks.find((a) => a.chunk === key);
       if (ask) this.attend(s, ask, d);
       // (Somebody looking for a glove speaks up sooner: Miwa may well have it. So does
@@ -320,6 +341,16 @@ export class StreetPeople {
       const within = eager ? HELLO_M + 1 : HELLO_M;
       if (d !== null && !s.greeted && Math.abs(d) < within) this.greet(s);
     }
+  }
+
+  /** Whoever's outside this building. (Whose wallet it is, there's no mistaking: nobody else looks like that.) */
+  private whoAt(chunk: number, who?: StandingRole): StandingPerson | null {
+    const { seed, wallet } = this.sim;
+    const p = standingAt(seed, chunk, this.busy, who);
+    if (!p || !wallet) return p;
+    const owner = walletOwnerAt(seed, p.x, p.side);
+    if (chunk === wallet.chunk) return owner;
+    return p.role === owner.role ? standingAt(seed, chunk, this.busy, 'keeper') : p;
   }
 
   /** (Nobody's in shorts in the snow.) */
@@ -407,7 +438,8 @@ export class StreetPeople {
       return;
     }
     if (s === this.standing.get(FAN)) {
-      this.say(s, 'again');
+      const { from, how } = this.sim.fan!;
+      this.say(s, how === 'kept' ? 'robbed' : from === 'wallet' ? 'friend' : 'again');
       return;
     }
     // A shop that remembers them.

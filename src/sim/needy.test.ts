@@ -83,7 +83,7 @@ describe('a lost puppy', () => {
       }
     }
     expect(lost).toBeGreaterThan(50);
-    expect(gloves).toBeGreaterThan(50);
+    expect(gloves).toBeGreaterThan(30);
   });
 
   it('walked home: she sits down beside her person, and Miwa trusts you far more', () => {

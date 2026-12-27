@@ -152,7 +152,9 @@ describe('a street that remembers', () => {
     expect(met).toBe(true);
     expect(sim.shiba.mood).toBeGreaterThan(mood + P.fanMood * 0.9);
     expect(find(run(sim, 5, { move: 1 }), 'metAgain')).toBeUndefined(); // (one each)
-    expect(learn(past, { type: 'metAgain' }, 42)).toEqual(NO_PAST);
+    expect(
+      learn(past, { type: 'metAgain', from: 'glove', how: 'returned', what: null }, 42),
+    ).toEqual(NO_PAST);
   });
 
   it('whoever didn’t has lost the other one now: a second chance', () => {

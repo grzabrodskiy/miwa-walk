@@ -35,6 +35,7 @@ import { ChoiceStrip } from './ChoiceStrip';
 import { cardsFor, type Choice, DEED_WORDS, littleThing, type Notice, PRESS } from './choices';
 import { polaroid, polaroidHeight } from './photos/polaroid';
 import type { WalkDiary } from './walkDiary';
+import { walletOwnerAt } from './people/cast';
 import { WinsCard } from './WinsCard';
 import { winOf } from './wins';
 import type { OwnerId } from '@/scenes/voices';
@@ -888,6 +889,7 @@ export class Hud {
       room: this.cardsEnd - this.listH - 16,
       folded,
       seed: sim.seed,
+      photo: sim.company?.kind === 'wallet' ? walletOwnerAt(sim.seed, 0).look : null,
       dt,
     });
     // A ring that pops out from the item just ticked off.

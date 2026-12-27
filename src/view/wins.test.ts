@@ -13,6 +13,13 @@ describe('the good deeds under the shopping list', () => {
     expect(winOf(swap)?.got).toEqual({ item: 'tea' });
   });
 
+  it('counts the wallet as a new friend, and what a friend brings on a later walk', () => {
+    expect(winOf({ type: 'findEnd', kind: 'wallet', how: 'returned' })?.got).toBe('friend');
+    const met = { type: 'metAgain', from: 'wallet', what: 'tea' } as const;
+    expect(winOf({ ...met, how: 'returned' })?.got).toEqual({ item: 'tea' });
+    expect(winOf({ ...met, how: 'kept', what: null })).toBeNull();
+  });
+
   it('never claims treats there was no room for', () => {
     expect(winOf({ type: 'findEnd', kind: 'glove', how: 'returned', treats: 0 })?.got).toBe(
       'trust',

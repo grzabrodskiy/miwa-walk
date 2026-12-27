@@ -211,7 +211,7 @@ A two-layer stamina model:
 HUD: a strength bar, with the endurance lost so far shown as a dark tail.
 
 **The top of the screen** has three things and no more: a slim card top left (the owner's face and strength, Miwa's face and mood, the word written in
-the bar); a card top right for the errand (the time left, and the list: names as you set off, then folded to its pictures; tap for the names), with the walk's good deeds in a card of their own right under it, once there are any (each one's picture and what came of it: treats, something off the list, or her trust; a new one's written out for 6 s, then it folds with the list); and
+the bar); a card top right for the errand (the time left, and the list: names as you set off, then folded to its pictures; tap for the names), with the walk's good deeds in a card of their own right under it, once there are any (each one's picture and what came of it: treats, something off the list, her trust, or a new friend; a new one's written out for 6 s, then it folds with the list); and
 between them the one place for words. How many treats there are is on the Treat button. Settings are at the bottom.
 
 Long-term, the owner's body shows it instead: posture, breathing, an arm
@@ -322,7 +322,7 @@ stalk, then let go of walk. Keep walking and she drags you along after it.
   something you can't already see: no "just browsing", no "praise!". Cards are plain phrases anybody would say ("uses 1 of your 3 treats", not "1 of your 3"),
   name who it's for, wrap rather than shrink, and pressing one does what it says.
 - **One button for the street** (`WalkSim.deed`; W / ↑, or press the thing or its card). It always does the one thing under the arrow, and says what: Enter (a door), Pay
-  (unpaid goods), Fetch (glove, ball, stick, biscuits), Meet (kittens, butterfly), Help (a lost puppy, the gentleman), Share (the shy dog), Pose (the photographer),
+  (unpaid goods), Fetch (glove, wallet, ball, stick, biscuits), Ask (whose wallet?), Meet (kittens, butterfly), Help (a lost puppy, the gentleman), Share (the shy dog), Pose (the photographer),
   Give (back to whoever's it is), Listen (the gossip); greyed "Enter" when there's nothing. It hops when the word changes.
   **One action at a time, and the arrow is always over it**: pointing down means press; there's never a second one, never none while the button's lit, and
   tapping anything else is just walking. Things on the pavement come before a door (the lost puppy and the gentleman from as far off as their arrow shows, the rest within
@@ -480,6 +480,10 @@ that the director fills based on day, weather and time of day.
     trusts you more. **Run for it** (you're quicker till you're 4.5 m off) and
     you have what you came for; but that shop won't have you back, no other shop gives her a titbit or
     you treats today, and the shopkeepers have all heard.
+  - **The lost wallet** (about one walk in four, never with the glove or the puppy): there's a photo in it, pinned under the list while Miwa carries it.
+    Whoever's in it is standing 5 to 38 m further on, usually not the first person you come to. By anybody she might ask, the button's **Ask** (once each). The right
+    one: a friend for life, and a lot of Miwa's trust. The wrong one: 2 minutes gone. Walk 7 m on past the right one (or as far off the other way)
+    and you've kept it: 2 treats, and Miwa trusts you less.
   - **The lost puppy** (four walks in ten, never with the glove): a child is calling for Kinako; 13 to
     19 m further on there she sits, all alone, mouth turned down. Let Miwa say hello and she comes along.
     **Walk her home** and she tears off to sit by her child: Miwa trusts you far more, you get a
@@ -530,6 +534,8 @@ that the director fills based on day, weather and time of day.
   - *Gave the glove back*: the same person's out on the street with a biscuit, and tosses it to
     her as she passes. (No lost glove that day: they've both on.)
   - *Kept the glove*: the same person's lost the other one now. A second chance.
+  - *Gave the wallet back*: they're out early on with something off your list, and it goes straight in the basket (never the last thing on it).
+  - *Kept the wallet*: they're out there cross, fist in the air, and Miwa's a bit ashamed (mood and trust ↓).
   - Miwa never balks at the door of a shop that knows her.
   - Won by the basic bot (150 streets, the same ones each time): 68% with nothing to remember, 65% owing a shop
     (whether it settles up or not), 73% with a shop that's saved her something (its own streets).

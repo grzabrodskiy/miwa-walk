@@ -77,6 +77,8 @@ const PASTS: readonly { name: string; past: Past }[] = [
   { name: 'paid at the bakery', past: { ...NO_PAST, fond: 'bakery' } },
   { name: 'gave the glove back', past: { ...NO_PAST, glove: { who: 1, how: 'returned' } } },
   { name: 'kept the glove', past: { ...NO_PAST, glove: { who: 1, how: 'kept' } } },
+  { name: 'gave the wallet back', past: { ...NO_PAST, wallet: { who: 1, how: 'returned' } } },
+  { name: 'kept the wallet', past: { ...NO_PAST, wallet: { who: 1, how: 'kept' } } },
 ];
 
 /**
@@ -346,7 +348,7 @@ export class Game {
       },
       onSimEvent: (e, sim) => {
         this.haptics.onEvent(e);
-        if (remembers) this.street.onEvent(e, sim.gloveWho);
+        if (remembers) this.street.onEvent(e, sim.gloveWho, sim.seed);
       },
       reducedMotion: () => this.reducedMotion.matches,
       album: {

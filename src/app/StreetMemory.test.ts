@@ -15,12 +15,14 @@ describe('what the street remembers', () => {
     const s = storage();
     const m = new StreetMemory(s);
     expect(m.past).toEqual(NO_PAST);
-    m.onEvent({ type: 'theftEnd', kind: 'cheese', chunk: 3, how: 'away' }, 7);
-    m.onEvent({ type: 'findEnd', kind: 'glove', how: 'returned' }, 7);
+    m.onEvent({ type: 'theftEnd', kind: 'cheese', chunk: 3, how: 'away' }, 7, 9);
+    m.onEvent({ type: 'findEnd', kind: 'glove', how: 'returned' }, 7, 9);
+    m.onEvent({ type: 'findEnd', kind: 'wallet', how: 'kept' }, 7, 9);
     expect(new StreetMemory(s).past).toEqual({
       owed: 'cheese',
       fond: null,
       glove: { who: 7, how: 'returned' },
+      wallet: { who: 9, how: 'kept' },
     });
   });
 
@@ -28,7 +30,7 @@ describe('what the street remembers', () => {
     for (const bad of ['{', '5', '"x"', '{"owed":"bank","glove":{"who":"me","how":"kept"}}'])
       expect(new StreetMemory(storage(bad)).past).toEqual(NO_PAST);
     const m = new StreetMemory(null);
-    m.onEvent({ type: 'theftEnd', kind: 'bakery', chunk: 1, how: 'paid' }, 1);
+    m.onEvent({ type: 'theftEnd', kind: 'bakery', chunk: 1, how: 'paid' }, 1, 9);
     expect(m.past.fond).toBe('bakery');
   });
 });

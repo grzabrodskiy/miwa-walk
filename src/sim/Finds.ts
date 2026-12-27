@@ -23,13 +23,14 @@ export const FIND_KINDS = [
   'pigeon',
   'friend',
   'puppy',
+  'wallet',
 ] as const;
 /** (…and a stick, if that's what she's been wishing for: Wish.ts.) */
 export type FindKind = (typeof FIND_KINDS)[number] | 'stick';
 const AT_A_POST = ['biscuits', 'ball', 'butterfly'] as const;
 /** In her mouth: she can't eat or scream without letting go. */
 export const inMouth = (kind: FindKind | undefined): boolean =>
-  kind === 'glove' || kind === 'ball' || kind === 'stick';
+  kind === 'glove' || kind === 'wallet' || kind === 'ball' || kind === 'stick';
 
 export interface ScentSpot {
   x: number;
@@ -114,7 +115,7 @@ export function hideFinds(
   // (With both their gloves on, they've none to lose.)
   const chance = before === 'returned' || pup !== null ? 0 : before === 'kept' ? 1 : F.gloveChance;
   const lost = dropGlove(seed, street, chance);
-  const fan = before === 'returned' ? seatFan(seed, street) : null;
+  const fan = past.wallet || before === 'returned' ? seatFan(seed, street) : null;
   for (const spot of scentSpots) {
     if (!spot.fresh || spot.find || !rng.chance(F.atPostChance)) continue;
     const kind = bag.shift();
@@ -194,6 +195,51 @@ function dropGlove(seed: number, street: Street, chance: number): number | null 
     return x;
   }
   return null;
+}
+
+/** Somebody's wallet, today: whose it is, and who's been asked. */
+export interface Wallet {
+  /** The building its owner's outside, and where they are (m). */
+  readonly chunk: number;
+  readonly x: number;
+  readonly asked: Set<number>;
+}
+
+/**
+ * A wallet at the first fresh post with some of these people further on: one of them's in the photo.
+ */
+export function dropWallet(
+  seed: number,
+  spots: readonly ScentSpot[],
+  people: readonly { chunk: number; x: number }[],
+): Wallet | null {
+  const rng = new Rng(seed ^ 0x3a11e7);
+  if (!rng.chance(F.walletChance)) return null;
+  const [from, to] = F.walletWithin;
+  const free = spots.filter((s) => s.fresh && s.x >= from && s.x <= to); // (what's there can wait)
+  // (Somebody else to ask on the way, if there's such a post.)
+  for (const least of [2, 1])
+    for (const spot of free) {
+      const wallet = walletFor(spot.x, people, rng, least);
+      if (!wallet) continue;
+      spot.find = 'wallet';
+      return wallet;
+    }
+  return null;
+}
+
+export function walletFor(
+  x: number,
+  people: readonly { chunk: number; x: number }[],
+  rng: Rng,
+  least = 1,
+): Wallet | null {
+  const [near, far] = F.walletOwnerOn;
+  const ahead = people.filter((p) => p.x - x >= near && p.x - x <= far);
+  if (ahead.length < least) return null;
+  // (Not the first one you come to, if there's anyone else: that's what the photo's for.)
+  const { chunk, x: at } = rng.pick(ahead.length > 1 ? ahead.slice(1) : ahead);
+  return { chunk, x: at, asked: new Set() };
 }
 
 /** Somewhere with room to stand, early on; or nowhere, today. */

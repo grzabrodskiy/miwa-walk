@@ -3,7 +3,7 @@ import { clamp, clamp01, damp, lerp, smoothstep } from '@/core/math';
 import { Spring } from '@/core/Spring';
 import { HEAD_Y, type Reach } from '../OwnerFacing';
 import type { StandingPerson } from './cast';
-import { drawGlove, GLOVE_TIP } from '../finds/findArt';
+import { drawGlove, drawWallet, GLOVE_TIP, WALLET_TIP } from '../finds/findArt';
 import { drawTreat } from '../treatArt';
 import { headRoom } from './face';
 import { drawUmbrella } from './props';
@@ -214,10 +214,10 @@ export class StandingView {
    * They have hold of it, by the fingertips: `size` is how big it was in Miwa's mouth
    * (global scale) and `dir` which way it pointed, so nothing changes as it's passed over.
    */
-  takeGlove(size: number, dir: 1 | -1): void {
+  takeGlove(size: number, dir: 1 | -1, kind: 'glove' | 'wallet' = 'glove'): void {
     if (this.glove) return;
-    const g = drawGlove(new Graphics());
-    g.pivot.x = GLOVE_TIP;
+    const g = kind === 'wallet' ? drawWallet(new Graphics()) : drawGlove(new Graphics());
+    g.pivot.x = kind === 'wallet' ? WALLET_TIP : GLOVE_TIP;
     this.underHands(g);
     this.glove = { g, t: 0, dir, size };
     this.greetT = -1;

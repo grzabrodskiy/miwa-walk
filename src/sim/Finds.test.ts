@@ -27,7 +27,9 @@ function street(kind: FindKind, who?: FriendId): WalkSim {
     sim.owner.x = sim.owner.prevX = at - TUNING.shiba.trotOffset;
     sim.shiba.x = sim.shiba.prevX = at;
     sim.shiba.phaseDuration = 1e6; // (no whims of her own while we're looking)
-    expect(sim.spawnFind(kind, who)).toBe(true);
+    const there = sim.spawnFind(kind, who);
+    if (!there && kind === 'wallet') continue; // (nobody further on whose it could be)
+    expect(there).toBe(true);
     return sim;
   }
 }

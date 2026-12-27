@@ -80,9 +80,11 @@ export class WalkDiary {
   shared: 'one' | 'last' | null = null;
   gloveBack = false;
   gloveKept = false;
+  walletBack = false;
+  walletKept = false;
   /** Remembered from an earlier walk: the shop they settled up with; a biscuit from a friend. */
   settled: ShopKind | null = null;
-  metAgain = false;
+  metAgain: Extract<SimEvent, { type: 'metAgain' }> | null = null;
   /** Something she walked out of a shop with, and how that ended (null: it hasn't). */
   theft: { what: GagId; how: 'paid' | 'away' | null } | null = null;
   private lastX: number;
@@ -195,7 +197,10 @@ export class WalkDiary {
         break;
       case 'findEnd':
         if (e.kind === 'puppy') this.puppy = e.how === 'returned' ? 'home' : 'along';
-        else if (e.how === 'returned') this.gloveBack = true;
+        else if (e.kind === 'wallet') {
+          this.walletBack = e.how === 'returned';
+          this.walletKept = e.how === 'kept';
+        } else if (e.how === 'returned') this.gloveBack = true;
         else if (e.how === 'kept') this.gloveKept = true;
         break;
       case 'pawGiven':
@@ -217,7 +222,7 @@ export class WalkDiary {
         this.shared = e.last ? 'last' : 'one';
         break;
       case 'metAgain':
-        this.metAgain = true;
+        this.metAgain = e;
         break;
       case 'theft':
         this.theft = { what: this.gags.pop()!, how: null };
@@ -275,6 +280,7 @@ const FIND_ORDER: readonly FindKind[] = [
   'puppy',
   'kittens',
   'glove',
+  'wallet',
   'pigeon',
   'friend',
   'butterfly',
@@ -294,6 +300,7 @@ const FIND_STORIES: Record<FindKind, string> = {
   puppy: 'She found little Kinako, all by herself.',
   kittens: 'She made friends with a whole box of kittens.',
   glove: 'She found somebody’s lost glove.',
+  wallet: 'She found somebody’s lost wallet.',
   pigeon: 'A white pigeon rode along on her back.',
   friend: 'A shiba friend trotted along with you.', // (or by name: friendStory)
   butterfly: 'A butterfly sat on her nose.',
@@ -433,9 +440,13 @@ export function writeStory(d: WalkDiary, f: WalkFacts): WalkStory {
             ? 'She found a lost glove, and you went all the way back to return it. Hero!'
             : best === 'glove' && d.gloveKept
               ? 'She found somebody’s lost glove and kept it. It’s her favourite thing now.'
-              : best === 'friend' && d.friends.length
-                ? friendStory(d.friends)
-                : FIND_STORIES[best],
+              : best === 'wallet' && d.walletBack
+                ? 'She found a wallet, and you found the face in the photo. A friend for life!'
+                : best === 'wallet' && d.walletKept
+                  ? 'She found somebody’s wallet, and it went on biscuits. Somebody will remember that.'
+                  : best === 'friend' && d.friends.length
+                    ? friendStory(d.friends)
+                    : FIND_STORIES[best],
     );
   if (d.paws)
     add(
@@ -488,7 +499,15 @@ export function writeStory(d: WalkDiary, f: WalkFacts): WalkStory {
     const story = ASK_STORIES[`${kind} ${how}`];
     if (story) add(8, story);
   }
-  if (d.metAgain) add(8, 'Whoever got their glove back had a biscuit waiting for her.');
+  if (d.metAgain)
+    add(
+      8,
+      d.metAgain.how === 'kept'
+        ? 'You ran into somebody who’d like their wallet back.'
+        : d.metAgain.from === 'glove'
+          ? 'Whoever got their glove back had a biscuit waiting for her.'
+          : 'Whoever got their wallet back had something waiting for you.',
+    );
   if (d.gags.length) add(7, GAG_STORIES[d.gags[d.gags.length - 1]!]);
   const turn = [...d.turns].reverse().find((t) => TURN_STORIES[t.turn]);
   if (turn) add(7, TURN_STORIES[turn.turn]!.replace('{shop}', SHOP_ITEMS[turn.at].shop));

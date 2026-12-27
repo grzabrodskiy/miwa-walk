@@ -1,5 +1,7 @@
 import { Container, Graphics, type Text } from 'pixi.js';
-import { drawGlove } from './finds/findArt';
+import { drawGlove, drawWallet } from './finds/findArt';
+import type { Look } from './people/cast';
+import { drawHead, Turned } from './people/face';
 import { PALETTE } from './palette';
 import { drawItem } from './shopItems';
 import { drawTreat } from './treatArt';
@@ -9,6 +11,8 @@ const U = PALETTE.ui;
 const GOLD = 0xf2c46b;
 const ROW = 46;
 const TOP = 34;
+/** The photo's part of the card, above the deeds. */
+const PHOTO_H = 100;
 /** A new one's written out for this long (s), even with the list folded. */
 const FRESH_S = 6;
 const POP_S = 0.7;
@@ -20,6 +24,8 @@ export interface WinsFrame {
   room: number;
   folded: boolean;
   seed: number;
+  /** Whose wallet Miwa's carrying: the photo in it. */
+  photo: Look | null;
   dt: number;
 }
 
@@ -33,6 +39,9 @@ export class WinsCard {
   private readonly icons = new Container();
   private readonly pulse = new Graphics();
   private readonly title: Text;
+  /** Who to look out for: the photo in the wallet, kept in sight while she has it. */
+  private readonly photo = new Container();
+  private photoOf: Look | null = null;
   private readonly wins: { win: Win; name: Text }[] = [];
   private key = '';
   private fresh = 0;
@@ -42,7 +51,7 @@ export class WinsCard {
   constructor(private readonly label: (text: string, size: number, color: number) => Text) {
     this.title = label('Good deeds', 16, U.textDim);
     this.title.anchor.set(0, 0.5);
-    this.root.addChild(this.bg, this.title, this.icons, this.pulse);
+    this.root.addChild(this.bg, this.title, this.icons, this.photo, this.pulse);
     this.root.visible = false;
   }
 
@@ -67,21 +76,28 @@ export class WinsCard {
     this.key = '';
   }
 
-  update({ top, width, room, folded, seed, dt }: WinsFrame): void {
+  update({ top, width, room, folded, seed, photo, dt }: WinsFrame): void {
     const n = this.wins.length;
-    if (!n) return;
+    if (!!photo !== !!this.photoOf) this.show(photo);
+    if (!n && !photo) {
+      this.root.visible = false;
+      return;
+    }
+    const above = photo ? PHOTO_H : 0;
     this.fresh = Math.max(0, this.fresh - dt);
     // Written out, or just the new one, or pictures: whatever there's room for.
-    const fits = (rows: number) => TOP + rows * ROW + 8 <= room;
+    const fits = (rows: number) => above + (n ? TOP + rows * ROW + 8 : 0) <= room;
     const across = Math.max(1, Math.floor((width - 20) / 53));
     const how = !folded && fits(n) ? 'all' : this.fresh > 0 && fits(1) ? 'new' : 'icons';
     const rows = how === 'all' ? n : how === 'new' ? 1 : Math.ceil(n / across);
-    this.root.visible = fits(rows);
+    // (No room for it all? The photo's what's wanted now.)
+    const deeds = n > 0 && fits(rows);
+    this.root.visible = deeds || !!photo;
     this.root.y = top + 8;
-    const key = [how, n, width].join();
+    const key = [how, n, width, above, deeds].join();
     if (key !== this.key) {
       this.key = key;
-      this.lay(how, rows, across, width, seed);
+      this.lay(how, rows, across, width, seed, above, deeds);
     }
     this.pop = Math.max(0, this.pop - dt);
     const k = this.pop / POP_S;
@@ -92,25 +108,60 @@ export class WinsCard {
         .stroke({ width: 3, color: GOLD, alpha: k });
   }
 
-  private lay(how: 'all' | 'new' | 'icons', rows: number, across: number, w: number, seed: number) {
+  /** The photo, like a print pinned up, and what to do about it. */
+  private show(photo: Look | null): void {
+    this.photoOf = photo;
+    this.key = '';
+    for (const c of this.photo.removeChildren()) c.destroy({ children: true });
+    if (!photo) return;
+    const face = new Graphics();
+    drawHead(face, photo, new Turned(1, 0), 0, { blink: false, joy: 0.4, hatLift: 0, petHop: 0 });
+    face.scale.set(0.82);
+    face.position.set(49, 50);
+    const mask = new Graphics().rect(17, 13, 64, 66).fill(0xffffff);
+    face.mask = mask;
+    const print = new Graphics()
+      .roundRect(12, 8, 74, 84, 4)
+      .fill(0xf6efe0)
+      .rect(17, 13, 64, 66)
+      .fill(0x9fc0c4);
+    const words = this.label('Whose wallet?', 18, U.text);
+    words.style.wordWrap = true;
+    words.style.wordWrapWidth = 130;
+    words.anchor.set(0, 0.5);
+    words.position.set(100, 50);
+    this.photo.addChild(print, face, mask, words);
+  }
+
+  private lay(
+    how: 'all' | 'new' | 'icons',
+    rows: number,
+    across: number,
+    w: number,
+    seed: number,
+    above: number,
+    deeds: boolean,
+  ): void {
     const n = this.wins.length;
     for (const c of this.icons.removeChildren()) c.destroy();
-    this.title.position.set(16, TOP / 2 + 3);
+    this.title.visible = this.icons.visible = this.pulse.visible = deeds;
+    this.title.y = above + TOP / 2 + 3;
     // (Wide enough for its words, whatever the list's doing; it grows to the left.)
-    const wide = how === 'icons' ? w : Math.max(w, this.need);
+    const wide = how === 'icons' || !deeds ? w : Math.max(w, this.need);
     const x0 = w - wide;
     this.title.x = x0 + 16;
+    this.photo.x = x0;
     this.bg
       .clear()
-      .roundRect(x0, 0, wide, TOP + rows * ROW + 8, 18)
+      .roundRect(x0, 0, wide, above + (deeds ? TOP + rows * ROW + 8 : 0), 18)
       .fill({ color: U.panel, alpha: 0.86 });
     this.wins.forEach(({ win, name }, i) => {
       const row = how === 'all' ? i : how === 'new' ? 0 : Math.floor(i / across);
       const shown = how !== 'new' || i === n - 1;
       const cell = (w - 20) / across;
       const cx = how === 'icons' ? 10 + cell * ((i % across) + 0.5) : x0 + 34;
-      const cy = TOP + (row + 0.5) * ROW;
-      name.visible = shown && how !== 'icons';
+      const cy = above + TOP + (row + 0.5) * ROW;
+      name.visible = deeds && shown && how !== 'icons';
       name.position.set(x0 + 64, cy);
       if (!shown) return;
       this.popAt = { x: cx, y: cy }; // (the last one's the new one)
@@ -129,6 +180,7 @@ export class WinsCard {
   private reward({ got }: Win, right: number, cy: number, seed: number): void {
     const g = new Graphics();
     if (got === 'trust') heart(g, right - 12, cy, 10, 0xf0a08c);
+    else if (got === 'friend') smile(g, right - 12, cy);
     else if ('item' in got) drawItem(g, got.item, right - 14, cy + 14, 0.58, 0, seed);
     else {
       const count = this.label(`+${got.treats}`, 18, GOLD);
@@ -140,6 +192,15 @@ export class WinsCard {
     }
     this.icons.addChild(g);
   }
+}
+
+/** A friend for life. */
+function smile(g: Graphics, x: number, y: number): void {
+  g.circle(x, y, 11).fill(GOLD);
+  g.circle(x - 4, y - 3, 1.6)
+    .circle(x + 4, y - 3, 1.6)
+    .fill(0x4a3a20);
+  g.arc(x, y + 0.5, 6, 0.35, Math.PI - 0.35).stroke({ width: 2, color: 0x4a3a20, cap: 'round' });
 }
 
 function heart(g: Graphics, x: number, y: number, r: number, color: number): void {
@@ -156,6 +217,10 @@ export function drawDeed(id: WinId): Graphics {
     case 'glove':
       drawGlove(g).scale.set(0.66);
       g.rotation = -0.5;
+      break;
+    case 'wallet':
+      drawWallet(g).scale.set(0.68);
+      g.pivot.y = -2;
       break;
     case 'puppy':
       dogFace(g, 0xeac995, 0xd9ac6c, 0xfff3de, true);
@@ -189,6 +254,9 @@ export function drawDeed(id: WinId): Graphics {
         .fill(0xffffff)
         .circle(9, -3, 1.5)
         .fill(GOLD);
+      break;
+    case 'friend':
+      smile(g, 0, 0);
       break;
     case 'wish':
       g.star(0, 1, 5, 13, 5.8).fill(GOLD);

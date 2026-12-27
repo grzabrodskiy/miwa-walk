@@ -121,6 +121,9 @@ the zoomies. The shy dog is an `NpcDog` with `shy` set: Miwa's greeting stops sh
 and waits (`shyWaiting`), and a treat pressed while `shyOne` goes to it (`treatShared`, then `shyOut`);
 `NpcDogView` hides it behind a `Planter` and hops it out. Numbers: `TUNING.puppy`, `TUNING.shy`; tests: `needy.test.ts`.
 
+A wallet (`dropWallet`, `WalkSim.wallet`) belongs to one of the people already standing further on: the sim knows which building, and the view
+(`cast.walletOwnerAt`) who that is, the same in the photo, on the street and on the next walk; nobody else outside looks like them (`StreetPeople.whoAt`).
+
 Between walks: `sim/past.ts` is what the street remembers (`Past`) and how each event changes it
 (`learn`, pure). `app/StreetMemory` keeps it in localStorage and hands it to the next `WalkSim`,
 which works out who knows them (`regulars`, `fan`, `gloveWho`). `meetAgain` picks a street with

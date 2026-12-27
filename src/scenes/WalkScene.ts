@@ -1838,15 +1838,44 @@ export class WalkScene implements Scene {
     }
     if (e.type === 'metAgain') {
       this.foundAt = this.sim.time;
-      this.biscuitDue = true;
-      this.nextLine = { text: this.line(this.voice.metAgain), wait: 2 }; // (hello first)
+      const { what, how, from } = e;
+      const gift = what && this.people.fanGift(this.treatPt);
+      if (what && gift) {
+        // Something off the list, straight into the basket.
+        this.finds.toBasket(drawnItem(what, this.sim.seed), gift);
+        this.boughtThisVisit = null;
+        this.loot = { kind: what, left: 0.7 };
+        this.hud.toast(
+          `A friend’s got you ${itemPhrase(what, this.sim.seed, this.ownerId)}!`,
+          3,
+          2,
+        );
+      } else this.biscuitDue = how === 'returned';
+      const { robbed, friend, metAgain } = this.voice;
+      const lines = how === 'kept' ? robbed : from === 'wallet' ? friend : metAgain;
+      this.nextLine = { text: this.line(lines), wait: 2 }; // (hello first)
     }
     if (e.type === 'friendsMeet') {
       const line = this.line(this.voice.play);
       this.speak(line.replace('{a}', friendName(e.guest)).replace('{b}', friendName(e.host)));
     }
+    if (e.type === 'notTheirs') {
+      this.foundAt = this.sim.time;
+      this.nextLine = { text: this.line(this.voice.walletNot), wait: 2 };
+    }
     if (e.type !== 'findEnd') return;
     this.foundAt = this.sim.time;
+    if (e.kind === 'wallet') {
+      if (e.how === 'returned') {
+        this.nextLine = { text: this.line(this.voice.walletBack), wait: 2.4 }; // (thanks first)
+        this.hud.toast('A new friend! They’ll remember you next time', 3, 2);
+      } else if (e.how === 'kept') {
+        this.speak(this.line(this.voice.walletKept), true);
+        const got = e.treats ? `You kept it: ${e.treats} treats` : 'You kept it';
+        this.hud.toast(`${got}, but Miwa trusts you less`, 3, 2);
+      }
+      return;
+    }
     if (e.kind === 'puppy') {
       const home = e.how === 'returned';
       const text = this.line(home ? this.voice.pupHome : this.voice.pupKept);

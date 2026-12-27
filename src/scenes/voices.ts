@@ -64,6 +64,13 @@ export interface Voice {
   finds: Readonly<Record<Exclude<FindKind, 'friend' | 'stick'>, readonly string[]>>;
   gloveBack: readonly string[];
   gloveKept: readonly string[];
+  /** The wallet: its owner has it; it's gone on biscuits; and that wasn't them. */
+  walletBack: readonly string[];
+  walletKept: readonly string[];
+  walletNot: readonly string[];
+  /** Another walk: they've something for you; or they want it back. */
+  friend: readonly string[];
+  robbed: readonly string[];
   /** A dog too shy to come out; giving it a treat; and out it comes, for one treat or for the last. */
   shy: readonly string[];
   shared: readonly string[];
@@ -730,6 +737,12 @@ const WOMAN: Voice = {
       'Stick with Miwa, little one. She knows everything.',
       'There, there. You’ve got a big sister now.',
     ],
+    wallet: [
+      'A wallet! And there’s a photo in it. Look!',
+      'Somebody’s wallet! Let’s find that face.',
+      'Ooh, a detective job! Whose face is this?',
+      'Good nose! Now, who does this belong to?',
+    ],
     glove: [
       'A yellow glove! Somebody was looking for that…',
       'That’s the lost glove! Take it back, or keep it?',
@@ -761,6 +774,38 @@ const WOMAN: Voice = {
       'Don’t look now, but… pigeon.',
     ],
   },
+  walletBack: [
+    'Honest as the day is long, my girl!',
+    'You found the wallet AND the face!',
+    'Did you see them light up? That was you!',
+    'A new friend, and you did that, Miwa!',
+    'Case closed! I’m so proud of you!',
+  ],
+  walletKept: [
+    'Well… biscuits don’t buy themselves.',
+    'We’ll… call it a finder’s fee?',
+    'Don’t look at me like that, Miwa.',
+    'I feel a bit bad. Do you feel a bit bad?',
+  ],
+  walletNot: [
+    'Not them! Let’s look at the photo again.',
+    'Oops. Different face, Miwa!',
+    'Worth a try! On we go.',
+    'Hmm, no. Look closer, detective!',
+  ],
+  friend: [
+    'One wallet, one friend for life!',
+    'That’s one less thing to buy! Thank you!',
+    'See, Miwa? Kindness comes back round.',
+    'They remembered! I could hug them!',
+    'You make friends better than anybody!',
+  ],
+  robbed: [
+    'Oh dear. They remember us, Miwa.',
+    'Look at the clouds, Miwa. Keep walking.',
+    'That’s… fair, actually.',
+    'I think we owe somebody an apology.',
+  ],
   gloveBack: [
     'You’re a hero, Miwa!',
     'Case closed, detective!',
@@ -1816,6 +1861,11 @@ const SAMURAI: Voice = {
       'The road home is behind us. She may also walk with us.',
       'Dry your eyes, apprentice. Miwa is here.',
     ],
+    wallet: [
+      'A purse, and a portrait. We seek this face.',
+      'Someone has lost their coin. Study the likeness.',
+      'A quest, Miwa! Find the one in the picture.',
+    ],
     glove: [
       'The lost glove. Its owner is behind us.',
       'Return it, Miwa? Or claim it?',
@@ -1843,6 +1893,33 @@ const SAMURAI: Voice = {
       'The enemy has changed sides!',
     ],
   },
+  walletBack: [
+    'Honour, returned with every coin.',
+    'An ally is worth more than gold.',
+    'You read faces like a master, Miwa.',
+    'The purse is home. So is their smile.',
+  ],
+  walletKept: [
+    'The coin is ours. The honour is not.',
+    'A heavy purse. Heavier than it looks.',
+    'We shall not write a poem of this.',
+  ],
+  walletNot: [
+    'Not this one. Study the likeness.',
+    'A false trail. We go on.',
+    'The face does not match, Miwa.',
+  ],
+  friend: [
+    'An ally pays a debt with grace.',
+    'One good deed has walked home to us.',
+    'They bow to you, Miwa. I bow to them.',
+    'A gift freely given. We are honoured.',
+  ],
+  robbed: [
+    'They remember. So do I.',
+    'Lower your eyes, Miwa. We earned that.',
+    'Dishonour has a long shadow.',
+  ],
   gloveBack: [
     'A debt of honour, repaid.',
     'Well done. The hand is warm again.',

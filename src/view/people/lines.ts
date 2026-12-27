@@ -41,6 +41,11 @@ export type PeopleMoment =
   /** She's given them her paw. */
   | 'paw'
   /** They've something for you, at a price (sim/asks.ts); and how that went. */
+  /** Is this their wallet? It isn't; it is! And another walk: a friend for life, or not at all. */
+  | 'notMine'
+  | 'walletBack'
+  | 'friend'
+  | 'robbed'
   | 'photoAsk'
   | 'photoDone'
   | 'swapAsk'
@@ -51,6 +56,58 @@ export type PeopleMoment =
   | 'askLeft';
 
 const EVERYONE: Record<PeopleMoment, readonly string[]> = {
+  notMine: [
+    'Not mine, but what a kind dog!',
+    'That’s not my face, sweetie!',
+    'I wish! Look at the photo again.',
+    'Mine’s right here. Good girl, though!',
+    'Not me! But I’d hire that nose.',
+    'No, but she can sniff my pockets!',
+    'Wrong person, right dog!',
+    'Such honest eyes! It’s not mine.',
+    'Not mine. Somebody’s lucky, though!',
+    'Do I look like that? How kind!',
+    'Sorry, no! Keep looking, detective!',
+    'Mine’s empty, so that’s not it!',
+  ],
+  walletBack: [
+    'My wallet! Oh, you ANGEL!',
+    'That’s me! In the photo! That’s me!',
+    'Every penny! What an honest dog!',
+    'I’ll never forget this, Miwa!',
+    'I thought it was gone for good!',
+    'My gran’s picture! Thank you!',
+    'You’ve got a friend for life!',
+    'She found it AND she found me!',
+    'The best dog on any street!',
+    'I could cry. May I hug her?',
+    'I owe you one, beautiful!',
+    'Honest, clever and that tail!',
+  ],
+  friend: [
+    'Miwa! I saved you something!',
+    'My honest friend! This is for you!',
+    'I hoped you’d come by! Here!',
+    'For the dog who found my wallet!',
+    'I got this for you. It’s on me!',
+    'There she is! I owe you one!',
+    'Look who it is! I kept this back!',
+    'I never forget a kind face!',
+    'One good turn, gorgeous!',
+    'You looked after me. My turn!',
+  ],
+  robbed: [
+    'You! Lovely tail. Where’s my wallet?',
+    'That’s the dog with my wallet!',
+    'I had bus fare in there, you know!',
+    'So pretty, and such a pirate!',
+    'I walked home that day, Miwa!',
+    'Hmph! And I still think she’s cute!',
+    'My gran’s photo was in there!',
+    'I’d be crosser if you weren’t so fluffy!',
+    'Buy anything nice with it?',
+    'Those ears won’t work on me! …Much.',
+  ],
   photoAsk: [
     'Oh, that face! One picture?',
     'May I? She’s cover material!',

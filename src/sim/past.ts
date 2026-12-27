@@ -13,14 +13,16 @@ export interface Past {
   fond: ShopKind | null;
   /** Whose glove it was (the seed they were met on), and whether they got it back. */
   glove: { who: number; how: 'returned' | 'kept' } | null;
+  /** …and whose wallet. */
+  wallet: { who: number; how: 'returned' | 'kept' } | null;
 }
-export const NO_PAST: Past = { owed: null, fond: null, glove: null };
+export const NO_PAST: Past = { owed: null, fond: null, glove: null, wallet: null };
 
 /** How a shop knows them. */
 export type Regular = 'owed' | 'fond';
 
-/** What this did to how they're remembered. `who`: whoever lost today's glove. */
-export function learn(past: Past, e: SimEvent, who: number): Past {
+/** What this did to how they're remembered. `who`: whoever lost today's glove; `seed`: today's street. */
+export function learn(past: Past, e: SimEvent, who: number, seed = who): Past {
   switch (e.type) {
     case 'theftEnd': {
       const not = (kind: ShopKind | null) => (kind === e.kind ? null : kind);
@@ -33,11 +35,11 @@ export function learn(past: Past, e: SimEvent, who: number): Past {
     case 'shopExit':
       return e.regular && past[e.regular] === e.kind ? { ...past, [e.regular]: null } : past;
     case 'findEnd':
-      return e.kind === 'glove' && (e.how === 'returned' || e.how === 'kept')
-        ? { ...past, glove: { who, how: e.how } }
-        : past;
+      if (e.how !== 'returned' && e.how !== 'kept') return past;
+      if (e.kind === 'wallet') return { ...past, wallet: { who: seed, how: e.how } };
+      return e.kind === 'glove' ? { ...past, glove: { who, how: e.how } } : past;
     case 'metAgain':
-      return { ...past, glove: null };
+      return { ...past, [e.from]: null };
     default:
       return past;
   }

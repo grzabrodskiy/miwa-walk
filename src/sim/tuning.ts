@@ -410,6 +410,7 @@ export const TUNING = {
       pigeon: 14,
       friend: 20,
       glove: Infinity,
+      wallet: Infinity,
       puppy: Infinity,
     },
     /**
@@ -418,7 +419,7 @@ export const TUNING = {
      * lot of trust; carry it `keepAfter` (m) further from them and it's Miwa's toy, and she
      * thinks a bit less of you for it (`keepBond`).
      */
-    gloveChance: 0.7,
+    gloveChance: 0.4,
     gloveWithin: [17, 75] as const,
     gloveOwnerBack: [13, 19] as const,
     gloveThanks: 2,
@@ -426,6 +427,18 @@ export const TUNING = {
     keepAfter: 7,
     keepBond: 10,
     gloveOwnerRoom: 1.6,
+    /**
+     * Or (never both) a wallet, this often when it isn't a glove or a puppy, at a post this far along
+     * (m). Whoever's in the photo is standing this much further on (m). Ask them: they're a friend from
+     * then on (`past`). Ask somebody else, and that's `wrong` story minutes gone. Walk on past them (by
+     * `keepAfter`), or off the other way, and you've kept it: this many treats, and less trust.
+     */
+    walletChance: 0.9,
+    walletWithin: [12, 70] as const,
+    walletOwnerOn: [5, 38] as const,
+    walletBond: 14,
+    walletWrong: 2,
+    walletTreats: 2,
     reach: 1.7,
     /** Biscuits in the bag (treats, up to shops.treatsMax). */
     treats: 1,
@@ -522,6 +535,9 @@ export const TUNING = {
     fanReach: 1.5,
     fanMood: 0.2,
     fanBond: 6,
+    /** Whoever's wallet they kept is out there too, and none too pleased. */
+    crossMood: 0.12,
+    crossBond: 5,
   },
 
   theft: {

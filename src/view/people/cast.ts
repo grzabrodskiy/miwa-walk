@@ -1012,6 +1012,15 @@ export function gloveOwnerAt(seed: number, x: number): StandingPerson {
   return { chunk, x, role, kind: shopAt(seed, chunk).kind, look, side: 1 };
 }
 
+/** Whose wallet it is (the same `seed`, the same person): nobody you'd take for anyone else about. */
+export function walletOwnerAt(seed: number, x: number, side: -1 | 1 = 1): StandingPerson {
+  const rng = new Rng(hash2(seed, 0x3a11e7));
+  const role = rng.pick(['grandpa', 'girl', 'boy', 'busker', 'kimono', 'sumo'] as const);
+  const look: Look = { ...PUBLIC[role], skin: rng.pick(SKINS), umbrella: rng.pick(UMBRELLAS) };
+  const chunk = Math.floor(x / FACADE_CHUNK_M);
+  return { chunk, x, role, kind: shopAt(seed, chunk).kind, look, side };
+}
+
 /** Whoever's calling for a lost puppy: a child, and very worried. */
 export function pupOwnerAt(seed: number, x: number): StandingPerson {
   const rng = new Rng(hash2(seed, 0x6b1a));

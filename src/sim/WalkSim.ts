@@ -3,7 +3,16 @@ import { approach, clamp, clamp01, damp, lerp, sign } from '@/core/math';
 import { Rng } from '@/core/Rng';
 import { Birds } from './Birds';
 import { Cat, type CatTraits } from './Cat';
-import { hideFinds, inMouth, type Company, type FindKind, type ScentSpot } from './Finds';
+import {
+  dropWallet,
+  hideFinds,
+  inMouth,
+  type Company,
+  type FindKind,
+  type ScentSpot,
+  type Wallet,
+  walletFor,
+} from './Finds';
 import { Friend, type FriendId, type Heel, LOST_PUPPY } from './Friend';
 import { Officer } from './Police';
 import { NO_PAST, type Past, type Regular, regularsOn } from './past';
@@ -104,9 +113,10 @@ const BREEDS = Object.keys(TUNING.dogs.breeds) as Breed[];
 
 /** What the button does just now: always one thing, the one under the arrow. */
 export type Deed =
-  ('enter' | 'pay') | ('fetch' | 'meet' | 'help' | 'share') | ('pose' | 'give' | 'listen');
+  ('enter' | 'pay') | ('fetch' | 'meet' | 'help' | 'share') | ('pose' | 'give' | 'listen' | 'ask');
 const DEEDS: Readonly<Record<Special['kind'], Deed>> = {
   glove: 'fetch',
+  wallet: 'fetch',
   biscuits: 'fetch',
   ball: 'fetch',
   stick: 'fetch',
@@ -163,7 +173,7 @@ export interface Special {
   hiding?: boolean;
   x: number;
 }
-const LYING = ['glove', 'biscuits', 'ball', 'butterfly'] as const;
+const LYING = ['glove', 'wallet', 'biscuits', 'ball', 'butterfly'] as const;
 const isLying = (kind: string): kind is (typeof LYING)[number] =>
   (LYING as readonly string[]).includes(kind);
 
@@ -223,6 +233,8 @@ export class WalkSim {
   company: Company | null = null;
   /** Where whoever lost a glove is waiting, and whether they have it back. */
   readonly gloveOwner: { x: number; happy: boolean } | null;
+  /** Somebody's wallet, if there's one about: whose, and who's been asked. */
+  wallet: Wallet | null;
   /** Where whoever's calling for the lost puppy is, and whether they have her back. */
   pupOwner: { x: number; happy: boolean } | null;
   /** The puppy, once she's coming along for the day; and when she next wants to play. */
@@ -283,7 +295,13 @@ export class WalkSim {
   /** Which one of the street's people that is (a seed: the same one as last time, if they know her). */
   readonly gloveWho: number;
   /** Whoever got their glove back on an earlier walk, out with a biscuit for her. */
-  readonly fan: { x: number; met: boolean } | null;
+  readonly fan: {
+    x: number;
+    met: boolean;
+    from: 'glove' | 'wallet';
+    who: number;
+    how: 'returned' | 'kept';
+  } | null;
   /** The shops (chunks) that know them from earlier walks, and how. */
   readonly regulars: Map<number, Regular>;
   readonly past: Past;
@@ -492,7 +510,10 @@ export class WalkSim {
         : { lost: null, fan: null, pup: null };
     this.pupOwner = pup === null ? null : { x: pup, happy: false };
     this.gloveOwner = lost === null ? null : { x: lost, happy: false };
-    this.fan = fan === null ? null : { x: fan, met: false };
+    const known = this.past.wallet ?? this.past.glove;
+    const from = this.past.wallet ? 'wallet' : 'glove';
+    this.fan =
+      fan === null || !known ? null : { x: fan, met: false, from, who: known.who, how: known.how };
     for (const d of this.dogs) if (d.friend) this.friends.push(new Friend(d, d.friend));
     const waiting = [this.gloveOwner, this.fan, this.pupOwner].filter((p) => p !== null);
     this.busy = [...this.cats, ...this.dogs, ...waiting].map((o) => o.x);
@@ -513,7 +534,19 @@ export class WalkSim {
     const wish = opts.wish === undefined ? rollWish(opts.seed, opts.lastWish) : null;
     this.wish = opts.wish ? newWish(opts.wish, TUNING.wish.firstAt[0]) : wish;
     const about = [...this.busy, ...this.scentSpots.map((s) => s.x), ...people.map((p) => p.x)];
+    // (One thing lost a day; and not when somebody's waiting for her: her mouth would be full.)
+    const taken = lost !== null || pup !== null || fan !== null || this.past.wallet !== null;
+    this.wallet =
+      (opts.finds ?? true) && !taken
+        ? dropWallet(opts.seed, this.scentSpots, this.strangers())
+        : null;
+    if (this.wallet) this.pawSeen.add(this.wallet.chunk);
     this.sticks = this.wish?.id === 'stick' ? dropSticks(opts.seed, about, this.routeLength) : [];
+  }
+
+  /** Whoever's out there with nothing particular to ask you. */
+  private strangers(): Stander[] {
+    return this.people.filter((p) => !this.asks.some((a) => a.chunk === p.chunk));
   }
 
   /** Debug hook: a few pigeons `ahead` m in front of Miwa. */
@@ -572,6 +605,11 @@ export class WalkSim {
         .filter((s) => (s.x - this.shiba.x) * h > 0.5)
         .sort((a, b) => (a.x - b.x) * h)[0];
       if (!spot) return false;
+      if (kind === 'wallet') {
+        const wallet = walletFor(spot.x, this.strangers(), this.petRng);
+        if (!wallet) return false;
+        this.wallet = wallet;
+      }
       Object.assign(spot, { fresh: true, read: false, find: kind, found: false });
     }
     return true;
@@ -1589,7 +1627,7 @@ export class WalkSim {
       const ahead = (spot.x - shiba.x) * shiba.heading;
       if (ahead <= 0 || ahead >= K.perceive) continue;
       // (Somebody's glove will keep till she's done with whatever she's thinking about.)
-      if (shiba.focused && spot.find === 'glove') continue;
+      if (shiba.focused && (spot.find === 'glove' || spot.find === 'wallet')) continue;
       spot.read = true; // (noticed: she reads it now, or lets it go)
       // (Something lying there is worth a look however lately she read one.)
       const nicely = shiba.heelLeft > 0 || this.time - this.lastScentAt < K.rest;
@@ -1849,6 +1887,10 @@ export class WalkSim {
       return { id: 'give', chunk: null, x: this.gloveOwner!.x, go: () => this.giveBack() };
     const door = this.doorJob();
     const off = (x: number) => Math.abs(x - owner.x);
+    const who = this.stranger;
+    // (Right in front of a door, that's still a way in.)
+    if (who && !(door && off(door.x) < off(who.x) && off(door.x) <= TUNING.shops.inFront))
+      return { id: 'ask', chunk: null, x: who.x, go: () => this.askWhose(who) };
     const all = this.specials().filter(({ it }) => !it.hiding);
     const near = all
       .filter(({ it }) => this.inReach(it))
@@ -2758,8 +2800,44 @@ export class WalkSim {
     ) {
       shiba.delight(0, -F.keepBond);
       this.partWith('kept');
+    } else if (this.walletKept) {
+      shiba.delight(0, -F.keepBond);
+      this.partWith('kept', this.pocketTreats(F.walletTreats));
     } else if (!inMouth(kind) && this.weather.raining) this.partWith('left');
     else if (company.t >= company.stay) this.partWith('done');
+  }
+
+  /** With a wallet to give back: somebody right here who hasn't been asked about it. */
+  private get stranger(): Stander | null {
+    const { company, wallet, shiba } = this;
+    if (company?.kind !== 'wallet' || !wallet || !this.ready) return null;
+    const off = (p: Stander) => Math.abs(shiba.x - p.x);
+    const near = this.strangers().filter(
+      (p) => off(p) < TUNING.finds.reach && !wallet.asked.has(p.chunk),
+    );
+    return near.sort((a, b) => off(a) - off(b))[0] ?? null;
+  }
+
+  /** "Is this yours?" */
+  private askWhose({ chunk }: Stander): void {
+    const F = TUNING.finds;
+    const wallet = this.wallet!;
+    wallet.asked.add(chunk);
+    if (chunk === wallet.chunk) {
+      this.shiba.delight(F.mood, F.walletBond);
+      this.partWith('returned');
+      return;
+    }
+    this.lost += (F.walletWrong * this.deadline) / this.deadlineMinutes;
+    this.events.push({ type: 'notTheirs', chunk });
+  }
+
+  /** Walked on past whoever's it is, or right away from them: it's theirs to keep, then. */
+  private get walletKept(): boolean {
+    const { company, wallet, shiba } = this;
+    if (company?.kind !== 'wallet' || !wallet) return false;
+    const past = shiba.x - wallet.x;
+    return Math.max(past, company.from - shiba.x) >= TUNING.finds.keepAfter;
   }
 
   /** Whoever lost the glove, right here, and she's got it. */
@@ -2822,6 +2900,14 @@ export class WalkSim {
     }
   }
 
+  /** What whoever got their wallet back has for you: the last thing on the list, if there's more than that to get. */
+  get savedForYou(): ShopKind | null {
+    const { fan } = this;
+    if (fan?.from !== 'wallet' || fan.how !== 'returned') return null;
+    const left = this.list.filter((e) => !e.got);
+    return left.length > 1 ? left.at(-1)!.kind : null;
+  }
+
   /** Somebody who hasn't forgotten: a biscuit as she comes by, if she'll take it. */
   private stepFan(): void {
     const { fan, shiba } = this;
@@ -2830,8 +2916,12 @@ export class WalkSim {
     if (inMouth(this.company?.kind) || this.theft) return;
     if (Math.abs(shiba.x - fan.x) > P.fanReach) return;
     fan.met = true;
-    shiba.delight(P.fanMood, P.fanBond);
-    this.events.push({ type: 'metAgain' });
+    const { from, how } = fan;
+    if (how === 'kept') shiba.delight(-P.crossMood, -P.crossBond);
+    else shiba.delight(P.fanMood, P.fanBond);
+    const what = this.savedForYou;
+    this.events.push({ type: 'metAgain', from, how, what });
+    if (what) this.buy(what);
   }
 
   /** Her friends about their business, and playing when two of them meet. */

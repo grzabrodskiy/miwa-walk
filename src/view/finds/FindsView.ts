@@ -1,6 +1,6 @@
 import { type Container, Graphics, Point } from 'pixi.js';
 import { clamp, clamp01, damp, lerp, smoothstep } from '@/core/math';
-import type { FindKind } from '@/sim/Finds';
+import { inMouth, type FindKind } from '@/sim/Finds';
 import type { FindEnd, SimEvent } from '@/sim/types';
 import type { WalkSim } from '@/sim/WalkSim';
 import { drawPigeon, WHITE_PIGEON } from '../BirdView';
@@ -16,6 +16,8 @@ import {
   drawButterfly,
   drawGlove,
   drawStick,
+  drawWallet,
+  WALLET_TIP,
 } from './findArt';
 
 /** Things lie at the foot of the post, just out from the wall. */
@@ -100,9 +102,9 @@ export class FindsView {
     private readonly parent: Container,
     private readonly miwa: ShibaView,
     /** Where whoever lost the glove has a hand out for it (global), or null. */
-    private readonly thanksHand: (out: Point) => Point | null,
+    private readonly thanksHand: (out: Point, kind: 'glove' | 'wallet') => Point | null,
     /** …and it's in it (how big it's drawn, which way it points). */
-    private readonly taken: (size: number, dir: 1 | -1) => void,
+    private readonly taken: (size: number, dir: 1 | -1, kind: 'glove' | 'wallet') => void,
     /** The owner's basket: where it is (global), and something for it. */
     private readonly keep: { mouth(out: Point): Point; drop(g: Graphics, size: number): void },
     /** Mochi's bell: which dog is wearing it, and how hard it rang (0..1). */
@@ -175,6 +177,7 @@ export class FindsView {
     }
     switch (kind) {
       case 'glove':
+      case 'wallet':
       case 'ball':
       case 'stick': {
         // Up off the pavement and into her mouth.
@@ -218,7 +221,7 @@ export class FindsView {
     if (!this.f) return;
     if (this.butterfly) this.butterfly.leaving = Math.max(0, this.butterfly.leaving);
     if (this.pigeon) this.pigeon.leaving = Math.max(0, this.pigeon.leaving);
-    if (kind !== 'glove' && kind !== 'ball' && kind !== 'stick') return;
+    if (!inMouth(kind)) return;
     const from = this.mouth();
     if (this.carried) {
       this.miwa.carry(null);
@@ -227,15 +230,17 @@ export class FindsView {
     }
     const g = art(kind);
     if (how === 'returned') {
+      const lost = kind === 'wallet' ? 'wallet' : 'glove';
+      const tip = lost === 'wallet' ? WALLET_TIP : GLOVE_TIP;
       // Out of her mouth into the hand held out for it: they get hold of the fingertips.
       const dir = this.sim.shiba.facing;
       const hand = (): XY => {
-        const p = this.thanksHand(this.tmp);
+        const p = this.thanksHand(this.tmp, lost);
         return p ? this.street(p) : from;
       };
       const to = (): XY => {
         const p = hand();
-        return { x: p.x - dir * GLOVE_TIP * this.scale, y: p.y };
+        return { x: p.x - dir * tip * this.scale, y: p.y };
       };
       this.miwa.offer();
       this.fly(g, from, to, {
@@ -243,7 +248,8 @@ export class FindsView {
         h: 5,
         dir,
         then: () => {
-          this.taken(this.scale, dir);
+          this.taken(this.scale, dir, lost);
+          if (lost === 'wallet') return; // (theirs is for another day)
           // A biscuit for her trouble, into your basket.
           this.fly(drawTreat(new Graphics()), hand(), this.basket, {
             T: 0.75,
@@ -571,6 +577,7 @@ export class FindsView {
 function art(kind: FindKind): Graphics {
   const g = new Graphics();
   if (kind === 'glove') return drawGlove(g);
+  if (kind === 'wallet') return drawWallet(g);
   if (kind === 'ball') return drawBall(g);
   if (kind === 'biscuits') return drawBag(g);
   if (kind === 'stick') return drawStick(g);
