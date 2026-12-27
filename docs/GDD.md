@@ -323,13 +323,13 @@ stalk, then let go of walk. Keep walking and she drags you along after it.
   name who it's for, wrap rather than shrink, and pressing one does what it says.
 - **One button for the street** (`WalkSim.deed`; W / ↑, or press the thing or its card). It always does the one thing under the arrow, and says what: Enter (a door), Pay
   (unpaid goods), Fetch (glove, wallet, ball, stick, biscuits), Ask (whose wallet?), Meet (kittens, butterfly), Help (a lost puppy, the gentleman), Share (the shy dog), Pose (the photographer),
-  Give (back to whoever's it is), Listen (the gossip); greyed "Enter" when there's nothing. It hops when the word changes.
+  Buy (at the shop, for the gentleman), Give (back to whoever's it is), Listen (the gossip); greyed "Enter" when there's nothing. It hops when the word changes.
   **One action at a time, and the arrow is always over it**: pointing down means press; there's never a second one, never none while the button's lit, and
-  tapping anything else is just walking. Things on the pavement come before a door (the lost puppy and the gentleman from as far off as their arrow shows, the rest within
-  2.7 m), but for a door you're right in front of (0.6 m), so there's always a way in; the gentleman's own shop never comes before him. With nothing to press, an arrow
+  tapping anything else is just walking. Whoever needs help (the lost puppy, the gentleman) comes before everything, doors too, from as far off as their arrow shows (4.6 m),
+  however tired you are and whatever Miwa's up to or carrying. Other things on the pavement come before a door within 2.7 m, but for a door you're right in front of (0.6 m). With nothing to press, an arrow
   pointing sideways is only the way to go (to whoever's missing the glove or the puppy, or the shop you've been told of).
   **A door in range and no going in** (she's refused it, they won't have her, or she's busy or digging her heels in): an eight-sided stop sign with her paw crossed out on it, in place of the arrow (while she's refusing on the step, too, till she's been talked round or you walk on);
-  pressing it says why. She never refuses the shop you're going into for the gentleman. Nothing starts because you stood still; what Miwa does off her own bat she still does.
+  pressing it says why. She never refuses the shop you're going into for the gentleman, once you've said you'll help. Nothing starts because you stood still; what Miwa does off her own bat she still does.
 - **Something special? Press the button** (`WalkSim.special`): by a surprise, a stick, a lost puppy, the kittens or a shy dog, the button
   is lit for as long as the arrow's up (from 4.6 m). One press is a yes:
   Miwa drops whatever she was up to (not a chase, a door she's set on, or lying down in protest), the owner walks up to it (or back to it) and waits there till
@@ -454,8 +454,8 @@ that the director fills based on day, weather and time of day.
   stopped isn't running off. Never with under 4 minutes left.
 - **People with something for you** (`sim/asks.ts`, `TUNING.asks`; each at most once a walk, 26 to 44 m apart, a gold arrow over them). They help, at a
   price, or hold you up. **A photographer**: Pose, and it's about 3 minutes for 2 treats. **A gentleman** holding something from your list, who'd
-  swap it for something from the shop he's outside but can't go in himself: Help (or press him, or the card) from beside him and in you go, buy it, and take
-  it to him. It costs the time a visit takes. Never something from your list that's sold right there; that shop has it in stock. **The street gossip** stops you as you pass: Listen (about
+  swap it for something from the shop he's outside but can't go in himself: Help (or press him, or the card) and he thanks you; it never opens a door. The arrow goes to
+  that shop's door: Buy. Then it's back over him: Give. Walk 9 m off without buying and you've left him to it (he'll ask again). It costs the time a visit takes. Never something from your list that's sold right there; that shop has it in stock. **The street gossip** stops you as you pass: Listen (about
   2 minutes) and an arrow leads to the nearest shop with something you need, which will have it; a scream sends her off (also before you get
   there); out of breath, walk off, for some strength. Her line first, then the choices. Never while there's something in Miwa's mouth, a theft or the police.
 - **Strange sightings** (`view/sightings/`). Two or three a walk, never the same one twice: something very big with spines behind the skyline, a saucer

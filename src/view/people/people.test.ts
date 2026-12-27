@@ -136,6 +136,7 @@ describe('the people on the street', () => {
       'photoAsk',
       'photoDone',
       'swapAsk',
+      'swapAgreed',
       'swapped',
       'chat',
       'chatDone',

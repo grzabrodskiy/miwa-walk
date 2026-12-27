@@ -231,7 +231,8 @@ export class WalkDiary {
         if (this.theft) this.theft.how = e.how;
         break;
       case 'ask':
-        if (e.how !== 'start' && e.how !== 'bought') this.asks.push({ kind: e.kind, how: e.how });
+        if (e.how !== 'start' && e.how !== 'agreed' && e.how !== 'bought')
+          this.asks.push({ kind: e.kind, how: e.how });
         break;
       case 'police':
         if (e.how !== 'halt') this.police = e.how;

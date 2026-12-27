@@ -21,13 +21,13 @@ export interface Ask {
   done: boolean;
   /** What they've got to spare (`swap`). */
   what: ShopKind | null;
-  /** You've been told what they'd like for it; and you've bought it. */
+  /** You've said you'd help (`swap`); and you've bought what they'd like for it. */
   told: boolean;
   got: boolean;
 }
 
-/** How it went: it's begun; you've bought what they asked for; done; or they've been screamed at, or walked out on. */
-export type AskHow = 'start' | 'bought' | 'done' | 'shooed' | 'left';
+/** How it went: it's begun; you've said you'd help; you've bought what they asked for; done; or they've been screamed at, or walked out on. */
+export type AskHow = 'start' | 'agreed' | 'bought' | 'done' | 'shooed' | 'left';
 
 /** Who's out there today: each kind once at most, well spread along the street. */
 export function placeAsks(seed: number, people: readonly Stander[], list: ShopKind[]): Ask[] {

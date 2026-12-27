@@ -58,8 +58,10 @@ const MUST_SAY: ReadonlySet<PeopleMoment> = new Set<PeopleMoment>([
   'away',
   'paid',
   'settled',
-  ...(['notMine', 'walletBack', 'friend', 'robbed'] as const),
+  ...(['notMine', 'walletBack', 'friend', 'robbed', 'swapAgreed'] as const),
 ]);
+/** …which keeps the choices and messages waiting for this long (s), at most. */
+const ANSWER_S = 2.8;
 /** …and these wait for the choices to clear, rather than go unsaid. */
 const WORTH_WAITING: ReadonlySet<PeopleMoment> = new Set<PeopleMoment>([
   ...(['photoAsk', 'photoDone', 'swapAsk', 'swapped'] as const),
@@ -91,6 +93,8 @@ export interface PeopleFrame {
   ownerTalking: boolean;
   /** There's a choice or a sign to read: no chatting now. */
   busy: boolean;
+  /** Something's up there now: even an answer waits for that. */
+  crowded: boolean;
   /** Bubbles grow on phones, as hers do. */
   textScale: number;
   dt: number;
@@ -204,6 +208,11 @@ export class StreetPeople {
     if (!s || how === 'bought' || (how === 'start' && kind === 'photo')) return;
     s.greeted = true;
     this.quiet = Math.min(this.quiet, 0.3);
+    if (how === 'agreed') {
+      s.view.wave();
+      this.say(s, 'swapAgreed');
+      return;
+    }
     const [ask, done] = ASK_LINES[kind];
     this.say(s, how === 'start' ? ask : how === 'done' ? done : how === 'left' ? 'askLeft' : how);
   }
@@ -493,7 +502,17 @@ export class StreetPeople {
     this.say(near, moment);
   }
 
+  /**
+   * Somebody's answering what you just did: their words first, then what there is to do about it.
+   * (Never for longer than it takes to read.)
+   */
+  get answering(): boolean {
+    return this.answer > 0 && (this.waiting?.must === true || this.talking);
+  }
+  private answer = 0;
+
   private say(who: Someone, moment: PeopleMoment): void {
+    if (MUST_SAY.has(moment)) this.answer = ANSWER_S;
     const { own, others } = linesFor(moment, who.role, who.kind);
     this.waiting = {
       who,
@@ -505,6 +524,7 @@ export class StreetPeople {
 
   private speak(f: PeopleFrame): void {
     this.quiet = Math.max(0, this.quiet - f.dt);
+    this.answer = Math.max(0, this.answer - f.dt);
     for (const s of this.everyone()) {
       s.view.root.tint = f.tint;
       if (f.miwaX === null) s.bubble.hush();
@@ -513,7 +533,7 @@ export class StreetPeople {
     if (!w) return;
     w.left -= f.dt;
     if (w.left <= 0 || f.miwaX === null) this.waiting = null;
-    else if (this.quiet <= 0 && !f.ownerTalking && (w.must || !f.busy)) {
+    else if (this.quiet <= 0 && !f.ownerTalking && !(w.must ? f.crowded : f.busy)) {
       w.who.bubble.say(w.text);
       this.memory.said(w.text);
       this.quiet = HUSH_S;

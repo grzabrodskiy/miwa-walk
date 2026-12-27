@@ -437,44 +437,49 @@ describe('surprises', () => {
   });
 
   /** Everything there's an arrow over, on real streets, passed without ever letting go of the walk. */
-  it('an arrow means the button’s lit, and pressing it works even if you never stop walking', () => {
-    const pressed: Record<string, number> = {};
-    const failed: string[] = [];
-    for (let seed = 1; seed <= 60; seed++) {
-      const sim = new WalkSim({ seed, deadline: 1e6 });
-      const tried = new Set<number>();
-      let on: { kind: string; x: number; t: number } | null = null;
-      for (let t = 0; t < 90; t += DT) {
-        const { special: it, deed } = sim;
-        // (A door you're at has the button to itself, and so has whatever you owe somebody.)
-        if (it && !it.hiding && !sim.asking && !sim.seeing && !sim.doorNearby && !sim.takeBack)
-          expect(deed, `${seed}: ${it.kind}`).not.toBeNull();
-        const go = !on && !!deed?.it && !deed.off && !tried.has(deed.it.x);
-        if (go) {
-          on = { kind: deed.it!.kind, x: deed.it!.x, t };
-          tried.add(on.x);
-          pressed[on.kind] = (pressed[on.kind] ?? 0) + 1;
-        }
-        sim.step(DT, { ...EMPTY_INPUT, move: 1, enterPressed: go });
-        const done = sim
-          .drainEvents()
-          .some(
-            (e) =>
-              (e.type === 'find' && e.kind === on?.kind) ||
-              (e.type === 'treatShared' && on?.kind === 'shy') ||
-              (on && ['photo', 'gossip', 'swap'].includes(on.kind) && (sim.asking || sim.visit)),
-          );
-        if (on && (done || sim.asking || sim.visit)) on = null;
-        else if (on && t - on.t > 14) {
-          failed.push(`${seed}: ${on.kind}`);
-          on = null;
+  it.each([1, 21, 41])(
+    'an arrow means the button’s lit, and pressing it works even if you never stop walking (streets from %d)',
+    (first) => {
+      const pressed: Record<string, number> = {};
+      const failed: string[] = [];
+      for (let seed = first; seed < first + 20; seed++) {
+        const sim = new WalkSim({ seed, deadline: 1e6 });
+        const tried = new Set<number>();
+        let on: { kind: string; x: number; t: number } | null = null;
+        for (let t = 0; t < 90; t += DT) {
+          const { special: it, deed } = sim;
+          // (A door you're at has the button to itself, and so has whatever you owe somebody.)
+          if (it && !it.hiding && !sim.asking && !sim.seeing && !sim.doorNearby && !sim.takeBack)
+            expect(deed, `${seed}: ${it.kind}`).not.toBeNull();
+          const go = !on && !!deed?.it && !deed.off && !tried.has(deed.it.x);
+          if (go) {
+            on = { kind: deed.it!.kind, x: deed.it!.x, t };
+            tried.add(on.x);
+            pressed[on.kind] = (pressed[on.kind] ?? 0) + 1;
+          }
+          sim.step(DT, { ...EMPTY_INPUT, move: 1, enterPressed: go });
+          const done = sim
+            .drainEvents()
+            .some(
+              (e) =>
+                (e.type === 'find' && e.kind === on?.kind) ||
+                (e.type === 'treatShared' && on?.kind === 'shy') ||
+                (e.type === 'ask' && e.how === 'agreed' && on?.kind === 'swap') ||
+                (on && ['photo', 'gossip'].includes(on.kind) && sim.asking),
+            );
+          if (go && on?.kind === 'swap') expect(sim.visit, `${seed}: Help is no door`).toBeNull();
+          if (on && (done || sim.asking || sim.visit)) on = null;
+          else if (on && t - on.t > 14) {
+            failed.push(`${seed}: ${on.kind}`);
+            on = null;
+          }
         }
       }
-    }
-    expect(Object.keys(pressed).length).toBeGreaterThan(8);
-    const n = Object.values(pressed).reduce((a, b) => a + b, 0);
-    expect(failed.length / n, failed.join(', ')).toBeLessThan(0.03);
-  });
+      expect(Object.keys(pressed).length).toBeGreaterThan(8);
+      const n = Object.values(pressed).reduce((a, b) => a + b, 0);
+      expect(failed.length / n, failed.join(', ')).toBeLessThan(0.03);
+    },
+  );
 
   it('having said yes, you can still walk off: let go, and walk on', () => {
     const sim = street('ball');

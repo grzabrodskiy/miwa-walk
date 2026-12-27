@@ -54,28 +54,64 @@ describe('the arrow', () => {
     expect(seen.size).toBeGreaterThan(6);
   });
 
-  it('is over the gentleman, not a door that’s nearer; right in front of one, it’s the door', () => {
+  it('is over the gentleman from as far off as you see it, whatever door you’re at', () => {
     const { sim, ask } = gentleman();
-    const own = doorAt(sim.seed, ask.chunk).x;
-    let helped = 0;
-    let entered = 0;
+    let doors = 0;
     for (let x = ask.x - 4; x <= ask.x + 4; x += 0.1) {
       at(sim, x);
-      const { deed, doorNearby: door } = sim;
-      if (!door || Math.abs(ask.x - sim.shiba.x) >= TUNING.finds.tellFrom) continue;
-      if (door.chunk === ask.chunk || Math.abs(door.x - x) > TUNING.shops.inFront) {
-        expect(deed, x.toFixed(1)).toMatchObject({ id: 'help', x: ask.x });
-        expect(markFor(sim)).toMatchObject({ x: ask.x, way: false });
-        helped++;
-      } else {
-        expect(deed?.chunk).toBe(door.chunk);
-        expect(markFor(sim)).toBeNull();
-        entered++;
-      }
+      expect(sim.deed, x.toFixed(1)).toMatchObject({ id: 'help', x: ask.x, chunk: null });
+      expect(markFor(sim)).toMatchObject({ x: ask.x, way: false });
+      if (sim.doorNearby) doors++;
     }
-    expect(helped).toBeGreaterThan(5);
-    expect(entered + helped).toBeGreaterThan(8);
-    expect(Math.abs(own - ask.x)).toBeGreaterThan(2);
+    expect(doors).toBeGreaterThan(10);
+  });
+
+  it('…and over a lost puppy or the gentleman, however tired you are or whatever Miwa’s up to', () => {
+    for (const who of ['gentleman', 'puppy'] as const)
+      for (const busy of ['trot', 'plant', 'chase', 'pullAhead', 'scent', 'flop'] as const)
+        for (const tired of [false, true]) {
+          const { sim, ask } = gentleman();
+          let { x } = ask;
+          if (who === 'puppy') {
+            sim.asks.length = 0;
+            expect(sim.spawnFind('puppy')).toBe(true);
+            x = sim.dogs.find((d) => d.lost)!.x;
+          }
+          at(sim, x - 1.5);
+          sim.shiba.force(busy, 'active');
+          sim.owner.exhausted = tired;
+          const what = `${who}, ${busy}${tired ? ', tired' : ''}`;
+          expect(sim.deed, what).toMatchObject({ id: 'help', x });
+          expect(markFor(sim), what).toMatchObject({ x, way: false });
+          expect(sim.allows('enter'), what).toBe(true);
+          sim.step(DT, { ...EMPTY_INPUT, enterPressed: true });
+          const helped = () => (who === 'puppy' ? sim.company?.kind === 'puppy' : ask.told);
+          for (let t = 0; t < 12 && !helped(); t += DT) {
+            sim.step(DT, EMPTY_INPUT);
+            expect(sim.visit, what).toBeNull();
+          }
+          expect(helped(), what).toBe(true);
+        }
+  });
+
+  it('Help is only ever a yes to him: no door opens, however often you press it', () => {
+    const { sim, ask } = gentleman();
+    const own = doorAt(sim.seed, ask.chunk).x;
+    at(sim, own); // (right at his shop's door)
+    for (let t = 0; t < 0.6; t += DT) {
+      sim.step(DT, { ...EMPTY_INPUT, enterPressed: sim.tick % 6 === 0 });
+      expect(sim.visit).toBeNull();
+    }
+    expect(ask.told).toBe(true);
+    expect(sim.deed).toMatchObject({ id: 'buy', chunk: ask.chunk });
+    // (Beside him, out of reach of it: which way the door is.)
+    at(sim, ask.x + Math.sign(ask.x - own) * 2);
+    expect(sim.deed).toBeNull();
+    expect(markFor(sim)).toMatchObject({ x: own, way: true });
+    // (Left him to it: he'll ask again.)
+    at(sim, ask.x + TUNING.asks.swap.leftAt + 1);
+    sim.step(DT, EMPTY_INPUT);
+    expect(ask.told).toBe(false);
   });
 
   it('out of his shop with it, the button’s Give, not Enter again, and one press does it', () => {
@@ -84,6 +120,11 @@ describe('the arrow', () => {
       sim.shiba.mood = 0.05; // (she'd balk at most doors)
       at(sim, ask.x);
       const what = sim.spare(ask)!;
+      sim.step(DT, { ...EMPTY_INPUT, enterPressed: true });
+      expect([ask.told, sim.visit]).toEqual([true, null]);
+      at(sim, doorAt(sim.seed, ask.chunk).x);
+      for (let t = 0; t < 1; t += DT) sim.step(DT, EMPTY_INPUT);
+      expect(sim.deed).toMatchObject({ id: 'buy', chunk: ask.chunk });
       sim.step(DT, { ...EMPTY_INPUT, enterPressed: true });
       expect(sim.visit?.balk).toBe(false);
       for (let t = 0; t < 30 && sim.visit; t += DT) sim.step(DT, EMPTY_INPUT);

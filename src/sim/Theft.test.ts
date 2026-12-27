@@ -47,6 +47,7 @@ function caught(list: ShopKind[], deadline = 1e6) {
     scents: false,
     snow: false,
     deadline,
+    asks: false,
   });
   sim.weather.step = () => {};
   sim.cats.length = sim.dogs.length = sim.birds.length = 0;

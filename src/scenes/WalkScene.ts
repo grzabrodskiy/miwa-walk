@@ -825,6 +825,7 @@ export class WalkScene implements Scene {
       tint: this.actorTint,
       ownerTalking: this.owner.talking,
       busy: this.hud.reading,
+      crowded: this.hud.crowded,
       paw: this.shiba.pawUp > 0.35 ? this.shiba.offeredPaw(this.pawPt) : null,
       textScale: this.owner.speechScale,
       dt: frameDt,
@@ -968,13 +969,14 @@ export class WalkScene implements Scene {
       this.shoutFor = this.sim.theft ? this.shoutFor + frameDt : 0;
       hud.shouting =
         (this.shoutFor > 0 && this.shoutFor < SHOUT_FIRST_S) ||
-        (this.sim.chatting && this.sim.asking!.t < TUNING.asks.gossip.opening);
+        (this.sim.chatting && this.sim.asking!.t < TUNING.asks.gossip.opening) ||
+        this.people.answering;
       if (hud.crowded) {
         this.owner.hush();
         this.keeper.bubble.hush();
         this.people.hush();
       }
-      hud.talking = this.owner.talking || this.othersTalking;
+      hud.talking = this.owner.talking || this.othersTalking || this.people.answering;
       hud.update(this.sim, frameDt);
       const snap = this.album ? this.spotter.update(this.sim, frameDt) : null;
       if (snap) this.takePhoto(snap);
@@ -1749,7 +1751,8 @@ export class WalkScene implements Scene {
       this.nextLine = null;
       return;
     }
-    if (e.how === 'bought') return; // (it's in the basket: on to him with it)
+    // (He says what he's after, the arrow's on the door, and it's in the basket: on to him with it.)
+    if (e.how === 'agreed' || e.how === 'bought') return;
     if (e.kind === 'swap' && e.what) {
       // Theirs, out of the basket (unless there's one for you in there too)…
       const theirs = shopAt(sim.seed, e.chunk).kind;

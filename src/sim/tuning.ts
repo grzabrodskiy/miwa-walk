@@ -231,6 +231,8 @@ export const TUNING = {
     first: [14, 30] as const,
     apart: [26, 44] as const,
     photo: { takes: 3.4, minutes: 2, treats: 2 },
+    /** Said you'd help him: a second press this soon (s) is still the same yes; this far off (m), you've left him to it. */
+    swap: { settle: 0.7, leftAt: 9 },
     gossip: { opening: 2.2, takes: 6.5, minutes: 1.5, near: 1.05, strength: 25, strengthLeft: 12 },
     /** Holding the walk down as she stops you isn't walking off, for this long (s); this far (m) is. */
     grace: 2.2,

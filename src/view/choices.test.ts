@@ -181,10 +181,14 @@ describe('what you can do about her', () => {
     sim.step(1 / 60, { ...EMPTY_INPUT });
     const [buy, on] = choicesFor(sim)!;
     expect(buy).toMatchObject({ act: 'enter' });
-    expect(buy!.title).toMatch(/^Help him: buy (a|some) /);
+    expect(buy!.title).toMatch(/^Help him: he’d like (a|some) /);
     expect(buy!.gain).toMatch(/^you get your /);
     expect(on!.title).toBe('Walk on');
     expect(sim.allows('enter')).toBe(true);
+    sim.step(1 / 60, { ...EMPTY_INPUT, enterPressed: true });
+    expect(cardsFor(sim)![0]!.title).toMatch(
+      /^(He’d like .* Go to the door [◀▶]|Press Buy to get him .*)$/,
+    );
     ask.got = true;
     expect(cardsFor(sim)![0]).toMatchObject({
       title: expect.stringMatching(/^Press Give to swap the .* for your /) as string,

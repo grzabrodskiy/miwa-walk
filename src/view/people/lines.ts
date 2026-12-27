@@ -49,6 +49,7 @@ export type PeopleMoment =
   | 'photoAsk'
   | 'photoDone'
   | 'swapAsk'
+  | 'swapAgreed'
   | 'swapped'
   | 'chat'
   | 'chatDone'
@@ -137,6 +138,16 @@ const EVERYONE: Record<PeopleMoment, readonly string[]> = {
     'I bought the wrong thing! Swap?',
     'They’d serve such a lovely dog!',
     'Miwa could charm them for me!',
+  ],
+  swapAgreed: [
+    'You will? Bless you, Miwa!',
+    'I knew it! That kind face!',
+    'Wonderful! I’ll wait right here',
+    'What a dear! In you go, Miwa!',
+    'My heroes! It’s just in there.',
+    'Oh, thank you! Clever dog!',
+    'A shiba on the case! Marvelous!',
+    'She said yes! What a smile!',
   ],
   swapped: [
     'A pleasure, madam! Sir! Miwa!',

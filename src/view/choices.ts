@@ -1,5 +1,5 @@
 import type { Ask } from '@/sim/asks';
-import { shopAt, shopClass } from '@/sim/street';
+import { doorAt, shopAt, shopClass } from '@/sim/street';
 import { TUNING } from '@/sim/tuning';
 import type { BehaviorId } from '@/sim/types';
 import type { Deed, Special, WalkSim } from '@/sim/WalkSim';
@@ -40,6 +40,7 @@ export const DEED_WORDS: Readonly<Record<Deed, string>> = {
   share: 'Share',
   pose: 'Pose',
   give: 'Give',
+  buy: 'Buy',
   listen: 'Listen',
   ask: 'Ask',
 };
@@ -113,7 +114,11 @@ function forThem(sim: WalkSim, ask: Ask): Notice {
     return {
       title: `You have the ${thing}! Take it to the gentleman ${ask.x < sim.owner.x ? '◀' : '▶'}`,
     };
-  return { title: `This gentleman has ${yours(sim, ask)}! Walk up to him` };
+  if (!ask.told) return { title: `This gentleman has ${yours(sim, ask)}! Press Help`, press: true };
+  const wants = itemAsked(shopAt(sim.seed, ask.chunk).kind, sim.seed);
+  if (sim.deed?.id === 'buy') return { title: `Press Buy to get him ${wants}`, press: true };
+  const way = doorAt(sim.seed, ask.chunk).x < sim.owner.x ? '◀' : '▶';
+  return { title: `He’d like ${wants} from this shop. Go to the door ${way}` };
 }
 /** What's on your list, that he has. */
 const yours = (sim: WalkSim, ask: Ask): string => {
@@ -130,18 +135,21 @@ export function cardsFor(sim: WalkSim): readonly (Choice | Notice)[] | null {
   if (sim.takeBack && sim.deed?.id === 'give')
     return [{ title: `Press ${DEED_WORDS.give} to hand the glove back`, press: true }];
   if (sim.deed?.id === 'ask') return whose(sim);
+  if (sim.deed?.id === 'buy' && !sim.shyNear) return [forThem(sim, sim.swapping!)];
   const it = sim.special;
   const notice = it && [sign(sim, it)];
+  const helps = it?.kind === 'swap' && !it.ask!.got;
   // (On an errand, it's the errand that counts, but for what's right here.)
-  if (notice && sim.takeBack && sim.inReach(it)) return notice;
+  if (notice && sim.takeBack && sim.inReach(it) && !helps) return notice;
   // (Whatever she's up to, she'd leave it for this: the button's for it, so are the words.)
-  const weighed = it?.kind === 'shy' || it?.kind === 'photo';
+  const weighed = helps || it?.kind === 'shy' || it?.kind === 'photo';
   if (notice && sim.shiba.misbehaving && sim.deed?.it && !weighed) return notice;
   const choices = choicesFor(sim);
   if (choices || notice) return choices ?? notice;
   if (sim.company?.kind === 'wallet' && !sim.visit)
     return [{ title: 'Whose wallet? Look at the photo ▶ and ask whoever’s in it' }];
   if (sim.owed) return [forThem(sim, sim.owed)];
+  if (sim.errandDoor && sim.noGo !== sim.errandDoor.chunk) return [forThem(sim, sim.swapping!)];
   const door = sim.shiba.behavior === 'trot' && !sim.theft ? sim.doorNearby : null;
   return door && sim.barred.has(door.chunk)
     ? [{ title: 'Not welcome here today: try another shop' }]
@@ -195,8 +203,7 @@ export function choicesFor(sim: WalkSim): Choice[] | null {
   const here = sim.special;
   if (here?.kind === 'photo' && sim.deed?.id === 'pose') return photo(sim);
   const { deed } = sim;
-  const his = deed?.id === 'help' && (deed.chunk !== null || deed.it?.kind === 'swap');
-  if (his && sim.swapping) return fetchIt(sim, sim.swapping);
+  if (deed?.id === 'help' && deed.it?.ask) return fetchIt(sim, deed.it.ask);
   if (sim.takeBack) return errand(sim, sim.takeBack);
   const door = sim.doorNearby;
   if (!shiba.misbehaving || shiba.sweet) {
@@ -361,7 +368,7 @@ function fetchIt(sim: WalkSim, ask: Ask): Choice[] {
   return [
     {
       act: 'enter',
-      title: `Help him: buy ${itemAsked(kind, sim.seed)}`,
+      title: `Help him: he’d like ${itemAsked(kind, sim.seed)}`,
       gain: `you get ${yours(sim, ask)}`,
       cost: 'takes 2 min',
     },

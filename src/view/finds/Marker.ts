@@ -36,7 +36,9 @@ export function markFor(sim: WalkSim): Mark | null {
     return { x: deed.x, y: deed.it && !deed.it.ask ? TIP_Y : OVER_PERSON_Y, way: false };
   }
   if (sim.asking || sim.visit || sim.theft) return null; // (you're with them now)
-  const to = sim.takeBack ?? sim.owed ?? sim.tip;
+  const door = sim.errandDoor;
+  if (door && sim.noGo === door.chunk) return null; // (there's a stop sign on it)
+  const to = sim.takeBack ?? sim.owed ?? door ?? sim.tip;
   return to && { x: to.x, y: OVER_PERSON_Y, way: true };
 }
 

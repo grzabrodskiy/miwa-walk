@@ -75,6 +75,13 @@ describe('people with something for you', () => {
     m.run(DT * 2, { move });
     expect(m.sim.deed?.id).toBe('help');
     m.sim.step(DT, { ...EMPTY_INPUT, enterPressed: true });
+    expect(m.sim.visit).toBeNull(); // (a word with him, that's all)
+    const to = doorAt(42, m.ask.chunk).x;
+    for (let t = 0; t < 8 && Math.abs(to - m.sim.owner.x) > 0.3; t += DT)
+      m.run(DT, { move: to > m.sim.owner.x ? 1 : -1 });
+    m.run(1);
+    expect(m.sim.deed?.id).toBe('buy');
+    m.sim.step(DT, { ...EMPTY_INPUT, enterPressed: true });
     expect(m.sim.visit?.chunk).toBe(m.ask.chunk);
     const door = m.sim.visit!.doorX;
     let last = m.sim.owner.x;
@@ -93,16 +100,16 @@ describe('people with something for you', () => {
     (d) => {
       const { sim, ask, run, how, treats } = errand(d);
       const what = ask.what!;
-      expect(how()).toEqual(['bought']);
+      expect(how()).toEqual(['agreed', 'bought']);
       expect(sim.needs(what)).toBe(true);
       expect(sim.owed).toBe(ask);
       const back = ask.x > sim.owner.x ? 1 : -1;
       for (let t = 0; t < 8 && sim.deed?.id !== 'give'; t += DT) run(DT, { move: back });
       run(1);
-      expect(how()).toEqual(['bought']);
+      expect(how()).toEqual(['agreed', 'bought']);
       run(DT, { enterPressed: true });
       for (let t = 0; t < 4 && !ask.done; t += DT) run(DT); // (up to him you walk)
-      expect(how()).toEqual(['bought', 'done']);
+      expect(how()).toEqual(['agreed', 'bought', 'done']);
       expect(sim.needs(what)).toBe(false);
       expect(sim.treats).toBe(treats); // (nothing to do with treats)
       expect(sim.owed).toBeNull();
