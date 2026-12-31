@@ -30,6 +30,8 @@ const HURRY = 0xf2b544;
 const MOOD_LINE = 0xf0b26a;
 const RAIN = 0x7fa6c9;
 const PAW = 0xf2c46b;
+/** From one paw print to the next. */
+const PAW_STEP = 96;
 
 /** The card's design size (the HUD scales it to the screen). */
 export const END_W = 1500;
@@ -213,8 +215,14 @@ export function buildEndCard(o: EndCardOptions): EndCard {
     62,
   );
   title.position.set(RX, top + 40);
+  const paws = pawsFor({
+    won,
+    friends: countOf(o.awards, 'friend'),
+    mood: sim.shiba.moodState,
+    wish: sim.wish?.granted ?? false,
+  });
   // (Room for the paw prints beside it.)
-  title.scale.set(Math.min(1, (RW - 310) / title.width));
+  title.scale.set(Math.min(1, (RW - paws.length * PAW_STEP - 8) / title.width));
   title.y += (62 * (1 - title.scale.x)) / 2;
   // The verdict: a stamp on the photo's corner, like a sticker on a snapshot.
   const verdict = stamp(
@@ -228,7 +236,6 @@ export function buildEndCard(o: EndCardOptions): EndCard {
   const tale = text(story.story, 27, U.text, '400', RW);
   tale.position.set(RX, subtitle.y + subtitle.height + 16);
   card.addChild(title, subtitle, tale, verdict);
-  const paws = pawsFor({ won, friends: countOf(o.awards, 'friend'), mood: sim.shiba.moodState });
   card.addChild(pawPrints(paws, R, top + 74));
 
   // ---- Right, below: the basket.
@@ -346,7 +353,7 @@ function newSticker(x: number, y: number): Container {
 function pawPrints(paws: readonly Paw[], right: number, y: number): Container {
   const c = new Container();
   paws.forEach(({ name, got }, i) => {
-    const x = right - 46 - (paws.length - 1 - i) * 98;
+    const x = right - 46 - (paws.length - 1 - i) * PAW_STEP;
     const g = new Graphics();
     g.ellipse(0, 9, 17, 14);
     for (const [px, py] of [

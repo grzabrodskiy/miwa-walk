@@ -338,7 +338,7 @@ stalk, then let go of walk. Keep walking and she drags you along after it.
   **Kinako** cheers you both up: strength and mood. Their face, what they do and how long they'll stay are under Miwa's bar.
 - **Friends, finds and awards** (`view/wins.ts`), and no limit to any of them. Friends: everybody you've met, on two legs or four. Finds: what
   turned up along the way (a ball, a glove, a butterfly…). Awards: good deeds, and every third neighbor. The end card shows the basket, what was
-  collected and three paw prints: all the shopping, three friends or more, a happy Miwa.
+  collected and four paw prints: all the shopping, three friends or more, a happy Miwa, her secret wish granted.
 - **Shown, not told** (`view/lessons.ts`). Only five things are ever explained, once per device, and only when somebody looks stuck: a door
   she balks at, a chase, rain, a sit-down strike, saying hi. For the rest the button that would help
   glows. Cards are only for real dilemmas (somebody's glove, something not paid for).

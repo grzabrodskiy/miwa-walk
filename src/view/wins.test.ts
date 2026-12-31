@@ -54,10 +54,18 @@ describe('the good deeds under the shopping list', () => {
 
   it('gives a paw print for making friends, win or lose', () => {
     const got = (friends: number) =>
-      pawsFor({ won: false, friends, mood: 'okay' }).map((p) => p.got);
-    expect(got(2)).toEqual([false, false, false]);
-    expect(got(3)).toEqual([false, true, false]);
-    expect(got(9)).toEqual([false, true, false]);
+      pawsFor({ won: false, friends, mood: 'okay', wish: false }).map((p) => p.got);
+    expect(got(2)).toEqual([false, false, false, false]);
+    expect(got(3)).toEqual([false, false, true, false]);
+    expect(got(9)).toEqual([false, false, true, false]);
+  });
+  it('gives a paw print for her secret wish, win or lose', () => {
+    for (const won of [true, false])
+      for (const wish of [true, false])
+        expect(pawsFor({ won, friends: 0, mood: 'okay', wish }).at(-1)).toEqual({
+          name: 'Secret wish',
+          got: wish,
+        });
   });
   it('keeps count of the missing kitten: clues are finds, Mame’s a friend, home’s an award', () => {
     const got = (what: 'poster' | 'prints' | 'told' | 'treat' | 'found' | 'home' | 'scared') => {

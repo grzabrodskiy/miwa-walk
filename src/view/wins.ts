@@ -186,10 +186,18 @@ export interface Paw {
   readonly name: string;
   readonly got: boolean;
 }
-export function pawsFor(o: { won: boolean; friends: number; mood: MoodState }): readonly Paw[] {
+export function pawsFor(o: {
+  won: boolean;
+  friends: number;
+  mood: MoodState;
+  /** You worked out what Miwa was secretly wishing for. */
+  wish: boolean;
+}): readonly Paw[] {
   return [
-    { name: 'All shopping', got: o.won },
-    { name: `${Math.max(FRIENDS_WANTED, o.friends)} friends`, got: o.friends >= FRIENDS_WANTED },
+    { name: 'Shopping', got: o.won },
+    // (The long names apart, so none of them touch.)
     { name: 'Happy Miwa', got: o.mood === 'happy' },
+    { name: `${Math.max(FRIENDS_WANTED, o.friends)} friends`, got: o.friends >= FRIENDS_WANTED },
+    { name: 'Secret wish', got: o.wish },
   ];
 }

@@ -55,7 +55,7 @@ Run the dev server and check in the browser at /?debug&seed=42. Debug keys:
   means its button works now, from any side; tapping the thing does the same. A door she won't go in at gets a no-go sign instead. Nothing starts because you stood still. Words are whole plain phrases, never shorthand.
 - **Show, don't tell.** No tips that repeat. Only what nobody could guess is explained, once per device, when they look stuck (`view/lessons.ts`); otherwise the helpful button glows. No toast for what the screen already shows. Cards only for real dilemmas.
 - **Everybody and every friend matters.** Saying hi always gives something, shown before you stop; each shiba friend has a power of its own while they're along.
-- **Friends, Finds and Awards are always in view,** counted under the list from the start, and on the end card with the basket and three paw prints. No limit to any of them.
+- **Friends, Finds and Awards are always in view,** counted under the list from the start, and on the end card with the basket and four paw prints. No limit to any of them.
 - **No exact minutes, anywhere.** Time is a bar; a cost is "a little time". Marks never cover a speech bubble.
 - **Intuitive first.** Anything special on the street says what it is and what to do about it, the obvious action always works
   (never luck), and text stays up long enough to read.
