@@ -169,6 +169,28 @@ export function drawVisitor(g: Graphics, blink: number): void {
     .stroke({ width: 1.6, color: shade(skin, 0.35), cap: 'round' });
 }
 
+/** Its hand, up from below (0..1) and waving: three long fingers. */
+export function drawVisitorHand(g: Graphics, up: number, t: number): void {
+  if (up <= 0.02) return;
+  const skin = 0xa3b0a2;
+  const wave = 0.38 * Math.sin(t * 7) * up;
+  const [wx, wy] = [46, lerp(112, 34, up)];
+  g.moveTo(-24, 104)
+    .quadraticCurveTo(26, 122, wx, wy)
+    .stroke({ width: 9, color: shade(skin, 0.1), cap: 'round' });
+  for (const [a, len] of [
+    [-0.42, 24],
+    [0, 29],
+    [0.42, 24],
+  ] as const) {
+    const at = a + wave;
+    g.moveTo(wx, wy)
+      .lineTo(wx + Math.sin(at) * len, wy - Math.cos(at) * len)
+      .stroke({ width: 6, color: skin, cap: 'round' });
+  }
+  g.circle(wx, wy, 7).fill(skin);
+}
+
 /** A drain in the gutter. */
 export function drawDrain(g: Graphics): void {
   g.roundRect(-52, -10, 104, 24, 5).fill(shade(PALETTE.road, -0.12));
@@ -178,12 +200,12 @@ export function drawDrain(g: Graphics): void {
 }
 
 /** Out of the drain, this far (0..1), feeling about. */
-export function drawTentacle(g: Graphics, out: number, t: number): void {
+export function drawTentacle(g: Graphics, out: number, t: number, wave = 0): void {
   if (out <= 0.02) return;
   const skin = 0x7f9a92;
   let x = 8;
   let y = 3;
-  let a = -Math.PI / 2 + 0.25 * Math.sin(t * 1.3);
+  let a = -Math.PI / 2 + 0.25 * Math.sin(t * 1.3) + 0.2 * wave * Math.sin(t * 6);
   const n = 26;
   for (let i = 0; i < n * out; i++) {
     const u = i / n;

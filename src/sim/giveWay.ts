@@ -1,6 +1,6 @@
-import { TUNING } from '@/sim/tuning';
-import type { ShopVisit } from '@/sim/WalkSim';
-import { IN_BEATS, MAX_HOLD_S, OUT_BEATS } from '../doorChoreo';
+import { IN_BEATS, MAX_HOLD_S, OUT_BEATS } from './doorBeats';
+import { TUNING } from './tuning';
+import type { ShopVisit } from './WalkSim';
 
 // A passer-by's line runs between the walking line and the shop doors, so anybody going
 // in or out crosses it. They see it coming, as people do: past before her if there's

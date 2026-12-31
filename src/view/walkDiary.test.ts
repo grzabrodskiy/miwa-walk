@@ -7,7 +7,6 @@ const facts = (over: Partial<WalkFacts> = {}): WalkFacts => ({
   got: 6,
   of: 6,
   spare: 8,
-  minutes: 40,
   reason: "Miwa's playdate",
   moodState: 'okay',
   owner: 'woman',
@@ -67,7 +66,7 @@ describe('the walk diary and its story', () => {
     const s = writeStory(fresh(), facts());
     expect(s.story).toMatch(/quiet walk/);
     expect(s.verdict).toBe('A good walk');
-    expect(s.subtitle).toBe("Home with 8 minutes to spare before Miwa's playdate.");
+    expect(s.subtitle).toBe("Home with plenty of time before Miwa's playdate.");
   });
 
   it('a wild walk tells its three biggest moments, in words not digits', () => {

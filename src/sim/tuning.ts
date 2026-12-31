@@ -184,6 +184,12 @@ export const TUNING = {
     lingerAfter: 3,
     /** Chance a cat tempts her into a chase; otherwise she snubs it. */
     temptChance: 0.75,
+    /**
+     * Chance a cat likes dogs: she doesn't bolt, and (unless Miwa's in a mood) gets up and comes over to
+     * say hello, at this pace (m/s).
+     */
+    friendlyChance: 0.4,
+    walkSpeed: 0.85,
     /** Chance a cat darts back past her when it bolts (else it runs on ahead). */
     runsBackChance: 0.4,
     /** Her scream sends sitting cats running from this far away (m). */
@@ -665,6 +671,20 @@ export const TUNING = {
     past: 0.9,
     /** A cat: she stops this far short of it (m), for this long nose to nose (s); happier by this much. */
     cat: { gap: 0.72, noseFor: 1.2, mood: 0.14, bond: 2 },
+    /**
+     * Somebody walking by: every so often (s), from off the screen ahead to off it behind (m). You can
+     * say hi from this far off (m); Miwa stops this far short of them, for this long (s).
+     */
+    passer: {
+      first: [5, 10] as const,
+      every: [9, 20] as const,
+      from: 11.5,
+      gone: 13,
+      tellFrom: 5.6,
+      gap: 0.75,
+      sniffFor: 1.3,
+      gifts: { treat: 0.15, rest: 0, tip: 0.35, cheer: 0.5 },
+    },
   },
 
   /**

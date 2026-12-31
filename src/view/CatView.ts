@@ -1,11 +1,13 @@
 import { Container, Graphics } from 'pixi.js';
-import { clamp01 } from '@/core/math';
+import { clamp01, damp, lerp, smoothstep } from '@/core/math';
+import { createTwoBoneSolution, solveTwoBone } from '@/core/ik';
 import { Spring } from '@/core/Spring';
 import type { Cat } from '@/sim/Cat';
 import { TUNING } from '@/sim/tuning';
 import { KittenBox } from './finds/KittenBox';
 import { boxText, speechBox } from './messageBox';
 import { BUBBLE } from './palette';
+import { PX_PER_M } from './projection';
 
 interface Coat {
   fur: number;
@@ -98,6 +100,20 @@ const TAU = Math.PI * 2;
 /** What a sitting cat says (rotates; each cat starts at a different line). */
 const MEOWS = ['Meow', 'Mew', 'Mrrp?', 'Meow~', 'Mrow'] as const;
 
+/** One who likes dogs: in passing, on the way over, and once they've touched noses. */
+const HELLOS = ['Prrp?', 'Mrrp!', 'Prrrp', 'Mew?'] as const;
+const PURRS = ['Purrr…', 'Prrrr', 'Purr purr'] as const;
+
+/** Walking: a stride (m), how much of it each paw's on the ground, and how high it's lifted (px). */
+const WALK_STRIDE_M = 0.36;
+const STANCE = 0.64;
+const PAW_LIFT = 7;
+/** A leg's two halves (px), and how high it starts. */
+const LEG = [16, 16.5] as const;
+const HIP_Y = -27;
+/** Near and far, fore and hind: a cat's walk goes hind, fore, then the other side. */
+const FEET = { hindNear: 0, foreNear: 0.25, hindFar: 0.5, foreFar: 0.75 } as const;
+
 /** …and her kittens, once they're up. */
 const MEWS = ['Mew!', 'Mew mew!', 'Mee!', 'Purrr…'] as const;
 
@@ -113,6 +129,13 @@ export class CatView {
   private coat!: Coat;
   private time: number;
   private gallop = 0;
+  private stride = 0;
+  /** Up on her feet (0..1), tail up (0..1), and where she was (m). */
+  private stood = 0;
+  private tailUp = 0;
+  private lastX = Number.NaN;
+  private facing: 1 | -1 = 1;
+  private readonly ik = createTwoBoneSolution();
   private readonly alarm = new Spring(0, 160, 16);
   private readonly squash = new Spring(1, 300, 14);
   private wasFleeing = false;
@@ -230,31 +253,49 @@ export class CatView {
   }
 
   /** `dogDistance`: metres to Miwa (drives the cat's own alarm tell). */
-  update(cat: Cat, dogDistance: number, dt: number, toMiwa = 0): void {
+  update(cat: Cat, dogDistance: number, dt: number, toMiwa = 0, x = cat.x): void {
     this.time += dt;
+    const moved = Number.isNaN(this.lastX) ? 0 : x - this.lastX;
+    this.lastX = x;
     this.box?.update(toMiwa, cat.kittensOut, cat.kittensHid, dt);
-    const fleeing = cat.state !== 'sitting';
+    const fleeing = cat.state === 'fleeing';
+    const likes = !this.box && (cat.traits.friendly === true || cat.friend || cat.meeting);
     if (fleeing && !this.wasFleeing) {
       this.squash.impulse(-6); // spring off the mark
       this.say('MEOW!', 0.9); // indignant, on the way out
     }
     if (!fleeing && this.time >= this.nextMeow) {
-      const says = cat.kittensOut ? MEWS : MEOWS;
+      const says = cat.kittensOut ? MEWS : cat.friend ? PURRS : likes ? HELLOS : MEOWS;
       this.say(says[this.meowCount++ % says.length]!, 1.1);
       this.onMeow?.();
       this.nextMeow = this.time + 3.2 + ((this.meowCount * 7919) % 100) / 40; // every ~3–6 s
     }
-    this.updateBubble(fleeing, dt);
+    this.updateBubble(cat.state, dt);
     this.wasFleeing = fleeing;
-    this.sit.visible = !fleeing;
-    this.run.visible = fleeing;
+    // Up on her feet and over to Miwa: every paw stays put while it's down.
+    this.stood = clamp01(this.stood + (cat.state === 'coming' ? dt : -dt) / 0.16);
+    const walking = !fleeing && (cat.state === 'coming' || this.stood > 0);
+    this.sit.visible = !fleeing && !walking;
+    this.run.visible = fleeing || walking;
+    this.tailUp = damp(this.tailUp, likes ? 1 : 0, 5, dt);
+    if (walking) {
+      if (cat.state === 'coming') this.facing = cat.dir;
+      this.flip.scale.set(this.facing, 1);
+      this.stride += (moved * this.facing) / WALK_STRIDE_M;
+      this.drawWalk(this.stride - Math.floor(this.stride), smoothstep(this.stood));
+      return;
+    }
 
     if (!fleeing) {
       // Sitting: facing the walkway, tail-tip swish; alarm builds as a dog nears.
-      this.flip.scale.x = 1;
-      const near = this.box ? 0 : clamp01(1 - (dogDistance - TUNING.cats.fleeRadius) / 3);
+      if (likes && Math.abs(toMiwa) > 0.15) this.facing = toMiwa > 0 ? 1 : -1; // (to see her)
+      this.flip.scale.x = this.box ? 1 : this.facing;
+      const near = this.box || likes ? 0 : clamp01(1 - (dogDistance - TUNING.cats.fleeRadius) / 3);
       const alarm = this.alarm.update(near, dt);
-      this.tail.rotation = Math.sin(this.time * (2 + 6 * alarm)) * (0.05 + 0.12 * alarm);
+      // (A cat's tail straight up: she's pleased to see you.)
+      this.tail.rotation =
+        Math.sin(this.time * (2 + 6 * alarm)) * (0.05 + 0.12 * alarm + 0.05 * this.tailUp) -
+        1.95 * smoothstep(this.tailUp);
       for (const [i, ear] of this.ears.entries()) ear.rotation = (i === 0 ? -1 : 1) * 0.6 * alarm;
       for (const p of this.pupils) p.scale.x = 1 + 1.6 * alarm; // pupils dilate
       this.root.alpha = 1;
@@ -289,11 +330,86 @@ export class CatView {
     this.bubbleTimer = seconds;
   }
 
-  private updateBubble(fleeing: boolean, dt: number): void {
+  private updateBubble(state: Cat['state'], dt: number): void {
     this.bubbleTimer = Math.max(0, this.bubbleTimer - dt);
     this.bubble.scale.set(this.bubblePop.pop(this.bubbleTimer > 0 ? 1 : 0, dt));
     // Over her head: higher while sitting up, lower and trailing while she runs.
-    this.bubble.position.set(fleeing ? -10 * this.flip.scale.x : 6, fleeing ? -88 : -108);
+    // (On her way over, clear of her head and her tail.)
+    const { x: way } = this.flip.scale;
+    if (state === 'coming') this.bubble.position.set(34 * way, -142);
+    else if (state === 'fleeing') this.bubble.position.set(-10 * way, -88);
+    else this.bubble.position.set(6 * way, -108);
+  }
+
+  /**
+   * A walk at phase p, tail up, facing right with the ground at y = 0. While a paw's down it goes back
+   * exactly as fast as she goes forward. `up`: rising from her haunches (0) to her feet (1).
+   */
+  private drawWalk(p: number, up: number): void {
+    const C = this.coat;
+    const g = this.runG.clear();
+    const reach = ((WALK_STRIDE_M * STANCE * PX_PER_M) / CAT_SCALE / 2) * up;
+    const bob = Math.sin(p * TAU * 2) * 0.8;
+    const S = { x: 17, y: HIP_Y + bob };
+    const H = { x: -17, y: lerp(-15, HIP_Y, up) - bob };
+    const leg = (root: { x: number; y: number }, off: number, bend: 1 | -1, color: number) => {
+      const q = (p + off) % 1;
+      const down = q < STANCE;
+      const u = down ? q / STANCE : (q - STANCE) / (1 - STANCE);
+      const x = root.x + (down ? lerp(reach, -reach, u) : lerp(-reach, reach, smoothstep(u)));
+      const y = -3.5 - (down ? 0 : PAW_LIFT * Math.sin(Math.PI * u) * up);
+      const k = solveTwoBone(root.x, root.y, x, y, ...LEG, bend, this.ik);
+      g.moveTo(root.x, root.y)
+        .lineTo(k.jointX, k.jointY)
+        .lineTo(k.endX, k.endY)
+        .stroke({ width: 7.5, color, cap: 'round', join: 'round' })
+        .ellipse(k.endX + 2, k.endY + 0.5, 5.5, 3.6)
+        .fill(color);
+    };
+    leg(S, FEET.foreFar, -1, C.furShade);
+    leg(H, FEET.hindFar, 1, C.furShade);
+    // Tail: straight up, with a curl at the tip.
+    const sway = Math.sin(this.time * 3) * 3;
+    const tip = { x: H.x - 13 + sway, y: H.y - 52 };
+    g.moveTo(H.x - 7, H.y - 5)
+      .bezierCurveTo(H.x - 22, H.y - 14, H.x - 17, H.y - 34, tip.x, tip.y)
+      .stroke({ width: 8, color: C.fur, cap: 'round' })
+      .moveTo(tip.x - 1, tip.y + 6)
+      .quadraticCurveTo(tip.x, tip.y - 4, tip.x + 7, tip.y - 5)
+      .stroke({ width: 7, color: C.stripe, cap: 'round' });
+    // Back and belly.
+    g.moveTo(H.x, H.y - 3)
+      .quadraticCurveTo(0, HIP_Y - 5, S.x, S.y - 3)
+      .stroke({ width: 23, color: C.fur, cap: 'round' })
+      .moveTo(H.x + 5, H.y + 6)
+      .quadraticCurveTo(0, HIP_Y + 8, S.x - 2, S.y + 5)
+      .stroke({ width: 7, color: C.light, cap: 'round' });
+    for (const x of [-10, -1, 8]) g.moveTo(x, HIP_Y - 13).lineTo(x + 1.5, HIP_Y - 5);
+    g.stroke({ width: 3.5, color: C.stripe, cap: 'round' });
+    // Head: up and level, ears forward.
+    const hx = S.x + 17;
+    const hy = -50 + bob * 0.4;
+    g.moveTo(S.x + 2, S.y - 4)
+      .lineTo(hx - 3, hy + 5)
+      .stroke({ width: 15, color: C.fur, cap: 'round' })
+      .poly([hx - 11, hy - 6, hx - 8, hy - 24, hx + 1, hy - 11])
+      .fill(C.fur)
+      .poly([hx + 1, hy - 11, hx + 7, hy - 24, hx + 10, hy - 6])
+      .fill(C.fur)
+      .poly([hx + 3, hy - 11, hx + 6.5, hy - 19, hx + 8, hy - 8])
+      .fill(C.pink)
+      .circle(hx, hy, 14)
+      .fill(C.fur)
+      .ellipse(hx + 8, hy + 5, 7.5, 5.5)
+      .fill(C.light)
+      .ellipse(hx + 5, hy - 2, 3.4, 4)
+      .fill(C.eye)
+      .roundRect(hx + 4.4, hy - 5, 2, 6, 1)
+      .fill(C.pupil)
+      .circle(hx + 14.5, hy + 3, 1.7)
+      .fill(C.pink);
+    leg(S, FEET.foreNear, -1, C.fur);
+    leg(H, FEET.hindNear, 1, C.fur);
   }
 
   /**

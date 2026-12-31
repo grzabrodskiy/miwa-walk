@@ -1,7 +1,8 @@
 import { Container, Graphics, type PointData } from 'pixi.js';
-import { clamp01, lerp, smoothstep } from '@/core/math';
+import { clamp01, damp, lerp, smoothstep } from '@/core/math';
 import { Spring } from '@/core/Spring';
-import { drawMark, drawNoGo } from './messageBox';
+import { type Box, liftClear } from './clearance';
+import { drawMark, drawNoGo, MARK_H, MARK_UP } from './messageBox';
 import { PALETTE, shade } from './palette';
 import { GROUND_Y } from './projection';
 import {
@@ -55,6 +56,8 @@ export class DoorView {
   private promptTime = 0;
   /** Bigger on phones, where the world is drawn small (set by the scene). */
   promptScale = 1;
+  /** Up out of the way of what somebody's saying (px). */
+  private promptLift = 0;
   private readonly promptPop = new Spring(0, 260, 18);
   /** Hinge on the side away from the handle (the art puts the handle on the far side). */
   private hingeLeft = true;
@@ -116,7 +119,7 @@ export class DoorView {
     }
     this.root.position.set(screenX, GROUND_Y);
     this.panel.position.set(screenX, GROUND_Y);
-    this.prompt.position.set(screenX + DOOR_W_PX / 2, GROUND_Y - DOOR_H_PX - 46);
+    this.prompt.position.set(screenX + DOOR_W_PX / 2, GROUND_Y - DOOR_H_PX - 46 - this.promptLift);
   }
 
   /**
@@ -148,8 +151,18 @@ export class DoorView {
    * `open`: door swing 0 (shut) .. 1 (open); `lit`: shop lights showing through the
    * glass (0..1); `prompt`: over it, an arrow (in here), or a no-go sign (not just now).
    */
-  update(open: number, lit: number, prompt: 'in' | 'no' | null, dt: number): void {
+  update(
+    open: number,
+    lit: number,
+    prompt: 'in' | 'no' | null,
+    bubbles: readonly Box[],
+    dt: number,
+  ): void {
     this.draw(clamp01(open), clamp01(lit));
+    const { x0, x1, y0, y1 } = this.promptBox;
+    const at = { x0, x1, y0: y0 + this.promptLift, y1: y1 + this.promptLift };
+    const lift = prompt ? liftClear(at, bubbles, 10) : 0;
+    this.promptLift = damp(this.promptLift, lift, lift > this.promptLift ? 24 : 7, dt);
 
     this.promptTime += dt;
     this.promptArrow.y = 26 + Math.sin(this.promptTime * 4) * 6;
@@ -160,6 +173,14 @@ export class DoorView {
     const p = this.promptPop.pop(prompt ? 1 : 0, dt);
     this.prompt.scale.set(Math.max(0, p) * this.promptScale);
     this.prompt.visible = p > 0.01;
+  }
+
+  /** Where the sign over the door is, by its edges (street px). */
+  get promptBox(): Box {
+    const { x, y } = this.prompt;
+    const s = this.promptScale;
+    const half = (MARK_H + 2) * s;
+    return { x0: x - half, x1: x + half, y0: y + (26 - MARK_UP - MARK_H - 2) * s, y1: y + 26 * s };
   }
 
   private draw(o: number, lit: number): void {

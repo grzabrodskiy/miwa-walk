@@ -2,26 +2,48 @@ import type { FriendId } from '@/sim/Friend';
 import type { ShopKind } from '@/sim/street';
 import type { MoodState, SimEvent } from '@/sim/types';
 
-/** The awards a walk can bring: what's kept under the shopping list once they're won. */
-export type WinId =
-  | ('glove' | 'wallet' | 'puppy' | 'shy' | 'swap' | 'photo' | 'wish' | 'friend')
-  | ('pal' | 'neighbors' | 'cat' | 'hush' | 'kittens');
+/** What a walk brings besides the shopping. There's no end to any of them. */
+export type WinKind = 'friend' | 'find' | 'award';
+type FriendWin = 'neighbor' | 'dog' | 'hush' | 'cat' | 'kittens' | 'pal';
+type FindWin =
+  'ball' | 'biscuits' | 'stick' | 'butterfly' | 'pigeon' | 'gloveFound' | 'walletFound';
+type AwardWin =
+  ('glove' | 'wallet' | 'puppy' | 'shy' | 'swap' | 'photo' | 'wish' | 'friend') | 'neighbors';
+export type WinId = FriendWin | FindWin | AwardWin;
 
 export interface Win {
+  readonly kind: WinKind;
   readonly id: WinId;
   readonly name: string;
   /** What came of it: treats (this many went in the bag), something off the list, her trust, or a friend for life. */
-  readonly got: { treats: number } | { item: ShopKind } | 'trust' | 'friend';
+  readonly got?: { treats: number } | { item: ShopKind } | 'trust' | 'friend';
   /** Which friend it was. */
   readonly pal?: FriendId;
 }
 
-/** This many awards earn the walk a paw print of its own. */
-export const AWARDS_WANTED = 3;
-/** Say hi to this many people, and that's one. */
+/** Say hi to this many people, and that's an award; and again every time. */
 export const NEIGHBORS = 3;
+/** This many friends earn the walk a paw print. */
+export const FRIENDS_WANTED = 3;
 
-const NAMES: Readonly<Record<WinId, string>> = {
+const FRIENDS: Readonly<Record<FriendWin, string>> = {
+  neighbor: 'New neighbor',
+  dog: 'New dog friend',
+  hush: 'Barker calmed',
+  cat: 'Cat befriended',
+  kittens: 'Kittens met',
+  pal: 'Walk with a friend',
+};
+const FINDS: Readonly<Record<FindWin, string>> = {
+  ball: 'Ball',
+  biscuits: 'Bag of biscuits',
+  stick: 'A good stick',
+  butterfly: 'Butterfly',
+  pigeon: 'Pigeon rider',
+  gloveFound: 'Lost glove',
+  walletFound: 'Lost wallet',
+};
+const AWARDS: Readonly<Record<AwardWin, string>> = {
   glove: 'Glove returned',
   wallet: 'Wallet returned',
   puppy: 'Puppy home',
@@ -30,11 +52,7 @@ const NAMES: Readonly<Record<WinId, string>> = {
   photo: 'Photo taken',
   wish: 'Wish granted',
   friend: 'Friend’s gift',
-  pal: 'Walk with a friend',
-  neighbors: `${NEIGHBORS} neighbors met`,
-  cat: 'Cat befriended',
-  hush: 'Barker calmed',
-  kittens: 'Kittens met',
+  neighbors: 'Good neighbor',
 };
 const PALS: Readonly<Record<FriendId, string>> = {
   kuro: 'Walk with Kuro',
@@ -43,53 +61,88 @@ const PALS: Readonly<Record<FriendId, string>> = {
   kinako: 'Walk with Kinako',
 };
 
-const win = (id: WinId, got: Win['got']): Win => ({ id, name: NAMES[id], got });
+const friend = (id: FriendWin): Win => ({ kind: 'friend', id, name: FRIENDS[id] });
+const find = (id: FindWin): Win => ({ kind: 'find', id, name: FINDS[id] });
+const award = (id: AwardWin, got: Win['got']): Win => ({
+  kind: 'award',
+  id,
+  name: AWARDS[id],
+  got,
+});
 /** (With the bag full there were none to be had: it's her trust that's left.) */
 const treats = (n = 0): Win['got'] => (n > 0 ? { treats: n } : 'trust');
 
-/** The award this finishes, if it does. */
+/** What this brings, if it does. */
 export function winOf(e: SimEvent): Win | null {
   switch (e.type) {
+    case 'hello':
+      return friend('neighbor');
+    case 'catFriend':
+      return friend('cat');
+    case 'dogFriend':
+      return friend(e.hushed ? 'hush' : 'dog');
     case 'find':
-      if (e.kind === 'kittens') return win('kittens', 'trust');
-      if (e.kind !== 'friend' || !e.friend) return null;
-      return { ...win('pal', 'trust'), name: PALS[e.friend], pal: e.friend };
+      switch (e.kind) {
+        case 'kittens':
+          return friend('kittens');
+        case 'friend':
+          return e.friend ? { ...friend('pal'), name: PALS[e.friend], pal: e.friend } : null;
+        case 'puppy':
+          return null; // (once she's home)
+        case 'glove':
+          return find('gloveFound');
+        case 'wallet':
+          return find('walletFound');
+        default:
+          return find(e.kind);
+      }
     case 'findEnd':
       if (e.how !== 'returned') return null;
-      if (e.kind === 'wallet') return win('wallet', 'friend');
-      return win(e.kind === 'puppy' ? 'puppy' : 'glove', treats(e.treats));
+      if (e.kind === 'wallet') return award('wallet', 'friend');
+      return award(e.kind === 'puppy' ? 'puppy' : 'glove', treats(e.treats));
     case 'metAgain': // (somebody you helped on an earlier walk)
-      return e.how === 'returned' ? win('friend', e.what ? { item: e.what } : 'trust') : null;
+      return e.how === 'returned' ? award('friend', e.what ? { item: e.what } : 'trust') : null;
     case 'shyOut':
-      return win('shy', 'trust');
+      return award('shy', 'trust');
     case 'wishGranted':
-      return win('wish', 'trust');
-    case 'catFriend':
-      return win('cat', 'trust');
-    case 'dogFriend':
-      return e.hushed ? win('hush', 'trust') : null;
+      return award('wish', 'trust');
     case 'ask':
       if (e.how !== 'done') return null;
-      if (e.kind === 'photo') return win('photo', treats(e.treats));
-      return e.kind === 'swap' && e.what ? win('swap', { item: e.what }) : null;
+      if (e.kind === 'photo') return award('photo', treats(e.treats));
+      return e.kind === 'swap' && e.what ? award('swap', { item: e.what }) : null;
     default:
       return null;
   }
 }
 
-/** The walk's awards so far: one of each kind. */
-export class Awards {
+/** Everything the walk's brought so far, in order. */
+export class Tally {
   readonly all: Win[] = [];
   private met = 0;
 
-  /** The new one, if this event wins one. */
-  onEvent(e: SimEvent): Win | null {
-    const it =
-      e.type === 'hello' ? (++this.met === NEIGHBORS ? win('neighbors', 'trust') : null) : winOf(e);
-    if (!it || this.all.some((w) => w.id === it.id)) return null;
-    this.all.push(it);
-    return it;
+  /** What's new, if this event brings anything. */
+  onEvent(e: SimEvent): readonly Win[] {
+    const it = winOf(e);
+    const fresh = it ? [it] : [];
+    if (e.type === 'hello' && ++this.met % NEIGHBORS === 0) fresh.push(award('neighbors', 'trust'));
+    this.all.push(...fresh);
+    return fresh;
   }
+}
+
+export const countOf = (all: readonly Win[], kind: WinKind): number =>
+  all.filter((w) => w.kind === kind).length;
+
+/** One tile for each sort of thing, and how many of it there are. */
+export function grouped(all: readonly Win[]): { win: Win; n: number }[] {
+  const out = new Map<string, { win: Win; n: number }>();
+  for (const win of all) {
+    const key = win.id + (win.pal ?? '');
+    const g = out.get(key);
+    if (g) g.n++;
+    else out.set(key, { win, n: 1 });
+  }
+  return [...out.values()];
 }
 
 /** How the walk went, in paw prints: each is there to be earned whatever became of the others. */
@@ -97,10 +150,10 @@ export interface Paw {
   readonly name: string;
   readonly got: boolean;
 }
-export function pawsFor(o: { won: boolean; awards: number; mood: MoodState }): readonly Paw[] {
+export function pawsFor(o: { won: boolean; friends: number; mood: MoodState }): readonly Paw[] {
   return [
     { name: 'All shopping', got: o.won },
-    { name: `${AWARDS_WANTED} awards`, got: o.awards >= AWARDS_WANTED },
+    { name: `${Math.max(FRIENDS_WANTED, o.friends)} friends`, got: o.friends >= FRIENDS_WANTED },
     { name: 'Happy Miwa', got: o.mood === 'happy' },
   ];
 }

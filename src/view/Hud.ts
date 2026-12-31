@@ -51,7 +51,7 @@ import { polaroid, polaroidHeight } from './photos/polaroid';
 import type { WalkDiary } from './walkDiary';
 import { walletOwnerAt } from './people/cast';
 import { WinsCard } from './WinsCard';
-import { Awards } from './wins';
+import { Tally } from './wins';
 import type { OwnerId } from '@/scenes/voices';
 
 const U = PALETTE.ui;
@@ -188,7 +188,7 @@ export class Hud {
   private cardsEnd = Infinity;
   /** Under it, what she's won along the way. */
   private readonly wins = new WinsCard(label);
-  private readonly awards = new Awards();
+  private readonly tally = new Tally();
   /** Whoever of Miwa's friends is along: what that does, and how much longer. */
   private readonly pal = new Container();
   private readonly palFace = new Graphics();
@@ -209,7 +209,7 @@ export class Hud {
   private readonly clockPill = new Container();
   private readonly clockBg = new Graphics();
   private readonly timer = label('', 22, U.text, '600');
-  private clockLevel = '';
+  private clockBar = 1;
   private shownLeft: number | null = null;
   private clockJump = 0;
   private tickKind: string | null = null;
@@ -254,6 +254,8 @@ export class Hud {
   private cardsUp = 0;
   private lesson: Lesson | null = null;
   private lessonFor = 0;
+  /** What might need saying, and for how long it's been going on (s). */
+  private puzzle = { id: '', t: 0 };
   private lessonRest = 1.5;
   /** Set by the scene: somebody's talking (messages wait), or shouting (choices do too). */
   talking = false;
@@ -727,7 +729,7 @@ export class Hud {
       .roundRect(CARD.x, CARD.y, CARD.w, CARD.h + PAL_H * on, 18)
       .fill({ color: U.panel, alpha: 0.86 });
     if (!pal || !company) return;
-    const word = FRIEND_POWERS[pal].short;
+    const word = FRIEND_POWERS[pal];
     if (this.palWord.text !== word) {
       this.palWord.text = word;
       this.palWord.scale.set(1);
@@ -806,20 +808,17 @@ export class Hud {
   }
 
   onEvent(e: SimEvent): void {
-    const win = this.awards.onEvent(e);
-    if (win) this.wins.add(win);
+    for (const win of this.tally.onEvent(e)) this.wins.add(win);
     if (e.type === 'petStart') this.padLit.pet = LIT_S;
-    if (e.type === 'find' && e.friend) this.toast(FRIEND_POWERS[e.friend].long, 3, 2);
     // Used (by button, key or door): lit for a moment before it goes grey.
     const used = USED[e.type];
     for (const b of this.buttons) if (b.spec.action === used) b.lit = LIT_S;
     switch (e.type) {
       case 'praise':
-        if (e.spoiled)
-          this.toast('Too much fuss! It’s gone to her head: she’ll do as she pleases', 3, 1);
+        if (e.spoiled) this.toast('Too much fuss! It’s gone to her head', 2.4, 1);
         break;
       case 'ownerExhausted':
-        this.toast('Out of breath! Miwa leads you back till you recover', 2.8, 1);
+        this.toast('Out of breath! Miwa’s in charge', 2.4, 1);
         this.flash = 1;
         break;
       case 'treatEmpty':
@@ -953,8 +952,8 @@ export class Hud {
   }
 
   /**
-   * Story minutes till she has to be home: amber in the last five, red in the last two (and
-   * a pulse each story minute, so you feel it running out).
+   * How much of the time there is before she has to be home: a bar, like the others. Amber toward the
+   * end, and red at the very end (with a beat to it, so you feel it running out).
    */
   private updateClock(sim: WalkSim, dt: number): void {
     const left = sim.minutesLeft;
@@ -963,7 +962,7 @@ export class Hud {
       this.clockJump = left > this.shownLeft ? 1 : -1;
     this.shownLeft = left;
     this.clockJump = Math.sign(this.clockJump) * Math.max(0, Math.abs(this.clockJump) - dt / 1.6);
-    const time = sim.won ? 'In time ✓' : sim.timeUp ? 'Time’s up' : `⏱ ${Math.ceil(left)} min`;
+    const time = sim.won ? 'In time ✓' : sim.timeUp ? 'Time’s up' : '';
     const level = sim.won
       ? 'done'
       : left <= LATE_MIN
@@ -973,16 +972,24 @@ export class Hud {
           : 'ok';
     const color = { done: DONE, late: LATE, low: HURRY, ok: U.text }[level];
     const hurry = level === 'late' || level === 'low';
-    if (this.timer.text !== time || this.clockLevel !== level) {
-      this.timer.text = time;
-      this.clockLevel = level;
-      this.clockBg.clear();
-      if (hurry)
-        this.clockBg
-          .roundRect(-10, -17, this.timer.width + 20, 34, 17)
-          .stroke({ width: 2.5, color, alpha: 0.9 });
+    if (this.timer.text !== time) this.timer.text = time;
+    this.timer.style.fill = color;
+    const shown = this.clockJump > 0 ? DONE : this.clockJump < 0 ? LATE : hurry ? color : CLOCK;
+    this.clockBar = damp(this.clockBar, left / sim.deadlineMinutes, 6, dt);
+    const w = this.listW - 18 - this.listCount.width - 16 - 14 - 32;
+    const g = this.clockBg.clear();
+    if (!time) {
+      g.circle(11, 0, 10)
+        .stroke({ width: 2.6, color: hurry ? color : U.text })
+        .moveTo(11, -5.5)
+        .lineTo(11, 0)
+        .lineTo(15, 2.5)
+        .stroke({ width: 2.4, color: hurry ? color : U.text, cap: 'round', join: 'round' })
+        .roundRect(30, -7, w, 14, 7)
+        .fill(U.lost)
+        .roundRect(30, -7, Math.max(14, w * clamp01(this.clockBar)), 14, 7)
+        .fill(shown);
     }
-    this.timer.style.fill = this.clockJump > 0 ? DONE : this.clockJump < 0 ? LATE : color;
     const beat = hurry && !sim.timeUp ? Math.max(0, 1 - (Math.ceil(left) - left) * 4) : 0;
     this.clockPill.scale.set(
       1 + (level === 'late' ? 0.1 : 0.05) * beat + 0.12 * Math.abs(this.clockJump),
@@ -1009,7 +1016,7 @@ export class Hud {
       light,
       owner: this.ownerId,
       isTouch: this.isTouch,
-      awards: this.awards.all,
+      awards: this.tally.all,
       onNewWalk: () => this.onNewWalk?.(),
       ...more,
     });
@@ -1116,7 +1123,12 @@ export class Hud {
     if (!this.lesson) {
       this.lessonRest -= dt;
       if (this.lessonRest > 0 || this.notes.showing || this.talking) return null;
-      this.lesson = lessonFor(sim, name, (id) => lessons.knows(id));
+      const next = lessonFor(sim, name, (id) => lessons.knows(id));
+      const { puzzle } = this;
+      if (puzzle.id !== (next?.id ?? '')) this.puzzle = { id: next?.id ?? '', t: 0 };
+      else puzzle.t += dt;
+      if (!next || this.puzzle.t < next.after) return null;
+      this.lesson = next;
       this.lessonFor = 0;
     }
     const { lesson } = this;
@@ -1313,6 +1325,8 @@ const RING_LOW = 0xb88aa6;
 const HURRY = 0xf2b544;
 /** …and nearly out: the warning red of her "AAAA!" (asked for; otherwise red is hers). */
 const LATE = 0xe0533d;
+/** The time that's left, while there's plenty. */
+const CLOCK = 0x8fb8c9;
 /** The clock turns amber, then red, with this many story minutes left. */
 const LOW_TIME_MIN = 5;
 const LATE_MIN = 2;

@@ -1,5 +1,5 @@
 import { hash2, Rng } from '@/core/Rng';
-import { standerAt } from '@/sim/people';
+import { standerAt, WALKER_PACE, type WalkerRole, walkerRole } from '@/sim/people';
 import { doorAt, FACADE_CHUNK_M, facadeLayout, shopAt, type ShopKind } from '@/sim/street';
 
 /**
@@ -176,8 +176,6 @@ export type StandingRole =
   | 'dandy'
   | 'kimono'
   | 'sumo';
-export type WalkerRole =
-  'office' | 'student' | 'shopper' | 'elder' | 'cellist' | 'courier' | 'agent' | 'hakama';
 
 type Dress = Omit<Look, 'skin' | 'umbrella'>;
 
@@ -789,7 +787,6 @@ const WALKERS: Record<WalkerRole, Dress> = {
     size: 0.93,
     head: 1.08,
     held: 'briefcase',
-    pace: 1.45,
   },
   student: {
     hair: 0x1f1f25,
@@ -809,7 +806,6 @@ const WALKERS: Record<WalkerRole, Dress> = {
     head: 1.12,
     backpack: 0x5c6e58,
     carries: 'skateboard',
-    pace: 1.15,
   },
   // A film star, or somebody who'd like you to wonder.
   shopper: {
@@ -830,7 +826,6 @@ const WALKERS: Record<WalkerRole, Dress> = {
     size: 0.93,
     head: 1.08,
     held: 'tote',
-    pace: 1.1,
   },
   elder: {
     hair: 0xd6d3cf,
@@ -850,7 +845,6 @@ const WALKERS: Record<WalkerRole, Dress> = {
     size: 0.82,
     head: 1.16,
     held: 'cane',
-    pace: 0.75,
   },
   // Half musician, half cello.
   cellist: {
@@ -870,7 +864,6 @@ const WALKERS: Record<WalkerRole, Dress> = {
     size: 0.87,
     head: 1.12,
     carries: 'cello',
-    pace: 1,
   },
   courier: {
     hair: 0x5a4634,
@@ -889,7 +882,6 @@ const WALKERS: Record<WalkerRole, Dress> = {
     size: 0.9,
     head: 1.1,
     held: 'parcels',
-    pace: 1.05,
   },
   // Definitely not following anybody.
   agent: {
@@ -908,7 +900,6 @@ const WALKERS: Record<WalkerRole, Dress> = {
     size: 0.96,
     head: 1.02,
     greet: 'whisper',
-    pace: 1.1,
   },
   // Graduation day, the old way: arrow-feather kimono, hakama, boots and a big ribbon.
   hakama: {
@@ -930,7 +921,6 @@ const WALKERS: Record<WalkerRole, Dress> = {
     size: 0.89,
     head: 1.12,
     held: 'strappedbooks',
-    pace: 1.05,
   },
 };
 
@@ -944,7 +934,6 @@ export const OWNER_HEIGHT = heightOf({ size: 1, head: 0.98 });
 export const ASKERS = { photo: 'photographer', swap: 'dandy', gossip: 'granny' } as const;
 
 export const STANDING_ROLES = ['keeper', ...Object.keys(PUBLIC)] as StandingRole[];
-export const WALKER_ROLES = Object.keys(WALKERS) as WalkerRole[];
 
 export interface StandingPerson {
   /** The building they stand at. */
@@ -1033,10 +1022,7 @@ export function pupOwnerAt(seed: number, x: number): StandingPerson {
 /** The n-th passer-by of the walk. */
 export function walkerAt(seed: number, n: number): { role: WalkerRole; look: Look } {
   const rng = new Rng(hash2(seed ^ 0x3a55e5, n));
-  const roles = WALKER_ROLES;
-  // (Step round them, by a number that shares no factor with how many there are: everyone
-  // comes by before anyone comes by again.)
-  const start = hash2(seed, 0x77a1) % roles.length;
-  const role = roles[(start + n * 3) % roles.length]!;
-  return { role, look: { ...WALKERS[role], skin: rng.pick(SKINS), umbrella: rng.pick(UMBRELLAS) } };
+  const role = walkerRole(seed, n);
+  const look = { ...WALKERS[role], pace: WALKER_PACE[role] };
+  return { role, look: { ...look, skin: rng.pick(SKINS), umbrella: rng.pick(UMBRELLAS) } };
 }

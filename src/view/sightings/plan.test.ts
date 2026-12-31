@@ -10,9 +10,10 @@ describe('strange sightings', () => {
       const plan = planSightings(seed, HOUSES, { evening: true, snowy: false });
       expect(new Set(plan.map((s) => s.id)).size).toBe(plan.length);
       // (As far as anybody gets on a walk.)
-      expect(plan.filter((s) => s.chunk < 16).length).toBeLessThanOrEqual(3);
+      expect(plan.filter((s) => s.chunk < 16).length).toBeLessThanOrEqual(4);
+      expect(plan.filter((s) => s.chunk < 16).length).toBeGreaterThanOrEqual(3);
       plan.forEach((s, i) => {
-        if (i) expect(s.chunk - plan[i - 1]!.chunk).toBeGreaterThanOrEqual(6);
+        if (i) expect(s.chunk - plan[i - 1]!.chunk).toBeGreaterThanOrEqual(4);
       });
     }
   });

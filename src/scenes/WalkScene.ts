@@ -37,6 +37,7 @@ import { streetDirection } from '@/view/touchLayout';
 import { LeashView } from '@/view/LeashView';
 import { OwnerView, TREAT_SCALE } from '@/view/OwnerView';
 import { type Daylight, daylightFor, lerpColor, lightAt } from '@/view/light';
+import { type Box } from '@/view/clearance';
 import { BUBBLE, PALETTE } from '@/view/palette';
 import { ParallaxLayer } from '@/view/ParallaxLayer';
 import { planSightings, SIGHTINGS } from '@/view/sightings/plan';
@@ -319,6 +320,9 @@ export class WalkScene implements Scene {
   private readonly memory: LineMemory;
   private doorLight = { facade: 0xffffff, glass: 1, rooms: 0xffffff, actors: 0xffffff };
   private winDelay = 0;
+  /** For whoever's watching: she's just screamed; and how long they've stood still (s). */
+  private screamed = false;
+  private stillFor = 0;
   /** Something to read, once whoever's talking has finished. */
   private news: { text: string; wait: number } | null = null;
   /** A second line she says once the first has landed (seconds to wait). */
@@ -568,13 +572,8 @@ export class WalkScene implements Scene {
   }
 
   enter(): void {
-    const min = this.sim.deadlineMinutes;
     this.say(this.openingLine());
-    this.hud.toast(
-      `${this.sim.list.length} things to buy, ${min} min till ${this.reason.shown}`,
-      3,
-      1,
-    );
+    this.hud.toast(`Get what’s on the list before ${this.reason.shown}`, 3, 1);
   }
 
   /** What she says setting out: what happened last time comes first. */
@@ -782,7 +781,10 @@ export class WalkScene implements Scene {
       if (e.type === 'behaviorStart' && (e.behavior === 'zoomies' || e.behavior === 'snowDive'))
         this.speak(this.line(this.sim.snowy ? this.voice[e.behavior] : this.voice.romp));
       if (e.type === 'shopCrash') this.trauma = Math.min(1, this.trauma + 0.4);
-      if (e.type === 'scream') this.trauma = Math.min(1, this.trauma + 0.3);
+      if (e.type === 'scream') {
+        this.trauma = Math.min(1, this.trauma + 0.3);
+        this.screamed = true;
+      }
       if (e.type === 'leashSnap') {
         this.owner.snapJolt(e.shibaAhead, e.intensity);
         this.leash.twang(e.intensity);
@@ -831,6 +833,7 @@ export class WalkScene implements Scene {
     this.placeDogs(anchorX, cameraPx, shibaX, frameDt);
     this.drawScents(anchorX, cameraPx);
     this.people.update({
+      alpha,
       anchorX,
       cameraPx,
       viewW: this.viewW,
@@ -845,7 +848,14 @@ export class WalkScene implements Scene {
     });
     this.pointOutRegulars();
     this.liftGifts(anchorX - cameraPx, frameDt);
-    this.marker.update(this.sim, anchorX - cameraPx, this.viewW, this.hud.boxScale, frameDt);
+    this.marker.update(
+      this.sim,
+      anchorX - cameraPx,
+      this.viewW,
+      this.hud.boxScale,
+      this.door.prompt.visible ? [...this.saidBoxes(), this.door.promptBox] : this.saidBoxes(),
+      frameDt,
+    );
     this.pointOutLost();
     this.keeper.update({
       anchorX,
@@ -965,6 +975,7 @@ export class WalkScene implements Scene {
         ground: this.groundTint,
         dt: frameDt,
       });
+      this.stillFor = Math.abs(this.sim.owner.velocity) < 0.05 ? this.stillFor + frameDt : 0;
       this.sightings.update({
         ownerX: this.sim.owner.x,
         shibaX: this.sim.shiba.x,
@@ -974,8 +985,11 @@ export class WalkScene implements Scene {
         viewW: this.viewW,
         light: this.light,
         away: this.inShop,
+        screamed: this.screamed,
+        still: this.stillFor,
         dt: frameDt,
       });
+      this.screamed = false;
       this.updateDust(frameDt);
       this.updateShake(frameDt);
       // One thing to read at a time: choices, then whoever's talking, then messages.
@@ -1121,14 +1135,15 @@ export class WalkScene implements Scene {
       this.basket.push(visit.kind);
       this.owner.setBasket(this.basket, this.sim.seed);
     }
-    const beat = doorBeat(visit, this.people.hold);
+    const beat = doorBeat(visit, this.sim.doorHold);
     this.owner.setTurnTime(visit?.phase === 'balk' ? BALK_TURN_S : null);
     // Over the door: ▲ if they can go in, a no-go sign if there's no going in.
     // (Which shops are worth it is the list's job, and the words are all at the top.)
     const { doorDeed, noGo } = sim;
     const at = visit?.chunk ?? near?.chunk ?? null;
     const sign = at === null ? null : doorDeed?.chunk === at ? 'in' : noGo === at ? 'no' : null;
-    if (frameDt > 0) this.door.update(beat?.door ?? 0, beat?.lit ?? 0, sign, frameDt);
+    if (frameDt > 0)
+      this.door.update(beat?.door ?? 0, beat?.lit ?? 0, sign, this.saidBoxes(), frameDt);
     // Inside, the beats assume the window is to the right; mirror them if it's left.
     const wd = this.door.windowDir;
     const mirrorYaw = (y: number) =>
@@ -1435,14 +1450,6 @@ export class WalkScene implements Scene {
       // (A stick has its own sign.)
       if (this.sim.special?.kind === 'stick') return;
       this.nextLine = { text: this.line(lines), wait: 1 }; // (see her first)
-      if (e.level === 1 && !this.lessons.knows('wish')) {
-        this.lessons.learn('wish');
-        this.hud.toast(
-          'Miwa has a secret wish! To be petted, to scream, to sit with you, or a stick?',
-          3,
-          1,
-        );
-      }
     }
     if (e.type === 'wishNo')
       this.nextLine = {
@@ -1501,14 +1508,18 @@ export class WalkScene implements Scene {
     const sh = this.sim.shiba;
     const { paw } = this.sim;
     const toBox = this.sim.cats.some((c) => c.kittens && c.x === sh.lookX);
+    const toCat = !toBox && this.sim.cats.some((c) => c.x === sh.lookX);
+    const toPasser = this.sim.passer?.stopAt === sh.lookX;
     const greeting =
       sh.phase === 'active' &&
       sh.targetX !== null &&
       (sh.behavior === 'greet'
-        ? this.sim.dogs.some((d) => d.x === sh.lookX) || toBox
+        ? this.sim.dogs.some((d) => d.x === sh.lookX) || toCat || toPasser || toBox
         : sh.behavior === 'paw' && paw !== null && paw.chunk !== null);
     let v = this.greetVeer;
     if (greeting) {
+      // (A cat on her way over: the spot moves, and it's still the same hello.)
+      if (v && v.leftX === null && toCat) v.spot = sh.targetX!;
       if (!v || v.leftX !== null || v.spot !== sh.targetX)
         v = { spot: sh.targetX!, leftX: null, k: 0, lane: toBox ? 0 : GREET_LANE };
       // (Never further back out than she was: a greet picked up mid-way carries on.)
@@ -1620,16 +1631,8 @@ export class WalkScene implements Scene {
               ? this.line(fed[e.kind] ?? fedAny)
               : null;
       // (What was bought is ticked off the list, and what they think of it she says herself.)
-      const { turns } = TUNING.shops;
       const also = e.also ? itemPhrase(e.also, this.sim.seed, this.ownerId) : null;
-      const mins = turns.minutes[e.turn === 'clock' ? 'clock' : 'chat'];
-      const news = e.turn
-        ? shopNews(e.turn, e.kind, mins, Math.random(), also)
-        : e.gift === 'treats'
-          ? `Treats restocked: ${TUNING.shops.treatsMax}`
-          : e.gift === 'coffee'
-            ? 'A hot drink: strength restored'
-            : null;
+      const news = e.turn ? shopNews(e.turn, e.kind, Math.random(), also) : null; // (treats, or a hot drink: that shows on the button, or the bar)
       if (this.sim.won && !this.hud.winVisible) {
         this.speak(this.fill(this.line(this.voice.done)), true);
         this.winDelay = 1.8; // let her line land, then the card
@@ -1694,7 +1697,7 @@ export class WalkScene implements Scene {
   /** The clock: a nudge when it's getting late; out of time, home (the card follows). */
   private clockEvent(e: SimEvent): void {
     if (e.type === 'timeWarn') {
-      this.speak(this.fill(this.line(this.voice.warn), e.minutesLeft), true);
+      this.speak(this.fill(this.line(this.voice.warn)), true);
     }
     if (e.type === 'timeUp') {
       this.speak(this.fill(this.line(this.voice.timeUp)), true);
@@ -1792,7 +1795,11 @@ export class WalkScene implements Scene {
   /** Somebody's given you something for saying hi: up it goes, for all to see. */
   private helloEvent(e: Extract<SimEvent, { type: 'hello' }>): void {
     const { sim } = this;
-    const at = sim.people.find((p) => p.chunk === e.chunk);
+    const { passer } = sim;
+    const at =
+      e.chunk === null
+        ? passer && { x: passer.x, side: passer.dir }
+        : sim.people.find((p) => p.chunk === e.chunk);
     if (!at) return;
     const c = new Container({ label: BUBBLE });
     c.addChild(new Graphics().circle(0, 0, 25).fill(0xfff8ee), drawGift(e.gift));
@@ -1837,7 +1844,7 @@ export class WalkScene implements Scene {
     const from = view?.takePad(this.treatPt);
     if (how === 'ticket' && from) {
       this.finds.toBasket(drawTicket(new Graphics()), from);
-      this.hud.toast(`A ticket: −${TUNING.police.minutes} min. But the shops forgive her`, 3, 1);
+      this.hud.toast('A ticket! But the shops forgive her', 3, 1);
     }
     if (how === 'bribed') {
       this.treatFor = 'police';
@@ -1863,10 +1870,6 @@ export class WalkScene implements Scene {
       this.dogViews.get(e.id)?.onOut();
       const last = this.diary.shared === 'last';
       this.nextLine = { text: this.line(last ? voice.lastTreat : voice.shyOut), wait: 0.9 };
-    }
-    if (e.type === 'playBow' && this.sim.tagalong?.dog.id === e.id && !this.lessons.knows('romp')) {
-      this.lessons.learn('romp');
-      this.hud.toast('Kinako wants to play! Let them, or walk on', 3.2);
     }
   }
 
@@ -1913,11 +1916,9 @@ export class WalkScene implements Scene {
     if (e.kind === 'wallet') {
       if (e.how === 'returned') {
         this.nextLine = { text: this.line(this.voice.walletBack), wait: 2.4 }; // (thanks first)
-        this.hud.toast('A new friend! They’ll remember you next time', 3, 2);
       } else if (e.how === 'kept') {
         this.speak(this.line(this.voice.walletKept), true);
-        const got = e.treats ? `You kept it: ${e.treats} treats` : 'You kept it';
-        this.hud.toast(`${got}, but Miwa trusts you less`, 3, 2);
+        this.hud.toast('You kept it. Miwa trusts you less', 3, 2);
       }
       return;
     }
@@ -1927,7 +1928,6 @@ export class WalkScene implements Scene {
       if (home)
         this.nextLine = { text, wait: 2.4 }; // (them first)
       else this.speak(text, true);
-      if (!home) this.hud.toast('Kinako’s with you today, and she’ll want to play', 3, 2.5);
       return;
     }
     if (e.how === 'returned') {
@@ -1992,8 +1992,8 @@ export class WalkScene implements Scene {
   }
 
   /** A clock line with this walk's numbers and reason filled in. */
-  private fill(line: string, minutes = this.sim.deadlineMinutes): string {
-    return line.replace('{min}', String(minutes)).replace('{reason}', this.reason.said);
+  private fill(line: string): string {
+    return line.replace('{reason}', this.reason.said);
   }
 
   /** Something to say from these, not heard lately. */
@@ -2018,6 +2018,21 @@ export class WalkScene implements Scene {
       ((e.type === 'catSpotted' || e.type === 'birdsSpotted') && e.ignored) ||
       (e.type === 'reaction' && this.dogPending && e.feeling === 'ignore');
     if (good) this.owner.bow();
+  }
+
+  /** Every speech bubble that's up, by its edges: marks keep clear of them. */
+  private saidBoxes(): Box[] {
+    const out: Box[] = [];
+    for (const c of this.actors.getChildrenByLabel(BUBBLE, true)) {
+      if (c === this.marker.root || !c.visible || c.alpha < 0.15 || c.scale.x < 0.2) continue;
+      if (!c.parent?.visible) continue;
+      const { minX, minY, maxX, maxY } = c.getBounds();
+      if (maxX <= minX) continue;
+      const a = this.actors.toLocal({ x: minX, y: minY });
+      const b = this.actors.toLocal({ x: maxX, y: maxY });
+      out.push({ x0: a.x, x1: b.x, y0: a.y, y1: b.y });
+    }
+    return out;
   }
 
   /** Cat views exist only while their cat is on screen (and not gone). */
@@ -2047,7 +2062,8 @@ export class WalkScene implements Scene {
       }
       view.root.tint = this.actorTint;
       const toMiwa = this.sim.shiba.x - cat.x;
-      if (frameDt > 0) view.update(cat, Math.abs(toMiwa), frameDt, toMiwa);
+      if (frameDt > 0)
+        view.update(cat, Math.abs(toMiwa), frameDt, toMiwa, lerp(cat.prevX, cat.x, alpha));
     }
   }
 
@@ -2330,7 +2346,7 @@ export class WalkScene implements Scene {
 
   /** Debug: send a passer-by along. */
   debugPasserBy(): void {
-    this.people.walkerNow();
+    this.sim.spawnPasser();
   }
 
   /** Debug: a dog too shy to come out, just ahead. */

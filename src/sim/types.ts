@@ -126,7 +126,10 @@ export type SimEvent =
   | { type: 'treatShared'; id: number; last: boolean }
   | { type: 'shyOut'; id: number }
   /** You've said hi, Miwa's shaken hands, and this is what came of it (`treats`: how many). */
-  | { type: 'hello'; chunk: number; gift: HelloGift; treats: number }
+  /** (`chunk` null: to somebody walking by.) */
+  | { type: 'hello'; chunk: number | null; gift: HelloGift; treats: number }
+  /** A cat who likes dogs has got up, and is coming over. */
+  | { type: 'catComes'; id: number }
   /** Nose to nose with a cat, and nobody ran. */
   | { type: 'catFriend'; id: number }
   /** Said hello to a dog; `hushed`: it was yapping, and now it isn't. */

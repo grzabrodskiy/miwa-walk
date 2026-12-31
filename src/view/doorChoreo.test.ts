@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { TUNING } from '@/sim/tuning';
 import type { ShopVisit } from '@/sim/WalkSim';
-import { doorBeat, IN_BEATS, insideClock, INSIDE_BEATS, OUT_BEATS } from './doorChoreo';
+import { IN_BEATS, OUT_BEATS } from '@/sim/doorBeats';
+import { doorBeat, insideClock, INSIDE_BEATS } from './doorChoreo';
 
 const S = TUNING.shops;
 const DT = 1 / 120;

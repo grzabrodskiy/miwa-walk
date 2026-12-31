@@ -52,3 +52,25 @@ export function standerAt(
   if (busy.some((b) => Math.abs(b - x) < CLEAR_OF_ANIMALS)) return null;
   return { chunk, x, side: doorAt(seed, chunk).x > x ? 1 : -1, rng };
 }
+
+/** Whoever walks by, and how fast (m/s). What they look like is up to the view (view/people/cast). */
+export const WALKER_PACE = {
+  office: 1.45,
+  student: 1.15,
+  shopper: 1.1,
+  elder: 0.75,
+  cellist: 1,
+  courier: 1.05,
+  agent: 1.1,
+  hakama: 1.05,
+} as const;
+export type WalkerRole = keyof typeof WALKER_PACE;
+export const WALKER_ROLES = Object.keys(WALKER_PACE) as WalkerRole[];
+
+/** The `n`th to come by today. */
+export function walkerRole(seed: number, n: number): WalkerRole {
+  // (Step round them, by a number that shares no factor with how many there are: everyone
+  // comes by before anyone comes by again.)
+  const start = hash2(seed, 0x77a1) % WALKER_ROLES.length;
+  return WALKER_ROLES[(start + n * 3) % WALKER_ROLES.length]!;
+}

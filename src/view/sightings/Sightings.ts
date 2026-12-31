@@ -1,5 +1,5 @@
 import { Container, Graphics } from 'pixi.js';
-import { clamp01, lerp, smoothstep } from '@/core/math';
+import { clamp01, damp, lerp, smoothstep } from '@/core/math';
 import { hash2, Rng } from '@/core/Rng';
 import { FACADE_CHUNK_M, facadeLayout } from '@/sim/street';
 import type { StreetLight } from '../light';
@@ -16,6 +16,7 @@ import {
   drawShaggy,
   drawTentacle,
   drawVisitor,
+  drawVisitorHand,
   drawWings,
   drawWingsEyes,
   inAndOut,
@@ -32,6 +33,9 @@ export interface SightingFrame {
   light: StreetLight;
   /** In a shop: whatever's out there can wait. */
   away: boolean;
+  /** She's just screamed; and how long they've been standing still (s). They notice. */
+  screamed: boolean;
+  still: number;
   dt: number;
 }
 
@@ -53,6 +57,11 @@ const GIANT_S = { rise: 3.6, end: 13, fall: 5 };
 const SAUCER_S = { up: 4, off: 10, zip: 0.32 };
 /** They come up where the roofs across the way are no higher than this (px), over this much of it. */
 const LOW = { giant: [178, -84, 130], saucer: [150, -70, 70] } as const;
+/** Stand still this long (s), no nearer than this (m), and somebody may wave. */
+const STILL_S = 1.4;
+/** The big shaggy one, startled: stands and looks, this long (s). The one in the drain: hides. */
+const STARE_S = 1.5;
+const HIDE_S = 2.6;
 const SEARCH_S = 0.25;
 /** …somewhere here across the screen (from behind them to ahead). */
 const ACROSS = [0.62, 0.8] as const;
@@ -72,6 +81,10 @@ interface Live {
   t: number;
   /** Gone shy, for so long (s). */
   shy: number | null;
+  /** Since she screamed at it (s); how far it's got (px); and it's waving (0..1). */
+  heard: number | null;
+  gone: number;
+  wave: number;
 }
 
 /**
@@ -120,6 +133,9 @@ export class Sightings {
     for (const l of [...this.live]) {
       l.t += f.dt;
       if (l.shy !== null) l.shy += f.dt;
+      if (l.heard !== null) l.heard += f.dt;
+      if (f.screamed && !f.away && l.t > 0.8) l.heard = 0;
+      l.wave = damp(l.wave, f.still > STILL_S && !f.away && l.shy === null ? 1 : 0, 6, f.dt);
       l.root.x =
         l.across === null
           ? f.anchorX + l.x * PX_PER_M - f.cameraPx
@@ -166,7 +182,19 @@ export class Sightings {
   private build(id: SightingId, x: number, across: number | null, f: SightingFrame): Live {
     const root = new Container();
     const [body, glow] = [new Graphics(), new Graphics()];
-    const l: Live = { id, root, body, glow, x, across, t: 0, shy: null };
+    const l: Live = {
+      id,
+      root,
+      body,
+      glow,
+      x,
+      across,
+      t: 0,
+      shy: null,
+      heard: null,
+      gone: 0,
+      wave: 0,
+    };
     root.addChild(body, glow);
     const low = id === 'drain' || id === 'prints';
     (across !== null ? this.far : low ? this.ground : this.gaps).addChild(root);
@@ -203,10 +231,14 @@ export class Sightings {
         glow.clear();
         const u = (t - rise - 0.8) / 2.6;
         if (u > 0 && u < 1) drawGiantGlow(glow, u);
+        // (Called to: all the way down its back, and faster.)
+        else if (l.heard !== null && l.heard < 1.7 && up > 0.6) drawGiantGlow(glow, l.heard / 1.7);
         return t < end + fall;
       }
       case 'saucer': {
-        const { up, off, zip } = SAUCER_S;
+        const { up, zip } = SAUCER_S;
+        if (l.heard === 0 && t < SAUCER_S.off) l.gone = t + 0.45; // (that's enough of that)
+        const off = l.gone || SAUCER_S.off;
         body.tint = light.clouds;
         const rise = smoothstep(clamp01(t / up));
         const go = clamp01((t - off) / zip);
@@ -223,19 +255,28 @@ export class Sightings {
       case 'shaggy': {
         const { width } = facadeLayout(this.seed, Math.floor(l.x / FACADE_CHUNK_M));
         const half = ((FACADE_CHUNK_M - width) / 2) * PX_PER_M + 90;
-        const at = -half + t * STROLL;
+        const stare = l.heard !== null && l.heard < STARE_S;
+        if (!stare) l.gone += STROLL * f.dt;
+        const at = -half + l.gone;
+        const walked = l.gone / STROLL;
         // (The glance: a beat past the middle, as in the famous picture.)
-        const look = inAndOut(Math.max(0, t - half / STROLL + 0.3), 0.35, 1.1, 0.4);
+        const look = inAndOut(Math.max(0, walked - half / STROLL + 0.3), 0.35, 1.1, 0.4);
+        const startled = l.heard === null ? 0 : inAndOut(l.heard, 0.2, STARE_S, 0.4);
         body.tint = light.mid;
         body.x = f.heading * -at;
         // (Some way back from the street, and as hazy as everything else over there.)
         body.scale.set(-f.heading * 0.86, 0.86);
         body.y = -26;
-        drawShaggy(body.clear(), (at / STEP) * Math.PI, t > half / STROLL - 0.3 ? look : 0);
+        drawShaggy(
+          body.clear(),
+          (at / STEP) * Math.PI,
+          Math.max(walked > half / STROLL - 0.3 ? look : 0, startled),
+        );
         return at < half;
       }
       case 'visitor': {
-        if (l.shy === null && t > 0.9 && (near < SHY_M.visitor || t > 8)) l.shy = 0;
+        const enough = near < SHY_M.visitor || l.heard !== null || (t > 8 && l.wave < 0.1);
+        if (l.shy === null && t > 0.9 && enough) l.shy = 0;
         const out =
           l.shy === null ? smoothstep(clamp01((t - 0.3) / 1.1)) : 1 - clamp01(l.shy / 0.22);
         const blink = Math.max(0, 1 - Math.abs(((t + 1.2) % 2.7) - 0.12) / 0.09);
@@ -243,17 +284,25 @@ export class Sightings {
         body.position.set(lerp(-48, 31, out), -296 + 3 * Math.sin(t * 1.1));
         body.rotation = 0.2 * out + 0.03 * Math.sin(t * 0.9);
         drawVisitor(body.clear(), clamp01(blink));
+        drawVisitorHand(body, l.shy === null ? l.wave * out : 0, t);
         return l.shy === null || l.shy < 0.4;
       }
       case 'drain': {
-        if (l.shy === null && near < SHY_M.drain) l.shy = 0;
-        const out = l.shy === null ? 0.86 + 0.14 * Math.sin(t * 0.8) : 1 - clamp01(l.shy / 0.5);
+        if (l.shy === null && (near < SHY_M.drain || l.heard === 0)) l.shy = 0;
+        // (Only the noise? Then out it comes again, when it's quiet.)
+        if (l.shy !== null && l.shy > HIDE_S && near > SHY_M.drain + 0.5) {
+          l.shy = null;
+          l.gone = t;
+        }
+        const back = l.gone ? smoothstep(clamp01((t - l.gone) / 1.2)) : 1;
+        const out =
+          l.shy === null ? back * (0.86 + 0.14 * Math.sin(t * 0.8)) : 1 - clamp01(l.shy / 0.5);
         body.tint = glow.tint = light.ground;
-        if (l.shy === null || l.shy < 1) drawTentacle(glow.clear(), out, t);
+        if (l.shy === null || l.shy < 1) drawTentacle(glow.clear(), out, t, l.wave);
         return true;
       }
       case 'wings': {
-        if (l.shy === null && near < SHY_M.wings) l.shy = 0;
+        if (l.shy === null && (near < SHY_M.wings || l.heard === 0)) l.shy = 0;
         const s = l.shy ?? 0;
         const open = smoothstep(clamp01(s / 0.4));
         const up = Math.max(0, s - 0.35);

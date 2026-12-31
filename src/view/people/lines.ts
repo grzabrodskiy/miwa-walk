@@ -1,5 +1,6 @@
 import type { ShopKind } from '@/sim/street';
-import type { StandingRole, WalkerRole } from './cast';
+import type { WalkerRole } from '@/sim/people';
+import type { StandingRole } from './cast';
 
 /** What people say as Miwa goes by: short, and always a compliment, each in their own way. */
 export type PeopleMoment =

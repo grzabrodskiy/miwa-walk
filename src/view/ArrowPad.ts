@@ -48,8 +48,8 @@ export class ArrowPad {
     };
     this.keys.enter.c.addChild(this.door);
     this.keys.pet.c.addChild(this.pet, this.pips);
-    this.door.y = 17;
-    this.pet.y = 12;
+    this.door.y = this.pet.y = WORD_Y;
+    this.pips.y = SIZE / 2;
   }
 
   place({ x, y, cell }: PadGeometry): void {
@@ -87,10 +87,16 @@ export class ArrowPad {
     const key = `${room}/${of}`;
     if (key === this.pipsKey) return;
     this.pipsKey = key;
-    this.pips.clear();
+    // (A tab on the bottom edge: the arrow and its word sit just as they do on the key above.)
+    const half = (of * PIP_STEP + 7) / 2;
+    this.pips
+      .clear()
+      .roundRect(-half, -7, half * 2, 14, 7)
+      .fill(U.button)
+      .stroke({ width: 2.5, color: KEY_COLORS.pet });
     for (let i = 0; i < of; i++)
       this.pips
-        .circle((i - (of - 1) / 2) * 9, 23, 2.7)
+        .circle((i - (of - 1) / 2) * PIP_STEP, 0, 3)
         .fill(i < room ? KEY_COLORS.pet : room ? { color: U.text, alpha: 0.22 } : SPENT);
   }
 
@@ -106,7 +112,10 @@ export class ArrowPad {
     lit.alpha = 0;
     const glyph = drawArrowHead(new Graphics(), name === 'walk' || name === 'back' ? 15 : 11.5);
     glyph.rotation = TURNS[name] * Math.PI;
-    glyph.y = name === 'enter' ? -8 : name === 'pet' ? -10 : 0;
+    if (name === 'enter' || name === 'pet') {
+      glyph.pivot.x = 11.5 / 8; // (up or down, its middle's in the same place)
+      glyph.y = GLYPH_Y;
+    }
     c.addChild(art, lit, glyph);
     this.root.addChild(c);
     return { c, art, lit, color, pop: 0, glowing: false };
@@ -116,6 +125,10 @@ export class ArrowPad {
 /** A key's design size, and with the room round it. */
 const SIZE = 64;
 const CELL = 71;
+/** With a word under it: where the arrow goes, and the word. */
+const GLYPH_Y = -11;
+const WORD_Y = 12;
+const PIP_STEP = 10;
 
 /** Pointing right, centred on (0, 0). */
 export function drawArrowHead(g: Graphics, size: number, color: number = U.text): Graphics {

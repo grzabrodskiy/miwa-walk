@@ -2,6 +2,7 @@ import { Container, Graphics, type PointData, Text } from 'pixi.js';
 import { clamp, damp } from '@/core/math';
 import type { Special, WalkSim } from '@/sim/WalkSim';
 import { drawGift, type GiftIcon, giftIcon } from '../giftArt';
+import { type Box, liftClear } from '../clearance';
 import { drawArrow, drawMark, MARK_H, MARK_UP } from '../messageBox';
 import { BUBBLE, KEY_COLORS, PALETTE, UI_FONT } from '../palette';
 import { GROUND_Y, PX_PER_M } from '../projection';
@@ -16,6 +17,8 @@ const EDGE_Y = 600;
 const SHORT = 70;
 /** Half the width of what's under it, for a fingertip (px). */
 const TAP_HALF = 90;
+/** Room between it and a speech bubble (px): it bobs about. */
+const CLEAR = 10;
 
 interface Mark {
   /** Street metres. */
@@ -55,6 +58,8 @@ export class Marker {
   private mark: Mark | null = null;
   private on = 0;
   private time = 0;
+  /** Up out of the way of what somebody's saying (px). */
+  private lift = 0;
 
   private readonly arrow = drawArrow(new Graphics());
   private readonly key = new Container();
@@ -90,7 +95,15 @@ export class Marker {
     this.key.addChild(plate, icon);
   }
 
-  update(sim: WalkSim, offset: number, viewW: number, scale: number, dt: number): void {
+  /** `bubbles`: what's being said out there (boxes, in the street's px): it's never over those. */
+  update(
+    sim: WalkSim,
+    offset: number,
+    viewW: number,
+    scale: number,
+    bubbles: readonly Box[],
+    dt: number,
+  ): void {
     const mark = markFor(sim);
     if (mark) this.mark = mark;
     this.on = damp(this.on, mark ? 1 : 0, 12, dt);
@@ -104,10 +117,16 @@ export class Marker {
     const at = x * PX_PER_M + offset;
     const side = way ? (x < sim.owner.x ? -1 : 1) : 0;
     const bob = Math.sin(this.time * 4) * 6;
-    this.root.position.set(
-      side ? clamp(at - side * SHORT, EDGE, viewW - EDGE) + side * bob : at,
-      side ? EDGE_Y : y + bob,
-    );
+    const cx = side ? clamp(at - side * SHORT, EDGE, viewW - EDGE) : at;
+    const cy = side ? EDGE_Y : y;
+    const half = (side ? MARK_H + 12 : gift ? 48 : MARK_H + 2) * scale;
+    const box = side
+      ? { x0: cx - half, x1: cx + half, y0: cy - half, y1: cy + half }
+      : { x0: cx - half, x1: cx + half, y0: cy - (MARK_UP + MARK_H + 2) * scale, y1: cy };
+    const lift = liftClear(box, bubbles, CLEAR);
+    // (Up at once, so the words are never covered; down again when they've gone.)
+    this.lift = damp(this.lift, lift, lift > this.lift ? 24 : 7, dt);
+    this.root.position.set(cx + side * bob, cy - this.lift + (side ? 0 : bob));
     this.root.rotation = (-side * Math.PI) / 2; // (pointing the way to go)
     this.root.alpha = this.on;
     this.root.scale.set(scale * (0.8 + 0.2 * this.on));

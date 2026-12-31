@@ -13,8 +13,8 @@ import { MOMENTS, type PhotoKind } from './photos/moments';
 import type { AlbumKind } from './photos/pages';
 import { polaroid, polaroidHeight } from './photos/polaroid';
 import { type WalkDiary, writeStory } from './walkDiary';
-import { type Paw, pawsFor, AWARDS_WANTED, type Win } from './wins';
-import { awardTile, emptyPlace } from './WinsCard';
+import { countOf, grouped, type Paw, pawsFor, type Win } from './wins';
+import { awardTile } from './WinsCard';
 
 const U = PALETTE.ui;
 const DONE = 0x8fc6a8;
@@ -149,17 +149,15 @@ export function buildEndCard(o: EndCardOptions): EndCard {
   card.addChild(section('Miwa', LX, miwaTop));
   card.addChild(moodRibbon(diary, sim.shiba.mood, LX, miwaTop + 42, LW, 104));
   const got = sim.list.filter((e) => e.got).length;
-  const end = won ? sim.wonAt : sim.deadline;
-  const minutes = Math.round((end / sim.deadline) * sim.deadlineMinutes);
   // The street is walked in game metres, but the clock runs in story time (a story
-  // minute every few seconds): the distance goes through the same scale, so the two
-  // numbers tell of the same walk (25 minutes and about a kilometre, not 96 m).
+  // minute every few seconds): the distance goes through the same scale, so its
+  // length fits the story (about a kilometre, not 96 m).
   const storyScale = (sim.deadlineMinutes * 60) / sim.deadline;
   const stats: [string, string][] = [
     ['Walked', storyDistance(diary.distance * storyScale)],
-    ['Took', `${minutes} min`],
-    ['Shops', `${diary.shopVisits}`],
-    ['Petted', `${diary.strokes}`],
+    ['Friends', `${countOf(o.awards, 'friend')}`],
+    ['Finds', `${countOf(o.awards, 'find')}`],
+    ['Awards', `${countOf(o.awards, 'award')}`],
   ];
   const statsTop = miwaTop + 160;
   const colW = LW / 4;
@@ -184,7 +182,6 @@ export function buildEndCard(o: EndCardOptions): EndCard {
     got,
     of: sim.list.length,
     spare,
-    minutes,
     reason: o.reason,
     moodState: sim.shiba.moodState,
     owner: o.owner,
@@ -209,7 +206,7 @@ export function buildEndCard(o: EndCardOptions): EndCard {
   const tale = text(story.story, 27, U.text, '400', RW);
   tale.position.set(RX, subtitle.y + subtitle.height + 16);
   card.addChild(title, subtitle, tale, verdict);
-  const paws = pawsFor({ won, awards: o.awards.length, mood: sim.shiba.moodState });
+  const paws = pawsFor({ won, friends: countOf(o.awards, 'friend'), mood: sim.shiba.moodState });
   card.addChild(pawPrints(paws, R, top + 74));
 
   // ---- Right, below: the basket.
@@ -349,27 +346,37 @@ function pawPrints(paws: readonly Paw[], right: number, y: number): Container {
 }
 
 /** What the walk won, each with its name under it, and room for what it takes to earn the paw print. */
+const GOLD_BADGE = 0xf2c14e;
+
 function awardsRow(all: readonly Win[], x: number, y: number, w: number): Container {
   const c = new Container();
-  c.addChild(section(`Awards  ${all.length}`, x, y));
-  const n = Math.max(AWARDS_WANTED, all.length);
-  const step = Math.min(112, w / n);
+  const tiles = grouped(all);
+  if (!tiles.length) return c;
+  c.addChild(section('Collected', x, y));
+  const step = Math.min(112, w / tiles.length);
   const s = Math.min(1.35, (step - 8) / 38);
-  for (let i = 0; i < n; i++) {
-    const it = all[i];
+  tiles.forEach(({ win, n }, i) => {
     const cx = x + step * (i + 0.5);
-    const tile = it ? awardTile(it) : emptyPlace(0, 0);
+    const tile = awardTile(win);
     tile.scale.set(s);
     tile.position.set(cx, y + 68);
     c.addChild(tile);
-    if (!it || step < 84) continue;
-    const t = text(it.name, 15, U.textDim, '500', step - 6);
+    if (n > 1) {
+      const badge = new Container({ x: cx + 17 * s, y: y + 68 - 17 * s });
+      const many = text(`×${n}`, 15, U.panel, '700');
+      many.anchor.set(0.5);
+      const half = many.width / 2 + 6;
+      badge.addChild(new Graphics().roundRect(-half, -11, half * 2, 22, 11).fill(GOLD_BADGE), many);
+      c.addChild(badge);
+    }
+    if (step < 84) return;
+    const t = text(win.name, 15, U.textDim, '500', step - 6);
     t.style.align = 'center';
     t.style.lineHeight = 17;
     t.anchor.set(0.5, 0);
     t.position.set(cx, y + 98);
     c.addChild(t);
-  }
+  });
   return c;
 }
 

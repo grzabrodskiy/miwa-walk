@@ -388,9 +388,8 @@ export interface WalkFacts {
   won: boolean;
   got: number;
   of: number;
-  /** Story minutes to spare (won) and the walk's length in story minutes. */
+  /** Story minutes to spare (won). */
   spare: number;
-  minutes: number;
   /** "Miwa's playdate". */
   reason: string;
   moodState: 'happy' | 'okay' | 'grumpy';
@@ -421,9 +420,11 @@ export function writeStory(d: WalkDiary, f: WalkFacts): WalkStory {
             : 'A good walk';
 
   const subtitle = f.won
-    ? f.spare > 0
-      ? `Home with ${f.spare} minute${f.spare === 1 ? '' : 's'} to spare before ${f.reason}.`
-      : `Home just in time for ${f.reason}.`
+    ? f.spare >= 8
+      ? `Home with plenty of time before ${f.reason}.`
+      : f.spare > 1
+        ? `Home in good time for ${f.reason}.`
+        : `Home just in time for ${f.reason}.`
     : `Out of time for ${f.reason}: ${f.got === 0 ? `none of the ${count(f.of)} things` : `${count(f.got)} of ${count(f.of)} things`} bought. The rest can wait.`;
 
   const lines: { w: number; text: string }[] = [];

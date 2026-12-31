@@ -141,7 +141,12 @@ export function walkWith(p: Player, seed: number, duration: Duration = 'normal')
     const thing = sim.special;
     const cat = sim.cats.some(
       (c) =>
-        c.state === 'sitting' && !c.noticed && !c.kittens && c.x > shiba.x && c.x < shiba.x + 5,
+        c.state === 'sitting' &&
+        !c.noticed &&
+        !c.kittens &&
+        !c.traits.friendly &&
+        c.x > shiba.x &&
+        c.x < shiba.x + 5,
     );
     const what = visit
       ? visit.phase
@@ -156,7 +161,7 @@ export function walkWith(p: Player, seed: number, duration: Duration = 'normal')
               : wanted
                 ? `door${wanted.chunk}`
                 : thing
-                  ? `${thing.kind}${thing.x.toFixed(1)}`
+                  ? `${thing.kind}${thing.passer !== undefined ? -1 - thing.passer : thing.x.toFixed(1)}`
                   : cat
                     ? 'cat'
                     : 'walk';

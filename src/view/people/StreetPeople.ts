@@ -5,7 +5,7 @@ import type { HelloGift, SimEvent } from '@/sim/types';
 import type { WalkSim } from '@/sim/WalkSim';
 import type { LineMemory } from '../LineMemory';
 import { personScale, laneY, PX_PER_M } from '../projection';
-import { approach } from '@/core/math';
+import { lerp } from '@/core/math';
 import type { Ask, AskHow } from '@/sim/asks';
 import { TUNING } from '@/sim/tuning';
 import { drawnItem } from '../shopItems';
@@ -19,9 +19,7 @@ import {
   type StandingRole,
   walkerAt,
   walletOwnerAt,
-  type WalkerRole,
 } from './cast';
-import { doorTraffic, holdFor, PACE_ACCEL, paceBy } from './giveWay';
 import { linesFor, type PeopleMoment } from './lines';
 import type { SpeechBubble } from './SpeechBubble';
 import { StandingView } from './StandingView';
@@ -30,8 +28,6 @@ import { WalkerView } from './WalkerView';
 /** They stand by the building line, like the cats and dogs; passers-by just out from it. */
 const STAND_LANE = 0.12;
 const WALK_BY_LANE = 0.5;
-/** Seconds between passers-by (one on the street at a time). */
-const GAP_S = [9, 20] as const;
 /** They come on from this far past the edge of the screen (m), and go off as far. */
 const OFF_M = 0.9;
 /** How near Miwa is when they say hello (m). */
@@ -105,6 +101,8 @@ export interface PeopleFrame {
   crowded: boolean;
   /** Bubbles grow on phones, as hers do. */
   textScale: number;
+  /** Between the last tick and this one. */
+  alpha: number;
   dt: number;
 }
 
@@ -131,12 +129,7 @@ const SNOW_TALK = 0.5;
  */
 export class StreetPeople {
   private readonly standing = new Map<number, Someone & { view: StandingView }>();
-  private walker: (Someone & { view: WalkerView; v: number }) | null = null;
-  /** She waits this long for a passer-by before stepping up to the door she's at (s). */
-  hold = 0;
-  private atDoor = false;
-  private walkers = 0;
-  private nextWalker: number;
+  private walker: (Someone & { view: WalkerView; n: number }) | null = null;
   private readonly rng: Rng;
   private readonly busy: readonly number[];
   private quiet = 0;
@@ -155,12 +148,6 @@ export class StreetPeople {
   ) {
     this.rng = new Rng(hash2(sim.seed, 0x9e091e));
     this.busy = sim.busy;
-    this.nextWalker = this.rng.range(5, 10);
-  }
-
-  /** Debug: send a passer-by along now. */
-  walkerNow(): void {
-    this.nextWalker = 0;
   }
 
   onEvent(e: SimEvent): void {
@@ -179,7 +166,7 @@ export class StreetPeople {
       this.quiet = Math.min(this.quiet, 0.8); // (once they've got hold of it)
       this.say(s, 'paw');
     } else if (e.type === 'hello') {
-      const s = this.standing.get(e.chunk);
+      const s = e.chunk === null ? this.walker : this.standing.get(e.chunk);
       if (!s) return;
       s.greeted = true;
       if (e.gift !== 'treat') s.view.wave();
@@ -287,21 +274,9 @@ export class StreetPeople {
     const left = (f.cameraPx - f.anchorX) / PX_PER_M;
     const right = left + f.viewW / PX_PER_M;
     this.placeStanding(f, left, right);
-    this.minding();
     if (this.fanWaves > 0 && (this.fanWaves -= f.dt) <= 0) this.standing.get(FAN)?.view.wave();
-    this.placeWalker(f, left, right);
+    this.placeWalker(f);
     this.speak(f);
-  }
-
-  /** She's at a door, about to step up: does she wait for whoever's passing? */
-  private minding(): void {
-    const v = this.sim.visit;
-    const going = v?.phase === 'in';
-    if (going && !this.atDoor) {
-      const w = this.walker;
-      this.hold = w ? holdFor(v, w.x, w.view.dir, w.view.look.pace ?? 1.1) : 0;
-    }
-    this.atDoor = going;
   }
 
   /** Somebody's in the middle of saying something. */
@@ -398,51 +373,44 @@ export class StreetPeople {
     });
   }
 
-  private placeWalker(f: PeopleFrame, left: number, right: number): void {
-    const w = this.walker;
-    if (!w) {
-      this.nextWalker -= f.dt;
-      if (this.nextWalker > 0 || this.sim.visit || f.dt <= 0) return;
-      // Toward them, from off the screen ahead.
-      const { look, role } = walkerAt(this.sim.seed, this.walkers++);
-      const dir = -this.sim.owner.heading as -1 | 1;
-      const view = new WalkerView(this.dressed(look), dir);
+  /** Whoever's walking by, where the sim has them. */
+  private placeWalker(f: PeopleFrame): void {
+    const { passer: p, seed, weather } = this.sim;
+    const raining = weather.intensity > 0.2;
+    if (this.walker && this.walker.n !== p?.n) {
+      this.walker.view.root.destroy({ children: true });
+      if (this.waiting?.who === this.walker) this.waiting = null;
+      this.walker = null;
+    }
+    if (!p) return;
+    const x = lerp(p.prevX, p.x, f.alpha);
+    if (!this.walker) {
+      const { look, role } = walkerAt(seed, p.n);
+      const view = new WalkerView(this.dressed(look), p.dir);
       view.onStep = this.onStep;
       this.parent.addChild(view.root);
-      const x = dir < 0 ? right + OFF_M : left - OFF_M;
-      const kind: WalkerRole = role;
-      const v = look.pace ?? 1.1;
-      this.walker = { x, v, greeted: false, role: kind, view, bubble: view.bubble };
+      this.walker = { x, n: p.n, greeted: false, role, view, bubble: view.bubble };
       put(view.root, f, x, WALK_BY_LANE);
-      view.update(0, 0, true, this.sim.weather.intensity > 0.2, f.textScale, f.dt);
+      view.update(0, 0, true, raining, f.textScale, f.dt);
       return;
     }
-    // (They mind the door: nobody walks through anybody going in or out.)
-    const pace = w.view.look.pace ?? 1.1;
-    const { visit, owner } = this.sim;
-    const want = paceBy(w.x, w.view.dir, pace, doorTraffic(visit, owner.x, this.hold));
-    w.v = approach(w.v, want, PACE_ACCEL * f.dt);
-    const moved = w.view.dir * w.v * f.dt;
-    w.x += moved;
-    put(w.view.root, f, w.x, WALK_BY_LANE);
-    const d = f.miwaX === null ? null : f.miwaX - w.x;
-    const ahead = d !== null && d * w.view.dir > -0.3 && Math.abs(d) < NEAR_M;
+    const w = this.walker;
+    const moved = x - w.x;
+    w.x = x;
+    put(w.view.root, f, x, WALK_BY_LANE);
+    const d = f.miwaX === null ? null : f.miwaX - x;
+    const ahead = d !== null && d * p.dir > -0.3 && Math.abs(d) < NEAR_M;
+    const stopping = p.stopAt !== null;
     if (f.dt > 0)
       w.view.update(
         (moved * PX_PER_M) / personScale(WALK_BY_LANE),
-        ahead || want === 0 ? 1 : 0, // (a smile for whoever they've stopped for)
-        want > 0.15,
-        this.sim.weather.intensity > 0.2,
+        ahead || stopping || p.v === 0 ? 1 : 0, // (a smile for whoever they've stopped for)
+        p.v > 0.15,
+        raining,
         f.textScale,
         f.dt,
       );
-    if (ahead && !w.greeted && Math.abs(d) < HELLO_M + 0.5) this.greet(w);
-    if (w.x < left - OFF_M - 0.1 || w.x > right + OFF_M + 0.1) {
-      w.view.root.destroy({ children: true });
-      if (this.waiting?.who === w) this.waiting = null;
-      this.walker = null;
-      this.nextWalker = this.rng.range(...GAP_S);
-    }
+    if (ahead && !w.greeted && !stopping && Math.abs(d) < HELLO_M + 0.5) this.greet(w);
   }
 
   private greet(s: Someone): void {

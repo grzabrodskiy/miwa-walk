@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { winOf } from './wins';
+import { countOf, grouped, NEIGHBORS, pawsFor, Tally, winOf } from './wins';
 
 describe('the good deeds under the shopping list', () => {
   it('shows what was won, and what it brought', () => {
     expect(winOf({ type: 'findEnd', kind: 'glove', how: 'returned', treats: 2 })).toEqual({
+      kind: 'award',
       id: 'glove',
       name: 'Glove returned',
       got: { treats: 2 },
@@ -32,5 +33,29 @@ describe('the good deeds under the shopping list', () => {
     for (const how of ['start', 'bought', 'shooed', 'left'] as const)
       expect(winOf({ type: 'ask', kind: 'photo', how, chunk: 1, what: null })).toBeNull();
     expect(winOf({ type: 'ask', kind: 'gossip', how: 'done', chunk: 1, what: null })).toBeNull();
+  });
+  it('counts friends, finds and awards apart, and never stops counting', () => {
+    const tally = new Tally();
+    const hello = { type: 'hello', chunk: 1, gift: 'rest' } as unknown as Parameters<
+      Tally['onEvent']
+    >[0];
+    for (let i = 0; i < NEIGHBORS * 4; i++) tally.onEvent(hello);
+    for (let i = 0; i < 5; i++) tally.onEvent({ type: 'find', kind: 'ball', x: i });
+    expect(countOf(tally.all, 'friend')).toBe(NEIGHBORS * 4);
+    expect(countOf(tally.all, 'find')).toBe(5);
+    expect(countOf(tally.all, 'award')).toBe(4); // (a good neighbor, four times over)
+    expect(grouped(tally.all).map((g) => [g.win.id, g.n])).toEqual([
+      ['neighbor', NEIGHBORS * 4],
+      ['neighbors', 4],
+      ['ball', 5],
+    ]);
+  });
+
+  it('gives a paw print for making friends, win or lose', () => {
+    const got = (friends: number) =>
+      pawsFor({ won: false, friends, mood: 'okay' }).map((p) => p.got);
+    expect(got(2)).toEqual([false, false, false]);
+    expect(got(3)).toEqual([false, true, false]);
+    expect(got(9)).toEqual([false, true, false]);
   });
 });

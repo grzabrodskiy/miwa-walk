@@ -53,12 +53,13 @@ Run the dev server and check in the browser at /?debug&seed=42. Debug keys:
 - **Two buttons for the street, one job each.** ▲ (↑) is shop doors only (`WalkSim.doorDeed`); the blue button (E) is everything else you can do something about
   (`WalkSim.special`, `WalkSim.deed`) and names what it'll do (Say hi, Help, Fetch…). Pet is ▼ (↓). Each has its own mark on the street (gold ▲ over the door, blue tile with what you get over whoever it is), at most one of each, and a mark
   means its button works now, from any side; tapping the thing does the same. A door she won't go in at gets a no-go sign instead. Nothing starts because you stood still. Words are whole plain phrases, never shorthand.
-- **Show, don't tell.** No tips that repeat. A control is explained once per device, the first time it's useful (`view/lessons.ts`); after that the helpful button glows. Cards only for real dilemmas.
+- **Show, don't tell.** No tips that repeat. Only what nobody could guess is explained, once per device, when they look stuck (`view/lessons.ts`); otherwise the helpful button glows. No toast for what the screen already shows. Cards only for real dilemmas.
 - **Everybody and every friend matters.** Saying hi always gives something, shown before you stop; each shiba friend has a power of its own while they're along.
-- **Awards are always in view:** three places under the list from the start, and on the end card with the basket and three paw prints.
+- **Friends, Finds and Awards are always in view,** counted under the list from the start, and on the end card with the basket and three paw prints. No limit to any of them.
+- **No exact minutes, anywhere.** Time is a bar; a cost is "a little time". Marks never cover a speech bubble.
 - **Intuitive first.** Anything special on the street says what it is and what to do about it, the obvious action always works
   (never luck), and text stays up long enough to read.
 - **One place for words, one at a time.** Choices, hints and messages all go at the top, same spot, same box, same print (`view/messageBox.ts`), never two
   together. On the street: only the small marks over things.
   Never slow or pause the walk for reading: it looks like a bug.
-- Keep the HUD minimal: top left strength and mood, top right time and list, with the awards right under it, words between them; nothing else at the top. The owners' lines are upbeat and specific.
+- Keep the HUD minimal: top left strength and mood, top right time and list, with friends, finds and awards right under it, words between them; nothing else at the top. The owners' lines are upbeat and specific.

@@ -2,7 +2,8 @@ import { hash2, Rng } from '@/core/Rng';
 
 /**
  * Strange sightings: something odd in the scenery, if you happen to be looking. Nobody ever
- * mentions them: no words, no arrow, no sound, nothing in the diary. That's the whole idea.
+ * mentions them: no words, no arrow, no sound, nothing in the diary. That's the whole idea. (They
+ * may notice you, though: a scream, or somebody standing very still.)
  */
 export const SIGHTINGS = [
   /** Something very big, with spines down its back, behind the skyline. */
@@ -29,8 +30,8 @@ export interface Sighting {
 }
 
 /** The first is this many houses from home, then so many apart. */
-const FIRST = [2, 4] as const;
-const APART = [6, 8] as const;
+const FIRST = [2, 3] as const;
+const APART = [4, 6] as const;
 
 /** Today's, by house: never the same one twice, and not the same ones every walk. */
 export function planSightings(

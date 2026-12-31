@@ -1,15 +1,8 @@
+import { WALKER_ROLES } from '@/sim/people';
 import { describe, expect, it } from 'vitest';
 import { doorAt, DOOR_W, GROUND_CHUNK_M, SHOP_KINDS, streetProp } from '@/sim/street';
 import { WalkSim } from '@/sim/WalkSim';
-import {
-  heightOf,
-  type Look,
-  OWNER_HEIGHT,
-  STANDING_ROLES,
-  standingAt,
-  WALKER_ROLES,
-  walkerAt,
-} from './cast';
+import { heightOf, type Look, OWNER_HEIGHT, STANDING_ROLES, standingAt, walkerAt } from './cast';
 import { laneY, personScale } from '../projection';
 import { linesFor, type PeopleMoment } from './lines';
 

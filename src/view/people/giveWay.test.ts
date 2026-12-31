@@ -3,7 +3,7 @@ import { approach } from '@/core/math';
 import { TUNING } from '@/sim/tuning';
 import type { ShopVisit } from '@/sim/WalkSim';
 import { doorBeat } from '../doorChoreo';
-import { doorTraffic, holdFor, PACE_ACCEL, paceBy } from './giveWay';
+import { doorTraffic, holdFor, PACE_ACCEL, paceBy } from '@/sim/giveWay';
 
 const DT = 1 / 30;
 /** On the passers-by's own line, or near enough to touch (depth from the walking line). */

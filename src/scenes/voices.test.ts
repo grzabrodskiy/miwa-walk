@@ -42,7 +42,6 @@ describe('owner voices', () => {
           .replace('{item}', '“Little Women”')
           .replace('{shop}', 'tea house')
           .replace('{keeper}', 'greengrocer')
-          .replace('{min}', '30')
           .replaceAll(/{[ab]}/g, 'Kinako')
           .replace('{reason}', "Grandma's visit");
         expect(filled.length, line).toBeLessThanOrEqual(72);

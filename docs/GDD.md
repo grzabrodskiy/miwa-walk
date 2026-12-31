@@ -73,14 +73,14 @@ house."): find another of that
 kind. Each thing can be sold out once at most, and that shop stays out of it (rolled
 when the walk starts, so the time limit can allow for it).
 
-**The clock.** There's a time limit: she has to be home for something ("25 minutes
-till your nap, Miwa. Let's go!", the reason and lines vary). A pill
-counts down in story minutes in the bottom-left corner (on phones, along the top), turning amber in the last 5 and red in the last 2. She nudges at 10 and 5
-minutes left. Each walk's limit is fitted to its own list (the walk to the furthest
+**The clock.** There's a time limit: she has to be home for something ("Not long
+till your nap, Miwa. Let's go!", the reason and lines vary). A bar at the head of the list
+runs down, turning amber near the end and red at the very end. Nobody ever says how many minutes: not the bar, her lines, the cards or the
+end card (what something costs is "a moment", "a little time", "some time"). She nudges twice when it's getting late. Each walk's limit is fitted to its own list (the walk to the furthest
 shop it needs, the next one along where one is sold out, plus a visit per shop,
 plus the same time to spare on every walk, rounded to 5 story minutes), so a decent
 walk finishes close to the limit. Target: a typical player wins about half the time, on all three lengths. The bot that
-stands in for one (150 walks each: Short, Normal and Long 52%) takes 0.7 to 1.7 s to react, lets her have four in ten
+stands in for one (100 walks each: Short 49%, Normal 45%, Long 51%) takes 0.7 to 1.7 s to react, lets her have four in ten
 of the things she loves, waits out the rest, gives a treat at a door she refuses, praises her half the time it's due, strokes her about
 once a minute and dawdles a little. On Normal, careful play (praise when it's due, treats where they count) wins over 80%,
 ignoring her at that same pace (walking on whatever she does) about 14%. In time: "Great
@@ -124,8 +124,8 @@ Bond (her trust in you) is never shown as a number, in the HUD or on the card. I
 resets each walk and only moves a little, so a score would mean nothing; it works
 quietly through her mood and how much trouble she makes.
 
-- The walk in numbers: metres walked, minutes taken, shops visited, times petted,
-  treats, times you held firm, cats chased, dogs met.
+- The walk in numbers: metres walked, friends made, finds, and awards; then a tile for
+  each sort of thing collected, with how many.
 
 **Photos and Miwa's album** (built): twelve kinds of moment are photographed by
 themselves (in step, a smile, a new friend, street news, a cat, held firm, pigeons,
@@ -213,7 +213,7 @@ A two-layer stamina model:
 HUD: a strength bar, with the endurance lost so far shown as a dark tail.
 
 **The top of the screen** has three things and no more: a slim card top left (the owner's face and strength, Miwa's face and mood, the word written in
-the bar); a card top right for the errand (the time left, and the list: names as you set off, then folded to its pictures; tap for the names), with the walk's awards in a card of their own right under it: three empty places from the start, filled as you win them (a new one's written out for 6 s, then it folds with the list); and
+the bar); a card top right for the errand (the time left, and the list: names as you set off, then folded to its pictures; tap for the names), with **Friends, Finds and Awards** counted in a card of their own right under it, from the first step (a new one's named for a few seconds); and
 between them the one place for words. How many treats there are is on the Treat button. Settings are at the bottom.
 
 Long-term, the owner's body shows it instead: posture, breathing, an arm
@@ -328,13 +328,15 @@ stalk, then let go of walk. Keep walking and she drags you along after it.
   Nothing starts because you stood still; what Miwa does off her own bat she still does.
 - **Everybody's worth stopping for** (`WalkSim.hellos`, numbers `TUNING.hello`). It takes a few seconds, and you see what it's for before you stop.
   Each person outside a shop has one thing: a treat, a sit-down (strength), a tip (which way to something on your list), or a fuss (mood, and she's at heel after).
-  A cat you say hi to together doesn't bolt; a yapper you say hi to first stops yapping. People walking by are scenery (they talk, that's all).
+  A cat you say hi to together doesn't bolt; a yapper you say hi to first stops yapping. People walking by can be greeted too (`sim/Passer.ts`): they stop, Miwa says hello, and they've something for you like anybody else.
 - **Her friends each do something for you** while they're along, and only one comes at a time, so it matters who (`TUNING.finds.powers`).
   **Kuro** sees off cats, pigeons and yappers ahead. **Goma** shows the way to the next shop you need. With **Mochi**, Miwa's good as gold.
   **Kinako** cheers you both up: strength and mood. Their face, what they do and how long they'll stay are under Miwa's bar.
-- **Awards and paws.** Being kind, brave or lucky wins awards (`view/wins.ts`). The end card shows the basket, the awards and three
-  paw prints: all the shopping, three awards, a happy Miwa.
-- **Shown, not told** (`view/lessons.ts`). Each control is explained once per device, the first time it's any use. After that the button that would help
+- **Friends, finds and awards** (`view/wins.ts`), and no limit to any of them. Friends: everybody you've met, on two legs or four. Finds: what
+  turned up along the way (a ball, a glove, a butterfly…). Awards: good deeds, and every third neighbor. The end card shows the basket, what was
+  collected and three paw prints: all the shopping, three friends or more, a happy Miwa.
+- **Shown, not told** (`view/lessons.ts`). Only five things are ever explained, once per device, and only when somebody looks stuck: a door
+  she balks at, a chase, rain, a sit-down strike, saying hi. For the rest the button that would help
   glows. Cards are only for real dilemmas (somebody's glove, something not paid for).
 - **Something special? Press the button** (`WalkSim.special`): by a surprise, a stick, a lost puppy, the kittens or a shy dog, the button
   is lit for as long as the arrow's up (from 4.6 m). One press is a yes:
@@ -387,7 +389,8 @@ that the director fills based on day, weather and time of day.
   ginger). Most tempt her into a chase, otherwise she snubs them. A cat bolts
   forward or back past her, and she chases it for as long as it's on screen;
   cats always run off screen rather than vanish. Her scream sends sitting cats
-  running from far away, which is a way to clear the road ahead.
+  running from far away, which is a way to clear the road ahead. **Some like dogs** (four in ten): tail straight up, no
+  flattened ears, and once Miwa's seen her she walks over to touch noses, unless Miwa's in a grump. A friend made.
 - **Pigeons** (built): a flock of 3–5 pecking out on the pavement toward the
   curb, bobbing for crumbs and hopping about. 70% of the time she lunges ("!!",
   the cat chase's crouch tell, same counterplay: scream first, or stand still), otherwise she
@@ -464,10 +467,11 @@ that the director fills based on day, weather and time of day.
   that shop's door: Buy. Then it's back over him: Give. Walk 9 m off without buying and you've left him to it (he'll ask again). It costs the time a visit takes. Never something from your list that's sold right there; that shop has it in stock. **The street gossip** stops you as you pass: Listen (about
   2 minutes) and an arrow leads to the nearest shop with something you need, which will have it; a scream sends her off (also before you get
   there); out of breath, walk off, for some strength. Her line first, then the choices. Never while there's something in Miwa's mouth, a theft or the police.
-- **Strange sightings** (`view/sightings/`). Two or three a walk, never the same one twice: something very big with spines behind the skyline, a saucer
+- **Strange sightings** (`view/sightings/`). Three or four a walk, never the same one twice: something very big with spines behind the skyline, a saucer
   coming up from behind a roof, a tall shaggy somebody strolling past a gap (with the famous glance), big dark eyes round a corner, a tentacle down a
   drain, folded wings on a roof at dusk, enormous bare footprints in the snow. Easy to miss, unmistakable once seen. **Nobody ever mentions them**: no
-  words, arrow, sound, photo or diary line, and they change nothing. Don't explain them.
+  words, arrow, sound, photo or diary line, and they change nothing. Don't explain them. **They notice you**, though: scream, and the spines light up
+  in answer, the saucer's off, the shaggy one stops and stares, the tentacle ducks for a while; stand still, and big eyes or the tentacle may wave.
 - **Every shop's a gamble, the right one or not** (`TUNING.shops.turns`, `sim/shopTurns.test.ts`): something comes of most visits, once a shop,
   and it says what in one line. Good: a treat for Miwa's good looks, your watch was fast (3 more minutes), they had something else on your
   list. Not so good: they keep you talking (3 minutes gone), or Miwa brings a shelf down and you tidy up (strength). Where there's food she may be

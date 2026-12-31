@@ -2,13 +2,15 @@ import { TUNING } from './tuning';
 
 const K = TUNING.cats;
 
-export type CatState = 'sitting' | 'fleeing' | 'gone';
+export type CatState = 'sitting' | 'coming' | 'fleeing' | 'gone';
 
 export interface CatTraits {
   /** Whether Miwa takes the bait when she spots it (else she snubs it). */
   tempting: boolean;
   /** When a dog comes close it darts back past her instead of running on ahead. */
   runsBack: boolean;
+  /** Likes dogs: stays put, and comes over to say hello. */
+  friendly?: boolean;
 }
 
 /**
@@ -51,11 +53,16 @@ export class Cat {
   /** Bolts directly away from `fromX` (a scream, from afar). Returns true if it started running. */
   scare(fromX: number): boolean {
     if (this.kittens) this.hideLeft = TUNING.finds.kittensHide;
-    if (this.state !== 'sitting' || this.kittens) return false;
+    if (this.state === 'fleeing' || this.state === 'gone' || this.kittens) return false;
     this.state = 'fleeing';
     this.meeting = false;
     this.dir = this.x >= fromX ? 1 : -1;
     return true;
+  }
+
+  /** Over to Miwa, tail up. (Called off: she sits down where she is.) */
+  comeOver(): void {
+    if (this.state === 'sitting') this.state = 'coming';
   }
 
   /** Current running speed (m/s); 0 while sitting. */
@@ -70,12 +77,23 @@ export class Cat {
    */
   step(dt: number, dogX: number, ownerX: number): boolean {
     this.prevX = this.x;
+    if (this.state === 'coming') {
+      const to = dogX + (Math.sign(this.x - dogX) || 1) * TUNING.hello.cat.gap;
+      const off = to - this.x;
+      if (Math.sign(off) !== Math.sign(dogX - this.x) || Math.abs(off) < 0.02 || !this.meeting) {
+        this.state = 'sitting';
+        return false;
+      }
+      this.dir = off > 0 ? 1 : -1;
+      this.x += this.dir * Math.min(Math.abs(off), K.walkSpeed * dt);
+      return false;
+    }
     if (this.state === 'sitting') {
       if (this.kittens) {
         this.hideLeft = Math.max(0, this.hideLeft - dt);
         return false;
       }
-      if (this.meeting || this.friend) return false;
+      if (this.meeting || this.friend || this.traits.friendly) return false;
       if (Math.abs(dogX - this.x) >= K.fleeRadius) return false;
       this.scare(dogX);
       if (this.traits.runsBack) this.dir = -this.dir as 1 | -1; // dart back past her

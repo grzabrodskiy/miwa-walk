@@ -1,6 +1,6 @@
 import { GAGS, gagShop, STOLEN, type GagId } from './gags';
 import { approach, clamp, clamp01, damp, lerp, sign } from '@/core/math';
-import { Rng } from '@/core/Rng';
+import { hash2, Rng } from '@/core/Rng';
 import { Birds } from './Birds';
 import { Cat, type CatTraits } from './Cat';
 import {
@@ -19,7 +19,9 @@ import { NO_PAST, type Past, type Regular, regularsOn } from './past';
 import { Play } from './Play';
 import { NpcDog, type Breed, type Temperament } from './NpcDog';
 import { type Ask, type AskHow, type AskKind, placeAsks } from './asks';
-import { giftOf, standerAt, type Stander } from './people';
+import { doorTraffic, holdFor, paceBy } from './giveWay';
+import { Passer } from './Passer';
+import { giftOf, standerAt, type Stander, walkerRole } from './people';
 import { Owner } from './Owner';
 import { Shiba } from './Shiba';
 import {
@@ -139,6 +141,7 @@ const DEEDS: Readonly<Record<Special['kind'], Deed>> = {
 const HELLOS: ReadonlySet<Special['kind']> = new Set<Special['kind']>([
   ...(['person', 'dog', 'friend', 'cat'] as const),
 ]);
+const friendly = (cat: Cat): boolean => cat.traits.friendly === true && !cat.kittens;
 const isHello = (it: Special): boolean => HELLOS.has(it.kind);
 interface Job {
   id: Deed;
@@ -189,6 +192,8 @@ export interface Special {
   ask?: Ask;
   /** Hiding from a scream: not just now. */
   hiding?: boolean;
+  /** Somebody walking by: which one. */
+  passer?: number;
   x: number;
 }
 const LYING = ['glove', 'wallet', 'biscuits', 'ball', 'butterfly'] as const;
@@ -293,6 +298,15 @@ export class WalkSim {
   private readonly sociable: boolean;
   /** Whoever you've met (or she has); */
   private readonly greeted = new Set<number>();
+  /** Whoever's walking by, if anybody is; and Miwa's with them. */
+  passer: Passer | null = null;
+  private withPasser: Passer | null = null;
+  private passers = 0;
+  private nextPasser: number;
+  private readonly passRng: Rng;
+  /** At a door: she lets whoever's passing go by first (s). */
+  doorHold = 0;
+  private atDoor = false;
   /** Whoever she's made her mind up about; when she may next, by turns; how long you've stood. */
   private readonly pawSeen = new Set<number>();
   /** People with something for you; the one you're with (since when, and where you stood); and
@@ -474,6 +488,8 @@ export class WalkSim {
         });
       }
     }
+    this.passRng = new Rng(hash2(opts.seed, 0x9e091e));
+    this.nextPasser = this.passRng.range(...TUNING.hello.passer.first);
     // Cats come from their own stream so they don't shift the shiba's random choices.
     this.catRng = new Rng(opts.seed ^ 0xca7ca7);
     const K = TUNING.cats;
@@ -483,7 +499,7 @@ export class WalkSim {
       x += this.catRng.range(...K.spacing)
     ) {
       if (this.catRng.chance(K.chance)) {
-        this.cats.push(new Cat(this.cats.length, x, this.rollCatTraits()));
+        this.cats.push(new Cat(this.cats.length, x, this.rollCatTraits(this.cats.length)));
       }
     }
     this.dogRng = new Rng(opts.seed ^ 0xd06d06);
@@ -635,18 +651,23 @@ export class WalkSim {
     return true;
   }
 
-  private rollCatTraits(): CatTraits {
+  private rollCatTraits(id: number): CatTraits {
     const K = TUNING.cats;
     return {
       tempting: this.catRng.chance(K.temptChance),
       runsBack: this.catRng.chance(K.runsBackChance),
+      // (Her own stream: who else is about stays as it was.)
+      friendly: new Rng(hash2(this.seed ^ 0xca75, id)).chance(K.friendlyChance),
     };
   }
 
   /** Debug hook: drop a sitting cat `ahead` m in front of Miwa (traits rolled unless given). */
   spawnCat(ahead: number, traits: Partial<CatTraits> = {}): Cat {
-    const cat = new Cat(1000 + this.cats.length, this.shiba.x + ahead * this.owner.heading, {
-      ...this.rollCatTraits(),
+    const id = 1000 + this.cats.length;
+    const cat = new Cat(id, this.shiba.x + ahead * this.owner.heading, {
+      ...this.rollCatTraits(id),
+      // (Asked for one to chase? Then it's not one that comes over.)
+      ...(traits.tempting === undefined ? {} : { friendly: false }),
       ...traits,
     });
     this.cats.push(cat);
@@ -713,6 +734,7 @@ export class WalkSim {
       this.stepWalk(dt, input);
     }
     this.stepCats(dt);
+    this.stepPasser(dt);
     this.stepDogs(dt);
     this.stepFinds(dt);
     this.stepTheft();
@@ -1719,8 +1741,9 @@ export class WalkSim {
     // (On an errand for somebody, there's a way to go: the hellos can wait.)
     const errand = this.takeBack !== null || this.errandDoor !== null;
     const far = (s: { it: Special }) => Math.abs(s.it.x - x);
+    const { tellFrom } = TUNING.finds;
     return this.things()
-      .filter((s) => far(s) < TUNING.finds.tellFrom && !(errand && isHello(s.it)))
+      .filter((s) => (s.it.passer !== undefined || far(s) < tellFrom) && !(errand && isHello(s.it)))
       .sort((a, b) => Number(isHello(a.it)) - Number(isHello(b.it)) || far(a) - far(b));
   }
 
@@ -1783,6 +1806,16 @@ export class WalkSim {
       };
       all.push({ it: { kind: 'person', x: p.x, gift: this.giftFrom(p) }, go });
     }
+    // (Somebody walking by, while they're still coming this way.)
+    const { passer: p } = this;
+    const { passer: P } = H;
+    const off = p ? (p.x - shiba.x) * -p.dir : 0;
+    const coming = p?.dir === -shiba.heading && off > P.gap && off < P.tellFrom;
+    if (p && !p.met && !this.barred.size && (coming || p.stopAt !== null))
+      all.push({
+        it: { kind: 'person', x: p.stopAt ?? p.x, gift: this.giftFrom(p), passer: p.n },
+        go: () => this.goToPasser(p),
+      });
     for (const dog of this.dogs) {
       if (dog.lost || dog.shy || dog.met || !about(dog.x)) continue;
       const { friend } = dog;
@@ -1800,7 +1833,7 @@ export class WalkSim {
   }
 
   /** What somebody has for you just now: always something you've a use for. */
-  private giftFrom({ gift = 'cheer' }: Stander): HelloGift {
+  private giftFrom({ gift = 'cheer' }: Pick<Stander, 'gift'>): HelloGift {
     const useless =
       (gift === 'treat' && this.treats >= TUNING.shops.treatsMax) ||
       (gift === 'rest' && this.owner.strength > TUNING.hello.restBelow) ||
@@ -1814,7 +1847,11 @@ export class WalkSim {
     this.greeted.add(chunk);
     this.pawSeen.add(chunk);
     const p = this.people.find((o) => o.chunk === chunk);
-    if (!p) return;
+    if (p) this.gets(p, chunk);
+  }
+
+  /** What they had for you is yours. */
+  private gets(p: Pick<Stander, 'gift'>, chunk: number | null): void {
     const { owner, shiba } = this;
     const H = TUNING.hello;
     const gift = this.giftFrom(p);
@@ -1826,6 +1863,63 @@ export class WalkSim {
       shiba.heelLeft = Math.max(shiba.heelLeft, H.heel);
     }
     this.events.push({ type: 'hello', chunk, gift, treats });
+  }
+
+  /** Over to whoever's stopped for her. */
+  private goToPasser(p: Passer): void {
+    const { shiba } = this;
+    if (shiba.behavior === 'greet' && this.withPasser === p) return;
+    p.hail(shiba.x);
+    const side = Math.sign(p.stopAt! - shiba.x) || shiba.heading;
+    shiba.fixate(p.stopAt! - side * TUNING.hello.passer.gap, 'greet');
+    shiba.lookX = p.stopAt!;
+    this.withPasser = p;
+    this.noseTime = 0;
+    this.react('love');
+  }
+
+  /** People walking by: along they come, round anybody at a door, and off again. */
+  private stepPasser(dt: number): void {
+    const { owner, shiba, visit, passer: p } = this;
+    const P = TUNING.hello.passer;
+    if (!p) {
+      this.atDoor = visit?.phase === 'in';
+      if (!this.sociable || visit || (this.nextPasser -= dt) > 0) return;
+      const n = this.passers++;
+      const kinds = Object.keys(P.gifts) as HelloGift[];
+      const gift = kinds[this.passRng.weightedIndex(kinds.map((k) => P.gifts[k]))]!;
+      const { heading } = owner;
+      const x = owner.x + heading * P.from;
+      this.passer = new Passer(n, walkerRole(this.seed, n), x, -heading as -1 | 1, gift);
+      return;
+    }
+    // (She's about to step up to a door: does she wait for them?)
+    const going = visit?.phase === 'in';
+    if (going && !this.atDoor) this.doorHold = holdFor(visit, p.x, p.dir, p.pace);
+    this.atDoor = going;
+    p.step(dt, paceBy(p.x, p.dir, p.pace, doorTraffic(visit, owner.x, this.doorHold)));
+    if (this.withPasser === p) {
+      if (shiba.behavior !== 'greet') this.withPasser = null;
+      else if (Math.abs(shiba.x - shiba.targetX!) < TUNING.dogs.noseTolerance && p.v === 0) {
+        shiba.sniffedTarget = true;
+        if ((this.noseTime += dt) >= P.sniffFor) {
+          p.met = true;
+          this.withPasser = null;
+          this.gets(p, null);
+          shiba.satisfied(this.time);
+        }
+      }
+    }
+    if (this.withPasser !== p && this.saidYes?.it.passer !== p.n) p.goOn();
+    if (Math.abs(p.x - owner.x) <= P.gone) return;
+    this.passer = null;
+    this.doorHold = 0;
+    this.nextPasser = this.passRng.range(...P.every);
+  }
+
+  /** Debug: somebody comes along now. */
+  spawnPasser(): void {
+    this.nextPasser = 0;
   }
 
   /** Where the next shop you need is; and it isn't out of it. */
@@ -1890,7 +1984,7 @@ export class WalkSim {
       const { x } = company!.friend!;
       const near = (o: { x: number }) => Math.abs(o.x - x) < P.kuro.guards;
       for (const cat of this.cats)
-        if (near(cat) && !cat.meeting && !cat.friend && !cat.kittens && cat.scare(x)) {
+        if (near(cat) && !friendly(cat) && !cat.meeting && !cat.kittens && cat.scare(x)) {
           this.events.push({ type: 'catFled', id: cat.id }, { type: 'guarded', what: 'cat' });
         }
       for (const birds of this.birds)
@@ -1913,6 +2007,11 @@ export class WalkSim {
 
   /** Yes to that! There and then if it's close, else as soon as you've walked up to it. */
   private sayYes(it: Special, go: () => void): void {
+    const { passer } = this;
+    if (passer && it.passer === passer.n) {
+      passer.hail(this.shiba.x);
+      it = { ...it, x: passer.stopAt! };
+    }
     this.saidYes = { it, go, held: this.pressing !== 0, doing: null, t: 0 };
     // (She's been told who it's for: it's no surprise when she gets there ahead of you.)
     for (const cat of this.cats) if (cat.x === it.x) cat.noticed = true;
@@ -1953,7 +2052,8 @@ export class WalkSim {
     const { shiba, wish } = this;
     const at = (o: { x: number } | null | undefined) => o?.x === it.x;
     if (shiba.behavior === 'scent') return at(this.reading);
-    if (shiba.behavior === 'greet') return at(this.greeting) || at(this.visiting);
+    if (shiba.behavior === 'greet')
+      return at(this.greeting) || at(this.visiting) || this.withPasser?.stopAt === it.x;
     if (shiba.behavior === 'paw') return at(this.paw);
     return shiba.behavior === 'wish' && wish?.showing?.at === 'stick' && at(wish.stick);
   }
@@ -1966,7 +2066,7 @@ export class WalkSim {
     if (shiba.behavior !== 'trot') shiba.force('trot');
     shiba.recoverLeft = 0;
     shiba.recoverKind = null;
-    this.greeting = this.visiting = this.reading = null;
+    this.greeting = this.visiting = this.reading = this.withPasser = null;
     if (this.wish) this.wish.showing = null;
   }
 
@@ -2001,7 +2101,7 @@ export class WalkSim {
       if (!s.doing) return { ...rest, move: 0 };
     }
     // She takes as long as it takes, and you give her the leash to get there.
-    const met = !this.visiting && shiba.sniffedTarget;
+    const met = !this.visiting && !this.withPasser && shiba.sniffedTarget;
     if (shiba.phase === 'active' && !(s.doing === 'greet' && met))
       shiba.phaseDuration = Math.max(shiba.phaseDuration, shiba.phaseTime + 0.5);
     const short = (shiba.targetX ?? owner.x) - owner.x;
@@ -2186,8 +2286,15 @@ export class WalkSim {
           return;
         }
         cat.noticed = true;
+        // (This one likes dogs: she's coming over herself, unless it's one in a mood.)
+        if (friendly(cat) && shiba.moodState !== 'grumpy') {
+          this.goToCat(cat);
+          cat.comeOver();
+          this.events.push({ type: 'catComes', id: cat.id });
+          return;
+        }
         // (Just had a treat: she only has eyes for your pocket.)
-        const tempting = cat.traits.tempting && !shiba.focused && !cat.kittens;
+        const tempting = cat.traits.tempting && !shiba.focused && !cat.kittens && !friendly(cat);
         if (tempting) {
           shiba.fixate(cat.x);
           this.chasing = cat;
@@ -2947,7 +3054,7 @@ export class WalkSim {
    */
   private waitForGreeting(): void {
     const { owner, shiba } = this;
-    const met = this.greeting ?? this.visiting;
+    const met = this.greeting ?? this.visiting ?? this.withPasser;
     if (owner.exhausted) return;
     const h = owner.heading;
     if (h * (shiba.x - owner.x) <= 0) return;
@@ -2977,10 +3084,24 @@ export class WalkSim {
       this.found(spot.find);
     }
     const cat = this.visiting;
-    if (cat && (shiba.behavior !== 'greet' || cat.kittensHid || cat.state !== 'sitting')) {
+    const off = cat?.state === 'fleeing' || cat?.state === 'gone';
+    if (cat && (shiba.behavior !== 'greet' || cat.kittensHid || off)) {
       this.visiting = null; // (called away: then she's off, if Miwa's that close)
     } else if (cat) {
-      if (Math.abs(shiba.x - shiba.targetX!) < TUNING.dogs.noseTolerance) {
+      if (!cat.kittens) {
+        // (She may be on her way over, too: they meet in the middle.)
+        const side = Math.sign(cat.x - shiba.x) || shiba.heading;
+        const spot = cat.x - side * TUNING.hello.cat.gap;
+        // (…or as near as the leash lets her: she knows how long it is, with nobody running.)
+        const slack = TUNING.leash.length - F.slack;
+        const { x } = this.owner;
+        shiba.targetX = cat.state === 'coming' ? clamp(spot, x - slack, x + slack) : spot;
+        shiba.lookX = cat.x;
+      }
+      if (
+        cat.state === 'sitting' &&
+        Math.abs(shiba.x - shiba.targetX!) < TUNING.dogs.noseTolerance
+      ) {
         this.noseTime = shiba.sniffedTarget ? this.noseTime + dt : 0;
         shiba.sniffedTarget = true;
       }

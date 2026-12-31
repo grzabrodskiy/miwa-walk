@@ -1,5 +1,12 @@
 import { Container, Graphics, type Text } from 'pixi.js';
-import { drawGlove, drawWallet } from './finds/findArt';
+import {
+  drawBag,
+  drawBall,
+  drawButterfly,
+  drawGlove,
+  drawStick,
+  drawWallet,
+} from './finds/findArt';
 import type { Look } from './people/cast';
 import { drawHead, Turned } from './people/face';
 import { PALETTE } from './palette';
@@ -7,12 +14,18 @@ import { drawItem } from './shopItems';
 import { drawTreat } from './treatArt';
 import { heart } from './giftArt';
 import { FRIEND_LOOKS } from './finds/FriendView';
-import { AWARDS_WANTED, type Win } from './wins';
+import { countOf, type Win, type WinKind } from './wins';
 
 const U = PALETTE.ui;
 const GOLD = 0xf2c46b;
 const ROW = 46;
-const TOP = 34;
+/** How many of each there are: a row of three. */
+const TOP = 62;
+const TALLY: readonly [WinKind, string][] = [
+  ['friend', 'Friends'],
+  ['find', 'Finds'],
+  ['award', 'Awards'],
+];
 /** The photo's part of the card, above the deeds. */
 const PHOTO_H = 100;
 /** A new one's written out for this long (s), even with the list folded. */
@@ -32,45 +45,52 @@ export interface WinsFrame {
 }
 
 /**
- * The walk's awards: each one as it's won, and what came of it, with empty places for the ones a
- * paw print takes. Right under the list and folded with it, from the first step.
+ * What the walk's brought besides the shopping: friends, finds and awards, counted right under the
+ * list from the first step. A new one's named for a moment, with what came of it.
  */
 export class WinsCard {
   readonly root = new Container();
   private readonly bg = new Graphics();
-  private readonly icons = new Container();
-  private readonly pulse = new Graphics();
-  private readonly title: Text;
+  private readonly tally = new Container();
+  private readonly counts: { icon: Container; n: Text; word: Text; pop: number }[];
+  private readonly row = new Container();
+  private readonly name: Text;
   /** Who to look out for: the photo in the wallet, kept in sight while she has it. */
   private readonly photo = new Container();
   private photoOf: Look | null = null;
-  private readonly wins: { win: Win; name: Text }[] = [];
+  private readonly wins: Win[] = [];
+  /** Waiting to be named, and the one that is. */
+  private readonly queue: Win[] = [];
+  private shown: Win | null = null;
   private key = '';
   private fresh = 0;
-  private pop = 0;
-  private popAt = { x: 0, y: 0 };
 
   constructor(private readonly label: (text: string, size: number, color: number) => Text) {
-    this.title = label('Awards', 16, U.textDim);
-    this.title.anchor.set(0, 0.5);
-    this.root.addChild(this.bg, this.title, this.icons, this.photo, this.pulse);
+    this.name = label('', 18, U.text);
+    this.name.anchor.set(0, 0.5);
+    this.counts = TALLY.map(([kind, name]) => {
+      const icon = new Container();
+      icon.addChild(tallyIcon(kind));
+      const n = label('0', 20, U.text);
+      n.anchor.set(0, 0.5);
+      const word = label(name, 14, U.textDim);
+      word.anchor.set(0.5);
+      this.tally.addChild(icon, n, word);
+      return { icon, n, word, pop: 0 };
+    });
+    this.root.addChild(this.bg, this.tally, this.row, this.photo);
     this.root.visible = false;
   }
 
   add(win: Win): void {
-    if (this.wins.some((w) => w.win.id === win.id)) return;
-    const name = this.label(win.name, 18, U.text);
-    name.anchor.set(0, 0.5);
-    this.root.addChild(name);
-    this.wins.push({ win, name });
-    this.fresh = FRESH_S;
-    this.pop = POP_S;
+    this.wins.push(win);
+    this.queue.push(win);
     this.key = '';
   }
 
-  /** How wide it is written out, for the list above to match. */
+  /** How wide it wants to be, for the list above to match. */
   get need(): number {
-    return Math.max(0, ...this.wins.map(({ name }) => 64 + name.width + 86));
+    return 0;
   }
 
   /** Lay it out again (the screen's changed). */
@@ -78,39 +98,44 @@ export class WinsCard {
     this.key = '';
   }
 
-  update({ top, width, room, folded, seed, photo, dt }: WinsFrame): void {
-    const n = this.wins.length;
+  update({ top, width, room, seed, photo, dt }: WinsFrame): void {
     if (!!photo !== !!this.photoOf) this.show(photo);
     const above = photo ? PHOTO_H : 0;
     this.fresh = Math.max(0, this.fresh - dt);
-    // Written out, or just the new one, or pictures: whatever there's room for.
-    const fits = (rows: number) => above + TOP + rows * ROW + 8 <= room;
-    const across = Math.max(1, Math.floor((width - 20) / 53));
-    const how =
-      !folded && n > 0 && fits(n + (n < AWARDS_WANTED ? 1 : 0))
-        ? 'all'
-        : this.fresh > 0 && fits(1)
-          ? 'new'
-          : 'icons';
-    const places = Math.max(n, AWARDS_WANTED);
-    const spare = places > n ? 1 : 0; // (a row of empty places)
-    const rows = how === 'all' ? n + spare : how === 'new' ? 1 : Math.ceil(places / across);
-    // (No room for it all? The photo's what's wanted now.)
-    const deeds = fits(rows);
+    if ((this.fresh === 0 || (this.queue.length && this.fresh < FRESH_S - 2)) && this.key !== '')
+      this.next();
+    else if (!this.shown && this.queue.length) this.next();
+    const fits = (rows: number) => above + TOP + rows * ROW <= room;
+    const naming = this.shown !== null && fits(1);
+    const deeds = fits(0);
     this.root.visible = deeds || !!photo;
     this.root.y = top + 8;
-    const key = [how, n, width, above, deeds].join();
+    const key = [
+      naming ? this.wins.length : 0,
+      naming && this.name.text,
+      width,
+      above,
+      deeds,
+    ].join();
     if (key !== this.key) {
       this.key = key;
-      this.lay(how, rows, across, width, seed, above, deeds);
+      this.lay(naming, width, seed, above, deeds);
     }
-    this.pop = Math.max(0, this.pop - dt);
-    const k = this.pop / POP_S;
-    this.pulse.clear();
-    if (k > 0)
-      this.pulse
-        .circle(this.popAt.x, this.popAt.y, 22 + (1 - k) * 20)
-        .stroke({ width: 3, color: GOLD, alpha: k });
+    for (const c of this.counts) {
+      c.pop = Math.max(0, c.pop - dt / POP_S);
+      c.icon.scale.set(1 + 0.45 * Math.sin(Math.PI * Math.min(1, c.pop)));
+    }
+  }
+
+  /** The next one to be named, if there is one. */
+  private next(): void {
+    const win = this.queue.shift() ?? null;
+    if (win === this.shown) return;
+    this.shown = win;
+    if (!win) return;
+    this.fresh = FRESH_S;
+    this.name.text = win.name;
+    this.counts[TALLY.findIndex(([kind]) => kind === win.kind)]!.pop = 1;
   }
 
   /** The photo, like a print pinned up, and what to do about it. */
@@ -138,59 +163,43 @@ export class WinsCard {
     this.photo.addChild(print, face, mask, words);
   }
 
-  private lay(
-    how: 'all' | 'new' | 'icons',
-    rows: number,
-    across: number,
-    w: number,
-    seed: number,
-    above: number,
-    deeds: boolean,
-  ): void {
-    const n = this.wins.length;
-    for (const c of this.icons.removeChildren()) c.destroy();
-    this.title.visible = this.icons.visible = this.pulse.visible = deeds;
-    this.title.y = above + TOP / 2 + 3;
+  private lay(naming: boolean, w: number, seed: number, above: number, deeds: boolean): void {
+    this.row.removeChild(this.name);
+    for (const c of this.row.removeChildren()) c.destroy({ children: true });
+    const { shown } = this;
+    this.tally.visible = deeds;
     // (Wide enough for its words, whatever the list's doing; it grows to the left.)
-    const wide = how === 'icons' || !deeds ? w : Math.max(w, this.need);
+    const got = shown?.got;
+    const wide = naming ? Math.max(w, 64 + this.name.width + (got ? 80 : 20)) : w;
     const x0 = w - wide;
-    this.title.x = x0 + 16;
     this.photo.x = x0;
     this.bg
       .clear()
-      .roundRect(x0, 0, wide, above + (deeds ? TOP + rows * ROW + 8 : 0), 18)
+      .roundRect(x0, 0, wide, above + (deeds ? TOP + (naming ? ROW + 4 : 0) : 0), 18)
       .fill({ color: U.panel, alpha: 0.86 });
-    const done = n >= AWARDS_WANTED;
-    this.title.text = done ? `Awards ${n} ✓` : `Awards ${n}/${AWARDS_WANTED}`;
-    this.title.style.fill = done ? GOLD : U.textDim;
-    const cell = (w - 20) / across;
-    for (let i = n; how !== 'new' && i < AWARDS_WANTED; i++) {
-      const [col, row] = how === 'all' ? [i - n, n] : [i % across, Math.floor(i / across)];
-      this.icons.addChild(
-        emptyPlace(
-          (how === 'all' ? x0 + 34 : 10 + cell / 2) + cell * col,
-          above + TOP + (row + 0.5) * ROW,
-        ),
-      );
-    }
-    this.wins.forEach(({ win, name }, i) => {
-      const row = how === 'all' ? i : how === 'new' ? 0 : Math.floor(i / across);
-      const shown = how !== 'new' || i === n - 1;
-      const cx = how === 'icons' ? 10 + cell * ((i % across) + 0.5) : x0 + 34;
-      const cy = above + TOP + (row + 0.5) * ROW;
-      name.visible = deeds && shown && how !== 'icons';
-      name.position.set(x0 + 64, cy);
-      if (!shown) return;
-      this.popAt = { x: cx, y: cy }; // (the last one's the new one)
-      const tile = awardTile(win);
-      tile.position.set(cx, cy);
-      this.icons.addChild(tile);
-      if (how !== 'icons') this.reward(win, w - 18, cy, seed);
+    const cell = (wide - 16) / TALLY.length;
+    this.counts.forEach(({ icon, n, word }, i) => {
+      const cx = x0 + 8 + cell * (i + 0.5);
+      const many = countOf(this.wins, TALLY[i]![0]);
+      n.text = String(many);
+      n.alpha = many ? 1 : 0.55;
+      icon.alpha = many ? 1 : 0.55;
+      const half = (26 + 6 + n.width) / 2;
+      icon.position.set(cx - half + 13, above + 21);
+      n.position.set(cx - half + 32, above + 21);
+      word.position.set(cx, above + 45);
     });
+    if (!naming || !shown) return;
+    const cy = above + TOP + ROW / 2 - 2;
+    const tile = awardTile(shown);
+    tile.position.set(x0 + 34, cy);
+    this.name.position.set(x0 + 62, cy);
+    this.row.addChild(tile, this.name);
+    if (got) this.reward(got, w - 18, cy, seed);
   }
 
   /** What came of it, at the end of its row. */
-  private reward({ got }: Win, right: number, cy: number, seed: number): void {
+  private reward(got: NonNullable<Win['got']>, right: number, cy: number, seed: number): void {
     const g = new Graphics();
     if (got === 'trust') heart(g, right - 12, cy, 10, 0xf0a08c);
     else if (got === 'friend') smile(g, right - 12, cy);
@@ -201,9 +210,9 @@ export class WinsCard {
       count.position.set(right - 26, cy);
       const treat = drawTreat(new Graphics());
       treat.position.set(right - 11, cy);
-      this.icons.addChild(count, treat);
+      this.row.addChild(count, treat);
     }
-    this.icons.addChild(g);
+    this.row.addChild(g);
   }
 }
 
@@ -235,6 +244,36 @@ function drawDeed({ id, pal }: Win): Graphics {
       catFace(g, -7, 4, 0.68, 0xd9b48a);
       catFace(g, 7, 4, 0.68, 0x8f9aa3);
       break;
+    case 'neighbor':
+      smile(g, 0, 0);
+      break;
+    case 'dog':
+      dogFace(g, 0xb99a78, 0x6f5844, 0xf4e8d4, false);
+      break;
+    case 'ball':
+      return fitted(drawBall(g));
+    case 'biscuits':
+      return fitted(drawBag(g));
+    case 'stick':
+      return fitted(drawStick(g));
+    case 'butterfly':
+      return fitted(drawButterfly(g, 0.9));
+    case 'pigeon':
+      g.ellipse(0, 3, 11, 7.5)
+        .fill(0xf1eee8)
+        .circle(8, -5, 5)
+        .fill(0xf1eee8)
+        .poly([12, -5, 17, -4, 12, -2.5])
+        .fill(0xd8b064)
+        .poly([-9, 1, -17, 4, -9, 7])
+        .fill(0xd5d0c7)
+        .circle(9.5, -6, 1.2)
+        .fill(0x2b2422);
+      break;
+    case 'gloveFound':
+      return fitted(drawGlove(g));
+    case 'walletFound':
+      return fitted(drawWallet(g));
     case 'neighbors':
       smile(g, -6, 2);
       smile(g, 7, -2);
@@ -301,15 +340,27 @@ export function awardTile(win: Win): Container {
   return c;
 }
 
-/** …and a place for one. */
-export function emptyPlace(x: number, y: number): Graphics {
-  const g = new Graphics()
-    .roundRect(-18, -18, 36, 36, 8)
-    .fill({ color: 0x2a3236, alpha: 0.9 })
-    .stroke({ width: 1.6, color: GOLD, alpha: 0.35 })
-    .star(0, 1, 5, 9, 4)
-    .stroke({ width: 1.6, color: GOLD, alpha: 0.4, join: 'round' });
-  g.position.set(x, y);
+/** Something drawn for the street, made to fit a tile. */
+function fitted(g: Graphics): Graphics {
+  const b = g.getLocalBounds();
+  g.pivot.set(b.x + b.width / 2, b.y + b.height / 2);
+  g.scale.set(27 / Math.max(b.width, b.height));
+  return g;
+}
+
+/** The three things there are to count, 26 px across. */
+function tallyIcon(kind: WinKind): Graphics {
+  const g = new Graphics();
+  if (kind === 'friend') smile(g, 0, 0);
+  else if (kind === 'award') g.star(0, 1, 5, 13, 5.8).fill(GOLD);
+  else
+    g.circle(0, 0, 11.5)
+      .fill(0xb9d44c)
+      .arc(-13, 0, 10, -0.95, 0.95)
+      .stroke({ width: 2, color: 0xf6f3e4 })
+      .moveTo(13 + 10 * Math.cos(Math.PI - 0.95), 10 * Math.sin(Math.PI - 0.95))
+      .arc(13, 0, 10, Math.PI - 0.95, Math.PI + 0.95)
+      .stroke({ width: 2, color: 0xf6f3e4 });
   return g;
 }
 

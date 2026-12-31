@@ -49,6 +49,12 @@ can't fall into a "spiral of death" on slow devices. Pixi's ticker drives
 frames. Debug time scale, pause and single-step all happen at this level, so
 the sim is unaware of them.
 
+## Who's on the street
+
+- People walking by are in the sim (`sim/Passer.ts`), with who gives way at a door (`sim/giveWay.ts`) and how long going in and out takes
+  (`sim/doorBeats.ts`): saying hi to them changes the walk. What they look like is the view's (`people/StreetPeople.ts`).
+- Marks (▲ over a door, the action button's key) never cover a speech bubble: `view/clearance.ts` lifts them over whatever's being said.
+
 ## The street model
 
 - 1D street coordinate `x` in meters. The owner and Miwa share one walking

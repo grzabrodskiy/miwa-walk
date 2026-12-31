@@ -6,7 +6,7 @@ import type { Guess, WishId } from '@/sim/Wish';
 
 /**
  * What each owner says, by moment. Placeholders: {item} (the thing bought), {shop}
- * (that kind of shop), {keeper} (whoever keeps it), {min} (minutes), {reason} (what they must be home for, as said
+ * (that kind of shop), {keeper} (whoever keeps it), {reason} (what they must be home for, as said
  * to Miwa: "your nap"). Nobody repeats a line while there's another to say (LineMemory).
  */
 export interface Voice {
@@ -195,22 +195,22 @@ const WOMAN: Voice = {
     snack: ['Snack time!', 'Just because I love you.', 'One for you, Miwa.', 'Catch!'],
   },
   start: [
-    "{min} minutes till {reason}, Miwa. Let's go!",
-    'We have {min} minutes before {reason}. Quick shop!',
-    'Shopping first, then {reason}. {min} minutes, Miwa!',
-    '{min} minutes to get it all before {reason}. Easy!',
-    '{min} minutes, one list, one very good dog. Go!',
-    'Home by {reason}, Miwa! We’ve got {min} minutes.',
-    'Bag, list, dog. {min} minutes till {reason}!',
-    'Let’s see what’s in the shops before {reason}. {min} minutes!',
+    "Not long till {reason}, Miwa. Let's go!",
+    'A quick shop before {reason}, Miwa!',
+    'Shopping first, Miwa, then {reason}!',
+    'All of it before {reason}? Easy!',
+    'One list, one very good dog. Go!',
+    'Home in time for {reason}, Miwa!',
+    'Bag, list, dog. Next stop, {reason}!',
+    'Let’s see what’s in the shops before {reason}!',
   ],
   warn: [
-    '{min} minutes till {reason}, Miwa!',
-    "Only {min} minutes left. Let's hurry!",
-    'Hurry, Miwa! {min} minutes to go.',
-    'Quick paws, Miwa! {min} minutes!',
-    '{min} minutes! No more lamp posts!',
-    'Tick tock, Miwa. {min} minutes till {reason}.',
+    'It’s nearly time for {reason}, Miwa!',
+    "It's getting late. Let's hurry!",
+    'Hurry, Miwa! Time’s flying.',
+    'Quick paws, Miwa!',
+    'No time for more lamp posts!',
+    'Tick tock, Miwa. Soon it’s {reason}.',
   ],
   done: [
     'Great job, Miwa! Right on time for {reason}.',
@@ -1365,21 +1365,21 @@ const SAMURAI: Voice = {
     snack: ['A gift, little one.', 'Rations for the warrior.', 'Eat. Then we march.'],
   },
   start: [
-    'Speed is the essence of war. {min} minutes till {reason}!',
-    'Plan, then march. {min} minutes before {reason}.',
-    'Every battle is won before it is fought. {min} minutes, Miwa.',
-    'A warrior is never late. {min} minutes till {reason}.',
-    'One list. One street. {min} minutes till {reason}.',
-    'The scroll is short, the road is long. {min} minutes.',
-    'We leave as shoppers. We return as legends. {min} minutes!',
-    'Tighten your collar, Miwa. {min} minutes till {reason}.',
+    'Speed is the essence of war. On, to {reason}!',
+    'Plan, then march. Then {reason}.',
+    'Every battle is won before it is fought, Miwa.',
+    'A warrior is never late for {reason}.',
+    'One list. One street. Then {reason}.',
+    'The scroll is short, the road is long.',
+    'We leave as shoppers. We return as legends!',
+    'Tighten your collar, Miwa. Next, {reason}.',
   ],
   warn: [
-    'Swift as the wind, Miwa! {min} minutes.',
-    '{min} minutes left. Strike like fire!',
-    'Only {min} minutes till {reason}. Focus!',
-    'The candle burns low. {min} minutes.',
-    '{min} minutes. No more duels with lamp posts.',
+    'Swift as the wind, Miwa!',
+    'The hour is late. Strike like fire!',
+    'It is nearly time for {reason}. Focus!',
+    'The candle burns low.',
+    'No more duels with lamp posts.',
   ],
   done: [
     'Victory, Miwa! Just in time for {reason}.',

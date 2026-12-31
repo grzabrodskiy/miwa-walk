@@ -16,8 +16,9 @@ const start = () => {
   sim.shiba.phaseDuration = 999;
   return sim;
 };
-/** The minutes in "3 min". */
-const min = (cost: string) => parseInt(cost);
+/** How long it takes, in words: longer and longer. */
+const TIMES = ['a moment', 'a little time', 'some time', 'a lot of time'];
+const long = (cost: string) => TIMES.indexOf(cost);
 const key = (verb: Exclude<Verb, 'walk'>) => `<${verb}>`;
 const WHIMS: BehaviorId[] = [
   ...(['sniff', 'scent', 'greet', 'paw', 'zoomies', 'snowDive', 'pullAhead'] as const),
@@ -85,7 +86,7 @@ describe('what there is to decide', () => {
     expect(more).toEqual([]);
     expect(pose).toMatchObject({ act: 'act', title: 'Pose for a photo' });
     expect(pose!.gain).toMatch(/treat/);
-    expect(pose!.cost).toMatch(/^\d min$/);
+    expect(pose!.cost).toBe('a little time');
   });
 
   it.each(['glove', 'biscuits', 'ball', 'butterfly', 'kittens', 'puppy'] as FindKind[])(
@@ -145,9 +146,10 @@ describe('what there is to decide', () => {
     const [home, on] = choicesFor(sim)!;
     expect(home!.title).toBe('◀ Take her home');
     expect(on!.title).toBe('▶ Walk on');
-    const said = min(home!.cost);
+    const said = long(home!.cost);
+    expect(said).toBeGreaterThanOrEqual(0);
     for (let i = 0; i < 60 * 4; i++) sim.step(DT, { ...EMPTY_INPUT, move: -1 });
-    expect(min(choicesFor(sim)![0]!.cost)).toBeLessThanOrEqual(said);
+    expect(long(choicesFor(sim)![0]!.cost)).toBeLessThanOrEqual(said);
     for (let i = 0; i < 60 * 30 && sim.takeBack; i++) sim.step(DT, { ...EMPTY_INPUT, move: -1 });
     expect(sim.pupOwner!.happy).toBe(true);
     expect(sim.takeBack).toBeNull();
@@ -173,7 +175,7 @@ describe('how it works', () => {
     expect(now(new Lessons(null))).toMatchObject({ id: 'strike' });
   });
 
-  it('is never more than a dozen things, in all', () => {
+  it('is only ever a handful of things, in all', () => {
     const ids = new Set<string>();
     for (let seed = 1; seed <= 25; seed++) {
       const sim = new WalkSim({ seed });
@@ -183,7 +185,7 @@ describe('how it works', () => {
         if (it) ids.add(it.id);
       }
     }
-    expect(ids.size).toBeGreaterThan(6);
-    expect(ids.size).toBeLessThanOrEqual(12);
+    expect(ids.size).toBeGreaterThan(2);
+    expect(ids.size).toBeLessThanOrEqual(5);
   });
 });

@@ -13,6 +13,7 @@ function street(seed = 7): WalkSim {
   const sim = new WalkSim({ seed, shopWhims: false, asks: false, finds: false, wish: null });
   sim.cats.length = sim.dogs.length = sim.birds.length = sim.scentSpots.length = 0;
   sim.friends.length = 0;
+  (sim as unknown as { nextPasser: number }).nextPasser = Infinity;
   sim.weather.step = () => {};
   sim.shiba.force('trot', 'active');
   sim.shiba.phaseDuration = 1e6;
@@ -171,5 +172,106 @@ describe('a friend along', () => {
     }
     expect(with_.shiba.mood).toBeGreaterThan(without.shiba.mood + 0.03);
     expect(with_.owner.strength).toBeGreaterThan(without.owner.strength + 8);
+  });
+});
+
+describe('somebody walking by', () => {
+  const K = H.passer;
+  /** One of them on the way, `off` m ahead of her. */
+  function coming(seed = 7, off = 4) {
+    const sim = street(seed);
+    (sim.people as unknown[]).length = 0;
+    at(sim, 20);
+    sim.spawnPasser();
+    run(sim, DT);
+    const p = sim.passer!;
+    p.x = p.prevX = sim.shiba.x + off;
+    return { sim, p };
+  }
+
+  it('comes from off the screen, and goes off it again', () => {
+    const sim = street();
+    at(sim, 20);
+    sim.spawnPasser();
+    run(sim, DT);
+    expect(sim.passer!.x - sim.owner.x).toBeGreaterThan(K.from - 0.1);
+    let last = 0;
+    for (let t = 0; t < 40 && sim.passer; t += DT) {
+      last = sim.passer.x;
+      run(sim, DT);
+    }
+    expect(sim.owner.x - last).toBeGreaterThan(K.gone - 0.1);
+  });
+
+  it('stops for a hi, has something for you, and walks on', () => {
+    for (let seed = 1; seed <= 12; seed++) {
+      const { sim, p } = coming(seed);
+      expect(sim.deed?.it).toMatchObject({ kind: 'person', passer: p.n });
+      run(sim, DT, { actPressed: true });
+      let fastest = 0;
+      const seen: SimEvent[] = [];
+      for (let t = 0; t < 8; t += DT) {
+        seen.push(...run(sim, DT));
+        fastest = Math.max(fastest, Math.abs(p.x - p.prevX) / DT);
+      }
+      expect(seen.filter((e) => e.type === 'hello')).toMatchObject([{ chunk: null }]);
+      expect(seen.map((e) => e.type)).not.toContain('leashSnap');
+      expect(fastest).toBeLessThan(p.pace * 1.7); // (never slides or jumps)
+      expect(p.met && p.stopAt === null).toBe(true);
+      expect(sim.deed?.it?.passer).toBeUndefined(); // (once each)
+    }
+  });
+
+  it('isn’t kept standing there if you walk off', () => {
+    const { sim, p } = coming();
+    run(sim, DT, { actPressed: true });
+    run(sim, 1);
+    expect(p.stopAt).not.toBeNull();
+    run(sim, 3, { move: -1 });
+    expect(p.stopAt).toBeNull();
+    expect(p.v).toBeGreaterThan(0.5);
+  });
+});
+
+describe('a cat who likes dogs', () => {
+  const cat = (mood = 0.6) => {
+    const sim = street();
+    at(sim, 20);
+    sim.shiba.mood = mood;
+    return { sim, cat: sim.spawnCat(4.5, { friendly: true, tempting: true }) };
+  };
+
+  it('gets up and comes to say hello, and nobody bolts', () => {
+    const { sim, cat: c } = cat();
+    const from = c.x;
+    const seen = [...run(sim, 1.2, { move: 1 }), ...run(sim, 12)].map((e) => e.type);
+    expect(seen).toContain('catComes');
+    expect(seen).toContain('catFriend');
+    expect(seen).not.toContain('catFled');
+    expect(seen).not.toContain('leashSnap');
+    expect(Math.abs(c.x - from)).toBeGreaterThan(0.3);
+  });
+
+  it('stays put when Miwa’s in a mood, but a scream’s too much for anybody', () => {
+    const { sim, cat: c } = cat(0.05);
+    const x = c.x;
+    const seen = [...run(sim, 1.2, { move: 1 }), ...run(sim, 3)].map((e) => e.type);
+    expect(seen).not.toContain('catComes');
+    expect(c.x).toBe(x);
+    run(sim, 1, { screamPressed: true });
+    expect(c.state).not.toBe('sitting');
+  });
+
+  it('is some of them, not most, and always the same ones on a street', () => {
+    let friendly = 0;
+    let all = 0;
+    for (let seed = 1; seed <= 60; seed++) {
+      const { cats } = new WalkSim({ seed });
+      expect(new WalkSim({ seed }).cats.map((c) => c.traits)).toEqual(cats.map((c) => c.traits));
+      all += cats.length;
+      friendly += cats.filter((c) => c.traits.friendly).length;
+    }
+    expect(friendly / all).toBeGreaterThan(0.3);
+    expect(friendly / all).toBeLessThan(0.5);
   });
 });
