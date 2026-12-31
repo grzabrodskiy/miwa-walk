@@ -19,6 +19,8 @@ export interface Win {
   readonly got?: { treats: number } | { item: ShopKind } | 'trust' | 'friend';
   /** Which friend it was. */
   readonly pal?: FriendId;
+  /** Never met before: they've gone in the friends' pages of the album. */
+  readonly fresh?: boolean;
 }
 
 /** Say hi to this many people, and that's an award; and again every time. */
@@ -109,10 +111,17 @@ export function winOf(e: SimEvent): Win | null {
     case 'ask':
       if (e.how !== 'done') return null;
       if (e.kind === 'photo') return award('photo', treats(e.treats));
+      if (e.kind === 'gossip') return friend('neighbor'); // (you heard her out)
       return e.kind === 'swap' && e.what ? award('swap', { item: e.what }) : null;
     default:
       return null;
   }
+}
+
+/** Somebody you've met, and whether that's a first. */
+export interface Who {
+  readonly name: string;
+  readonly fresh: boolean;
 }
 
 /** Everything the walk's brought so far, in order. */
@@ -120,9 +129,10 @@ export class Tally {
   readonly all: Win[] = [];
   private met = 0;
 
-  /** What's new, if this event brings anything. */
-  onEvent(e: SimEvent): readonly Win[] {
-    const it = winOf(e);
+  /** What's new, if this event brings anything. `who`: whoever that was, by name. */
+  onEvent(e: SimEvent, who: Who | null = null): readonly Win[] {
+    const won = winOf(e);
+    const it = won?.kind === 'friend' && who ? { ...won, ...who } : won;
     const fresh = it ? [it] : [];
     if (e.type === 'hello' && ++this.met % NEIGHBORS === 0) fresh.push(award('neighbors', 'trust'));
     this.all.push(...fresh);
@@ -140,7 +150,12 @@ export function grouped(all: readonly Win[]): { win: Win; n: number }[] {
     const key = win.id + (win.pal ?? '');
     const g = out.get(key);
     if (g) g.n++;
-    else out.set(key, { win, n: 1 });
+    // (Neighbors share a tile, so it can't be called after one of them.)
+    else
+      out.set(key, {
+        win: win.kind === 'friend' && !win.pal ? friend(win.id as FriendWin) : win,
+        n: 1,
+      });
   }
   return [...out.values()];
 }

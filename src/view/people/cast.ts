@@ -947,6 +947,24 @@ export interface StandingPerson {
   side: -1 | 1;
 }
 
+/** How somebody's dressed, for their portrait: `keeper:tea`, `local:sumo`, `walker:agent`. Always the same face. */
+export function lookOf(key: string): Look {
+  const [kind, id = ''] = key.split(':');
+  const n = [...id].reduce((sum, ch) => sum + ch.charCodeAt(0), 0);
+  const dress =
+    kind === 'keeper'
+      ? KEEPERS[id as ShopKind]
+      : kind === 'walker'
+        ? WALKERS[id as WalkerRole]
+        : PUBLIC[id as keyof typeof PUBLIC];
+  return {
+    hair: HAIRS[n % HAIRS.length]!,
+    ...dress,
+    skin: SKINS[n % SKINS.length]!,
+    umbrella: UMBRELLAS[0],
+  };
+}
+
 /** Who's standing outside building `chunk`, or null (where they stand: sim/people). */
 export function standingAt(
   seed: number,

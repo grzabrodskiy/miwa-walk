@@ -11,6 +11,17 @@ const KEEPERS: Partial<Record<ShopKind, string>> = {
   bakery: 'baker',
   bento: 'bento chef',
   greengrocer: 'greengrocer',
+  cafe: 'barista',
+  flowers: 'florist',
+  books: 'bookseller',
+  ramen: 'ramen chef',
+  tea: 'tea master',
+  patisserie: 'pastry chef',
+  garden: 'gardener',
+  stationery: 'stationer',
+  gelato: 'gelato maker',
+  toys: 'toymaker',
+  records: 'record dealer',
 };
 
 /**

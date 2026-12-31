@@ -3,7 +3,7 @@ import { type FriendId, LOST_PUPPY } from '@/sim/Friend';
 import type { GagId } from '@/sim/gags';
 import { NpcDog } from '@/sim/NpcDog';
 import { TUNING } from '@/sim/tuning';
-import { FRIEND_LOOKS } from '../finds/FriendView';
+import { FRIEND_LOOKS, holdStill, palShiba } from '../finds/FriendView';
 import { drawBall, drawGlove } from '../finds/findArt';
 import { drawMouthful } from '../gags/gagArt';
 import {
@@ -23,7 +23,7 @@ import type { StandingPerson } from '../people/cast';
 import { SamuraiFacing } from '../SamuraiFacing';
 import { StandingView } from '../people/StandingView';
 import { MIWA } from '../shibaCoats';
-import { type ShibaScript, ShibaView } from '../ShibaView';
+import type { ShibaScript } from '../ShibaView';
 import { drawTreat } from '../treatArt';
 import { friendName } from '../walkDiary';
 import type { EndingId } from './endings';
@@ -296,38 +296,13 @@ function pal(
   script = begging(FRIEND_LOOKS[who].wag[1]),
   lying = false,
 ): (dt: number) => void {
-  const look = FRIEND_LOOKS[who];
-  const view = new ShibaView(look.coat);
-  if (look.wear) {
-    const g = new Graphics();
-    look.wear(g);
-    view.wearAtThroat(g, 6);
-  }
+  const view = palShiba(who);
   view.root.position.set(x, y);
   view.root.scale.set(TUNING.finds.friends[who].size);
   view.setScript(script);
   if (!lying) view.setYawOverride(Math.PI - 0.5);
   actors.addChildAt(view.root, 0);
-  const tick = (dt: number) =>
-    view.update(
-      {
-        behavior: lying ? 'flop' : 'trot',
-        phase: 'active',
-        x: 0,
-        targetX: null,
-        actualVelocity: 0,
-        facing: -1,
-        mood: 0.9,
-        moodState: 'happy',
-        heelLeft: 0,
-        focused: false,
-        misbehaving: false,
-        screaming: false,
-        recoverKind: null,
-      },
-      0,
-      dt,
-    );
+  const tick = holdStill(view, lying);
   for (let i = 0; i < 90; i++) tick(1 / 60);
   return tick;
 }

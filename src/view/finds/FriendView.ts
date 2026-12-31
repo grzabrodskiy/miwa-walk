@@ -99,6 +99,52 @@ function bow(g: Graphics): void {
   g.roundRect(-4.5, 13.5, 9, 11, 4).fill(0x7a5a92);
 }
 
+/** One of them, dressed, to pose for a picture. */
+export function palShiba(id: FriendId): ShibaView {
+  const look = FRIEND_LOOKS[id];
+  const view = new ShibaView(look.coat);
+  if (look.wear) {
+    const g = new Graphics();
+    look.wear(g);
+    view.wearAtThroat(g, 6);
+  }
+  return view;
+}
+
+/** …keeping still for it (returns their animation). */
+export const holdStill =
+  (view: ShibaView, lying = false) =>
+  (dt: number): void =>
+    view.update(
+      {
+        behavior: lying ? 'flop' : 'trot',
+        phase: 'active',
+        x: 0,
+        targetX: null,
+        actualVelocity: 0,
+        facing: -1,
+        mood: 0.9,
+        moodState: 'happy',
+        heelLeft: 0,
+        focused: false,
+        misbehaving: false,
+        screaming: false,
+        recoverKind: null,
+      },
+      0,
+      dt,
+    );
+
+/** Sitting nicely for their portrait. */
+export function palView(id: FriendId): Container {
+  const view = palShiba(id);
+  view.setScript({ sit: 1, head: -0.15, ears: 0.45, tail: 0.5, wag: 0 });
+  view.setYawOverride(Math.PI - 0.5);
+  const tick = holdStill(view);
+  for (let i = 0; i < 90; i++) tick(1 / 60);
+  return view.root;
+}
+
 /** One of Miwa's shiba friends: a shiba like her, in another coat, driven by `Friend`. */
 export class FriendView {
   readonly shiba: ShibaView;

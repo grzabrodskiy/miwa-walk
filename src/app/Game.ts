@@ -26,6 +26,7 @@ import { PALETTE } from '@/view/palette';
 import { AlbumPanel } from '@/view/AlbumPanel';
 import { Lessons } from '@/view/lessons';
 import { Album, deviceStorage } from './album';
+import { FriendsBook } from './friendsBook';
 import { StreetMemory } from './StreetMemory';
 import { meetAgain, NO_PAST, type Past } from '@/sim/past';
 import { FRIEND_IDS } from '@/sim/Friend';
@@ -82,6 +83,13 @@ const PASTS: readonly { name: string; past: Past }[] = [
   { name: 'kept the wallet', past: { ...NO_PAST, wallet: { who: 1, how: 'kept' } } },
 ];
 
+/** YYYY-MM-DD, by the player's own clock. */
+function today(): string {
+  const d = new Date();
+  const two = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
+}
+
 /**
  * Composition root: renderer, fixed-step loop, input, scenes, debug tools.
  * Rendering runs at display rate; the sim runs at TUNING.sim.hz.
@@ -108,7 +116,8 @@ export class Game {
   private nextFind = 0;
   private nextGag = 0;
   private nextAsk = 0;
-  private readonly albumPanel = new AlbumPanel(this.album);
+  private readonly friends = new FriendsBook(deviceStorage());
+  private readonly albumPanel = new AlbumPanel(this.album, this.friends);
   private readonly haptics = new Haptics();
   private readonly audio = new GameAudio();
   private scenes!: SceneManager;
@@ -354,6 +363,13 @@ export class Game {
         if (remembers) this.street.onEvent(e, sim.gloveWho, sim.seed);
       },
       reducedMotion: () => this.reducedMotion.matches,
+      friends: {
+        meet: (key) => this.friends.meet(key, today()),
+        open: () => {
+          this.input.releaseAll();
+          this.albumPanel.openFriends();
+        },
+      },
       album: {
         has: (kind) => this.album.has(kind),
         count: () => this.album.count,
@@ -419,10 +435,7 @@ export class Game {
       const canvas = this.app.renderer.extract.canvas(photo);
       const img = canvas.toDataURL?.('image/jpeg', 0.85);
       if (!img) return;
-      const d = new Date();
-      const two = (n: number) => String(n).padStart(2, '0');
-      const day = `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
-      this.album.put(kind, { img, owner, day });
+      this.album.put(kind, { img, owner, day: today() });
     } catch {
       // (The graphics card's gone away: no photo, no harm.)
     }

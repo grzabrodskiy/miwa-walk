@@ -8,13 +8,18 @@ import {
   type FederatedPointerEvent,
 } from 'pixi.js';
 import type { Album } from '@/app/album';
+import type { FriendsBook } from '@/app/friendsBook';
 import { damp } from '@/core/math';
+import { aboutFriend, FRIEND_PAGES, type FriendKey, type FriendPage } from './friends/everybody';
+import { portrait } from './friends/portrait';
 import { PALETTE, UI_FONT, UI_FONT_SCALE } from './palette';
 import { about, ALBUM_KINDS, ALBUM_PAGES, type AlbumKind, type AlbumPage } from './photos/pages';
 import { emptySlot, polaroid, polaroidHeight } from './photos/polaroid';
 
 const U = PALETTE.ui;
 const PICK = 0x8fc6a8;
+/** Every page: photos first, then everybody she's met. */
+const PAGES: readonly (AlbumPage | FriendPage)[] = [...ALBUM_PAGES, ...FRIEND_PAGES];
 
 /** Columns, a slot's width, spacing, the first row's centre, and the hints' size. */
 interface Slots {
@@ -32,7 +37,18 @@ interface Layout {
   titleSize: number;
   /** The slots on each page. */
   slots: readonly Slots[];
+  /** …and on the friends' pages: across, a portrait's size, spacing, the first row's centre, the names. */
+  people: readonly {
+    cols: number;
+    size: number;
+    dx: number;
+    dy: number;
+    top: number;
+    name: number;
+  }[];
   btn: { w: number; h: number; size: number };
+  /** The pages' names along the bottom, and Back. */
+  tab: { w: number; gap: number; size: number };
   /** One photo, big. */
   big: { w: number; y: number };
   note: number;
@@ -47,7 +63,12 @@ const COLUMN: Layout = {
     { cols: 4, slotW: 226, dx: 246, dy: 222, top: 216, hint: 19 },
     { cols: 3, slotW: 236, dx: 310, dy: 222, top: 216, hint: 20 },
   ],
+  people: [
+    { cols: 9, size: 92, dx: 112, dy: 150, top: 200, name: 16 },
+    { cols: 8, size: 112, dx: 126, dy: 190, top: 224, name: 18 },
+  ],
   btn: { w: 240, h: 64, size: 25 },
+  tab: { w: 188, gap: 10, size: 20 },
   big: { w: 690, y: 388 },
   note: 19,
 };
@@ -60,7 +81,12 @@ const WIDE: Layout = {
     { cols: 6, slotW: 300, dx: 318, dy: 306, top: 306, hint: 28 },
     { cols: 5, slotW: 316, dx: 366, dy: 312, top: 312, hint: 28 },
   ],
+  people: [
+    { cols: 11, size: 142, dx: 176, dy: 214, top: 270, name: 24 },
+    { cols: 8, size: 146, dx: 236, dy: 214, top: 270, name: 28 },
+  ],
   btn: { w: 380, h: 112, size: 42 },
+  tab: { w: 364, gap: 18, size: 36 },
   big: { w: 860, y: 430 },
   note: 28,
 };
@@ -103,7 +129,9 @@ export class AlbumPanel {
   private open_ = false;
   /** The photo up close (null: all the slots). */
   private at: AlbumKind | null = null;
-  /** The page it's open at (ALBUM_PAGES). */
+  /** Somebody up close. */
+  private who: FriendKey | null = null;
+  /** The page it's open at (PAGES). */
   private pageAt = 0;
   /** Opened straight on a photo (from the end card): Back goes back there. */
   private direct = false;
@@ -114,7 +142,10 @@ export class AlbumPanel {
   private generation = 0;
   private readonly keys = (e: KeyboardEvent) => this.onKey(e);
 
-  constructor(private readonly album: Album) {
+  constructor(
+    private readonly album: Album,
+    private readonly friends: FriendsBook,
+  ) {
     this.root.visible = false;
     this.root.eventMode = 'static';
     this.root.on('pointerdown', (e: FederatedPointerEvent) => e.stopPropagation());
@@ -123,6 +154,10 @@ export class AlbumPanel {
 
   private get page(): AlbumPage {
     return ALBUM_PAGES[this.pageAt]!;
+  }
+  /** The friends' page it's open at, if it's one of those. */
+  private get people(): FriendPage | null {
+    return FRIEND_PAGES[this.pageAt - ALBUM_PAGES.length] ?? null;
   }
   private get slots(): Slots {
     return this.L.slots[this.pageAt]!;
@@ -137,6 +172,7 @@ export class AlbumPanel {
     this.open_ = true;
     this.direct = kind !== null;
     this.at = kind;
+    this.who = null;
     if (kind) this.pageAt = ALBUM_PAGES.findIndex((p) => p.kinds.includes(kind));
     this.cursor = -1;
     this.root.visible = true;
@@ -144,6 +180,12 @@ export class AlbumPanel {
     window.addEventListener('keydown', this.keys, true);
     this.build();
     void this.load(++this.generation);
+  }
+
+  /** Straight to everybody she's met. */
+  openFriends(): void {
+    if (!this.open_) this.pageAt = ALBUM_PAGES.length;
+    this.open();
   }
 
   close(): void {
@@ -225,26 +267,15 @@ export class AlbumPanel {
         .roundRect(-L.panelW / 2, 0, L.panelW, L.panelH, 32)
         .stroke({ width: 2, color: U.textDim, alpha: 0.18 }),
     );
-    if (this.at) this.buildOne(this.at);
+    if (this.who) this.buildFriend(this.who);
+    else if (this.people) this.buildPeople(this.people);
+    else if (this.at) this.buildOne(this.at);
     else this.buildSlots();
   }
 
   private buildSlots(): void {
     const { L, album, page, slots: S } = this;
-    const title = label('Miwa’s album', L.titleSize);
-    title.anchor.set(0.5, 0);
-    title.position.set(0, L.titleSize * 0.5);
-    const got = album.countOf(page.kinds);
-    const full = got === page.kinds.length;
-    const count = label(
-      full ? page.full : `${page.name}: ${got} of ${page.kinds.length}`,
-      L.note + 2,
-      full ? PICK : U.textDim,
-      '500',
-    );
-    count.anchor.set(0.5, 0);
-    count.position.set(0, L.titleSize * 0.5 + title.height + 2);
-    this.panel.addChild(title, count);
+    this.heading(page, album.countOf(page.kinds), page.kinds.length);
     const h = polaroidHeight(S.slotW);
     page.kinds.forEach((kind, i) => {
       const has = album.has(kind);
@@ -273,15 +304,7 @@ export class AlbumPanel {
         );
       this.panel.addChild(slot);
     });
-    const y = L.panelH - L.btn.h / 2 - 28;
-    // The other page (with how full it is), and back.
-    const next = ALBUM_PAGES[(this.pageAt + 1) % ALBUM_PAGES.length]!;
-    const gap = L.btn.w / 2 + 14;
-    const name = `${next.name}  ${album.countOf(next.kinds)}/${next.kinds.length}`;
-    this.panel.addChild(
-      this.button(name, -gap, y, false, () => this.flip()),
-      this.button('Back', gap, y, true, () => this.close()),
-    );
+    const y = this.tabs();
     if (!album.kept) {
       const n = label(
         'This browser isn’t saving photos: they’ll last until you close the page.',
@@ -295,6 +318,158 @@ export class AlbumPanel {
     }
   }
 
+  private heading(page: { name: string; full: string }, got: number, of: number): void {
+    const { L } = this;
+    const title = label('Miwa’s album', L.titleSize);
+    title.anchor.set(0.5, 0);
+    title.position.set(0, L.titleSize * 0.5);
+    const full = got === of;
+    const count = label(
+      full ? page.full : `${page.name}: ${got} of ${of}`,
+      L.note + 2,
+      full ? PICK : U.textDim,
+      '500',
+    );
+    count.anchor.set(0.5, 0);
+    count.position.set(0, L.titleSize * 0.5 + title.height + 2);
+    this.panel.addChild(title, count);
+  }
+
+  /** The pages' names along the bottom (the one it's open at lit), and Back. Returns how high up. */
+  private tabs(): number {
+    const { L } = this;
+    const { w, gap, size } = L.tab;
+    const y = L.panelH - L.btn.h / 2 - 28;
+    const x0 = (-PAGES.length / 2) * (w + gap);
+    PAGES.forEach((p, i) => {
+      const x = x0 + i * (w + gap);
+      const shape = { w, h: L.btn.h, size };
+      const b = this.button(p.name, x, y, false, () => this.flip(i), shape);
+      if (i === this.pageAt)
+        b.addChild(
+          new Graphics()
+            .roundRect(-w / 2, -L.btn.h / 2, w, L.btn.h, L.btn.h / 2)
+            .stroke({ width: 3, color: PICK }),
+        );
+      this.panel.addChild(b);
+    });
+    const back = { w, h: L.btn.h, size };
+    this.panel.addChild(
+      this.button('Back', x0 + PAGES.length * (w + gap), y, true, () => this.close(), back),
+    );
+    return y;
+  }
+
+  /** Everybody on the page: their portraits, or just the shape of whoever's still to meet. */
+  private buildPeople(page: FriendPage): void {
+    const P = this.L.people[FRIEND_PAGES.indexOf(page)]!;
+    this.heading(page, this.friends.countOf(page.keys), page.keys.length);
+    page.keys.forEach((key, i) => {
+      const met = this.friends.get(key) !== null;
+      const slot = new Container();
+      const row = Math.floor(i / P.cols);
+      // (The last row's in the middle, if it's short.)
+      const across = Math.min(P.cols, page.keys.length - row * P.cols);
+      slot.position.set(((i % P.cols) - (across - 1) / 2) * P.dx, P.top + row * P.dy);
+      const name = label(
+        met ? aboutFriend(key).name : '?',
+        P.name,
+        met ? U.text : U.textDim,
+        '500',
+      );
+      name.anchor.set(0.5, 0);
+      name.y = P.size / 2 + 5;
+      if (name.width > P.dx - 6) name.scale.set((P.dx - 6) / name.width);
+      slot.addChild(portrait(key, P.size, met), name);
+      if (i === this.cursor)
+        slot.addChild(
+          new Graphics()
+            .roundRect(-P.size / 2 - 5, -P.size / 2 - 5, P.size + 10, P.size + 10, P.size * 0.18)
+            .stroke({ width: 4, color: PICK }),
+        );
+      slot.eventMode = 'static';
+      slot.cursor = 'pointer';
+      slot.on('pointertap', () => this.showFriend(key));
+      this.panel.addChild(slot);
+    });
+    this.tabs();
+  }
+
+  /** Somebody up close: who they are, or where to look. */
+  private buildFriend(key: FriendKey): void {
+    const { L } = this;
+    const met = this.friends.get(key);
+    const { name, line, hint } = aboutFriend(key);
+    const size = L.big.w * 0.6;
+    const top = L.panelH * 0.09;
+    const face = portrait(key, size, met !== null);
+    face.position.set(0, top + size / 2);
+    this.panel.addChild(face);
+    let y = top + size + L.note * 1.1;
+    const write = (text: string, big: number, color: number, weight = '500') => {
+      const t = label(text, big, color, weight);
+      t.style.wordWrap = true;
+      t.style.wordWrapWidth = L.panelW * 0.8;
+      t.style.align = 'center';
+      t.anchor.set(0.5, 0);
+      t.position.set(0, y);
+      y += t.height + L.note * 0.5;
+      this.panel.addChild(t);
+    };
+    write(met ? name : 'Not met yet', L.titleSize * 0.8, U.text, '600');
+    write(met ? line : hint, L.note * 1.3, met ? U.text : U.textDim);
+    if (met) {
+      const day = niceDay(met.first);
+      const walks = met.walks === 1 ? 'Met on one walk' : `Met on ${met.walks} walks`;
+      write(day ? `${walks}, first on ${day}` : walks, L.note, U.textDim);
+    }
+    this.arrows(top + size / 2, size / 2, (d) => this.turnFriend(d));
+    this.panel.addChild(
+      this.button('Back', 0, L.panelH - L.btn.h / 2 - 28, true, () => this.backToAll()),
+    );
+  }
+
+  private showFriend(key: FriendKey): void {
+    this.onTick?.();
+    this.who = key;
+    this.cursor = this.people?.keys.indexOf(key) ?? -1;
+    this.build();
+  }
+
+  private turnFriend(d: -1 | 1): void {
+    const keys = this.people?.keys;
+    if (keys && this.who)
+      this.showFriend(keys[(keys.indexOf(this.who) + d + keys.length) % keys.length]!);
+  }
+
+  private backToAll(): void {
+    this.onTick?.();
+    this.who = null;
+    this.build();
+  }
+
+  /** ◀ and ▶ either side of something `half` wide. */
+  private arrows(y: number, half: number, turn: (d: -1 | 1) => void): void {
+    const r = this.L.btn.h * 0.5;
+    for (const d of [-1, 1] as const) {
+      const b = new Container();
+      b.addChild(
+        new Graphics()
+          .circle(0, 0, r)
+          .fill(U.buttonHi)
+          .moveTo(-d * r * 0.18, -r * 0.36)
+          .lineTo(d * r * 0.2, 0)
+          .lineTo(-d * r * 0.18, r * 0.36)
+          .stroke({ width: r * 0.14, color: U.text, cap: 'round', join: 'round' }),
+      );
+      b.position.set(d * (half + r + 34), y);
+      b.eventMode = 'static';
+      b.cursor = 'pointer';
+      b.on('pointertap', () => turn(d));
+      this.panel.addChild(b);
+    }
+  }
+
   private buildOne(kind: AlbumKind): void {
     const { L } = this;
     const card = this.print(kind, L.big.w);
@@ -302,26 +477,7 @@ export class AlbumPanel {
     card.rotation = -0.012;
     this.panel.addChild(card);
     const all = this.filled();
-    if (all.length > 1 && !this.direct) {
-      const r = L.btn.h * 0.5;
-      for (const d of [-1, 1] as const) {
-        const b = new Container();
-        b.addChild(
-          new Graphics()
-            .circle(0, 0, r)
-            .fill(U.buttonHi)
-            .moveTo(-d * r * 0.18, -r * 0.36)
-            .lineTo(d * r * 0.2, 0)
-            .lineTo(-d * r * 0.18, r * 0.36)
-            .stroke({ width: r * 0.14, color: U.text, cap: 'round', join: 'round' }),
-        );
-        b.position.set(d * (L.big.w / 2 + r + 34), L.big.y);
-        b.eventMode = 'static';
-        b.cursor = 'pointer';
-        b.on('pointertap', () => this.turn(d));
-        this.panel.addChild(b);
-      }
-    }
+    if (all.length > 1 && !this.direct) this.arrows(L.big.y, L.big.w / 2, (d) => this.turn(d));
     const y = L.panelH - L.btn.h / 2 - 28;
     const gap = L.btn.w / 2 + 14;
     const { sharer } = this;
@@ -368,10 +524,11 @@ export class AlbumPanel {
     this.build();
   }
 
-  /** To the other page. */
-  private flip(): void {
+  /** To another page (the next one, unless it's said which). */
+  private flip(to = (this.pageAt + 1) % PAGES.length): void {
+    if (to === this.pageAt) return;
     this.onTick?.();
-    this.pageAt = (this.pageAt + 1) % ALBUM_PAGES.length;
+    this.pageAt = to;
     this.cursor = -1;
     this.build();
   }
@@ -393,8 +550,14 @@ export class AlbumPanel {
     this.build();
   }
 
-  private button(name: string, x: number, y: number, main: boolean, run: () => void): Container {
-    const { w, h, size } = this.L.btn;
+  private button(
+    name: string,
+    x: number,
+    y: number,
+    main: boolean,
+    run: () => void,
+    { w, h, size } = this.L.btn,
+  ): Container {
     const c = new Container();
     const t = label(name, size, main ? U.panel : U.text);
     t.anchor.set(0.5);
@@ -414,6 +577,13 @@ export class AlbumPanel {
     e.stopPropagation();
     e.preventDefault();
     if (e.repeat) return;
+    if (this.who) {
+      if (e.code === 'ArrowLeft' || e.code === 'KeyA') this.turnFriend(-1);
+      else if (e.code === 'ArrowRight' || e.code === 'KeyD') this.turnFriend(1);
+      else if (['Escape', 'Backspace', 'Space', 'Enter', 'KeyO'].includes(e.code)) this.backToAll();
+      return;
+    }
+    const keys = this.people?.keys;
     if (this.at) {
       if (e.code === 'ArrowLeft' || e.code === 'KeyA') this.turn(-1);
       else if (e.code === 'ArrowRight' || e.code === 'KeyD') this.turn(1);
@@ -421,23 +591,27 @@ export class AlbumPanel {
       else if (['Escape', 'Backspace', 'Space', 'KeyO'].includes(e.code)) this.back();
       return;
     }
+    const { people: P } = this.L;
+    const cols = keys ? P[this.pageAt - ALBUM_PAGES.length]!.cols : this.slots.cols;
     const step: Record<string, number> = {
       ArrowLeft: -1,
       ArrowRight: 1,
-      ArrowUp: -this.slots.cols,
-      ArrowDown: this.slots.cols,
+      ArrowUp: -cols,
+      ArrowDown: cols,
     };
     const d = step[e.code];
     if (e.code === 'Tab') this.flip();
     else if (d !== undefined) {
       const next = this.cursor < 0 ? 0 : this.cursor + d;
-      if (next >= 0 && next < this.page.kinds.length) {
+      if (next >= 0 && next < (keys ?? this.page.kinds).length) {
         this.cursor = next;
         this.build();
       }
     } else if (e.code === 'Enter' || e.code === 'Space') {
-      const kind = this.page.kinds[this.cursor];
-      if (kind && this.album.has(kind)) this.show(kind);
+      const kind = keys ? undefined : this.page.kinds[this.cursor];
+      const friend = keys?.[this.cursor];
+      if (friend) this.showFriend(friend);
+      else if (kind && this.album.has(kind)) this.show(kind);
       else if (this.cursor < 0) this.close();
     } else if (e.code === 'Escape' || e.code === 'Backspace' || e.code === 'KeyO') this.close();
   }

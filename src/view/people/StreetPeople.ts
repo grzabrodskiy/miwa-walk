@@ -256,6 +256,12 @@ export class StreetPeople {
   /** …or whatever else they had for you. */
   fanGift = this.tossBiscuit;
 
+  /** Whoever's outside this building. */
+  personAt = (chunk: number): StandingPerson | null => {
+    const ask = this.sim.asks.find((a) => a.chunk === chunk);
+    return this.whoAt(chunk, ask && ASKERS[ask.kind]);
+  };
+
   /** Whoever keeps this shop is standing out in front of it. */
   keeperOut = (chunk: number): boolean => this.standing.get(chunk)?.role === 'keeper';
 

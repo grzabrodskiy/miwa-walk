@@ -32,7 +32,8 @@ describe('the good deeds under the shopping list', () => {
       expect(winOf({ type: 'findEnd', kind: 'glove', how })).toBeNull();
     for (const how of ['start', 'bought', 'shooed', 'left'] as const)
       expect(winOf({ type: 'ask', kind: 'photo', how, chunk: 1, what: null })).toBeNull();
-    expect(winOf({ type: 'ask', kind: 'gossip', how: 'done', chunk: 1, what: null })).toBeNull();
+    const heard = { type: 'ask', kind: 'gossip', how: 'done', chunk: 1, what: null } as const;
+    expect(winOf(heard)?.kind).toBe('friend'); // (you've met, that's all)
   });
   it('counts friends, finds and awards apart, and never stops counting', () => {
     const tally = new Tally();
@@ -57,5 +58,15 @@ describe('the good deeds under the shopping list', () => {
     expect(got(2)).toEqual([false, false, false]);
     expect(got(3)).toEqual([false, true, false]);
     expect(got(9)).toEqual([false, true, false]);
+  });
+  it('calls a friend by name, and says so when they’re new', () => {
+    const tally = new Tally();
+    const hello = { type: 'hello', chunk: 1, gift: 'cheer', treats: 0 } as const;
+    expect(tally.onEvent(hello, { name: 'Baker', fresh: true })[0]).toMatchObject({
+      name: 'Baker',
+      fresh: true,
+    });
+    tally.onEvent({ ...hello, chunk: 2 }, { name: 'Granny', fresh: false });
+    expect(grouped(tally.all)).toMatchObject([{ win: { name: 'New neighbor' }, n: 2 }]);
   });
 });

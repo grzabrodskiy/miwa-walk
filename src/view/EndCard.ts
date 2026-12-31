@@ -1,4 +1,11 @@
-import { Container, Graphics, Text, type TextStyleFontWeight, type Texture } from 'pixi.js';
+import {
+  Container,
+  Graphics,
+  Rectangle,
+  Text,
+  type TextStyleFontWeight,
+  type Texture,
+} from 'pixi.js';
 import type { OwnerId } from '@/scenes/voices';
 import type { MoodState } from '@/sim/types';
 import { TUNING } from '@/sim/tuning';
@@ -50,6 +57,8 @@ export function moodWord(state: MoodState): string {
   return state === 'grumpy' ? 'Stubborn' : state === 'happy' ? 'Smiley' : 'Aloof';
 }
 
+const GOLD_BADGE = 0xf2c14e;
+
 export interface EndCardOptions {
   sim: WalkSim;
   diary: WalkDiary;
@@ -69,6 +78,8 @@ export interface EndCardOptions {
   /** The walk's best photos, in the order they happened. */
   photos: readonly CardPhoto[];
   /** Miwa's album: how full it is, and opening it (at a photo, or all of it). */
+  /** The friends' pages in it. */
+  openFriends: (() => void) | null;
   album: { count: number; of: number; open: (kind: AlbumKind | null) => void } | null;
 }
 
@@ -153,9 +164,10 @@ export function buildEndCard(o: EndCardOptions): EndCard {
   // minute every few seconds): the distance goes through the same scale, so its
   // length fits the story (about a kilometre, not 96 m).
   const storyScale = (sim.deadlineMinutes * 60) / sim.deadline;
+  const met = o.awards.filter((w) => w.fresh).length;
   const stats: [string, string][] = [
     ['Walked', storyDistance(diary.distance * storyScale)],
-    ['Friends', `${countOf(o.awards, 'friend')}`],
+    [met ? `Friends, ${met} new` : 'Friends', `${countOf(o.awards, 'friend')}`],
     ['Finds', `${countOf(o.awards, 'find')}`],
     ['Awards', `${countOf(o.awards, 'award')}`],
   ];
@@ -170,6 +182,13 @@ export function buildEndCard(o: EndCardOptions): EndCard {
     key.position.set(x, y + 38);
     if (key.width > colW - 10) key.scale.set((colW - 10) / key.width);
     card.addChild(value, key);
+    if (!k.startsWith('Friends') || !o.openFriends) return;
+    // (…and who they are is in the album.)
+    if (met) key.style.fill = GOLD_BADGE;
+    const spot = new Container({ x: x - 8, y: y - 6 });
+    spot.hitArea = new Rectangle(0, 0, colW - 4, 72);
+    tappable(spot, o.openFriends);
+    card.addChild(spot);
   });
   card.addChild(awardsRow(o.awards, LX, statsTop + 82, LW));
 
@@ -346,8 +365,6 @@ function pawPrints(paws: readonly Paw[], right: number, y: number): Container {
 }
 
 /** What the walk won, each with its name under it, and room for what it takes to earn the paw print. */
-const GOLD_BADGE = 0xf2c14e;
-
 function awardsRow(all: readonly Win[], x: number, y: number, w: number): Container {
   const c = new Container();
   const tiles = grouped(all);

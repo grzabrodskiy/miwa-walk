@@ -127,6 +127,10 @@ quietly through her mood and how much trouble she makes.
 - The walk in numbers: metres walked, friends made, finds, and awards; then a tile for
   each sort of thing collected, with how many.
 
+**Everybody she's met** (built: `view/friends/`, `app/friendsBook.ts`): two more pages in the album, Neighbors (33) and Animals (24), kept on
+the device. Whoever you haven't met is a dark shape; press one for where to look. Whoever you have has a portrait, a name, a line about them and on
+how many walks you've met. Somebody new says New! under the list, and the end card counts them (press Friends there for the pages).
+
 **Photos and Miwa's album** (built): twelve kinds of moment are photographed by
 themselves (in step, a smile, a new friend, street news, a cat, held firm, pigeons,
 the scream, a strike, a flop, a shared umbrella, golden hour), at most one of each

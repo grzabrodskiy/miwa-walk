@@ -38,6 +38,8 @@ import { LeashView } from '@/view/LeashView';
 import { OwnerView, TREAT_SCALE } from '@/view/OwnerView';
 import { type Daylight, daylightFor, lerpColor, lightAt } from '@/view/light';
 import { type Box } from '@/view/clearance';
+import { aboutFriend, type FriendKey, whoMet } from '@/view/friends/everybody';
+import type { Who } from '@/view/wins';
 import { BUBBLE, PALETTE } from '@/view/palette';
 import { ParallaxLayer } from '@/view/ParallaxLayer';
 import { planSightings, SIGHTINGS } from '@/view/sightings/plan';
@@ -112,6 +114,8 @@ export interface WalkSceneOptions {
   fullscreen?: { toggle: () => string | null; isOn: () => boolean };
   /** The player's system asks for reduced motion: no camera shake. */
   reducedMotion?: () => boolean;
+  /** Everybody she's ever met (the app keeps it): true if that's the first time; and showing them. */
+  friends?: { meet: (key: FriendKey) => boolean; open: () => void };
   /** Miwa's album (the app keeps it): what's in it, putting a photo in, opening it. */
   album?: {
     has: (kind: AlbumKind) => boolean;
@@ -352,6 +356,8 @@ export class WalkScene implements Scene {
   private readonly photos: Photo[] = [];
   private readonly bake: Bake;
   private readonly album: WalkSceneOptions['album'];
+  private readonly friends: WalkSceneOptions['friends'];
+  private readonly metToday = new Set<FriendKey>();
   private push = 0;
   /** Holds the push-in a moment after the shutter (s). */
   private pushHold = 0;
@@ -384,6 +390,7 @@ export class WalkScene implements Scene {
     this.spotter = new PhotoSpotter(this.daylight);
     this.bake = opts.bake;
     this.album = opts.album;
+    this.friends = opts.friends;
     this.memory = opts.memory;
     this.reason = deadlineReason(this.ownerId, opts.seed, this.daylight);
     this.sim.snapshotInto(this.prev);
@@ -731,7 +738,7 @@ export class WalkScene implements Scene {
       this.diary.record(e, this.sim);
       this.onSimEvent?.(e, this.sim);
       audio?.onEvent(e);
-      this.hud.onEvent(e);
+      this.hud.onEvent(e, this.introduce(e));
       this.shiba.onEvent(e);
       this.people.onEvent(e);
       this.keeper.onEvent(e);
@@ -1029,6 +1036,7 @@ export class WalkScene implements Scene {
             this.daylight,
             {
               photos: bestOf(this.photos, 3),
+              openFriends: this.friends?.open ?? null,
               album: album
                 ? {
                     count: album.count() + (ending?.fresh ? 1 : 0),
@@ -2018,6 +2026,15 @@ export class WalkScene implements Scene {
       ((e.type === 'catSpotted' || e.type === 'birdsSpotted') && e.ignored) ||
       (e.type === 'reaction' && this.dogPending && e.feeling === 'ignore');
     if (good) this.owner.bow();
+  }
+
+  /** Somebody they've met on this walk: into the book, and what to call them. */
+  private introduce(e: SimEvent): Who | null {
+    const key = whoMet(e, this.sim, this.people.personAt);
+    if (!key) return null;
+    const fresh = !this.metToday.has(key) && (this.friends?.meet(key) ?? false);
+    this.metToday.add(key);
+    return { name: aboutFriend(key).name, fresh };
   }
 
   /** Every speech bubble that's up, by its edges: marks keep clear of them. */

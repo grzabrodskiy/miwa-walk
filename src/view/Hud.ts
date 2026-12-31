@@ -51,7 +51,7 @@ import { polaroid, polaroidHeight } from './photos/polaroid';
 import type { WalkDiary } from './walkDiary';
 import { walletOwnerAt } from './people/cast';
 import { WinsCard } from './WinsCard';
-import { Tally } from './wins';
+import { Tally, type Who } from './wins';
 import type { OwnerId } from '@/scenes/voices';
 
 const U = PALETTE.ui;
@@ -807,8 +807,9 @@ export class Hud {
     }
   }
 
-  onEvent(e: SimEvent): void {
-    for (const win of this.tally.onEvent(e)) this.wins.add(win);
+  /** `who`: whoever they've just met, if that's what this is. */
+  onEvent(e: SimEvent, who: Who | null = null): void {
+    for (const win of this.tally.onEvent(e, who)) this.wins.add(win);
     if (e.type === 'petStart') this.padLit.pet = LIT_S;
     // Used (by button, key or door): lit for a moment before it goes grey.
     const used = USED[e.type];
@@ -1003,7 +1004,7 @@ export class Hud {
     diary: WalkDiary,
     activity: Activity,
     light: Daylight,
-    more: Pick<EndCardOptions, 'photos' | 'album' | 'ending'>,
+    more: Pick<EndCardOptions, 'photos' | 'album' | 'ending' | 'openFriends'>,
   ): EndCard['picture'] | null {
     if (this.winShown) return null;
     this.winShown = true;

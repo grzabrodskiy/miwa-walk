@@ -85,6 +85,9 @@ const COATS: readonly Coat[] = [
   },
 ];
 
+/** How many sorts of cat there are (by `seed`). */
+export const CAT_COATS = COATS.length;
+
 const CAT_SCALE = 1.2;
 
 /**

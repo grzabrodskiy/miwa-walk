@@ -170,7 +170,8 @@ export class WinsCard {
     this.tally.visible = deeds;
     // (Wide enough for its words, whatever the list's doing; it grows to the left.)
     const got = shown?.got;
-    const wide = naming ? Math.max(w, 64 + this.name.width + (got ? 80 : 20)) : w;
+    const fresh = shown?.fresh === true;
+    const wide = naming ? Math.max(w, 64 + this.name.width + (got || fresh ? 80 : 20)) : w;
     const x0 = w - wide;
     this.photo.x = x0;
     this.bg
@@ -196,6 +197,14 @@ export class WinsCard {
     this.name.position.set(x0 + 62, cy);
     this.row.addChild(tile, this.name);
     if (got) this.reward(got, w - 18, cy, seed);
+    else if (fresh) {
+      const t = this.label('New!', 14, U.panel);
+      t.anchor.set(0.5);
+      const half = t.width / 2 + 8;
+      const badge = new Container({ x: w - 14 - half, y: cy });
+      badge.addChild(new Graphics().roundRect(-half, -12, half * 2, 24, 12).fill(GOLD), t);
+      this.row.addChild(badge);
+    }
   }
 
   /** What came of it, at the end of its row. */
