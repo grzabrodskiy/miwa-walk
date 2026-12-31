@@ -21,6 +21,8 @@ export class NpcDog {
   /** Too shy to come out and say hello; and when somebody gave it a treat (walk time, s). */
   shy = false;
   treatAt: number | null = null;
+  /** You've stopped to say hi (a yapper's nothing left to yap about). */
+  met = false;
   /** Already reacted to this dog's barking (yappy). */
   answered = false;
   barkCooldown = 0;

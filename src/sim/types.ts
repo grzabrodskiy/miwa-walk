@@ -13,15 +13,15 @@ export interface InputFrame {
   move: -1 | 0 | 1;
   treatPressed: boolean;
   screamPressed: boolean;
-  /** Go into the shop whose door she's standing at. */
+  /** Go in at the door they're at: that's all this ever does. */
   enterPressed: boolean;
   /** …or this one (its building), if it's in reach: the door that was pressed. */
   enterDoor?: number;
   /** Miwa was pressed: stroke her; and still is (you carry on for as long as you like). */
   petPressed?: boolean;
   petHeld?: boolean;
-  /** Something special (or its sign) was pressed: over Miwa goes. */
-  seePressed?: boolean;
+  /** Whatever's marked on the pavement (WalkSim.deed): say hi, fetch it, help… Never a door. */
+  actPressed?: boolean;
 }
 
 export const EMPTY_INPUT: Readonly<InputFrame> = Object.freeze({
@@ -125,6 +125,14 @@ export type SimEvent =
   /** You have, and it's away (`last`: your last one); and out it comes. */
   | { type: 'treatShared'; id: number; last: boolean }
   | { type: 'shyOut'; id: number }
+  /** You've said hi, Miwa's shaken hands, and this is what came of it (`treats`: how many). */
+  | { type: 'hello'; chunk: number; gift: HelloGift; treats: number }
+  /** Nose to nose with a cat, and nobody ran. */
+  | { type: 'catFriend'; id: number }
+  /** Said hello to a dog; `hushed`: it was yapping, and now it isn't. */
+  | { type: 'dogFriend'; id: number; hushed: boolean }
+  /** Kuro's seen something off before Miwa could chase it, or be yapped at. */
+  | { type: 'guarded'; what: 'cat' | 'birds' | 'dog' }
   /** Sat down in front of somebody and gave them her paw: whoever's outside building `chunk`, or you (null). */
   | { type: 'pawGiven'; chunk: number | null }
   /** You've asked to stroke her, and over she comes; `ducks`: she isn't in the mood for it. */
@@ -253,6 +261,12 @@ export type SimEvent =
  * wouldn't stop talking (`chat`), or she's had a shelf over and you've tidied up (`broke`).
  */
 export type ShopTurn = 'meal' | 'gift' | 'clock' | 'item' | 'stays' | 'back' | 'chat' | 'broke';
+
+/**
+ * What somebody on the street has for whoever stops to say hi (there's a little picture of it over
+ * them): a treat, a sit-down (strength), where a shop you need is, or a fuss for Miwa.
+ */
+export type HelloGift = 'treat' | 'rest' | 'tip' | 'cheer';
 
 /** What a shop visit did for the owner: restocked treats, a hot drink, or nothing. */
 export type ShopGift = 'treats' | 'coffee' | 'browse';

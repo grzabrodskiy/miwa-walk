@@ -4,6 +4,8 @@ import { GagView } from '@/view/gags/GagView';
 import { drawTicket, GUILTY, PoliceView } from '@/view/PoliceView';
 import { FindsView } from '@/view/finds/FindsView';
 import { Marker } from '@/view/finds/Marker';
+import { drawGift } from '@/view/giftArt';
+import { Lessons } from '@/view/lessons';
 import { STOLEN } from '@/sim/gags';
 import type { NpcDog } from '@/sim/NpcDog';
 import { Container, Graphics, Point, Rectangle, Sprite, type Texture } from 'pixi.js';
@@ -78,6 +80,8 @@ export interface WalkSceneOptions {
   input: InputManager;
   /** What's been said lately, kept from walk to walk. */
   memory: LineMemory;
+  /** What the player's been told about how it works. */
+  lessons?: Lessons;
   isTouch: boolean;
   /** The player wants another walk (from the win card). */
   onNewWalk?: () => void;
@@ -126,6 +130,9 @@ interface Photo {
   kept: boolean;
 }
 
+/** A present rises from about here, for this long (s). */
+const GIFT_Y = 660;
+const GIFT_S = 1.6;
 /** Photos are 4:3, this many pixels wide, and stand on the pavement (this far below it). */
 const PHOTO_W = 800;
 const PHOTO_BASE_Y = 990;
@@ -249,7 +256,10 @@ export class WalkScene implements Scene {
   private readonly curr = createSnapshot();
   private cameraX = 0;
   /** What's worth stopping for, and where to take what she's found. */
-  private readonly marker = new Marker();
+  private readonly marker: Marker;
+  /** What somebody's just given you, on its way up and off. */
+  private readonly gifts: { c: Container; t: number; x: number; side: -1 | 1 }[] = [];
+  private readonly lessons: Lessons;
   /** They've been told there's something to look out for. */
   private lostHint = false;
   /** They've said their piece about how long she's been at it. */
@@ -454,6 +464,8 @@ export class WalkScene implements Scene {
     );
     this.keeper = new DoorKeeper(this.sim, this.actors, this.memory, this.people.keeperOut);
     this.actors.addChild(this.keeper.panel);
+    this.marker = new Marker(opts.isTouch);
+    this.lessons = opts.lessons ?? new Lessons(null);
     this.marker.root.zIndex = 60; // (over whoever's about)
     this.actors.addChild(this.marker.root);
     this.finds = new FindsView(
@@ -493,7 +505,7 @@ export class WalkScene implements Scene {
     }
 
     this.isTouch = opts.isTouch;
-    this.hud = new Hud(opts.input, opts.isTouch);
+    this.hud = new Hud(opts.input, opts.isTouch, this.lessons);
     this.hud.onNewWalk = opts.onNewWalk ?? null;
     this.hud.setOwner(this.ownerId);
     this.hud.snowy = snowy;
@@ -510,13 +522,13 @@ export class WalkScene implements Scene {
           }
         : null,
     );
-    // Tap the door you're at to go in, if that's what the arrow says (with a no-go sign on it, you're
+    // Tap the door you're at to go in, if there's a ▲ over it (with a no-go sign on it, you're
     // told why). Any other door, you walk toward.
     this.hud.hitDoor = (g) => {
-      const { visit, doorNearby: near, deed, noGo } = this.sim;
+      const { visit, doorNearby: near, doorDeed, noGo } = this.sim;
       if (!this.door.hit(g)) return null;
       if (visit) return 'busy';
-      return near && (deed?.chunk === near.chunk || noGo === near.chunk) ? near.chunk : null;
+      return near && (doorDeed?.chunk === near.chunk || noGo === near.chunk) ? near.chunk : null;
     };
     // Press Miwa to stroke her (if she's busy being difficult, she'll say so).
     this.hud.hitMiwa = (g) => {
@@ -527,7 +539,7 @@ export class WalkScene implements Scene {
     // Press something special, or the words about it, and it's the same as the button.
     this.hud.hitSpecial = (g) => {
       const { deed } = this.sim;
-      if (!deed || deed.chunk !== null) return false;
+      if (!deed) return false;
       return this.marker.hit(g) || (!!deed.it && !deed.it.ask && this.hud.onCards(g));
     };
     // Press the street and they walk toward your finger.
@@ -680,7 +692,7 @@ export class WalkScene implements Scene {
   }
 
   fixedUpdate(dt: number, input: InputFrame): void {
-    if (this.hud.winVisible && input.enterPressed && this.onNewWalk) {
+    if (this.hud.winVisible && (input.enterPressed || input.actPressed) && this.onNewWalk) {
       this.onNewWalk();
       return;
     }
@@ -734,6 +746,7 @@ export class WalkScene implements Scene {
         if (you) this.speak(this.line(this.voice.pawMe));
         else this.nextLine = { text: this.line(this.voice.paw), wait: 2.6 };
       }
+      if (e.type === 'hello') this.helloEvent(e);
       if (e.type === 'police') this.policeEvent(e.how);
       if (e.type === 'ask') this.askEvent(e);
       this.petLine(e);
@@ -831,6 +844,7 @@ export class WalkScene implements Scene {
       dt: frameDt,
     });
     this.pointOutRegulars();
+    this.liftGifts(anchorX - cameraPx, frameDt);
     this.marker.update(this.sim, anchorX - cameraPx, this.viewW, this.hud.boxScale, frameDt);
     this.pointOutLost();
     this.keeper.update({
@@ -1109,11 +1123,11 @@ export class WalkScene implements Scene {
     }
     const beat = doorBeat(visit, this.people.hold);
     this.owner.setTurnTime(visit?.phase === 'balk' ? BALK_TURN_S : null);
-    // Over the door: an arrow if it's what the button's for, a no-go sign if there's no going in.
+    // Over the door: ▲ if they can go in, a no-go sign if there's no going in.
     // (Which shops are worth it is the list's job, and the words are all at the top.)
-    const { deed, noGo } = sim;
+    const { doorDeed, noGo } = sim;
     const at = visit?.chunk ?? near?.chunk ?? null;
-    const sign = at === null ? null : deed?.chunk === at ? 'in' : noGo === at ? 'no' : null;
+    const sign = at === null ? null : doorDeed?.chunk === at ? 'in' : noGo === at ? 'no' : null;
     if (frameDt > 0) this.door.update(beat?.door ?? 0, beat?.lit ?? 0, sign, frameDt);
     // Inside, the beats assume the window is to the right; mirror them if it's left.
     const wd = this.door.windowDir;
@@ -1421,12 +1435,14 @@ export class WalkScene implements Scene {
       // (A stick has its own sign.)
       if (this.sim.special?.kind === 'stick') return;
       this.nextLine = { text: this.line(lines), wait: 1 }; // (see her first)
-      if (e.level === 1)
+      if (e.level === 1 && !this.lessons.knows('wish')) {
+        this.lessons.learn('wish');
         this.hud.toast(
           'Miwa has a secret wish! To be petted, to scream, to sit with you, or a stick?',
           3,
           1,
         );
+      }
     }
     if (e.type === 'wishNo')
       this.nextLine = {
@@ -1437,7 +1453,6 @@ export class WalkScene implements Scene {
       this.foundAt = this.sim.time; // (that's the news, not her mood)
       this.nextLine = null;
       this.speak(this.line(voice.wishYes[e.wish]), true);
-      this.hud.toast('That was Miwa’s wish!', 2.4, 2.5);
     }
   }
 
@@ -1474,7 +1489,6 @@ export class WalkScene implements Scene {
     if (e.type === 'petted' && !e.praised) this.speak(this.line(this.voice.pet));
     if (e.type === 'petEnd' && e.ducks) {
       this.speak(this.line(this.voice.petDuck));
-      if (this.sim.treats > 0) this.hud.petDucked();
     }
   }
 
@@ -1669,12 +1683,8 @@ export class WalkScene implements Scene {
     if (e.type === 'shopBalk') {
       this.speak(this.line(this.voice.balk));
     }
-    if (e.type === 'shopGiveUp') {
-      this.hud.toast('Visit another shop first, and she may come round to this one', 3);
-    }
     if (e.type === 'doorRefused') {
-      if (e.treat) this.hud.toast('She ate the treat… and still says no', 2.6);
-      else this.speak(this.line(this.voice.refused));
+      this.speak(this.line(this.voice.refused));
     }
     if (e.type === 'reconsidered') {
       this.speak(this.line(this.voice.reconsider));
@@ -1772,16 +1782,48 @@ export class WalkScene implements Scene {
       this.boughtThisVisit = null;
       this.loot = { kind: e.what, left: 0.7 };
     }
-    const { tip } = sim;
-    if (e.kind === 'gossip' && e.how === 'done' && tip) {
-      const way = tip.x > sim.owner.x ? '▶' : '◀';
-      const what = itemName(tip.kind, sim.seed, this.ownerId);
-      this.news = { text: `${what}: follow the arrow ${way}`, wait: 0.7 }; // (once she's said her bit)
-    }
+    if (e.kind === 'gossip' && e.how === 'done') this.pointTheWay(0.7); // (once she's said her bit)
     if (sim.won) return;
     const how = e.how === 'done' ? e.kind : e.how;
     // (Them first: it's their moment.)
     this.nextLine = { text: this.line(this.voice.asks[how]), wait: 2.2 };
+  }
+
+  /** Somebody's given you something for saying hi: up it goes, for all to see. */
+  private helloEvent(e: Extract<SimEvent, { type: 'hello' }>): void {
+    const { sim } = this;
+    const at = sim.people.find((p) => p.chunk === e.chunk);
+    if (!at) return;
+    const c = new Container({ label: BUBBLE });
+    c.addChild(new Graphics().circle(0, 0, 25).fill(0xfff8ee), drawGift(e.gift));
+    c.zIndex = 61;
+    this.actors.addChild(c);
+    this.gifts.push({ c, t: 0, x: at.x, side: at.side });
+    this.foundAt = sim.time;
+    if (e.gift === 'tip') this.pointTheWay(2.4);
+  }
+
+  /** Which way the shop you've just been told about is. */
+  private pointTheWay(wait: number): void {
+    const { tip, owner, seed } = this.sim;
+    if (!tip) return;
+    const what = itemName(tip.kind, seed, this.ownerId);
+    this.news = { text: `${what}: that way ${tip.x > owner.x ? '▶' : '◀'}`, wait };
+  }
+
+  private liftGifts(offset: number, dt: number): void {
+    for (const g of this.gifts) {
+      g.t += dt / GIFT_S;
+      g.c.position.set(
+        g.x * PX_PER_M + offset + g.side * 62,
+        GIFT_Y - 60 * (1 - (1 - Math.min(1, g.t)) ** 2),
+      );
+      g.c.alpha = clamp01((1 - g.t) * 3);
+      g.c.scale.set(this.hud.boxScale * (1 + 0.35 * Math.max(0, 1 - g.t * 6)));
+      if (g.t >= 1) g.c.destroy({ children: true });
+    }
+    for (let i = this.gifts.length - 1; i >= 0; i--)
+      if (this.gifts[i]!.t >= 1) this.gifts.splice(i, 1);
   }
 
   private policeEvent(how: 'halt' | 'ticket' | 'bribed' | 'ran'): void {
@@ -1822,8 +1864,8 @@ export class WalkScene implements Scene {
       const last = this.diary.shared === 'last';
       this.nextLine = { text: this.line(last ? voice.lastTreat : voice.shyOut), wait: 0.9 };
     }
-    if (e.type === 'playBow' && this.sim.tagalong?.dog.id === e.id && !this.rompHint) {
-      this.rompHint = true;
+    if (e.type === 'playBow' && this.sim.tagalong?.dog.id === e.id && !this.lessons.knows('romp')) {
+      this.lessons.learn('romp');
       this.hud.toast('Kinako wants to play! Let them, or walk on', 3.2);
     }
   }
@@ -1885,18 +1927,11 @@ export class WalkScene implements Scene {
       if (home)
         this.nextLine = { text, wait: 2.4 }; // (them first)
       else this.speak(text, true);
-      this.hud.toast(
-        home
-          ? 'Kinako’s home! A treat for you, and Miwa’s trust'
-          : 'Kinako’s with you today, and she’ll want to play',
-        3,
-        2.5,
-      );
+      if (!home) this.hud.toast('Kinako’s with you today, and she’ll want to play', 3, 2.5);
       return;
     }
     if (e.how === 'returned') {
       this.nextLine = { text: this.line(this.voice.gloveBack), wait: 2.4 }; // (thanks first)
-      this.hud.toast(`${TUNING.finds.gloveThanks} treats for a thank-you`, 2.4, 2);
     } else if (e.how === 'kept') {
       this.speak(this.line(this.voice.gloveKept), true);
     } else if (e.friend && e.how === 'done')

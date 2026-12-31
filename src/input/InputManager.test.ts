@@ -20,8 +20,15 @@ describe('InputManager', () => {
     expect(input.sample().move).toBe(0);
   });
 
-  it('takes Enter for an enter (the end card’s button says so)', () => {
-    expect(DEFAULT_BINDINGS.enter).toContain('Enter');
+  it('keeps going in and everything else you can do apart', () => {
+    const input = new InputManager();
+    expect(DEFAULT_BINDINGS.enter).toContain('ArrowUp');
+    expect(DEFAULT_BINDINGS.pet).toContain('ArrowDown');
+    expect(DEFAULT_BINDINGS.act).toEqual(expect.arrayContaining(['KeyE', 'Enter']));
+    input.press('act', 'key:KeyE');
+    expect(input.sample()).toMatchObject({ actPressed: true, enterPressed: false });
+    const keys = ACTIONS.flatMap((a) => DEFAULT_BINDINGS[a]);
+    expect(new Set(keys).size).toBe(keys.length);
   });
 
   it('walks back, and stands still when both directions are held', () => {

@@ -32,6 +32,9 @@ export class Cat {
   /** The kittens have come up to see Miwa; or a scream's sent them down, for this long yet (s). */
   kittensOut = false;
   hideLeft = 0;
+  /** You've said hi: she holds her ground while Miwa comes over nicely; and they've touched noses. */
+  meeting = false;
+  friend = false;
 
   constructor(
     readonly id: number,
@@ -50,6 +53,7 @@ export class Cat {
     if (this.kittens) this.hideLeft = TUNING.finds.kittensHide;
     if (this.state !== 'sitting' || this.kittens) return false;
     this.state = 'fleeing';
+    this.meeting = false;
     this.dir = this.x >= fromX ? 1 : -1;
     return true;
   }
@@ -71,6 +75,7 @@ export class Cat {
         this.hideLeft = Math.max(0, this.hideLeft - dt);
         return false;
       }
+      if (this.meeting || this.friend) return false;
       if (Math.abs(dogX - this.x) >= K.fleeRadius) return false;
       this.scare(dogX);
       if (this.traits.runsBack) this.dir = -this.dir as 1 | -1; // dart back past her

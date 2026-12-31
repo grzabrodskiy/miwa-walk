@@ -251,8 +251,8 @@ describe('a dog too shy to come out', () => {
       const dog = sim.spawnShyDog(2.9);
       walk(sim, () => sim.deed?.id === 'share');
       expect(sim.deed).toMatchObject({ id: 'share', off: treats === 0 });
-      expect(sim.allows('enter')).toBe(treats > 0);
-      sim.step(DT, { ...EMPTY_INPUT, enterPressed: true });
+      expect(sim.allows('act')).toBe(treats > 0);
+      sim.step(DT, { ...EMPTY_INPUT, actPressed: true });
       for (let t = 0; t < 3; t += DT) sim.step(DT, EMPTY_INPUT); // (up to it you walk)
       expect(dog.treatAt !== null).toBe(treats > 0);
     }

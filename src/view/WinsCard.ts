@@ -5,7 +5,9 @@ import { drawHead, Turned } from './people/face';
 import { PALETTE } from './palette';
 import { drawItem } from './shopItems';
 import { drawTreat } from './treatArt';
-import type { Win, WinId } from './wins';
+import { heart } from './giftArt';
+import { FRIEND_LOOKS } from './finds/FriendView';
+import { AWARDS_WANTED, type Win } from './wins';
 
 const U = PALETTE.ui;
 const GOLD = 0xf2c46b;
@@ -30,8 +32,8 @@ export interface WinsFrame {
 }
 
 /**
- * What the walk's brought besides the shopping: each good deed once it's done, and what came of
- * it. Right under the list and folded with it; not there at all till there's something to show.
+ * The walk's awards: each one as it's won, and what came of it, with empty places for the ones a
+ * paw print takes. Right under the list and folded with it, from the first step.
  */
 export class WinsCard {
   readonly root = new Container();
@@ -49,7 +51,7 @@ export class WinsCard {
   private popAt = { x: 0, y: 0 };
 
   constructor(private readonly label: (text: string, size: number, color: number) => Text) {
-    this.title = label('Good deeds', 16, U.textDim);
+    this.title = label('Awards', 16, U.textDim);
     this.title.anchor.set(0, 0.5);
     this.root.addChild(this.bg, this.title, this.icons, this.photo, this.pulse);
     this.root.visible = false;
@@ -79,19 +81,22 @@ export class WinsCard {
   update({ top, width, room, folded, seed, photo, dt }: WinsFrame): void {
     const n = this.wins.length;
     if (!!photo !== !!this.photoOf) this.show(photo);
-    if (!n && !photo) {
-      this.root.visible = false;
-      return;
-    }
     const above = photo ? PHOTO_H : 0;
     this.fresh = Math.max(0, this.fresh - dt);
     // Written out, or just the new one, or pictures: whatever there's room for.
-    const fits = (rows: number) => above + (n ? TOP + rows * ROW + 8 : 0) <= room;
+    const fits = (rows: number) => above + TOP + rows * ROW + 8 <= room;
     const across = Math.max(1, Math.floor((width - 20) / 53));
-    const how = !folded && fits(n) ? 'all' : this.fresh > 0 && fits(1) ? 'new' : 'icons';
-    const rows = how === 'all' ? n : how === 'new' ? 1 : Math.ceil(n / across);
+    const how =
+      !folded && n > 0 && fits(n + (n < AWARDS_WANTED ? 1 : 0))
+        ? 'all'
+        : this.fresh > 0 && fits(1)
+          ? 'new'
+          : 'icons';
+    const places = Math.max(n, AWARDS_WANTED);
+    const spare = places > n ? 1 : 0; // (a row of empty places)
+    const rows = how === 'all' ? n + spare : how === 'new' ? 1 : Math.ceil(places / across);
     // (No room for it all? The photo's what's wanted now.)
-    const deeds = n > 0 && fits(rows);
+    const deeds = fits(rows);
     this.root.visible = deeds || !!photo;
     this.root.y = top + 8;
     const key = [how, n, width, above, deeds].join();
@@ -155,23 +160,31 @@ export class WinsCard {
       .clear()
       .roundRect(x0, 0, wide, above + (deeds ? TOP + rows * ROW + 8 : 0), 18)
       .fill({ color: U.panel, alpha: 0.86 });
+    const done = n >= AWARDS_WANTED;
+    this.title.text = done ? `Awards ${n} ✓` : `Awards ${n}/${AWARDS_WANTED}`;
+    this.title.style.fill = done ? GOLD : U.textDim;
+    const cell = (w - 20) / across;
+    for (let i = n; how !== 'new' && i < AWARDS_WANTED; i++) {
+      const [col, row] = how === 'all' ? [i - n, n] : [i % across, Math.floor(i / across)];
+      this.icons.addChild(
+        emptyPlace(
+          (how === 'all' ? x0 + 34 : 10 + cell / 2) + cell * col,
+          above + TOP + (row + 0.5) * ROW,
+        ),
+      );
+    }
     this.wins.forEach(({ win, name }, i) => {
       const row = how === 'all' ? i : how === 'new' ? 0 : Math.floor(i / across);
       const shown = how !== 'new' || i === n - 1;
-      const cell = (w - 20) / across;
       const cx = how === 'icons' ? 10 + cell * ((i % across) + 0.5) : x0 + 34;
       const cy = above + TOP + (row + 0.5) * ROW;
       name.visible = deeds && shown && how !== 'icons';
       name.position.set(x0 + 64, cy);
       if (!shown) return;
       this.popAt = { x: cx, y: cy }; // (the last one's the new one)
-      const tile = new Graphics()
-        .roundRect(cx - 18, cy - 18, 36, 36, 8)
-        .fill({ color: 0x4a4230, alpha: 0.95 })
-        .stroke({ width: 1.6, color: GOLD, alpha: 0.9 });
-      const icon = drawDeed(win.id);
-      icon.position.set(cx, cy);
-      this.icons.addChild(tile, icon);
+      const tile = awardTile(win);
+      tile.position.set(cx, cy);
+      this.icons.addChild(tile);
       if (how !== 'icons') this.reward(win, w - 18, cy, seed);
     });
   }
@@ -203,17 +216,29 @@ function smile(g: Graphics, x: number, y: number): void {
   g.arc(x, y + 0.5, 6, 0.35, Math.PI - 0.35).stroke({ width: 2, color: 0x4a3a20, cap: 'round' });
 }
 
-function heart(g: Graphics, x: number, y: number, r: number, color: number): void {
-  g.moveTo(x, y + r)
-    .bezierCurveTo(x - r * 1.9, y - r * 0.2, x - r, y - r * 1.4, x, y - r * 0.4)
-    .bezierCurveTo(x + r, y - r * 1.4, x + r * 1.9, y - r * 0.2, x, y + r)
-    .fill(color);
-}
-
-/** Each deed's little picture, centred on (0, 0), to fit a 36 px tile. */
-export function drawDeed(id: WinId): Graphics {
+/** Each award's little picture, centred on (0, 0), to fit a 36 px tile. */
+function drawDeed({ id, pal }: Win): Graphics {
   const g = new Graphics();
   switch (id) {
+    case 'pal': {
+      const { fur, furShade, cream } = FRIEND_LOOKS[pal ?? 'kuro'].coat;
+      dogFace(g, fur, furShade, cream, true);
+      break;
+    }
+    case 'hush':
+      dogFace(g, 0xe9dcc6, 0xb08a5e, 0xfff8ec, true);
+      break;
+    case 'cat':
+      catFace(g, 0, 0, 1, 0x8f9aa3);
+      break;
+    case 'kittens':
+      catFace(g, -7, 4, 0.68, 0xd9b48a);
+      catFace(g, 7, 4, 0.68, 0x8f9aa3);
+      break;
+    case 'neighbors':
+      smile(g, -6, 2);
+      smile(g, 7, -2);
+      break;
     case 'glove':
       drawGlove(g).scale.set(0.66);
       g.rotation = -0.5;
@@ -263,6 +288,45 @@ export function drawDeed(id: WinId): Graphics {
       break;
   }
   return g;
+}
+
+/** An award, in its gold frame, centred on (0, 0). */
+export function awardTile(win: Win): Container {
+  const c = new Container();
+  const tile = new Graphics()
+    .roundRect(-18, -18, 36, 36, 8)
+    .fill({ color: 0x4a4230, alpha: 0.95 })
+    .stroke({ width: 1.6, color: GOLD, alpha: 0.9 });
+  c.addChild(tile, drawDeed(win));
+  return c;
+}
+
+/** …and a place for one. */
+export function emptyPlace(x: number, y: number): Graphics {
+  const g = new Graphics()
+    .roundRect(-18, -18, 36, 36, 8)
+    .fill({ color: 0x2a3236, alpha: 0.9 })
+    .stroke({ width: 1.6, color: GOLD, alpha: 0.35 })
+    .star(0, 1, 5, 9, 4)
+    .stroke({ width: 1.6, color: GOLD, alpha: 0.4, join: 'round' });
+  g.position.set(x, y);
+  return g;
+}
+
+function catFace(g: Graphics, x: number, y: number, s: number, fur: number): void {
+  const at = (...ps: number[]) => ps.map((p, i) => (i % 2 ? y : x) + p * s);
+  g.poly(at(-11, 0, -10, -14, -1, -8))
+    .poly(at(11, 0, 10, -14, 1, -8))
+    .ellipse(x, y + s, 11.5 * s, 10 * s)
+    .fill(fur);
+  g.ellipse(x - 4.4 * s, y - s, 1.9 * s, 2.3 * s)
+    .ellipse(x + 4.4 * s, y - s, 1.9 * s, 2.3 * s)
+    .fill(0x2b2422);
+  g.poly(at(-1.8, 3, 1.8, 3, 0, 5)).fill(0xf0c4b4);
+  for (const d of [-1, 1])
+    for (const k of [0, 2.6])
+      g.moveTo(x + d * 5 * s, y + (4 + k) * s).lineTo(x + d * 13 * s, y + (3 + k * 1.4) * s);
+  g.stroke({ width: 1, color: 0xf6efe0, alpha: 0.85 });
 }
 
 /** A small dog, face on: pricked ears, or long floppy ones. */

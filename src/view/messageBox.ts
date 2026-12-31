@@ -1,5 +1,5 @@
 import { type Graphics, Text } from 'pixi.js';
-import { PALETTE, UI_FONT, UI_FONT_SCALE } from './palette';
+import { KEY_COLORS, PALETTE, UI_FONT, UI_FONT_SCALE } from './palette';
 
 const GOLD = 0xf2c46b;
 /** Room round the words, at the sides and above and below (px). */
@@ -71,6 +71,33 @@ export function drawNoGo(g: Graphics): Graphics {
   bar().stroke({ width: 11, color: PALETTE.ui.panel });
   bar().stroke({ width: 5.5, color: PALETTE.ui.text, cap: 'round' });
   return g.poly(eight(r)).stroke({ width: 5.5, color: PALETTE.ui.text, join: 'round' });
+}
+
+/** Half the height of a mark's key, and how far above the tip its middle is. */
+export const MARK_H = 23;
+export const MARK_UP = 40;
+/** The key that does it, over the thing itself, in the control's own colour: its tip's at 0, 0. */
+export function drawMark(g: Graphics, control: 'enter' | 'act', wide = MARK_H * 2): Graphics {
+  const color = KEY_COLORS[control];
+  const [w, h] = [wide / 2, MARK_H];
+  g.poly([-11, -MARK_UP + h - 2, 11, -MARK_UP + h - 2, 0, 0])
+    .fill(color)
+    .stroke({ width: 5, color: PALETTE.ui.panel, join: 'round', alignment: 0 })
+    .roundRect(-w, -MARK_UP - h, w * 2, h * 2, 12)
+    .fill(color)
+    .stroke({ width: 5, color: PALETTE.ui.panel, alignment: 0 })
+    .poly([-9, -MARK_UP + h - 3, 9, -MARK_UP + h - 3, 0, -5])
+    .fill(color);
+  if (control === 'enter')
+    g.roundShape(
+      [
+        { x: 0, y: -MARK_UP - 12 },
+        { x: 13, y: -MARK_UP + 10 },
+        { x: -13, y: -MARK_UP + 10 },
+      ],
+      3,
+    ).fill(PALETTE.ui.panel);
+  return g;
 }
 
 /** An arrow pointing down at what the words are about, its tip at 0, 0. */

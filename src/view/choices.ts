@@ -1,17 +1,19 @@
 import type { Ask } from '@/sim/asks';
-import { doorAt, shopAt, shopClass } from '@/sim/street';
+import type { FriendId } from '@/sim/Friend';
+import { doorAt, shopAt } from '@/sim/street';
 import { TUNING } from '@/sim/tuning';
 import type { BehaviorId } from '@/sim/types';
-import type { Deed, Special, WalkSim } from '@/sim/WalkSim';
+import type { Deed, DoorDeed, Verb, WalkSim } from '@/sim/WalkSim';
 import { itemAsked, itemPhrase } from './shopItems';
 
 /**
- * What you can do about her right now, side by side, with what each gets you and what it
- * costs: every choice should be a choice. Read straight off the sim, so it's always true.
+ * The few things you have to make up your mind about: what each way gets you, and what it costs, a
+ * couple of words each, read straight off the sim. (What Miwa gets up to all day isn't one of them:
+ * the control that answers it lights up. See `answerTo`.)
  */
 export interface Choice {
-  /** Which control it is (its colour): `stay` is doing nothing, or walking. */
-  act: 'stay' | 'treat' | 'enter' | 'scream';
+  /** Which control it is: `stay` is doing nothing, or walking. */
+  act: 'stay' | Exclude<Verb, 'walk' | 'pet'>;
   title: string;
   /** What you get. */
   gain: string;
@@ -19,298 +21,129 @@ export interface Choice {
   cost: string;
   /** Pressing the card walks this way (else, for `stay`, it's standing still). */
   go?: -1 | 1;
-  /** No use just now (greyed). */
-  off?: boolean;
 }
 
-/** Something to know about what's right here, when there's nothing to weigh up: one line, like any message. */
+/** One line to read. */
 export interface Notice {
   title: string;
-  /** Pressing it presses the button it talks about. */
-  press?: boolean;
 }
 
-/** What the button says: just what it'll do. (Nothing to do here: "Enter", greyed.) */
+/** How something works, said the first time it comes up (view/lessons.ts). */
+export interface Lesson extends Notice {
+  id: string;
+}
+
+/** What the action button says: just what it'll do. */
 export const DEED_WORDS: Readonly<Record<Deed, string>> = {
-  enter: 'Enter',
-  pay: 'Pay',
+  hi: 'Say hi',
   fetch: 'Fetch',
   meet: 'Meet',
   help: 'Help',
   share: 'Share',
   pose: 'Pose',
   give: 'Give',
-  buy: 'Buy',
   listen: 'Listen',
   ask: 'Ask',
 };
-/** "Press Fetch": how a notice names it (the HUD adds the key, if there's a keyboard). */
-export const PRESS = /Press (\w+)/;
-
-/** What each special thing is, and what Miwa does about it if you press the button. */
-const SPECIALS: Record<Exclude<Special['kind'], 'gossip' | 'swap'>, readonly [string, string]> = {
-  glove: ['Somebody lost a glove!', 'pick it up'],
-  wallet: ['Somebody lost a wallet!', 'pick it up'],
-  biscuits: ['A bag of dog biscuits!', 'fetch them'],
-  ball: ['A ball!', 'pick it up'],
-  stick: ['A very good stick!', 'pick it up'],
-  butterfly: ['A butterfly!', 'make friends with it'],
-  kittens: ['A box of kittens!', 'say hello'],
-  puppy: ['A lost puppy!', 'look after her'],
-  shy: ['A shy dog is hiding here!', 'say hello'],
-  photo: ['A photographer!', 'pose for a picture'],
+/** …and what's under ▲. */
+export const DOOR_WORDS: Readonly<Record<DoorDeed, string>> = {
+  enter: 'Go in',
+  pay: 'Pay',
+  buy: 'Buy',
 };
 
-/** …and while she's about it. */
-const DOING: Readonly<Record<Special['kind'], string>> = {
-  glove: 'Miwa’s picking up the glove',
-  wallet: 'Miwa’s picking up the wallet',
-  biscuits: 'Miwa’s fetching the biscuits',
-  ball: 'Miwa’s fetching the ball',
-  stick: 'Miwa’s fetching the stick',
-  butterfly: 'Miwa’s making friends with the butterfly',
-  kittens: 'Miwa’s saying hello to the kittens',
-  puppy: 'Miwa’s looking after the puppy',
-  shy: 'Miwa’s sharing a treat with the shy dog',
-  photo: 'Off to have your picture taken',
-  swap: 'Off to see the gentleman',
-  gossip: 'Off to hear the gossip',
+/** What each of her friends does for you, for as long as they're along. */
+export const FRIEND_POWERS: Readonly<Record<FriendId, { short: string; long: string }>> = {
+  kuro: {
+    short: 'keeps cats away',
+    long: 'Kuro’s with you! He sees off cats, pigeons and yappers',
+  },
+  goma: { short: 'finds your shops', long: 'Goma’s with you! Her nose knows where to shop next' },
+  mochi: { short: 'keeps Miwa calm', long: 'Mochi’s with you! Miwa’s on her best behavior' },
+  kinako: {
+    short: 'cheers you both up',
+    long: 'Kinako’s with you! Everybody’s happier and stronger',
+  },
 };
 
-const passed = (sim: WalkSim, x: number) => (x - sim.owner.x) * sim.owner.heading < 0;
-
-/** What it is, and what to do about it: it has to work if you do just that. */
-function sign(sim: WalkSim, it: Special): Notice {
-  if (it.kind === 'gossip')
-    return sim.deed?.id === 'listen'
-      ? {
-          title: 'The street gossip! Press Listen for her news, or scream to scare her off',
-          press: true,
-        }
-      : { title: 'The street gossip! She’ll stop you for a chat. A scream scares her off' };
-  if (it.kind === 'swap') return forThem(sim, it.ask!);
-  const [what, does] = SPECIALS[it.kind];
-  if (it.hiding) return { title: `${what} The scream scared them. Give them a moment` };
-  const { deed } = sim;
-  const its = deed?.it?.x === it.x;
-  // (With a door right here, the button's for that: this is further on.)
-  if (!its && !sim.inReach(it)) {
-    const go = `${passed(sim, it.x) ? 'Go back' : 'Walk up'} to ${it.ask ? 'them' : 'it'}`;
-    return { title: `${what} ${go} and Miwa will ${does}` };
-  }
-  if (!deed || !its) return { title: what };
-  return { title: `${what} Press ${DEED_WORDS[deed.id]} and Miwa will ${does}`, press: true };
-}
-
-/** The gentleman who can't go in himself: what he has, or what you have for him. */
-function forThem(sim: WalkSim, ask: Ask): Notice {
-  const thing = itemPhrase(shopAt(sim.seed, ask.chunk).kind, sim.seed);
-  if (ask.got && sim.deed?.id === 'give')
-    return {
-      title: `Press ${DEED_WORDS.give} to swap the ${thing} for ${yours(sim, ask)}`,
-      press: true,
-    };
-  if (ask.got)
-    return {
-      title: `You have the ${thing}! Take it to the gentleman ${ask.x < sim.owner.x ? '◀' : '▶'}`,
-    };
-  if (!ask.told) return { title: `This gentleman has ${yours(sim, ask)}! Press Help`, press: true };
-  const wants = itemAsked(shopAt(sim.seed, ask.chunk).kind, sim.seed);
-  if (sim.deed?.id === 'buy') return { title: `Press Buy to get him ${wants}`, press: true };
-  const way = doorAt(sim.seed, ask.chunk).x < sim.owner.x ? '◀' : '▶';
-  return { title: `He’d like ${wants} from this shop. Go to the door ${way}` };
-}
-/** What's on your list, that he has. */
-const yours = (sim: WalkSim, ask: Ask): string => {
-  const what = sim.spare(ask)!;
-  return what === 'books' ? 'your book' : `your ${itemPhrase(what, sim.seed)}`;
-};
-
-/** All there is to read just now, side by side: choices, or a notice. */
+/** All there is to read just now, side by side: what there is to decide, or what he's after. */
 export function cardsFor(sim: WalkSim): readonly (Choice | Notice)[] | null {
-  if (sim.seeing) return [{ title: DOING[sim.seeing.kind] }];
-  if (sim.asking && !sim.chatting) return [{ title: 'Smile, Miwa! Hold still for the camera' }];
-  if (sim.asking && sim.asking.heardAt !== null)
-    return [{ title: 'It’s a long story… Walk off if you’ve heard enough' }];
-  if (sim.takeBack && sim.deed?.id === 'give')
-    return [{ title: `Press ${DEED_WORDS.give} to hand the glove back`, press: true }];
-  if (sim.deed?.id === 'ask') return whose(sim);
-  if (sim.deed?.id === 'buy' && !sim.shyNear) return [forThem(sim, sim.swapping!)];
-  const it = sim.special;
-  const notice = it && [sign(sim, it)];
-  const helps = it?.kind === 'swap' && !it.ask!.got;
-  // (On an errand, it's the errand that counts, but for what's right here.)
-  if (notice && sim.takeBack && sim.inReach(it) && !helps) return notice;
-  // (Whatever she's up to, she'd leave it for this: the button's for it, so are the words.)
-  const weighed = helps || it?.kind === 'shy' || it?.kind === 'photo';
-  if (notice && sim.shiba.misbehaving && sim.deed?.it && !weighed) return notice;
   const choices = choicesFor(sim);
-  if (choices || notice) return choices ?? notice;
-  if (sim.company?.kind === 'wallet' && !sim.visit)
-    return [{ title: 'Whose wallet? Look at the photo ▶ and ask whoever’s in it' }];
-  if (sim.owed) return [forThem(sim, sim.owed)];
-  if (sim.errandDoor && sim.noGo !== sim.errandDoor.chunk) return [forThem(sim, sim.swapping!)];
-  const door = sim.shiba.behavior === 'trot' && !sim.theft ? sim.doorNearby : null;
-  return door && sim.barred.has(door.chunk)
-    ? [{ title: 'Not welcome here today: try another shop' }]
-    : null;
+  if (choices) return choices;
+  const ask = sim.swapping;
+  if (!ask || ask.got || sim.visit || sim.noGo === ask.chunk) return null;
+  const wants = itemAsked(shopAt(sim.seed, ask.chunk).kind, sim.seed);
+  const door = sim.doorDeed?.id === 'buy';
+  const way = door ? '▲' : doorAt(sim.seed, ask.chunk).x < sim.owner.x ? '◀' : '▶';
+  return [{ title: `Get him ${wants} from this shop ${way}` }];
 }
-
-/** Things she loves: letting her finish is worth something. */
-const JOYS: Partial<Record<BehaviorId, string>> = {
-  sniff: 'she’s a bit happier',
-  scent: 'she’s happier',
-  greet: 'she’s happier',
-  zoomies: 'she’s happier',
-  snowDive: 'she’s happier',
-  paw: 'she trusts you more',
-};
-/** …and what you'd be letting her do. */
-const LETS: Partial<Record<BehaviorId, string>> = {
-  sniff: 'sniff',
-  scent: 'sniff',
-  greet: 'say hello',
-  zoomies: 'play',
-  snowDive: 'play',
-  paw: 'say hello',
-};
-/** Little things that happen all the time: once you know what to do about them, no need to say so again. */
-const LITTLE: ReadonlySet<BehaviorId> = new Set<BehaviorId>([
-  ...(['sniff', 'scent', 'greet', 'zoomies', 'snowDive', 'paw', 'pullAhead', 'pullBack'] as const),
-]);
-export const littleThing = ({ shiba, visit, shyNear }: WalkSim): BehaviorId | null =>
-  !visit && !shyNear && LITTLE.has(shiba.behavior) ? shiba.behavior : null;
-
-/** …and what just passes, if you wait. */
-const PASSES: Partial<Record<BehaviorId, string>> = {
-  pullAhead: 'she settles',
-  pullBack: 'she turns round',
-  plant: 'she gets up',
-  flop: 'she gets up',
-};
-
-/** A chance, in a word. */
-export const odds = (p: number): string =>
-  p >= 0.6 ? 'she’ll probably go in' : p >= 0.3 ? 'she may go in' : 'she probably still won’t';
 
 export function choicesFor(sim: WalkSim): Choice[] | null {
-  const { shiba, visit } = sim;
-  if (visit) return visit.phase === 'balk' ? atDoor(sim) : null;
-  if (sim.asking) return sim.chatting ? chat(sim) : null;
+  if (sim.visit) return null;
+  if (sim.asking) return sim.chatting && sim.asking.heardAt === null ? chat(sim) : null;
   if (sim.halted) return police(sim);
-  if (sim.shyNear) return shy(sim);
   if (sim.theft) return unpaid(sim);
-  const here = sim.special;
-  if (here?.kind === 'photo' && sim.deed?.id === 'pose') return photo(sim);
-  const { deed } = sim;
-  if (deed?.id === 'help' && deed.it?.ask) return fetchIt(sim, deed.it.ask);
-  if (sim.takeBack) return errand(sim, sim.takeBack);
-  const door = sim.doorNearby;
-  if (!shiba.misbehaving || shiba.sweet) {
-    if (shiba.behavior === 'trot' && door && door.chunk === sim.refusedDoorChunk && !sim.deed)
-      return atDoor(sim);
-    const tempting = shiba.behavior === 'trot' ? temptationAhead(sim) : null;
-    if (tempting) return ahead(sim, tempting);
-    return null;
+  if (sim.seeing) return null;
+  switch (sim.deed?.id) {
+    case 'share':
+      return shy(sim);
+    case 'pose':
+      return photo(sim);
+    case 'ask':
+      return whose();
+    case 'help':
+      return sim.deed.it?.ask ? fetchIt(sim, sim.deed.it.ask) : null;
   }
-  // Time, or strength and her goodwill: something she'd love is yours to give or not. Anything
-  // else, it's time or a treat.
-  const loves = JOYS[shiba.behavior] !== undefined || shiba.behavior === 'shopPull';
-  if (loves) return [stay(sim), dragOn(sim)];
-  return [stay(sim), treat(sim, `she behaves for ${minutes(sim, shiba.treatFocus)}`)];
-}
-
-/** No, not now: on you walk, and she comes, in the end. */
-function dragOn({ owner, shiba }: WalkSim): Choice {
-  const back = owner.walking && (shiba.x - owner.x) * owner.heading < 0;
-  return {
-    act: 'stay',
-    go: owner.heading < 0 ? -1 : 1,
-    title: back ? 'Keep walking' : 'Walk on',
-    gain: 'no time lost',
-    cost: 'tires you and upsets her',
-  };
+  return sim.takeBack && sim.deed?.id !== 'give' ? errand(sim, sim.takeBack) : null;
 }
 
 /** She's got somebody's glove, or somebody's puppy: back with it, or on. */
 function errand(sim: WalkSim, { kind, x }: { kind: 'glove' | 'puppy'; x: number }): Choice[] {
   const away = x - sim.owner.x;
   const [back, on] = away < 0 ? ['◀', '▶'] : ['▶', '◀'];
-  // (There, and back to where you were.)
-  const cost = `takes ${minutes(sim, (2 * Math.abs(away)) / TUNING.owner.walkSpeed)} there and back`;
-  const act = 'stay';
   const [there, off] = away < 0 ? ([-1, 1] as const) : ([1, -1] as const);
+  // (There, and back to where you were.)
+  const cost = minutes(sim, (2 * Math.abs(away)) / TUNING.owner.walkSpeed);
+  const act = 'stay';
   return kind === 'puppy'
     ? [
-        {
-          act,
-          go: there,
-          title: `${back} Take the puppy home`,
-          gain: 'you get a treat, Miwa trusts you more',
-          cost,
-        },
-        {
-          act,
-          go: off,
-          title: `${on} Walk on with the puppy`,
-          gain: 'no time lost now',
-          cost: 'she keeps stopping to play',
-        },
+        { act, go: there, title: `${back} Take her home`, gain: 'a treat, and trust', cost },
+        { act, go: off, title: `${on} Walk on`, gain: 'a playmate', cost: 'stops to play' },
       ]
     : [
-        {
-          act,
-          go: there,
-          title: `${back} Take the glove back`,
-          gain: 'you get 2 treats, Miwa trusts you more',
-          cost,
-        },
-        {
-          act,
-          go: off,
-          title: `${on} Keep the glove`,
-          gain: 'no time lost',
-          cost: 'Miwa trusts you less',
-        },
+        { act, go: there, title: `${back} Take it back`, gain: '2 treats, and trust', cost },
+        { act, go: off, title: `${on} Keep it`, gain: 'no time lost', cost: 'Miwa’s trust' },
       ];
 }
 
 /** Somebody right here, and a wallet with a photo in it. */
-function whose(sim: WalkSim): Choice[] {
-  return [
-    {
-      act: 'enter',
-      title: 'Ask if it’s their wallet',
-      gain: 'if it is, you’ve made a friend',
-      cost: `if it isn’t, takes ${TUNING.finds.walletWrong} min`,
-    },
-    {
-      act: 'stay',
-      go: onward(sim),
-      title: 'Walk on',
-      gain: 'no time lost',
-      cost: 'if it was theirs, you’ve kept it',
-    },
-  ];
-}
+const whose = (): Choice[] => [
+  {
+    act: 'act',
+    title: 'Is it their wallet?',
+    gain: 'a friend for life',
+    cost: `${TUNING.finds.walletWrong} min if it isn’t`,
+  },
+];
 
-/** She's walked out with something nobody paid for. */
+/** She's walked out with something nobody's paid for. */
 function unpaid(sim: WalkSim): Choice[] {
-  const there = sim.deed?.id === 'pay';
+  const there = sim.doorDeed?.id === 'pay';
+  const back = sim.theft!.x < sim.owner.x;
   return [
     {
       act: there ? 'enter' : 'stay',
-      go: there ? undefined : sim.theft!.x < sim.owner.x ? -1 : 1,
-      title: 'Go back and pay',
-      gain: 'the shops stay friendly',
-      cost: 'takes 2 min',
+      go: there ? undefined : back ? -1 : 1,
+      title: there ? '▲ Pay for it' : `${back ? '◀' : '▶'} Go back and pay`,
+      gain: 'shops stay friendly',
+      cost: '2 min',
     },
     {
       act: 'stay',
       go: onward(sim),
       title: 'Run for it',
       gain: 'no time lost',
-      cost: 'shops are cross, police may stop you',
+      cost: 'police, cross shops',
     },
   ];
 }
@@ -322,115 +155,79 @@ function police(sim: WalkSim): Choice[] {
   return [
     {
       act: 'stay',
-      title: 'Stand still and take the ticket',
-      gain: 'the shops forgive her',
-      cost: `takes ${minutes(sim, time)}`,
+      title: 'Stand still: a ticket',
+      gain: 'shops forgive her',
+      cost: minutes(sim, time),
     },
     sim.treats > 0
-      ? {
-          act: 'treat',
-          title: 'Give the officer a treat',
-          gain: 'no ticket',
-          cost: uses(sim),
-        }
+      ? { act: 'treat', title: 'Offer a treat', gain: 'no ticket', cost: uses(sim) }
       : {
           act: 'stay',
           go: onward(sim),
           title: 'Run for it',
           gain: 'no ticket',
-          cost: 'takes a lot of strength',
+          cost: 'a lot of strength',
         },
   ];
 }
 
 /** What standing about with somebody costs, all told. */
 const visitCost = (sim: WalkSim, a: { takes: number; minutes: number }): string =>
-  `takes ${minutes(sim, a.takes + (a.minutes * sim.deadline) / sim.deadlineMinutes)}`;
+  minutes(sim, a.takes + (a.minutes * sim.deadline) / sim.deadlineMinutes);
 
 /** A picture of Miwa? */
 function photo(sim: WalkSim): Choice[] {
-  const { treats } = TUNING.asks.photo;
-  const full = sim.treats >= TUNING.shops.treatsMax;
-  return [
-    {
-      act: 'enter',
-      title: 'Pose for a photo',
-      gain: full ? 'a lovely picture (your treat bag’s full)' : `you get ${treats} treats`,
-      cost: visitCost(sim, TUNING.asks.photo),
-    },
-    { act: 'stay', go: onward(sim), title: 'Walk on', gain: 'no time lost', cost: 'no treats' },
-  ];
+  const room = TUNING.shops.treatsMax - sim.treats;
+  const treats = Math.min(TUNING.asks.photo.treats, room);
+  const gain = treats > 0 ? `${treats} treat${treats > 1 ? 's' : ''}` : 'a lovely picture';
+  return [{ act: 'act', title: 'Pose for a photo', gain, cost: visitCost(sim, TUNING.asks.photo) }];
 }
 
 /** He can't go in himself. You could: something from in there, for the thing on your list. */
 function fetchIt(sim: WalkSim, ask: Ask): Choice[] {
-  const { kind } = shopAt(sim.seed, ask.chunk);
+  const wants = itemAsked(shopAt(sim.seed, ask.chunk).kind, sim.seed);
   return [
-    {
-      act: 'enter',
-      title: `Help him: he’d like ${itemAsked(kind, sim.seed)}`,
-      gain: `you get ${yours(sim, ask)}`,
-      cost: 'takes 2 min',
-    },
-    {
-      act: 'stay',
-      go: onward(sim),
-      title: 'Walk on',
-      gain: 'no time lost',
-      cost: 'one more shop to find',
-    },
+    { act: 'act', title: `Help him: he’d like ${wants}`, gain: yours(sim, ask), cost: '2 min' },
   ];
 }
+/** What's on your list, that he has. */
+const yours = (sim: WalkSim, ask: Ask): string => {
+  const what = sim.spare(ask)!;
+  return what === 'books' ? 'your book' : `your ${itemPhrase(what, sim.seed)}`;
+};
 
 const onward = (sim: WalkSim): -1 | 1 => (sim.owner.heading < 0 ? -1 : 1);
 
 /** She's got you by the sleeve. */
 function chat(sim: WalkSim): Choice[] {
-  const act = 'stay';
   return [
     {
-      act: 'enter',
-      title: 'Listen to her',
-      gain: 'she tells you where a shop is',
+      act: 'act',
+      title: 'Listen',
+      gain: 'where to shop next',
       cost: visitCost(sim, TUNING.asks.gossip),
     },
     sim.shiba.canScream
-      ? {
-          act: 'scream',
-          title: 'Scream',
-          gain: 'scares her off',
-          cost: noScream(sim),
-        }
+      ? { act: 'scream', title: 'Scream', gain: 'scares her off', cost: 'Miwa’s breath' }
       : {
-          act,
+          act: 'stay',
           go: onward(sim),
           title: 'Pull away',
           gain: 'no time lost',
-          cost: 'takes some strength',
+          cost: 'strength',
         },
   ];
 }
 
 /** Somebody too shy to come out. */
-function shy(sim: WalkSim): Choice[] {
-  const last = sim.treats === 1;
-  const gain = last ? 'it comes out! Miwa won’t forget it' : 'it comes out, Miwa trusts you more';
-  return [
-    { ...treat(sim, gain, 'Share a treat with the shy dog'), act: 'enter' },
-    {
-      act: 'stay',
-      go: onward(sim),
-      title: 'Walk on',
-      gain: 'you keep your treats',
-      cost: 'it stays hidden',
-    },
-  ];
-}
+const shy = (sim: WalkSim): Choice[] => [
+  sim.treats > 0
+    ? { act: 'act', title: 'Share a treat', gain: 'it comes out, and trust', cost: uses(sim) }
+    : { act: 'act', title: 'Share a treat', gain: 'it comes out', cost: 'you have none left' },
+];
 
-const noScream = (sim: WalkSim): string =>
-  `can’t scream again for ${minutes(sim, TUNING.scream.cooldown)}`;
 const uses = ({ treats }: WalkSim): string =>
-  treats === 1 ? 'uses your last treat' : `uses 1 of your ${treats} treats`;
+  treats === 1 ? 'your last treat' : `1 of your ${treats} treats`;
 
 const minutes = (sim: WalkSim, seconds: number): string => {
   const m = (seconds * sim.deadlineMinutes) / sim.deadline;
@@ -449,110 +246,66 @@ export function temptationAhead({ shiba, cats, birds }: WalkSim): 'Cat' | 'Pigeo
   return null;
 }
 
-/** Get in before she sees it (a scream, or a treat if she's out of breath), or chance it. */
-function ahead(sim: WalkSim, what: string): Choice[] {
-  const cost = noScream(sim);
-  const gain = what === 'Cat' ? 'scares it off' : 'scares them off';
-  return [
-    {
-      act: 'stay',
-      go: onward(sim),
-      title: `${what} ahead: walk on`,
-      gain: 'she may not care',
-      cost: 'she may chase',
-    },
-    sim.shiba.canScream
-      ? { act: 'scream', title: 'Scream', gain, cost }
-      : treat(sim, `she watches you for ${minutes(sim, sim.shiba.treatFocus)}`),
-  ];
-}
+/** Digging in, or off her own way: patience or a treat. */
+const STRIKES: ReadonlySet<BehaviorId> = new Set<BehaviorId>([
+  ...(['plant', 'flop', 'pullBack', 'pullAhead'] as const),
+]);
+const JOYS: ReadonlySet<BehaviorId> = new Set<BehaviorId>([
+  ...(['sniff', 'scent', 'zoomies', 'snowDive'] as const),
+]);
 
-function stay(sim: WalkSim): Choice {
+/** At a door she won't go in at. */
+const balking = (sim: WalkSim): boolean =>
+  sim.visit
+    ? sim.visit.phase === 'balk'
+    : sim.noGo !== null && sim.noGo === sim.refusedDoorChunk && !sim.shiba.misbehaving;
+
+/** The control that would help just now: it glows, so nobody has to be told. */
+export function answerTo(sim: WalkSim): Exclude<Verb, 'walk'> | null {
   const { shiba } = sim;
-  const { behavior } = shiba;
-  const act = 'stay';
-  if (behavior === 'chase')
-    return shiba.phase === 'tell' || shiba.phaseTime < TUNING.owner.holdWindow
-      ? { act, title: 'Stand still', gain: 'stops her dead', cost: 'takes some strength' }
-      : {
-          act,
-          title: 'Stand still and wait',
-          gain: 'she gives up',
-          cost: `takes ${minutes(sim, shiba.waitLeft)}`,
-        };
-  if (behavior === 'takeCover')
-    return {
-      act,
-      go: shiba.x < sim.owner.x ? -1 : 1,
-      title: 'Walk up to her',
-      gain: 'she shares your umbrella',
-      cost: 'takes a few steps',
-    };
-  if (behavior === 'shopPull' && sim.allows('enter')) {
-    const door = sim.doorNearby;
-    const food = door && shopClass(door.kind) === 'food';
-    return sim.wantsSeconds
-      ? {
-          act: 'enter',
-          title: 'Back in for more',
-          gain: 'then she walks nicely',
-          cost: 'takes 2 min',
-        }
-      : {
-          act: 'enter',
-          title: 'Go in',
-          gain: food ? 'she may get a snack' : 'she’s happier',
-          cost: food ? 'takes 2 min, she may not want to leave' : 'takes 2 min',
-        };
-  }
-  if (sim.staying)
-    return {
-      act,
-      title: 'She won’t leave: wait',
-      gain: 'she’ll get up',
-      cost: `takes ${minutes(sim, shiba.waitLeft)}`,
-    };
-  // (Walking on with her hanging back: that's a choice too, and it's the dear one.)
-  const back = (shiba.x - sim.owner.x) * sim.owner.heading < 0;
-  if (sim.owner.walking && back && sim.leash.strain > 0.3)
-    return {
-      act,
-      go: onward(sim),
-      title: 'Drag her along',
-      gain: 'she gives in, slowly',
-      cost: 'tires you and upsets her',
-    };
-  const kittens = behavior === 'greet' && sim.cats.some((c) => c.kittens && c.x === shiba.lookX);
-  const lost = behavior === 'greet' && sim.dogs.some((d) => d.lost && d.x === shiba.lookX);
-  const joy = kittens
-    ? 'kittens! she’s much happier'
-    : lost
-      ? 'the puppy comes with you'
-      : JOYS[behavior];
-  return {
-    act,
-    title: joy ? `Let her ${LETS[behavior]}` : 'Stand still and wait',
-    gain: joy ?? PASSES[behavior] ?? 'she gives up',
-    cost: `takes ${minutes(sim, shiba.waitLeft)}`,
-  };
+  if (balking(sim)) return sim.allows('treat') ? 'treat' : null;
+  if (sim.visit || sim.asking || sim.halted || sim.seeing) return null;
+  if (shiba.behavior === 'shopPull' || sim.doorDeed?.id === 'pay' || sim.doorDeed?.id === 'buy')
+    return sim.allows('enter') ? 'enter' : null;
+  if (STRIKES.has(shiba.behavior)) return sim.allows('treat') ? 'treat' : null;
+  if (temptationAhead(sim) && sim.allows('scream')) return 'scream';
+  if (sim.canPet && shiba.praiseDue && !shiba.praisedOut) return 'pet';
+  return null;
 }
 
-function treat(sim: WalkSim, gain: string, title = 'Give Miwa a treat'): Choice {
-  const act = 'treat';
-  if (sim.treats === 0)
-    return { act, title, gain: 'you have none left', cost: 'pet shops have more', off: true };
-  return { act, title, gain, cost: uses(sim) };
-}
+/** How to name a control on this device. */
+export type Naming = (verb: Exclude<Verb, 'walk'>) => string;
 
-function atDoor(sim: WalkSim): Choice[] {
-  return [
-    {
-      act: 'stay',
-      go: onward(sim),
-      title: 'She won’t go in: walk on',
-      gain: 'no treat used',
-      cost: 'you have to come back later',
-    },
-    treat(sim, odds(sim.treatPersuadeChance)),
+/** How this works: whatever's going on now that they haven't been told about yet. */
+export function lessonFor(
+  sim: WalkSim,
+  key: Naming,
+  knows: (id: string) => boolean,
+): Lesson | null {
+  const { shiba, deed } = sim;
+  const all: [string, boolean, string][] = [
+    ['balk', balking(sim), `She won’t go in. ${key('treat')} may change her mind`],
   ];
+  if (!sim.visit && !sim.asking && !sim.halted && !sim.theft && !sim.seeing) {
+    const { behavior } = shiba;
+    const hi = deed?.id === 'hi' && !deed.off ? deed.it : undefined;
+    all.push(
+      ['chase', behavior === 'chase', 'Let go and stand still: she can’t bolt'],
+      ['rain', behavior === 'takeCover', 'She hates rain! Walk up to her with your umbrella'],
+      ['pull', behavior === 'shopPull', `She’d love to go in here! ${key('enter')}`],
+      ['strike', STRIKES.has(behavior), `Wait for her, or give her a treat: ${key('treat')}`],
+      ['joy', JOYS.has(behavior), 'Stop and let her enjoy it, or keep walking'],
+      [
+        'cat',
+        temptationAhead(sim) === 'Cat',
+        `She’ll chase that cat! ${key('scream')} to scare it, or ${key('act')} to say hi`,
+      ],
+      ['friend', !!hi?.friend, `Miwa’s friend! ${key('act')} and they’ll walk with you`],
+      ['hi', !!hi?.gift, `${key('act')} to say hi: everybody has something for you`],
+      ['door', sim.doorDeed !== null, `${key('enter')} to look for what’s on your list`],
+      ['pet', sim.canPet && shiba.praiseDue, `She’s being so good! ${key('pet')} to pet her`],
+    );
+  }
+  const it = all.find(([id, now]) => now && !knows(id));
+  return it ? { id: it[0], title: it[2] } : null;
 }

@@ -410,7 +410,7 @@ export const TUNING = {
       stick: 22,
       butterfly: 14,
       pigeon: 14,
-      friend: 20,
+      friend: 45,
       glove: Infinity,
       wallet: Infinity,
       puppy: Infinity,
@@ -449,8 +449,8 @@ export const TUNING = {
     /** A shiba friend keeping her company, and going home after at `homeSpeed` (m/s). */
     friend: {
       gain: 1.8,
-      accel: 5,
-      maxSpeed: 2.8,
+      accel: 7,
+      maxSpeed: 3.5,
       homeSpeed: 1.7,
       faceSpeed: 0.25,
       playAccel: 9,
@@ -461,6 +461,16 @@ export const TUNING = {
       goma: { size: 1.05, ahead: 1.35 },
       mochi: { size: 0.95, ahead: 1.2 },
       kinako: { size: 0.76, ahead: 1.1 },
+    },
+    /**
+     * What each of them does for you while they're along (one at a time: so, who?). Kuro sees off cats,
+     * pigeons and yappers this far ahead of him (m). Goma knows where the next shop you need is, and
+     * that it has what you want. With Mochi, Miwa's good as gold. Kinako cheers everybody up: this much
+     * mood and strength a second.
+     */
+    powers: {
+      kuro: { guards: 4.4 },
+      kinako: { mood: 0.02, strength: 2.5 },
     },
     /**
      * Two friends meeting (sim/Play.ts). One who's along runs ahead from `spotAt` (m) off.
@@ -639,20 +649,39 @@ export const TUNING = {
   },
 
   /**
+   * Saying hi (the action button): to whoever's outside a shop, a dog, a cat. It takes a few seconds,
+   * and it's always worth something: each person has one thing for you (`gifts`: how likely), and you
+   * can see what before you stop.
+   */
+  hello: {
+    gifts: { treat: 0.2, rest: 0.25, tip: 0.25, cheer: 0.3 },
+    /** A sit-down's worth this much strength; and nobody offers one with more than this left. */
+    rest: 35,
+    restBelow: 70,
+    /** A fuss: this much happier, on top of the paw; and at heel for this long (s). */
+    cheer: 0.12,
+    heel: 22,
+    /** They're out of mind once you're this far past them (m). */
+    past: 0.9,
+    /** A cat: she stops this far short of it (m), for this long nose to nose (s); happier by this much. */
+    cat: { gap: 0.72, noseFor: 1.2, mood: 0.14, bond: 2 },
+  },
+
+  /**
    * Miwa gives people her paw: whoever's standing outside a shop, strangers and all, and you,
    * if you stand about for a while. It takes a moment, and everybody's happier for it.
    */
   paw: {
     /** She takes to somebody this far off (m), this often by her mood, with a rest between (s). */
     perceive: 2.4,
-    chance: { happy: 0.95, okay: 0.8, grumpy: 0.2 },
+    chance: { happy: 0.35, okay: 0.25, grumpy: 0.05 },
     rest: 9,
     /** Coming out of a shop, a moment before she takes to anybody (s). */
     settle: 1.5,
     /** She sits this far from them, on their free hand's side (m), and stays this long (s). */
     gap: 0.72,
     tolerance: 0.05,
-    shakeFor: 3,
+    shakeFor: 2.2,
     mood: 0.08,
     bond: 2.5,
     /** You: once you've stood still this long (s), and not again for this long; how near (m). */

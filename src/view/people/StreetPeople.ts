@@ -1,7 +1,7 @@
 import { type Container, type Point } from 'pixi.js';
 import { hash2, Rng } from '@/core/Rng';
 import { FACADE_CHUNK_M, type ShopKind } from '@/sim/street';
-import type { SimEvent } from '@/sim/types';
+import type { HelloGift, SimEvent } from '@/sim/types';
 import type { WalkSim } from '@/sim/WalkSim';
 import type { LineMemory } from '../LineMemory';
 import { personScale, laneY, PX_PER_M } from '../projection';
@@ -58,6 +58,7 @@ const MUST_SAY: ReadonlySet<PeopleMoment> = new Set<PeopleMoment>([
   'away',
   'paid',
   'settled',
+  ...(['giftTreat', 'giftRest', 'giftTip', 'giftCheer'] as const),
   ...(['notMine', 'walletBack', 'friend', 'robbed', 'swapAgreed'] as const),
 ]);
 /** …which keeps the choices and messages waiting for this long (s), at most. */
@@ -67,6 +68,13 @@ const WORTH_WAITING: ReadonlySet<PeopleMoment> = new Set<PeopleMoment>([
   ...(['photoAsk', 'photoDone', 'swapAsk', 'swapped'] as const),
   ...(['chat', 'chatDone', 'shooed', 'askLeft'] as const),
 ]);
+/** What they say, giving you what they have for you. */
+const GIFT_LINES: Readonly<Record<HelloGift, PeopleMoment>> = {
+  treat: 'giftTreat',
+  rest: 'giftRest',
+  tip: 'giftTip',
+  cheer: 'giftCheer',
+};
 /** What they say when they see you coming, and once it's done. */
 const ASK_LINES = {
   photo: ['photoAsk', 'photoDone'],
@@ -170,6 +178,14 @@ export class StreetPeople {
       s.greeted = true;
       this.quiet = Math.min(this.quiet, 0.8); // (once they've got hold of it)
       this.say(s, 'paw');
+    } else if (e.type === 'hello') {
+      const s = this.standing.get(e.chunk);
+      if (!s) return;
+      s.greeted = true;
+      if (e.gift !== 'treat') s.view.wave();
+      s.bubble.hush();
+      this.quiet = 0;
+      this.say(s, GIFT_LINES[e.gift]);
     } else if (e.type === 'ask') this.asked(e.chunk, e.kind, e.how);
     else if (e.type === 'metAgain') this.fanWaves = FAN_WAVE_S;
     else if (e.type === 'notTheirs') {

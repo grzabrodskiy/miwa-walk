@@ -79,8 +79,7 @@ export class ChoiceStrip {
     const all = choices.map((c) => {
       const lines = [boxText(c.title)];
       if ('act' in c) {
-        lines.push(boxText(c.off ? c.gain : `+ ${c.gain}`, true));
-        lines.push(boxText(c.off ? c.cost : `− ${c.cost}`, true));
+        lines.push(boxText(`+ ${c.gain}`, true), boxText(`− ${c.cost}`, true));
       }
       return { lines, w: Math.max(...lines.map((l) => l.width)) + BOX_PAD.x * 2 };
     });
@@ -92,10 +91,8 @@ export class ChoiceStrip {
         for (const l of lines) wrap(l, most - BOX_PAD.x * 2);
         left -= Math.min(w, most);
       });
-    for (const [n, c] of choices.entries()) {
+    for (const { lines } of all) {
       const chip = new Container();
-      const off = 'act' in c && c.off;
-      const { lines } = all[n]!;
       const w = Math.max(...lines.map((l) => l.width)) + BOX_PAD.x * 2;
       let y = BOX_PAD.y;
       for (const l of lines) {
@@ -107,7 +104,6 @@ export class ChoiceStrip {
       messageBox(bg, 0, 0, w, y + BOX_PAD.y);
       chip.addChild(bg, ...lines);
       chip.x = x;
-      if (off) chip.alpha = 0.5;
       this.chips.addChild(chip);
       x += w + GAP;
     }

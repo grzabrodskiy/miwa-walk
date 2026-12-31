@@ -1,8 +1,9 @@
-import { Container, Graphics, type PointData } from 'pixi.js';
+import { Container, Graphics, type PointData, Text } from 'pixi.js';
 import { clamp, damp } from '@/core/math';
-import type { WalkSim } from '@/sim/WalkSim';
-import { drawArrow } from '../messageBox';
-import { BUBBLE } from '../palette';
+import type { Special, WalkSim } from '@/sim/WalkSim';
+import { drawGift, type GiftIcon, giftIcon } from '../giftArt';
+import { drawArrow, drawMark, MARK_H, MARK_UP } from '../messageBox';
+import { BUBBLE, KEY_COLORS, PALETTE, UI_FONT } from '../palette';
 import { GROUND_Y, PX_PER_M } from '../projection';
 
 /** How high the tip is: over something on the pavement, and over somebody's head (px). */
@@ -22,18 +23,21 @@ interface Mark {
   y: number;
   /** Not something to press: it points the way there (from the edge, if it's off the screen). */
   way: boolean;
+  /** What's to be had there. */
+  gift?: GiftIcon | null;
 }
 
 /**
- * Over whatever the button's for, pointing down at it; never over anything else. (Over a door,
- * it's DoorView's.) With nothing to press, which way to go: sideways, toward where you're wanted.
+ * Over whatever the action button's for, pointing down at it; never over anything else. (Doors have
+ * their own: DoorView.) With nothing to press, which way to go: sideways, toward where you're wanted.
  */
 export function markFor(sim: WalkSim): Mark | null {
   const { deed, seeing } = sim;
-  if (seeing) return { x: seeing.x, y: seeing.ask ? OVER_PERSON_Y : TIP_Y, way: false };
+  const high = (it: Special | undefined) =>
+    !it || it.ask || it.kind === 'person' ? OVER_PERSON_Y : TIP_Y;
+  if (seeing) return { x: seeing.x, y: high(seeing), way: false, gift: giftIcon(seeing) };
   if (deed && !deed.off) {
-    if (deed.chunk !== null) return null;
-    return { x: deed.x, y: deed.it && !deed.it.ask ? TIP_Y : OVER_PERSON_Y, way: false };
+    return { x: deed.x, y: high(deed.it), way: false, gift: giftIcon(deed.it) };
   }
   if (sim.asking || sim.visit || sim.theft) return null; // (you're with them now)
   const door = sim.errandDoor;
@@ -42,17 +46,48 @@ export function markFor(sim: WalkSim): Mark | null {
   return to && { x: to.x, y: OVER_PERSON_Y, way: true };
 }
 
-/** A small gold arrow over it. The words are all at the top of the screen. */
+/**
+ * Over whatever there is to do: the action button's key, in its colour, with a picture of what's to be
+ * had. Which way to go is a gold arrow. The words are all at the top of the screen.
+ */
 export class Marker {
   readonly root = new Container({ label: BUBBLE });
   private mark: Mark | null = null;
   private on = 0;
   private time = 0;
 
-  constructor() {
+  private readonly arrow = drawArrow(new Graphics());
+  private readonly key = new Container();
+  private shown: GiftIcon | null | undefined;
+
+  constructor(private readonly isTouch = false) {
     this.root.eventMode = 'none';
     this.root.visible = false;
-    this.root.addChild(drawArrow(new Graphics()));
+    this.root.addChild(this.arrow, this.key);
+  }
+
+  private draw(gift: GiftIcon | null): void {
+    if (gift === this.shown) return;
+    this.shown = gift;
+    for (const c of this.key.removeChildren()) c.destroy({ children: true });
+    const wide = gift ? 92 : MARK_H * 2;
+    const at = gift ? -23 : 0;
+    this.key.addChild(drawMark(new Graphics(), 'act', wide));
+    if (this.isTouch) this.key.addChild(drawFinger(new Graphics())).position.set(at, -MARK_UP);
+    else {
+      const e = new Text({
+        text: 'E',
+        style: { fontFamily: UI_FONT, fontSize: 30, fontWeight: '700', fill: PALETTE.ui.panel },
+      });
+      e.anchor.set(0.5);
+      e.position.set(at, -MARK_UP - 1);
+      this.key.addChild(e);
+    }
+    if (!gift) return;
+    const plate = new Graphics().roundRect(1, -MARK_UP - 18, 40, 36, 8).fill(0xfff8ee);
+    const icon = drawGift(gift);
+    icon.position.set(21, -MARK_UP);
+    this.key.addChild(plate, icon);
   }
 
   update(sim: WalkSim, offset: number, viewW: number, scale: number, dt: number): void {
@@ -62,7 +97,10 @@ export class Marker {
     this.time += dt;
     this.root.visible = this.on > 0.02 && this.mark !== null;
     if (!this.root.visible) return;
-    const { x, y, way } = this.mark!;
+    const { x, y, way, gift = null } = this.mark!;
+    this.arrow.visible = way;
+    this.key.visible = !way;
+    if (!way) this.draw(gift);
     const at = x * PX_PER_M + offset;
     const side = way ? (x < sim.owner.x ? -1 : 1) : 0;
     const bob = Math.sin(this.time * 4) * 6;
@@ -80,6 +118,20 @@ export class Marker {
     if (!this.root.visible || this.root.rotation !== 0) return false;
     const p = this.root.toLocal(global);
     const foot = (GROUND_Y + 40 - this.root.y) / this.root.scale.y;
-    return Math.abs(p.x) <= TAP_HALF && p.y >= -60 && p.y <= foot;
+    return Math.abs(p.x) <= TAP_HALF && p.y >= -70 && p.y <= foot;
   }
+}
+
+/** A hand with a finger out, centred on (0, 0): tap. */
+function drawFinger(g: Graphics): Graphics {
+  const ink = PALETTE.ui.panel;
+  g.roundRect(-6, -15, 7.5, 22, 3.75)
+    .roundRect(-6, -2, 17, 16, 5.5)
+    .fill(ink)
+    .moveTo(-5, 7)
+    .lineTo(-10, 1.5)
+    .stroke({ width: 5.5, color: ink, cap: 'round' });
+  // (Between the fingers.)
+  for (const x of [2.4, 6.6]) g.moveTo(x, -0.5).lineTo(x, 4.5);
+  return g.stroke({ width: 1.4, color: KEY_COLORS.act, cap: 'round' });
 }

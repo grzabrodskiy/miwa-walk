@@ -26,14 +26,14 @@ const howTo = (touch: boolean): string[] =>
         'When she winds up to something (ears up, a "!"), let her have it, or offer a treat. When Pet shines she’s been good: stop and pet her, and she’ll stick by you. Too much, and it goes to her head.',
         'Stand still before she bolts at a cat and you hold her. Walk on to pull her along: slow, tiring, and she’ll sulk.',
         'Treats lure her, reward her, or talk her into a shop.',
-        'At a shop door: tap Enter or the door, or swipe up, to go in.',
+        'At a shop door: tap ▲ or the door to go in. The blue button is for everybody else: say hi, help, fetch.',
       ]
     : [
         'Hold → or D to walk; ← or A walks back. Let go to stop and wait: often the right call.',
-        'When she winds up to something (ears up, a "!"), let her have it, or offer a treat. When Pet shines she’s been good: pet her (C), and she’ll stick by you. Too much, and it goes to her head.',
+        'When she winds up to something (ears up, a "!"), let her have it, or offer a treat. When Pet shines she’s been good: pet her (↓), and she’ll stick by you. Too much, and it goes to her head.',
         'Stand still before she bolts at a cat and you hold her. Walk on to pull her along: slow, tiring, and she’ll sulk.',
         'Treats (Space) lure her, reward her, or talk her into a shop.',
-        'At a shop door: ↑, W or E, or click the door, to go in. F: full screen. M: sound. O or Esc: options.',
+        'At a shop door: ↑ to go in. E is for everybody else: say hi, help, fetch. F: full screen. M: sound. O or Esc: options.',
       ];
 
 interface Layout {

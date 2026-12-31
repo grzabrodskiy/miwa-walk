@@ -12,6 +12,7 @@ visually in the browser). Fix flaws there before adding new scope.
 ## Commands
 
 - `pnpm dev` — dev server on :5173. `?debug` shows the overlay; `?seed=N` makes randomness repeatable, `?nomenu` skips the options screen.
+- `pnpm balance` — win rates by kind of player (typical, careful, ignores, sociable), 100 walks each; run it after any tuning. `pnpm balance "typical" "short normal long"`.
 - `pnpm check` — typecheck + lint + vitest. Run it before finishing any change.
 
 ## Hard rules
@@ -49,11 +50,15 @@ Run the dev server and check in the browser at /?debug&seed=42. Debug keys:
 - The player's verbs (treat, scream, petting, which is praise too, and stopping or walking on) and Miwa's mood must visibly change outcomes.
 - **Every choice is consequential and obvious.** Each thing the player can do has a cost or a limit, an effect of its own,
   and a sign on screen of both, so choosing is a real decision. No free, unlimited verb does a scarce one's job.
-- **One rule for the street.** If you can do something about it, it goes through `WalkSim.special` and `WalkSim.deed`: an arrow over it, one plain sentence
-  saying what it is and what you get, and the one street button, which names what it'll do (Enter, Fetch, Help…), from any side; tapping the thing does the same. One action at a time, and the arrow is always over that one; a door she won't go in at gets a no-go sign instead. Nothing starts because you stood still. Words are whole plain phrases, never shorthand.
+- **Two buttons for the street, one job each.** ▲ (↑) is shop doors only (`WalkSim.doorDeed`); the blue button (E) is everything else you can do something about
+  (`WalkSim.special`, `WalkSim.deed`) and names what it'll do (Say hi, Help, Fetch…). Pet is ▼ (↓). Each has its own mark on the street (gold ▲ over the door, blue tile with what you get over whoever it is), at most one of each, and a mark
+  means its button works now, from any side; tapping the thing does the same. A door she won't go in at gets a no-go sign instead. Nothing starts because you stood still. Words are whole plain phrases, never shorthand.
+- **Show, don't tell.** No tips that repeat. A control is explained once per device, the first time it's useful (`view/lessons.ts`); after that the helpful button glows. Cards only for real dilemmas.
+- **Everybody and every friend matters.** Saying hi always gives something, shown before you stop; each shiba friend has a power of its own while they're along.
+- **Awards are always in view:** three places under the list from the start, and on the end card with the basket and three paw prints.
 - **Intuitive first.** Anything special on the street says what it is and what to do about it, the obvious action always works
   (never luck), and text stays up long enough to read.
 - **One place for words, one at a time.** Choices, hints and messages all go at the top, same spot, same box, same print (`view/messageBox.ts`), never two
-  together. On the street: only a small arrow over the thing.
+  together. On the street: only the small marks over things.
   Never slow or pause the walk for reading: it looks like a bug.
-- Keep the HUD minimal: top left strength and mood, top right time and list, with the good deeds done so far right under it, words between them; nothing else at the top. The owners' lines are upbeat and specific.
+- Keep the HUD minimal: top left strength and mood, top right time and list, with the awards right under it, words between them; nothing else at the top. The owners' lines are upbeat and specific.

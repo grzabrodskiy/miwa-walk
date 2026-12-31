@@ -1,7 +1,7 @@
 import { Container, Graphics, type PointData } from 'pixi.js';
 import { clamp01, lerp, smoothstep } from '@/core/math';
 import { Spring } from '@/core/Spring';
-import { drawArrow, drawNoGo } from './messageBox';
+import { drawMark, drawNoGo } from './messageBox';
 import { PALETTE, shade } from './palette';
 import { GROUND_Y } from './projection';
 import {
@@ -50,7 +50,7 @@ export class DoorView {
   private readonly interior = new Graphics();
   private readonly interiorMask = new Graphics();
   private readonly g = new Graphics();
-  private readonly promptArrow = drawArrow(new Graphics());
+  private readonly promptArrow = drawMark(new Graphics(), 'enter');
   private readonly promptNoGo = drawNoGo(new Graphics());
   private promptTime = 0;
   /** Bigger on phones, where the world is drawn small (set by the scene). */

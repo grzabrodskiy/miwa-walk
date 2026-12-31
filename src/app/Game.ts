@@ -24,6 +24,7 @@ import { RotateHint } from '@/view/RotateHint';
 import { OptionsMenu, type MenuAction, type MenuChoice } from '@/view/OptionsMenu';
 import { PALETTE } from '@/view/palette';
 import { AlbumPanel } from '@/view/AlbumPanel';
+import { Lessons } from '@/view/lessons';
 import { Album, deviceStorage } from './album';
 import { StreetMemory } from './StreetMemory';
 import { meetAgain, NO_PAST, type Past } from '@/sim/past';
@@ -95,6 +96,7 @@ export class Game {
   private readonly menu = new OptionsMenu();
   private readonly album = new Album(deviceStorage());
   private readonly memory = new LineMemory(deviceStorage());
+  private readonly lessons = new Lessons(deviceStorage());
   /** What Miwa wished for last time: something else today. */
   private lastWish: WishId | undefined;
   private readonly street = new StreetMemory(deviceStorage());
@@ -323,6 +325,7 @@ export class Game {
       past,
       input: this.input,
       memory: this.memory,
+      lessons: this.lessons,
       isTouch: this.isTouch,
       onNewWalk: () => (this.newWalkPending = true),
       owner: this.owner,

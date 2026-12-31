@@ -40,6 +40,11 @@ export type PeopleMoment =
   | 'kind'
   /** She's given them her paw. */
   | 'paw'
+  /** …and you've stopped to say hi: something for you, as pictured. */
+  | 'giftTreat'
+  | 'giftRest'
+  | 'giftTip'
+  | 'giftCheer'
   /** They've something for you, at a price (sim/asks.ts); and how that went. */
   /** Is this their wallet? It isn't; it is! And another walk: a friend for life, or not at all. */
   | 'notMine'
@@ -57,6 +62,62 @@ export type PeopleMoment =
   | 'askLeft';
 
 const EVERYONE: Record<PeopleMoment, readonly string[]> = {
+  giftTreat: [
+    'I keep these for good dogs. Here!',
+    'One biscuit, for the lady!',
+    'Pocket biscuit! Don’t ask why.',
+    'Here, for the road, gorgeous!',
+    'My dog won’t mind sharing!',
+    'Somebody’s earned a treat!',
+    'I was saving it for a star!',
+    'Bone-shaped! I thought of you.',
+    'For later, you beauty!',
+    'Such manners deserve a biscuit!',
+    'Take one! She’s an angel!',
+    'I bought these hoping to meet her!',
+  ],
+  giftRest: [
+    'Catch your breath, you two!',
+    'You look puffed! Have some tea.',
+    'Hot tea? She’s a strong girl!',
+    'Lean here a minute, dear.',
+    'She keeps you fit! Here, sip.',
+    'Rest those arms! What a puller!',
+    'My flask’s still warm. Have some!',
+    'Take five! I’ll admire Miwa.',
+    'A sip and you’re good as new!',
+    'All that walking! Drink up.',
+    'Strong dog! Strong tea for you!',
+    'Sit, sit! Miwa’s in charge now.',
+  ],
+  giftTip: [
+    'That shop? I’ve just come by it!',
+    'I know the place! That way!',
+    'You want the one along there!',
+    'They’ve plenty in! Go that way.',
+    'Follow Miwa’s nose, just there!',
+    'I saw it in the window! Go!',
+    'Oh, I shop there! That way, love.',
+    'Clever girl, she knows the way!',
+    'Just along there. Tell them hi!',
+    'Hurry, they had a few left!',
+    'My cousin runs it! That way!',
+    'Let me point you both right!',
+  ],
+  giftCheer: [
+    'Who’s the best dog? You are!',
+    'Ear rub! There. And another!',
+    'You’ve made my day, Miwa!',
+    'That tail! It’s wagging! At me!',
+    'I could cuddle you all day!',
+    'Chin scratch? Oh, you like that!',
+    'Best dog on the whole street!',
+    'What a smile! Look at that!',
+    'You’re even softer up close!',
+    'Such a good, good, GOOD girl!',
+    'Come and see me again, Miwa!',
+    'I’m telling everyone we’ve met!',
+  ],
   notMine: [
     'Not mine, but what a kind dog!',
     'That’s not my face, sweetie!',

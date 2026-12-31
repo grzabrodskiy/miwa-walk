@@ -1,17 +1,21 @@
 import type { InputFrame } from '@/sim/types';
 
-export const ACTIONS = ['walk', 'walkBack', 'treat', 'scream', 'enter', 'pet', 'see'] as const;
+export const ACTIONS = ['walk', 'walkBack', 'enter', 'pet', 'act', 'treat', 'scream'] as const;
 export type Action = (typeof ACTIONS)[number];
 
-/** Physical key codes (KeyboardEvent.code), so bindings survive non-QWERTY layouts. */
+/**
+ * The arrows are for where you go and who you're with: ← → along the street, ↑ in at a door, ↓ to pet
+ * Miwa. E (or Enter) is for whatever's marked out on the pavement.
+ * Physical key codes (KeyboardEvent.code), so bindings survive non-QWERTY layouts.
+ */
 export const DEFAULT_BINDINGS: Record<Action, readonly string[]> = {
   walk: ['ArrowRight', 'KeyD'],
   walkBack: ['ArrowLeft', 'KeyA'],
   treat: ['Space', 'KeyT', 'KeyL'],
   scream: ['KeyS', 'KeyI'],
-  enter: ['ArrowUp', 'KeyW', 'KeyE', 'Enter'],
-  pet: ['KeyC', 'KeyK', 'ArrowDown'],
-  see: [], // (a press on the thing itself; with keys, you stand still)
+  enter: ['ArrowUp', 'KeyW'],
+  pet: ['ArrowDown', 'KeyC', 'KeyK'],
+  act: ['KeyE', 'Enter', 'KeyJ'],
 };
 
 /**
@@ -103,7 +107,7 @@ export class InputManager {
       enterPressed: this.pressed.has('enter'),
       petPressed: this.pressed.has('pet'),
       petHeld: this.isDown('pet'),
-      seePressed: this.pressed.has('see'),
+      actPressed: this.pressed.has('act'),
     };
     if (frame.enterPressed && this.door !== null) frame.enterDoor = this.door;
     this.door = null;

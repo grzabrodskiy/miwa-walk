@@ -1,7 +1,8 @@
 import { clamp } from '@/core/math';
+import { type PadGeometry, padKeyAt } from './padKeys';
 
-// Where the touch controls go: the left thumb walks (a back/forward pad in its corner),
-// the right thumb does everything else (an arc of buttons in the other). Sizes here are
+// Where the touch controls go: the left thumb has the arrows (along the street, in at a
+// door, down to Miwa), the right thumb the buttons: do something, a treat, a scream. Sizes here are
 // real screen pixels, since thumbs don't scale with the screen; the result is in the HUD's
 // own units. Pure, so every phone size can be tested (touchLayout.test.ts).
 
@@ -19,11 +20,11 @@ export interface Circle {
   y: number;
   r: number;
 }
-export type TouchButton = 'treat' | 'pet' | 'scream' | 'enter';
+export type TouchButton = 'act' | 'treat' | 'scream';
 
 export interface TouchLayout {
-  /** The walking pad: centre, size, and where back turns into forward. */
-  pad: { x: number; y: number; w: number; h: number; split: number };
+  /** The arrows. */
+  pad: PadGeometry;
   /** A thumb that lands anywhere in here is on the pad (from the corner of the screen). */
   padZone: { x: number; y: number; w: number; h: number };
   buttons: Record<TouchButton, Circle>;
@@ -34,18 +35,16 @@ export interface TouchLayout {
 }
 
 /**
- * The buttons, from the bottom-right corner in to their centres (px): an even square, all
- * one size. Treat and Pet are under the resting thumb; Enter (only there at a door) and
- * Scream a short reach up.
+ * The buttons, from the bottom-right corner in to their centres (px), all one size. The one that does
+ * things and Treat are under the resting thumb; Scream's a short reach up.
  */
 const BUTTONS: Record<TouchButton, Circle> = {
   treat: { x: 31, y: 31, r: 31 },
-  pet: { x: 106, y: 31, r: 31 },
-  enter: { x: 106, y: 106, r: 31 },
+  act: { x: 106, y: 31, r: 31 },
   scream: { x: 31, y: 106, r: 31 },
 };
-/** The pad's as tall as a button is wide; back and forward get half each. */
-const PAD = { w: 156, h: 62 };
+/** An arrow key, with the room round it. */
+const CELL = 64;
 const MARGIN = 14;
 /** A near miss still counts, this far outside a control (px). */
 export const SLOP = 9;
@@ -67,20 +66,18 @@ export function touchLayout(
   const bottom = height - edge(insets.bottom);
   const at = (b: Circle): Circle => ({ x: right - u(b.x), y: bottom - u(b.y), r: u(b.r) });
   const buttons = {
+    act: at(BUTTONS.act),
     treat: at(BUTTONS.treat),
-    pet: at(BUTTONS.pet),
-    enter: at(BUTTONS.enter),
     scream: at(BUTTONS.scream),
   };
   const all = Object.values(buttons);
-  const top = Math.min(...all.map((b) => b.y - b.r));
+  const cell = u(CELL);
+  const padTop = bottom - cell * 2 - u(SLOP);
+  const top = Math.min(padTop, ...all.map((b) => b.y - b.r));
   const zoneX = Math.min(...all.map((b) => b.x - b.r)) - u(SLOP);
-  const w = u(PAD.w);
-  const h = u(PAD.h);
-  const padTop = bottom - h - u(SLOP * 2);
   return {
-    pad: { x: left + w / 2, y: bottom - h / 2, w, h, split: left + w / 2 },
-    padZone: { x: 0, y: padTop, w: left + w + u(SLOP * 1.5), h: height - padTop },
+    pad: { x: left + cell * 1.5, y: bottom - cell / 2, cell },
+    padZone: { x: 0, y: padTop, w: left + cell * 3 + u(SLOP), h: height - padTop },
     buttons,
     buttonZone: { x: zoneX, y: top - u(SLOP), w: width - zoneX, h: height - top + u(SLOP) },
     top,
@@ -96,7 +93,12 @@ export function streetDirection(x: number, ownerX: number, facing: -1 | 1, body:
   return x < ownerX ? -1 : 1;
 }
 
-/** Which way the pad goes with a thumb at `x` (`now`: it takes a real move to change). */
-export function padDirection(l: TouchLayout, x: number, now: -1 | 0 | 1 = 0): -1 | 1 {
-  return x > l.pad.split - now * l.pad.w * 0.05 ? 1 : -1;
+/**
+ * Which key a thumb at (`x`, `y`) is on. Once it's walking (`now`) it only ever changes direction, and
+ * takes a real move to: it doesn't pet or go in at a door just by sliding across.
+ */
+export function padKey(pad: PadGeometry, x: number, y: number, now: -1 | 0 | 1 = 0) {
+  const key = padKeyAt(pad, x, y);
+  if (now === 0 || key === 'back' || key === 'walk') return key;
+  return now < 0 ? 'back' : 'walk';
 }

@@ -109,6 +109,14 @@ export const PALETTE = {
   },
 } as const;
 
+/** The controls' colours: the mark over a thing on the street is the colour of what you press for it. */
+export const KEY_COLORS = {
+  walk: 0xd9cdb8,
+  enter: 0xf2c46b,
+  pet: 0x8fc6a8,
+  act: 0x86b6d9,
+} as const;
+
 /** Multiplies RGB by (1 - amount); negative amounts lighten toward white. */
 export function shade(color: number, amount: number): number {
   const r = (color >> 16) & 0xff;

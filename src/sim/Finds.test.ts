@@ -60,7 +60,7 @@ const upTo = (sim: WalkSim) =>
   );
 const has = (type: SimEvent['type']) => (es: SimEvent[]) => es.some((e) => e.type === type);
 /** Stood there, pressing the button when it's for something. */
-const press = (sim: WalkSim) => ({ move: 0 as const, enterPressed: sim.deed !== null });
+const press = (sim: WalkSim) => ({ move: 0 as const, actPressed: sim.deed !== null });
 const ended = (es: SimEvent[]) => es.find((e) => e.type === 'findEnd');
 
 describe('surprises', () => {
@@ -91,12 +91,12 @@ describe('surprises', () => {
 
   it('nothing tempts her while she has company, and it goes after a while', () => {
     for (const kind of ['ball', 'butterfly', 'pigeon', 'friend'] as const) {
-      const sim = street(kind);
+      const sim = street(kind, 'mochi'); // (of her friends, she's the calming one)
       sim.weather.step = () => {}; // (dry)
       walk(sim, has('find'));
       sim.spawnCat(6, { tempting: true });
       sim.shiba.phaseDuration = 0; // (her own whims would be due, too)
-      const seen = walk(sim, has('findEnd'));
+      const seen = walk(sim, has('findEnd'), undefined, F.stay.friend + 5);
       expect(seen.filter((e) => e.type === 'behaviorStart' && e.behavior !== 'snub')).toEqual([]);
       expect(seen).toContainEqual(expect.objectContaining({ type: 'catSpotted', ignored: true }));
       expect(ended(seen)).toMatchObject({ kind, how: 'done' });
@@ -224,6 +224,9 @@ describe('surprises', () => {
     const home = sim.dogs[0]!.x;
     const seen = walk(sim, has('find'));
     expect(seen.find((e) => e.type === 'find')).toMatchObject({ kind: 'friend', friend: who });
+    // (Nothing else about to stop for.)
+    sim.shiba.phaseDuration = 1e6;
+    sim.scentSpots.length = sim.cats.length = 0;
     let far = 0;
     for (let t = 0; t < 12; t += DT) {
       sim.step(DT, { ...EMPTY_INPUT, move: 1 });
@@ -233,7 +236,7 @@ describe('surprises', () => {
       far = Math.max(far, friend.x - home);
     }
     expect(far).toBeGreaterThan(8);
-    for (let t = 0; t < 40; t += DT) sim.step(DT, EMPTY_INPUT);
+    for (let t = 0; t < F.stay.friend + 25; t += DT) sim.step(DT, EMPTY_INPUT);
     expect(friend.state).toBe('sitting');
     expect(friend.x).toBe(home);
   });
@@ -291,7 +294,7 @@ describe('surprises', () => {
       const seen = walk(
         sim,
         has('findEnd'),
-        () => ({ move: -1, enterPressed: sim.deed?.id === 'give' }),
+        () => ({ move: -1, actPressed: sim.deed?.id === 'give' }),
         40,
       );
       expect(ended(seen)).toMatchObject({ kind: 'glove', how: 'returned' });
@@ -385,8 +388,8 @@ describe('surprises', () => {
       expect(has('find')(stood)).toBe(false);
       expect(sim.special).toMatchObject({ kind });
       const word = { butterfly: 'meet', kittens: 'meet', puppy: 'help' } as Record<string, string>;
-      expect(sim.deed).toMatchObject({ id: word[kind] ?? 'fetch', chunk: null });
-      expect(sim.allows('enter')).toBe(true);
+      expect(sim.deed).toMatchObject({ id: word[kind] ?? 'fetch' });
+      expect(sim.allows('act')).toBe(true);
       const seen = walk(sim, has('find'), press, 12);
       expect(seen).toContainEqual(expect.objectContaining({ type: 'find', kind }));
       expect(sim.special).toBeNull();
@@ -420,7 +423,7 @@ describe('surprises', () => {
     for (let i = 0; i < 6; i++) sim.barred.add(i); // (no doors in the way)
     walk(sim, () => sim.special !== null, undefined, 8);
     expect(sim.inReach(sim.special!)).toBe(false);
-    const tap = { move: 0, seePressed: true } as const;
+    const tap = { move: 0, actPressed: true } as const;
     const far = Math.abs(sim.special!.x - sim.owner.x);
     sim.step(DT, { ...EMPTY_INPUT, ...tap });
     expect(has('kittensSpotted')(sim.drainEvents())).toBe(false);
@@ -457,13 +460,16 @@ describe('surprises', () => {
             tried.add(on.x);
             pressed[on.kind] = (pressed[on.kind] ?? 0) + 1;
           }
-          sim.step(DT, { ...EMPTY_INPUT, move: 1, enterPressed: go });
+          sim.step(DT, { ...EMPTY_INPUT, move: 1, actPressed: go });
           const done = sim
             .drainEvents()
             .some(
               (e) =>
                 (e.type === 'find' && e.kind === on?.kind) ||
                 (e.type === 'treatShared' && on?.kind === 'shy') ||
+                (e.type === 'hello' && on?.kind === 'person') ||
+                (e.type === 'dogFriend' && on?.kind === 'dog') ||
+                (e.type === 'catFriend' && on?.kind === 'cat') ||
                 (e.type === 'ask' && e.how === 'agreed' && on?.kind === 'swap') ||
                 (on && ['photo', 'gossip'].includes(on.kind) && sim.asking),
             );
@@ -490,7 +496,7 @@ describe('surprises', () => {
       () => ({ move: 1 }),
       8,
     );
-    sim.step(DT, { ...EMPTY_INPUT, move: 1, enterPressed: true });
+    sim.step(DT, { ...EMPTY_INPUT, move: 1, actPressed: true });
     walk(
       sim,
       () => Math.abs(sim.special!.x - sim.owner.x) < F.standWithin - 0.3,

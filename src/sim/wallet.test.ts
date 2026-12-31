@@ -58,7 +58,7 @@ const onward = (sim: WalkSim, ask: (chunk: number) => boolean, until: SimEvent['
     60,
     () => {
       const at = sim.deed?.id === 'ask' ? sim.people.find((p) => p.x === sim.deed!.x)! : null;
-      return { move: 1, enterPressed: at !== null && ask(at.chunk) };
+      return { move: 1, actPressed: at !== null && ask(at.chunk) };
     },
     has(until),
   );

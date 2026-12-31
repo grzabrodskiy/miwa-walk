@@ -39,6 +39,8 @@ export class Friend {
   /** In a game: what they're up to, and with whom. */
   move: PlayMove | null = null;
   mate: Friend | null = null;
+  /** Been for a walk with her today (once is enough: then somebody else's turn). */
+  walked = false;
   /** Been in a game today (one a walk, unless Miwa brings them to another). */
   played = false;
   /** Following: which way they were all going when this one set off. */

@@ -1,4 +1,6 @@
 import { hash2, Rng } from '@/core/Rng';
+import { TUNING } from './tuning';
+import type { HelloGift } from './types';
 import { doorAt, FACADE_CHUNK_M, facadeLayout, GROUND_CHUNK_M, streetProp } from './street';
 
 /** Somebody standing outside a building. Who they are is up to the view (view/people/cast). */
@@ -9,6 +11,16 @@ export interface Stander {
   x: number;
   /** The side their free hand is on (screen side): the open side, toward the door. */
   side: -1 | 1;
+  /** What they've got for you, if you stop and say hi. */
+  gift?: HelloGift;
+}
+
+/** …which is theirs alone: the same person has the same thing, however the walk's going. */
+export function giftOf(seed: number, chunk: number): HelloGift {
+  const { gifts } = TUNING.hello;
+  const kinds = Object.keys(gifts) as HelloGift[];
+  const rng = new Rng(hash2(seed ^ 0x61f7, chunk));
+  return kinds[rng.weightedIndex(kinds.map((k) => gifts[k]))]!;
 }
 
 /** Chance somebody's out in front of a building. */

@@ -50,7 +50,7 @@ describe('people with something for you', () => {
     run(3);
     expect(how()).toEqual([]);
     expect(sim.deed?.id).toBe('pose');
-    run(DT, { enterPressed: true });
+    run(DT, { actPressed: true });
     run(A.photo.takes + 0.5);
     expect(how()).toEqual(['start', 'done']);
     expect(sim.treats).toBe(treats + A.photo.treats);
@@ -60,7 +60,7 @@ describe('people with something for you', () => {
   it('…walk on in the middle of it, and there’s neither', () => {
     const { sim, run, how } = meet('photo');
     const treats = sim.treats;
-    run(DT, { enterPressed: true });
+    run(DT, { actPressed: true });
     run(1);
     run(1.5, { move: 1 });
     expect(how()).toEqual(['start', 'left']);
@@ -74,13 +74,13 @@ describe('people with something for you', () => {
     const { treats } = m.sim;
     m.run(DT * 2, { move });
     expect(m.sim.deed?.id).toBe('help');
-    m.sim.step(DT, { ...EMPTY_INPUT, enterPressed: true });
+    m.sim.step(DT, { ...EMPTY_INPUT, actPressed: true });
     expect(m.sim.visit).toBeNull(); // (a word with him, that's all)
     const to = doorAt(42, m.ask.chunk).x;
     for (let t = 0; t < 8 && Math.abs(to - m.sim.owner.x) > 0.3; t += DT)
       m.run(DT, { move: to > m.sim.owner.x ? 1 : -1 });
     m.run(1);
-    expect(m.sim.deed?.id).toBe('buy');
+    expect(m.sim.doorDeed?.id).toBe('buy');
     m.sim.step(DT, { ...EMPTY_INPUT, enterPressed: true });
     expect(m.sim.visit?.chunk).toBe(m.ask.chunk);
     const door = m.sim.visit!.doorX;
@@ -107,7 +107,7 @@ describe('people with something for you', () => {
       for (let t = 0; t < 8 && sim.deed?.id !== 'give'; t += DT) run(DT, { move: back });
       run(1);
       expect(how()).toEqual(['agreed', 'bought']);
-      run(DT, { enterPressed: true });
+      run(DT, { actPressed: true });
       for (let t = 0; t < 4 && !ask.done; t += DT) run(DT); // (up to him you walk)
       expect(how()).toEqual(['agreed', 'bought', 'done']);
       expect(sim.needs(what)).toBe(false);
@@ -148,7 +148,7 @@ describe('people with something for you', () => {
     run(A.gossip.takes + 1);
     expect(how()).toEqual(['start']);
     expect(sim.deed?.id).toBe('listen');
-    run(DT, { enterPressed: true });
+    run(DT, { actPressed: true });
     expect(sim.deed).toBeNull();
     run(A.gossip.takes);
     expect(how()).toEqual(['start', 'done']);

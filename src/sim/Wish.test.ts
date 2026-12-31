@@ -101,7 +101,7 @@ describe('her secret wish', () => {
     until(wait, () => wait.wish!.showing?.at === 'stick', 1, 60);
     wait.step(DT, on());
     expect(wait.deed?.id).toBe('fetch');
-    wait.step(DT, on({ enterPressed: true }));
+    wait.step(DT, on({ actPressed: true }));
     expect(granted(until(wait, () => wait.wish!.granted, 0, 5))).toBe(true);
     expect(wait.company?.kind).toBe('stick');
 
@@ -112,7 +112,7 @@ describe('her secret wish', () => {
     expect(back.wish!.level).toBe(2);
     expect(back.owner.x).toBeGreaterThan(stick!.x);
     until(back, () => back.deed?.id === 'fetch', -1, 30);
-    back.step(DT, on({ enterPressed: true }));
+    back.step(DT, on({ actPressed: true }));
     until(back, () => back.wish!.granted, 0, 6);
     expect(stick!.taken).toBe(true);
     // (Not hers for ever: she puts it down.)
@@ -131,12 +131,12 @@ describe('her secret wish', () => {
         sim.step(DT, on());
         const door = sim.doorNearby;
         if (door && Math.abs(door.x - sim.owner.x) <= TUNING.shops.inFront) {
-          expect(sim.deed?.chunk).toBe(door.chunk); // (right in front of a door, it's the door)
+          expect(sim.doorDeed?.chunk).toBe(door.chunk); // (in front of a door, you could do either)
           continue;
         }
         expect(sim.special?.kind).toBe('stick');
         expect(sim.deed?.id).toBe('fetch');
-        sim.step(DT, on({ enterPressed: true }));
+        sim.step(DT, on({ actPressed: true }));
         expect(granted(until(sim, () => sim.wish!.granted, 0, 6))).toBe(true);
         expect(sim.sticks[1]!.taken).toBe(true);
       }
@@ -149,7 +149,7 @@ describe('her secret wish', () => {
     const { x } = sim.sticks[2]!;
     sim.owner.x = sim.owner.prevX = x - 1;
     sim.shiba.x = sim.shiba.prevX = x + 0.3;
-    sim.step(DT, on({ enterPressed: true }));
+    sim.step(DT, on({ actPressed: true }));
     until(sim, () => sim.sticks[2]!.taken, 0, 6);
     expect(sim.company?.kind).toBe('stick');
   });

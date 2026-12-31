@@ -13,6 +13,8 @@ import { MOMENTS, type PhotoKind } from './photos/moments';
 import type { AlbumKind } from './photos/pages';
 import { polaroid, polaroidHeight } from './photos/polaroid';
 import { type WalkDiary, writeStory } from './walkDiary';
+import { type Paw, pawsFor, AWARDS_WANTED, type Win } from './wins';
+import { awardTile, emptyPlace } from './WinsCard';
 
 const U = PALETTE.ui;
 const DONE = 0x8fc6a8;
@@ -20,6 +22,7 @@ const HURRY = 0xf2b544;
 /** Miwa's mood line on the ribbon (warm, not red: red is hers and the owner's hair). */
 const MOOD_LINE = 0xf0b26a;
 const RAIN = 0x7fa6c9;
+const PAW = 0xf2c46b;
 
 /** The card's design size (the HUD scales it to the screen). */
 export const END_W = 1500;
@@ -61,6 +64,8 @@ export interface EndCardOptions {
   owner: OwnerId;
   isTouch: boolean;
   onNewWalk: () => void;
+  /** What the walk won. */
+  awards: readonly Win[];
   /** The walk's best photos, in the order they happened. */
   photos: readonly CardPhoto[];
   /** Miwa's album: how full it is, and opening it (at a photo, or all of it). */
@@ -143,16 +148,6 @@ export function buildEndCard(o: EndCardOptions): EndCard {
   const miwaTop = caption.y + caption.height + 26;
   card.addChild(section('Miwa', LX, miwaTop));
   card.addChild(moodRibbon(diary, sim.shiba.mood, LX, miwaTop + 42, LW, 104));
-  const finished = text(
-    `Finished the walk ${moodWord(sim.shiba.moodState).toLowerCase()}${diary.smiles ? `, and smiled ${diary.smiles === 1 ? 'once' : `${diary.smiles} times`} along the way` : ''}.`,
-    20,
-    U.textDim,
-    '500',
-    LW,
-  );
-  finished.position.set(LX, miwaTop + 154);
-  card.addChild(finished);
-
   const got = sim.list.filter((e) => e.got).length;
   const end = won ? sim.wonAt : sim.deadline;
   const minutes = Math.round((end / sim.deadline) * sim.deadlineMinutes);
@@ -165,12 +160,8 @@ export function buildEndCard(o: EndCardOptions): EndCard {
     ['Took', `${minutes} min`],
     ['Shops', `${diary.shopVisits}`],
     ['Petted', `${diary.strokes}`],
-    ['Treats', `${diary.treats}`],
-    ['Held firm', `${diary.held}`],
-    ['Cats chased', `${diary.chases}`],
-    ['Dogs met', `${diary.dogsMet.length + diary.yappy.length}`],
   ];
-  const statsTop = finished.y + finished.height + 18;
+  const statsTop = miwaTop + 160;
   const colW = LW / 4;
   stats.forEach(([k, v], i) => {
     const x = LX + (i % 4) * colW;
@@ -182,6 +173,7 @@ export function buildEndCard(o: EndCardOptions): EndCard {
     if (key.width > colW - 10) key.scale.set((colW - 10) / key.width);
     card.addChild(value, key);
   });
+  card.addChild(awardsRow(o.awards, LX, statsTop + 82, LW));
 
   // ---- Right: title, stamp, against the clock, the story.
   const spare = won
@@ -202,6 +194,9 @@ export function buildEndCard(o: EndCardOptions): EndCard {
     62,
   );
   title.position.set(RX, top + 40);
+  // (Room for the paw prints beside it.)
+  title.scale.set(Math.min(1, (RW - 310) / title.width));
+  title.y += (62 * (1 - title.scale.x)) / 2;
   // The verdict: a stamp on the photo's corner, like a sticker on a snapshot.
   const verdict = stamp(
     ending ? ENDINGS[ending.id].title : story.verdict,
@@ -214,6 +209,8 @@ export function buildEndCard(o: EndCardOptions): EndCard {
   const tale = text(story.story, 27, U.text, '400', RW);
   tale.position.set(RX, subtitle.y + subtitle.height + 16);
   card.addChild(title, subtitle, tale, verdict);
+  const paws = pawsFor({ won, awards: o.awards.length, mood: sim.shiba.moodState });
+  card.addChild(pawPrints(paws, R, top + 74));
 
   // ---- Right, below: the basket.
   const basketTop = tale.y + tale.height + 34;
@@ -323,6 +320,56 @@ function newSticker(x: number, y: number): Container {
   c.addChild(new Graphics().circle(0, 0, 29).fill(HURRY), t);
   c.position.set(x, y);
   c.rotation = 0.2;
+  return c;
+}
+
+/** Three things to have done well, whatever became of the others. */
+function pawPrints(paws: readonly Paw[], right: number, y: number): Container {
+  const c = new Container();
+  paws.forEach(({ name, got }, i) => {
+    const x = right - 46 - (paws.length - 1 - i) * 98;
+    const g = new Graphics();
+    g.ellipse(0, 9, 17, 14);
+    for (const [px, py] of [
+      [-21, -5],
+      [-8.5, -18],
+      [8.5, -18],
+      [21, -5],
+    ] as const)
+      g.ellipse(px, py, 6.8, 8.6);
+    if (got) g.fill(PAW);
+    else g.stroke({ width: 2.4, color: U.textDim, alpha: 0.5 });
+    g.position.set(x, y - 6);
+    const t = text(name, 15, got ? PAW : U.textDim, '600');
+    t.anchor.set(0.5, 0);
+    t.position.set(x, y + 26);
+    c.addChild(g, t);
+  });
+  return c;
+}
+
+/** What the walk won, each with its name under it, and room for what it takes to earn the paw print. */
+function awardsRow(all: readonly Win[], x: number, y: number, w: number): Container {
+  const c = new Container();
+  c.addChild(section(`Awards  ${all.length}`, x, y));
+  const n = Math.max(AWARDS_WANTED, all.length);
+  const step = Math.min(112, w / n);
+  const s = Math.min(1.35, (step - 8) / 38);
+  for (let i = 0; i < n; i++) {
+    const it = all[i];
+    const cx = x + step * (i + 0.5);
+    const tile = it ? awardTile(it) : emptyPlace(0, 0);
+    tile.scale.set(s);
+    tile.position.set(cx, y + 68);
+    c.addChild(tile);
+    if (!it || step < 84) continue;
+    const t = text(it.name, 15, U.textDim, '500', step - 6);
+    t.style.align = 'center';
+    t.style.lineHeight = 17;
+    t.anchor.set(0.5, 0);
+    t.position.set(cx, y + 98);
+    c.addChild(t);
+  }
   return c;
 }
 

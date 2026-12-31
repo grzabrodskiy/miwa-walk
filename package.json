@@ -8,6 +8,7 @@
     "build": "pnpm typecheck && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.node.json",
+    "balance": "bash scripts/balance.sh",
     "test": "vitest run",
     "test:watch": "vitest",
     "lint": "eslint .",

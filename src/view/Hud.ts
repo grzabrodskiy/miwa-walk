@@ -11,11 +11,13 @@ import {
 import { clamp01, damp, lerp } from '@/core/math';
 import type { Action, InputManager } from '@/input/InputManager';
 import { TUNING } from '@/sim/tuning';
-import type { BehaviorId, MoodState, SimEvent } from '@/sim/types';
+import type { MoodState, SimEvent } from '@/sim/types';
 import type { Verb, WalkSim } from '@/sim/WalkSim';
 import { Notes } from './reading';
 import { BOX_PAD, boxText, messageBox } from './messageBox';
-import { PALETTE, UI_FONT, UI_FONT_SCALE } from './palette';
+import { KEY_COLORS, PALETTE, UI_FONT, UI_FONT_SCALE } from './palette';
+import { ArrowPad } from './ArrowPad';
+import type { PadGeometry, PadKey } from './padKeys';
 import { buildEndCard, type EndCard, type EndCardOptions, END_H, END_W, moodWord } from './EndCard';
 import { drawItem, itemName } from './shopItems';
 import type { Activity } from './homePicture';
@@ -25,19 +27,31 @@ import { safeInsets } from './safeArea';
 import {
   type Insets,
   NO_INSETS,
-  padDirection,
+  padKey,
   SLOP,
   type TouchButton,
   touchLayout,
   type TouchLayout,
 } from './touchLayout';
 import { ChoiceStrip } from './ChoiceStrip';
-import { cardsFor, type Choice, DEED_WORDS, littleThing, type Notice, PRESS } from './choices';
+import {
+  answerTo,
+  cardsFor,
+  type Choice,
+  DEED_WORDS,
+  DOOR_WORDS,
+  FRIEND_POWERS,
+  type Lesson,
+  lessonFor,
+  type Notice,
+} from './choices';
+import { FRIEND_LOOKS } from './finds/FriendView';
+import { Lessons } from './lessons';
 import { polaroid, polaroidHeight } from './photos/polaroid';
 import type { WalkDiary } from './walkDiary';
 import { walletOwnerAt } from './people/cast';
 import { WinsCard } from './WinsCard';
-import { winOf } from './wins';
+import { Awards } from './wins';
 import type { OwnerId } from '@/scenes/voices';
 
 const U = PALETTE.ui;
@@ -80,25 +94,41 @@ function barWord(text: string): Text {
   return t;
 }
 
+type Button = Exclude<Verb, 'walk' | 'enter' | 'pet'>;
 interface ButtonSpec {
-  action: Exclude<Verb, 'walk'>;
+  action: Button;
   title: string;
   key: string;
   color: number;
 }
 
+/** (Going places, and Miwa herself, are on the arrows.) */
 const BUTTONS: ButtonSpec[] = [
-  { action: 'enter', title: 'Enter', key: 'W / ↑', color: 0xf2c46b },
-  { action: 'pet', title: 'Pet', key: 'C / ↓', color: 0x8fc6a8 },
+  { action: 'act', title: DEED_WORDS.hi, key: 'E', color: KEY_COLORS.act },
   { action: 'treat', title: 'Treat', key: 'Space', color: U.treat },
   { action: 'scream', title: 'Scream', key: 'S', color: 0xa77bc8 },
 ];
+/** How a control's named where it's written about. */
+const KEYS: Readonly<Record<Exclude<Verb, 'walk'>, readonly [touch: string, keyboard: string]>> = {
+  enter: ['Tap ▲', 'Press ↑'],
+  pet: ['Tap ▼', 'Press ↓'],
+  act: ['Tap the blue button', 'Press E'],
+  treat: ['Tap Treat', 'Press Space'],
+  scream: ['Tap Scream', 'Press S'],
+};
+/** The arrows with a mouse: a key and the room round it. */
+const PAD_CELL = 72;
+const PAD_ACTIONS: Readonly<Record<PadKey, Action>> = {
+  back: 'walkBack',
+  walk: 'walk',
+  enter: 'enter',
+  pet: 'pet',
+};
 
-/** Choices and notices are up this long (s), then out of the way. */
+/** Choices are up this long (s), then out of the way. */
 const CARDS_S = 7;
-/** A little thing she does all the time is explained this many times (till the page's shut). */
-const TOLD = 2;
-const told = new Map<BehaviorId, number>();
+/** How something works: up at least and at most this long (s), with a rest before the next. */
+const LESSON_S = { least: 3.2, most: 6, rest: 5 } as const;
 
 /**
  * Minimal HUD. Long-term most of this goes diegetic (owner posture shows
@@ -107,19 +137,15 @@ const told = new Map<BehaviorId, number>();
 export class Hud {
   readonly root = new Container();
   private readonly walkArea = new Container();
-  /** Touch: the left thumb's back/forward pad, and the no-walk zone round the buttons. */
+  /** The arrows, and the no-walk zone round the buttons on a touch screen. */
   private readonly pad = new Container();
-  private readonly padArt = new Graphics();
-  private padShown = '';
+  private readonly arrows = new ArrowPad();
+  private padAt: PadGeometry = { x: 0, y: 0, cell: PAD_CELL };
   private readonly buttonZone = new Container();
   private touch: TouchLayout | null = null;
-  private praiseHintShown = false;
-  /** She's just earned some praise: the button gives a pop (1 → 0). */
-  private praisePop = 0;
-  private due = false;
   private deedPop = 0;
-  /** There's a door here, and no going in. */
-  private noGo = false;
+  /** Seconds each arrow stays lit for having been used. */
+  private readonly padLit = { enter: 0, pet: 0 };
   /** Edges to keep out of (HUD units). */
   private insets: Insets = NO_INSETS;
   private readonly panel = new Graphics();
@@ -162,6 +188,13 @@ export class Hud {
   private cardsEnd = Infinity;
   /** Under it, what she's won along the way. */
   private readonly wins = new WinsCard(label);
+  private readonly awards = new Awards();
+  /** Whoever of Miwa's friends is along: what that does, and how much longer. */
+  private readonly pal = new Container();
+  private readonly palFace = new Graphics();
+  private readonly palBar = new Graphics();
+  private readonly palWord = barWord('');
+  private palOn = 0;
   /**
    * Folded, it's just the pictures; tap / click for the names. (null: till somebody does,
    * it's open as the walk starts, and then folds itself.)
@@ -202,6 +235,9 @@ export class Hud {
     /** Pressing it would do something; and how much longer it's lit from being used (s). */
     on: boolean;
     lit: number;
+    /** It's what would help just now; and the hop it gives when it comes to that. */
+    helps: boolean;
+    pop: number;
   }[] = [];
 
   private shownStrength: number = TUNING.owner.maxStrength;
@@ -213,20 +249,17 @@ export class Hud {
   /** The top of the one place for words, whatever they are; and the toast's gone for a choice (0..1). */
   private boxTop = 0;
   private away = 0;
-  /** What the cards are about, for how long now (s); and which little thing she's up to. */
+  /** What the cards are about, for how long now (s); and what's being explained, and for how long. */
   private cardsAbout = '';
   private cardsUp = 0;
-  private little: BehaviorId | null = null;
+  private lesson: Lesson | null = null;
+  private lessonFor = 0;
+  private lessonRest = 1.5;
   /** Set by the scene: somebody's talking (messages wait), or shouting (choices do too). */
   talking = false;
   shouting = false;
-  private holdHintShown = false;
-  private doorHintShown = false;
   /** It's a snowy day. */
   snowy = false;
-  private duckHintShown = false;
-  private grumpyHintShown = false;
-  private fullHintShown = false;
   /** How long they've stood about, and she'd have let you stroke her (s). */
   private idle = 0;
   private flash = 0;
@@ -242,18 +275,19 @@ export class Hud {
   constructor(
     private readonly input: InputManager,
     private readonly isTouch: boolean,
+    private readonly lessons = new Lessons(null),
   ) {
     // Hold the street (anywhere but the buttons) to walk toward your finger; press the shop
     // door you're at to go in.
     this.walkArea.eventMode = 'static';
-    // Swipe up (from anywhere you'd hold to walk) goes in: the "▲" on a door's sign.
+    // Swipe up (from anywhere you'd hold to walk) goes in, too.
     const swipes = new Map<number, { x: number; y: number; at: number; done: boolean }>();
     const holdStart = (e: FederatedPointerEvent) => {
       if (this.pressCard(e) || this.pressDoor(e)) return;
       const local = this.root.toLocal(e.global);
       swipes.set(e.pointerId, { x: local.x, y: local.y, at: e.timeStamp, done: false });
       const walk = (this.streetSide?.(e.global) ?? 1) < 0 ? 'walkBack' : 'walk';
-      const what = this.hitMiwa?.(e.global) ? 'pet' : this.hitSpecial?.(e.global) ? 'see' : walk;
+      const what = this.hitMiwa?.(e.global) ? 'pet' : this.hitSpecial?.(e.global) ? 'act' : walk;
       input.press(what, `pointer:${e.pointerId}`);
     };
     const holdMove = (e: FederatedPointerEvent) => {
@@ -340,9 +374,13 @@ export class Hud {
     this.toastText.alpha = 0;
 
     this.root.addChild(this.walkArea);
-    if (isTouch) this.addPad();
+    this.addPad();
     this.root.addChild(this.stats);
     this.stats.addChild(this.panel, this.faces, this.ownerButton, this.bar, this.strengthWord);
+    this.palWord.position.set(BAR.x + 12, PAL_ROW);
+    this.palFace.position.set(44, PAL_ROW);
+    this.pal.addChild(this.palFace, this.palBar, this.palWord);
+    this.stats.addChild(this.pal);
     this.moodNudgeText.anchor.set(1, 0.5);
     this.moodNudgeText.alpha = 0;
     this.timer.anchor.set(0, 0.5);
@@ -432,11 +470,6 @@ export class Hud {
     g.stroke({ color: U.text, width: 3.2, cap: 'round', join: 'round' });
   }
 
-  /** A button in a tip: its name on touch screens, with its key on a keyboard. */
-  private key(name: string, key: string): string {
-    return this.isTouch ? name : `${name} (${key})`;
-  }
-
   /** Whose portrait is on the strength card. */
   setOwner(id: OwnerId): void {
     this.ownerId = id;
@@ -465,20 +498,22 @@ export class Hud {
     this.ui = this.uiScale(width, height);
     const ui = this.ui;
     this.stats.position.set(insets.left, insets.top);
-    this.panel
-      .clear()
-      .roundRect(CARD.x, CARD.y, CARD.w, CARD.h, 18)
-      .fill({ color: U.panel, alpha: 0.86 });
     this.stats.scale.set(ui);
     this.list.scale.set(ui);
     this.optionsButton.scale.set(ui);
-    // The gear's along the bottom: in the corner, or (thumbs go there) in the middle.
+    this.padAt = this.touch?.pad ?? {
+      x: 24 + PAD_CELL * 1.5,
+      y: height - 24 - PAD_CELL / 2,
+      cell: PAD_CELL,
+    };
+    this.arrows.place(this.padAt);
+    // The gear's along the bottom, in the middle: the corners are for playing.
     const r = this.gearR;
     const step2 = (r * 2 + (this.touch ? 24 : 12)) * ui;
     const both = this.fsButton.visible ? step2 : 0;
     const gearX = this.touch
       ? (this.touch.padZone.x + this.touch.padZone.w + this.touch.buttonZone.x - both) / 2
-      : (16 + r) * ui;
+      : (width - both) / 2;
     const rowY = height - insets.bottom - (16 + r) * ui;
     this.fsButton.scale.set(ui);
     this.optionsButton.position.set(gearX, rowY);
@@ -516,6 +551,8 @@ export class Hud {
       this.placeTouch(this.touch);
       return;
     }
+    const { x: px0, y: py0, cell } = this.padAt;
+    this.pad.hitArea = new Rectangle(px0 - cell * 1.5, py0 - cell * 1.5, cell * 3, cell * 2);
     const step = 104 * ui;
     const right = width - 64 * ui;
     const y = height - 70 * ui;
@@ -603,6 +640,7 @@ export class Hud {
     if (this.treatCount.text !== treats) this.treatCount.text = treats;
 
     this.updateMood(sim.shiba.mood, sim.shiba.moodState, frameDt);
+    this.updatePal(sim, frameDt);
     this.updateList(sim, frameDt);
 
     this.notes.update(frameDt, this.crowded || this.talking);
@@ -612,43 +650,32 @@ export class Hud {
     const fsOn = this.fullscreen?.isOn() ?? false;
     if (fsOn !== this.fsShown) this.drawFullscreenIcon(fsOn);
 
-    this.noGo = sim.noGo !== null && !sim.visit;
-    if (sim.deed?.id === 'enter' && !this.doorHintShown && !this.notes.showing && !this.crowded) {
-      this.doorHintShown = true; // (once: the first door you reach)
-      const how = this.isTouch ? 'tap it, or Enter,' : this.key('Enter', 'W / ↑');
-      this.toast(`An arrow over a door: ${how} to go in`, 2.6);
-    }
     // One rule for all of them: always there, bright when pressing would do something, grey
     // (and dead) when it wouldn't.
     const visiting = sim.visit !== null;
     const wentIn = visiting && !this.visiting;
     this.visiting = visiting;
-    this.praisePop = damp(this.praisePop, 0, 5, frameDt);
-    // (She's earned a stroke and a good word: the button shines till she's had it.)
-    const due = sim.canPet && sim.shiba.praiseDue && !sim.shiba.praisedOut;
-    if (due && !this.praiseHintShown && !this.notes.showing && !this.choices.up) {
-      this.praiseHintShown = true; // (once: the first time she's earned it)
-      this.toast(`Good girl! ${this.key('Pet', 'C')} her now and she’ll stick by you`, 2.6);
-    }
+    if (wentIn) this.padLit.enter = LIT_S; // (pressed, and it's happening)
+    if (sim.pet) this.padLit.pet = LIT_S;
+    // (What would help just now glows: nobody has to be told.)
+    const answer = answerTo(sim);
     for (const b of this.buttons) {
       const { action } = b.spec;
       const on = sim.allows(action);
-      if (action === 'enter') {
-        if (wentIn || sim.seeing) b.lit = LIT_S; // (pressed, and it's happening)
+      if (action === 'act') {
+        if (sim.seeing) b.lit = LIT_S;
         this.nameDeed(b, sim, frameDt);
-      }
-      if (action === 'pet') {
-        if (sim.pet) b.lit = LIT_S;
-        if (due && !this.due) this.praisePop = 1; // (she's earned it!)
-        this.due = due;
       }
       b.on = on;
       b.lit = Math.max(0, b.lit - frameDt);
       const down = b.lit > 0 || (on && this.input.isDown(action));
       b.c.alpha = down ? 1 : damp(b.c.alpha, on ? 1 : OFF_ALPHA, 10, frameDt);
       b.c.cursor = on ? 'pointer' : 'default';
-      const pop =
-        0.22 * (action === 'pet' ? this.praisePop : action === 'enter' ? this.deedPop : 0);
+      const helps = answer === action && on;
+      if (helps && !b.helps) b.pop = 1;
+      b.helps = helps;
+      b.pop = damp(b.pop, 0, 5, frameDt);
+      const pop = 0.22 * Math.max(b.pop, action === 'act' ? this.deedPop : 0);
       const size = (down ? 0.92 : 1) + pop;
       b.ring.scale.set(size);
       b.cost.position.copyFrom(b.c.position);
@@ -656,37 +683,89 @@ export class Hud {
       b.glow.scale.set(size);
       b.glow.alpha = down
         ? 1
-        : Math.max(
-            pop * 3,
-            damp(b.glow.alpha, action === 'pet' && due ? DUE_GLOW : 0, 12, frameDt),
-          );
+        : Math.max(pop * 3, damp(b.glow.alpha, helps ? HELP_GLOW : 0, 12, frameDt));
     }
     this.showCosts(sim);
     const walks = sim.allows('walk');
-    this.drawPad(walks);
-    this.pad.alpha = damp(this.pad.alpha, walks ? 1 : OFF_ALPHA, 10, frameDt);
+    const { shiba, doorDeed } = sim;
+    const { padLit, input } = this;
+    padLit.enter = Math.max(0, padLit.enter - frameDt);
+    padLit.pet = Math.max(0, padLit.pet - frameDt);
+    const enter = sim.allows('enter');
+    const pet = sim.allows('pet');
+    this.arrows.update({
+      keys: {
+        back: { on: walks, down: walks && input.isDown('walkBack') },
+        walk: { on: walks, down: walks && input.isDown('walk') },
+        enter: {
+          on: enter,
+          down: padLit.enter > 0 || (enter && input.isDown('enter')),
+          glow: answer === 'enter',
+        },
+        pet: {
+          on: pet,
+          down: padLit.pet > 0 || (pet && input.isDown('pet')),
+          glow: answer === 'pet',
+        },
+      },
+      door: DOOR_WORDS[doorDeed?.id ?? 'enter'],
+      room: shiba.praisedOut ? 0 : Math.floor(shiba.praiseRoom + 1e-6),
+      of: TUNING.praise.room,
+      dt: frameDt,
+    });
+  }
+
+  /** A row under Miwa's while a friend's along: their face, what that does, and the time left. */
+  private updatePal(sim: WalkSim, dt: number): void {
+    const { pal, company } = sim;
+    this.palOn = damp(this.palOn, pal ? 1 : 0, 12, dt);
+    const on = this.palOn;
+    this.pal.visible = on > 0.02;
+    this.pal.alpha = on * on;
+    this.panel
+      .clear()
+      .roundRect(CARD.x, CARD.y, CARD.w, CARD.h + PAL_H * on, 18)
+      .fill({ color: U.panel, alpha: 0.86 });
+    if (!pal || !company) return;
+    const word = FRIEND_POWERS[pal].short;
+    if (this.palWord.text !== word) {
+      this.palWord.text = word;
+      this.palWord.scale.set(1);
+      this.palWord.scale.set(Math.min(1, (BAR.w - 24) / this.palWord.width));
+      const { coat } = FRIEND_LOOKS[pal];
+      this.palFace.clear().circle(0, -1, 17).fill({ color: 0xfff8ee, alpha: 0.28 });
+      drawShibaFace(this.palFace, 0, 0, coat.fur, coat.cream, coat.nose);
+    }
+    const { x, w, h } = BAR;
+    const y = PAL_ROW - h / 2;
+    const left = clamp01(1 - company.t / company.stay);
+    this.palBar
+      .clear()
+      .roundRect(x, y, w, h, h / 2)
+      .fill(PAL_BACK)
+      .roundRect(x, y, Math.max(h, w * left), h, h / 2)
+      .fill(KEY_COLORS.act);
   }
 
   /** The button says what it'll do here; a little hop when that's something new. */
   private nameDeed(b: Hud['buttons'][number], sim: WalkSim, dt: number): void {
     this.deedPop = damp(this.deedPop, 0, 5, dt);
     const { deed } = sim;
-    // (Going in: it keeps its word till you're out again.)
+    // (Busy with somebody: it keeps its word till they're done.)
     const word = deed
       ? DEED_WORDS[deed.id]
-      : sim.visit || sim.asking || sim.seeing
+      : sim.asking || sim.seeing
         ? b.title.text
-        : 'Enter';
+        : DEED_WORDS.hi;
     if (b.title.text === word) return;
     b.title.text = word;
     fitTitle(b.title);
-    if (deed && deed.id !== 'enter') this.deedPop = 1;
+    if (deed) this.deedPop = 1;
   }
 
   /**
    * The ring round a button is what's left of what it costs. Treat: a piece for each one in
-   * your pocket. Scream: her breath. Pet: how much more fuss she can take before it goes
-   * to her head.
+   * your pocket. Scream: her breath. (▼ has a dot for each more fuss she can take.)
    */
   private showCosts(sim: WalkSim): void {
     const { shiba } = sim;
@@ -704,12 +783,6 @@ export class Hud {
       } else if (action === 'scream') {
         const breath = 1 - clamp01(shiba.screamCooldown / TUNING.scream.cooldown);
         this.drawRing(b, breath.toFixed(2), breath, b.spec.color);
-      } else if (action === 'pet') {
-        // (How much more she can take; mauve when the next one's too much.)
-        const room = Math.floor(shiba.praiseRoom + 1e-6);
-        const n = TUNING.praise.room;
-        const out = shiba.praisedOut;
-        this.drawRing(b, `${room}`, out ? 1 / n : room / n, out ? RING_LOW : b.spec.color, n);
       }
     }
   }
@@ -733,18 +806,14 @@ export class Hud {
   }
 
   onEvent(e: SimEvent): void {
-    const win = winOf(e);
+    const win = this.awards.onEvent(e);
     if (win) this.wins.add(win);
+    if (e.type === 'petStart') this.padLit.pet = LIT_S;
+    if (e.type === 'find' && e.friend) this.toast(FRIEND_POWERS[e.friend].long, 3, 2);
     // Used (by button, key or door): lit for a moment before it goes grey.
     const used = USED[e.type];
     for (const b of this.buttons) if (b.spec.action === used) b.lit = LIT_S;
     switch (e.type) {
-      case 'heldFirm':
-        if (!this.holdHintShown) {
-          this.holdHintShown = true;
-          this.toast('Held her! Stand still and she can’t bolt', 2.8);
-        }
-        break;
       case 'praise':
         if (e.spoiled)
           this.toast('Too much fuss! It’s gone to her head: she’ll do as she pleases', 3, 1);
@@ -756,31 +825,12 @@ export class Hud {
       case 'treatEmpty':
         this.toast('Out of treats: the pet shop has more', 1.8, 1);
         break;
-      case 'treat':
-        if (e.lasts < TUNING.treats.focusTime * 0.75 && !this.fullHintShown) {
-          this.fullHintShown = true;
-          this.toast('She’s getting full: a treat won’t hold her for long', 2);
-        }
-        break;
-      case 'moodShift':
-        if (e.state === 'grumpy' && !this.grumpyHintShown) {
-          this.grumpyHintShown = true;
-          this.toast('Miwa’s gone stubborn: treats and sniffs win her round', 3);
-        }
-        break;
       case 'bought':
         // The tick lands with a pop (the scene's toast says what it was).
         this.tickKind = e.kind;
         this.tickPop = 1;
         break;
     }
-  }
-
-  /** She wouldn't be stroked: what might help. */
-  petDucked(): void {
-    if (this.duckHintShown) return;
-    this.duckHintShown = true;
-    this.toast(`Not in the mood! A ${this.key('Treat', 'Space')} first might change her mind`, 3);
   }
 
   private updateMood(mood: number, state: MoodState, dt: number): void {
@@ -959,6 +1009,7 @@ export class Hud {
       light,
       owner: this.ownerId,
       isTouch: this.isTouch,
+      awards: this.awards.all,
       onNewWalk: () => this.onNewWalk?.(),
       ...more,
     });
@@ -993,7 +1044,8 @@ export class Hud {
     p.c.scale.set(s);
     p.c.position.set(
       this.insets.left + (16 + PRINT_W / 2 + 6) * this.ui,
-      this.insets.top + (CARD_B + 26 + polaroidHeight(PRINT_W) / 2 + drop * 70) * this.ui,
+      this.insets.top +
+        (CARD_B + PAL_H * this.palOn + 26 + polaroidHeight(PRINT_W) / 2 + drop * 70) * this.ui,
     );
     p.c.rotation = -0.05 - drop * 0.12;
     if (p.t < PRINT_S) return;
@@ -1044,53 +1096,48 @@ export class Hud {
     bg.position.set(t.x, this.boxTop);
   }
 
-  /** What there is to read, and which key does it (a phone's buttons say so themselves). */
-  private cardsNow(sim: WalkSim, dt: number): (Choice | Notice)[] | null {
-    const here =
-      sim.asking || sim.seeing || sim.deed?.it || (sim.special && sim.inReach(sim.special));
-    const cards = here ? cardsFor(sim) : this.newCards(sim);
+  /** What there is to read: something to decide, or how something works (once). */
+  private cardsNow(sim: WalkSim, dt: number): readonly (Choice | Notice)[] | null {
+    const here = sim.asking || sim.seeing || (sim.deed && !sim.deed.off);
+    const cards = cardsFor(sim);
     // (Long enough to read, then out of the way, till there's something else to say.)
     const about = cards?.map((c) => c.title.replace(/[◀▶]/, '')).join() ?? '';
     this.cardsUp = about === this.cardsAbout ? this.cardsUp + dt : 0;
     this.cardsAbout = about;
     // (With the button lit for something, for as long as it is.)
-    if (this.cardsUp > CARDS_S && !here) return null;
-    return (
-      cards?.map((c) => {
-        const { key } =
-          BUTTONS.find((b) => ('act' in c ? b.action === c.act : b.action === 'enter')) ?? {};
-        if (!('act' in c))
-          return {
-            ...c,
-            title: c.title.replace(PRESS, (_, w: string) => `Press ${this.key(w, key!)}`),
-          };
-        if (c.off || !key) return c;
-        return { ...c, title: this.key(c.title, key) };
-      }) ?? null
-    );
+    const show = cards && (here || this.cardsUp <= CARDS_S) ? cards : null;
+    if (show) this.lesson = null; // (another time)
+    return show ?? this.teach(sim, dt);
   }
 
-  /** The little things she does all the time you're told about once or twice. */
-  private newCards(sim: WalkSim): readonly (Choice | Notice)[] | null {
-    const little = littleThing(sim);
-    if (little !== this.little) {
-      this.little = little;
-      if (little) told.set(little, (told.get(little) ?? 0) + 1);
+  private teach(sim: WalkSim, dt: number): readonly Notice[] | null {
+    const { lessons } = this;
+    const name = (verb: Exclude<Verb, 'walk'>) => KEYS[verb][this.isTouch ? 0 : 1];
+    if (!this.lesson) {
+      this.lessonRest -= dt;
+      if (this.lessonRest > 0 || this.notes.showing || this.talking) return null;
+      this.lesson = lessonFor(sim, name, (id) => lessons.knows(id));
+      this.lessonFor = 0;
     }
-    return little && told.get(little)! > TOLD ? null : cardsFor(sim);
+    const { lesson } = this;
+    if (!lesson) return null;
+    this.lessonFor += dt;
+    const over = lessonFor(sim, name, (id) => id !== lesson.id) === null;
+    if (this.lessonFor < (over ? LESSON_S.least : LESSON_S.most)) return [lesson];
+    lessons.learn(lesson.id);
+    this.lesson = null;
+    this.lessonRest = LESSON_S.rest;
+    return null;
   }
 
   /** Pressing a card does what it says, for as long as it's held. */
   private pressCard(e: FederatedPointerEvent): boolean {
     const card = this.choices.at(e.global);
     if (!card) return false;
-    if (!('act' in card)) {
-      if (card.press) this.input.press('enter', `pointer:${e.pointerId}`);
-      return card.press === true;
-    }
+    if (!('act' in card)) return false;
     const { act, go } = card;
     const what = act !== 'stay' ? act : go && (go < 0 ? 'walkBack' : 'walk');
-    if (what && !card.off) this.input.press(what, `pointer:${e.pointerId}`);
+    if (what) this.input.press(what, `pointer:${e.pointerId}`);
     return true; // (standing still is standing still)
   }
 
@@ -1123,34 +1170,38 @@ export class Hud {
   }
 
   /**
-   * The left thumb's pad: hold the right half to walk on, the left half to walk back.
-   * The thumb can slide across to change its mind, and stray off the pad without letting go.
+   * The arrows, under a thumb or a mouse. Walking, it can slide across to change its mind, and
+   * stray off without letting go; ▲ and ▼ are for a press of their own.
    */
   private addPad(): void {
-    const { pad, input, buttonZone } = this;
-    pad.addChild(this.padArt);
+    const { pad, input, buttonZone, arrows } = this;
+    pad.addChild(arrows.root);
     pad.eventMode = 'static';
-    const thumbs = new Map<number, -1 | 1>();
+    pad.cursor = 'pointer';
+    const thumbs = new Map<number, -1 | 0 | 1>();
     const source = (id: number) => `pointer:${id}`;
-    const steer = (e: FederatedPointerEvent) => {
-      const now = thumbs.get(e.pointerId) ?? 0;
-      const dir = padDirection(this.touch!, this.root.toLocal(e.global).x, now);
-      if (dir === now) return;
+    const steer = (e: FederatedPointerEvent, now: -1 | 0 | 1) => {
+      const { x, y } = this.root.toLocal(e.global);
+      const key = padKey(this.padAt, x, y, now);
+      const dir = key === 'walk' ? 1 : key === 'back' ? -1 : 0;
+      if (now !== 0 && dir === now) return;
       input.releaseSource(source(e.pointerId));
-      input.press(dir > 0 ? 'walk' : 'walkBack', source(e.pointerId));
+      input.press(PAD_ACTIONS[key], source(e.pointerId));
       thumbs.set(e.pointerId, dir);
     };
-    // (A door that shows above the pad or behind the buttons still takes its press.)
+    // (A door that shows in the pad's empty corners, or behind the buttons, still takes its press.)
     const onDoor = (e: FederatedPointerEvent) => {
-      const { y, h } = this.touch!.pad;
-      return this.root.toLocal(e.global).y < y - h / 2 && this.pressDoor(e);
+      const { x, y, cell } = this.padAt;
+      const p = this.root.toLocal(e.global);
+      return p.y < y - cell / 2 && Math.abs(p.x - x) > cell * 0.85 && this.pressDoor(e);
     };
     pad.on('pointerdown', (e: FederatedPointerEvent) => {
       e.stopPropagation();
-      if (!onDoor(e)) steer(e);
+      if (!onDoor(e)) steer(e, 0);
     });
     pad.on('globalpointermove', (e: FederatedPointerEvent) => {
-      if (thumbs.has(e.pointerId)) steer(e);
+      const now = thumbs.get(e.pointerId);
+      if (now) steer(e, now);
     });
     const up = (e: FederatedPointerEvent) => {
       thumbs.delete(e.pointerId);
@@ -1159,15 +1210,18 @@ export class Hud {
     pad.on('pointerup', up);
     pad.on('pointerupoutside', up);
     pad.on('pointercancel', up);
-    // Between and round the buttons: a near miss mustn't set her walking.
-    buttonZone.eventMode = 'static';
-    buttonZone.on('pointerdown', (e: FederatedPointerEvent) => {
-      e.stopPropagation();
-      this.pressDoor(e);
-    });
-    for (const end of ['pointerup', 'pointerupoutside', 'pointercancel'] as const)
-      buttonZone.on(end, up);
-    this.root.addChild(buttonZone, pad);
+    if (this.isTouch) {
+      // Between and round the buttons: a near miss mustn't set her walking.
+      buttonZone.eventMode = 'static';
+      buttonZone.on('pointerdown', (e: FederatedPointerEvent) => {
+        e.stopPropagation();
+        this.pressDoor(e);
+      });
+      for (const end of ['pointerup', 'pointerupoutside', 'pointercancel'] as const)
+        buttonZone.on(end, up);
+      this.root.addChild(buttonZone);
+    }
+    this.root.addChild(pad);
   }
 
   private placeTouch(t: TouchLayout): void {
@@ -1178,7 +1232,6 @@ export class Hud {
     const { padZone: p, buttonZone: z } = t;
     this.pad.hitArea = new Rectangle(p.x, p.y, p.w, p.h);
     this.buttonZone.hitArea = new Rectangle(z.x, z.y, z.w, z.h);
-    this.padShown = '';
     const place = (c: Container, action: TouchButton) => {
       const b = t.buttons[action];
       const s = b.r / BUTTON_R;
@@ -1187,59 +1240,7 @@ export class Hud {
       c.position.set(b.x, b.y);
       c.hitArea = new Circle(0, 0, BUTTON_R + SLOP / px / s / 2);
     };
-    for (const b of this.buttons) place(b.c, b.spec.action as TouchButton);
-  }
-
-  /** The pad: a pill in two halves, an arrow in each; the one under the thumb lights up. */
-  private drawPad(enabled: boolean): void {
-    if (!this.touch) return;
-    // (Off, it still feels the thumb: hold it as they come out and they walk straight on.)
-    const on = enabled && this.input.isDown('walk');
-    const back = enabled && this.input.isDown('walkBack');
-    const key = `${on}${back}`;
-    if (key === this.padShown) return;
-    this.padShown = key;
-    const { x, y, w, h, split } = this.touch.pad;
-    const l = x - w / 2;
-    const r = x + w / 2;
-    const top = y - h / 2;
-    const R = h / 2;
-    const g = this.padArt.clear();
-    g.roundRect(l, top, w, h, R).fill({ color: U.button, alpha: 0.7 });
-    // Each half keeps the pill's round end.
-    const half = (forward: boolean) =>
-      forward
-        ? g
-            .moveTo(split, top)
-            .lineTo(r - R, top)
-            .arc(r - R, y, R, -Math.PI / 2, Math.PI / 2)
-            .lineTo(split, top + h)
-            .closePath()
-        : g
-            .moveTo(split, top + h)
-            .lineTo(l + R, top + h)
-            .arc(l + R, y, R, Math.PI / 2, Math.PI * 1.5)
-            .lineTo(split, top)
-            .closePath();
-    if (on !== back) half(on).fill({ color: PAD_LIT, alpha: 0.5 });
-    g.moveTo(split, top + h * 0.2)
-      .lineTo(split, top + h * 0.8)
-      .stroke({ width: h * 0.03, color: U.text, alpha: 0.25 });
-    g.roundRect(l, top, w, h, R).stroke({ width: 3 * (R / BUTTON_R), color: PAD_LIT });
-    // (One rounded shape: an outline over the fill would show when the pad's dimmed.)
-    const arrow = (cx: number, dir: 1 | -1, size: number, lit: boolean) => {
-      const back = cx - dir * size * 0.95;
-      g.roundShape(
-        [
-          { x: cx + dir * size * 1.35, y },
-          { x: back, y: y - size * 1.3 },
-          { x: back, y: y + size * 1.3 },
-        ],
-        size * 0.22,
-      ).fill(lit ? U.text : PAD_LIT);
-    };
-    arrow((split + r) / 2 - h * 0.04, 1, h * 0.18, on);
-    arrow((l + split) / 2 + h * 0.04, -1, h * 0.18, back);
+    for (const b of this.buttons) place(b.c, b.spec.action satisfies TouchButton);
   }
 
   private makeButton(spec: ButtonSpec, isTouch: boolean) {
@@ -1250,7 +1251,7 @@ export class Hud {
       .circle(0, 0, BUTTON_R)
       .fill({ color: U.button, alpha: 0.85 })
       .circle(0, 0, BUTTON_R)
-      .stroke({ width: 3, color: spec.color, alpha: spec.action === 'enter' ? 1 : 0.22 });
+      .stroke({ width: 3, color: spec.color, alpha: spec.action === 'act' ? 1 : 0.22 });
     const title = label(spec.title, 19, U.text, '600');
     title.style.fontFamily = KEY_FONT;
     title.style.fontWeight = '700';
@@ -1263,19 +1264,30 @@ export class Hud {
     const cost = new Graphics(); // (what's left of what it costs: see showCosts)
     c.addChild(ring, glow, title);
     if (!isTouch) {
-      const key = label(spec.key, 12, U.textDim, '600');
+      const key = label(spec.key, 15, U.textDim, '600');
       key.style.fontFamily = KEY_FONT;
       key.style.fontWeight = '700';
       key.anchor.set(0.5);
-      key.y = 14;
+      key.y = 15;
       c.addChild(key);
     }
     const source = (e: FederatedPointerEvent) => `pointer:${e.pointerId}:${spec.action}`;
-    const b = { c, spec, ring, glow, cost, costKey: '', title, on: true, lit: 0 };
+    const b = {
+      c,
+      spec,
+      ring,
+      glow,
+      cost,
+      costKey: '',
+      title,
+      on: true,
+      lit: 0,
+      helps: false,
+      pop: 0,
+    };
     c.on('pointerdown', (e) => {
       e.stopPropagation();
-      // (At a no-go door, she'll say why not.)
-      if (b.on || (spec.action === 'enter' && this.noGo)) this.input.press(spec.action, source(e));
+      if (b.on) this.input.press(spec.action, source(e));
     });
     const up = (e: FederatedPointerEvent) => this.input.release(spec.action, source(e));
     c.on('pointerup', up);
@@ -1318,21 +1330,22 @@ const LIST_H =
 /** Folded (just the pictures), this wide; and it's open this long as you set off (s). */
 const LIST_FOLDED_W = 232;
 const LIST_OPEN_S = 12;
-/** What says a button was used. (Enter: they set off for the door.) */
+/** What says a button was used. */
 const USED: Partial<Record<SimEvent['type'], Action>> = {
-  petStart: 'pet',
   treat: 'treat',
   treatShared: 'treat',
   scream: 'scream',
 };
 /** A used button stays lit this long before it goes grey (s). */
 const LIT_S = 0.3;
-/** How brightly Pet shines when she's earned it. */
-const DUE_GLOW = 0.7;
+/** How brightly a button shines when it's what would help. */
+const HELP_GLOW = 0.7;
+/** A friend's row in the card, under Miwa's. */
+const PAL_H = 48;
+const PAL_ROW = ROWS[1] + PAL_H;
+const PAL_BACK = 0x2c3a44;
 /** How faint a control is while it does nothing. */
 const OFF_ALPHA = 0.35;
-/** The walking pad's outline, and its lit half: a soft cream, like the street. */
-const PAD_LIT = 0xd9cdb8;
 const MOOD_GRUMPY = 0x7d8fa6;
 const MOOD_HAPPY = 0xf2c46b;
 
@@ -1427,18 +1440,30 @@ function drawSamuraiFace(g: Graphics, x: number, y: number): void {
 
 /** …and of Miwa for hers: red head, pointed ears, cream cheeks. */
 export function drawMiwaFace(g: Graphics, x: number, y: number): void {
+  const { fur, cream, nose } = PALETTE.shiba;
+  drawShibaFace(g, x, y, fur, cream, nose);
+}
+
+function drawShibaFace(
+  g: Graphics,
+  x: number,
+  y: number,
+  fur: number,
+  cream: number,
+  nose: number,
+): void {
   g.poly([x - 12, y - 4, x - 9, y - 17, x - 2, y - 8])
-    .fill(PALETTE.shiba.fur)
     .poly([x + 12, y - 4, x + 9, y - 17, x + 2, y - 8])
-    .fill(PALETTE.shiba.fur)
     .circle(x, y, 12)
-    .fill(PALETTE.shiba.fur)
+    .fill(fur)
     .ellipse(x, y + 5, 9, 6)
-    .fill(PALETTE.shiba.cream)
-    .circle(x, y + 2, 2.2)
-    .fill(PALETTE.shiba.nose)
+    .fill(cream);
+  // (Dark coats have pale brows, and eyes to show against them.)
+  g.circle(x - 4.5, y - 3, 2.4)
+    .circle(x + 4.5, y - 3, 2.4)
+    .fill({ color: cream, alpha: 0.55 });
+  g.circle(x, y + 2, 2.2)
     .circle(x - 4.5, y - 3, 1.5)
-    .fill(PALETTE.shiba.nose)
     .circle(x + 4.5, y - 3, 1.5)
-    .fill(PALETTE.shiba.nose);
+    .fill(nose);
 }

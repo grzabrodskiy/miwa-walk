@@ -21,7 +21,7 @@ const gentleman = (shopWhims = false) => {
   return { sim, ask: sim.spawnAsk('swap')! };
 };
 
-describe('the arrow', () => {
+describe('the mark', () => {
   it('is over what the button does, whenever it does anything, and over nothing else', () => {
     const wrong = new Set<string>();
     const seen = new Set<string>();
@@ -29,25 +29,22 @@ describe('the arrow', () => {
       const sim = new WalkSim({ seed, deadline: 1e6 });
       for (let t = 0; t < 80; t += DT) {
         // (Now and then she says yes to something.)
-        const enterPressed = sim.tick % 600 === 0 && sim.deed?.chunk === null;
-        sim.step(DT, { ...EMPTY_INPUT, move: 1, enterPressed });
+        const actPressed = sim.tick % 600 === 0;
+        sim.step(DT, { ...EMPTY_INPUT, move: 1, actPressed });
         sim.drainEvents();
-        const { deed, seeing, noGo } = sim;
+        const { deed, doorDeed, seeing, noGo } = sim;
         const mark = markFor(sim);
         const press = mark && !mark.way ? mark : null;
         if (deed) seen.add(deed.id);
-        // Over a door, it's the door's own arrow: nothing else may point anywhere.
-        if (deed && deed.chunk !== null) {
-          if (mark) wrong.add(`${seed}: ${deed.id} at a door, arrow elsewhere`);
-          if (deed.chunk !== sim.doorNearby?.chunk) wrong.add(`${seed}: a door you’re not at`);
-          if (noGo !== null) wrong.add(`${seed}: in, and no going in`);
-        } else if (deed && !deed.off) {
+        if (deed && !deed.off) {
           if (press?.x !== deed.x) wrong.add(`${seed}: ${deed.id}, arrow elsewhere`);
         } else if (press && !seeing) wrong.add(`${seed}: an arrow, and nothing to press`);
-        // A door in range with no way in says so.
+        // Doors have a sign of their own: the way in, or no going in, and never both.
         const at = sim.doorNearby;
+        if (doorDeed && doorDeed.chunk !== at?.chunk) wrong.add(`${seed}: a door you’re not at`);
+        if (doorDeed && noGo !== null) wrong.add(`${seed}: in, and no going in`);
         const free = !sim.asking && !seeing && !sim.halted && !sim.won;
-        if (at && free && !deed && noGo !== at.chunk) wrong.add(`${seed}: a door, and no sign`);
+        if (at && free && !doorDeed && noGo !== at.chunk) wrong.add(`${seed}: a door, and no sign`);
       }
     }
     expect([...wrong]).toEqual([]);
@@ -59,7 +56,7 @@ describe('the arrow', () => {
     let doors = 0;
     for (let x = ask.x - 4; x <= ask.x + 4; x += 0.1) {
       at(sim, x);
-      expect(sim.deed, x.toFixed(1)).toMatchObject({ id: 'help', x: ask.x, chunk: null });
+      expect(sim.deed, x.toFixed(1)).toMatchObject({ id: 'help', x: ask.x });
       expect(markFor(sim)).toMatchObject({ x: ask.x, way: false });
       if (sim.doorNearby) doors++;
     }
@@ -83,8 +80,8 @@ describe('the arrow', () => {
           const what = `${who}, ${busy}${tired ? ', tired' : ''}`;
           expect(sim.deed, what).toMatchObject({ id: 'help', x });
           expect(markFor(sim), what).toMatchObject({ x, way: false });
-          expect(sim.allows('enter'), what).toBe(true);
-          sim.step(DT, { ...EMPTY_INPUT, enterPressed: true });
+          expect(sim.allows('act'), what).toBe(true);
+          sim.step(DT, { ...EMPTY_INPUT, actPressed: true });
           const helped = () => (who === 'puppy' ? sim.company?.kind === 'puppy' : ask.told);
           for (let t = 0; t < 12 && !helped(); t += DT) {
             sim.step(DT, EMPTY_INPUT);
@@ -99,14 +96,14 @@ describe('the arrow', () => {
     const own = doorAt(sim.seed, ask.chunk).x;
     at(sim, own); // (right at his shop's door)
     for (let t = 0; t < 0.6; t += DT) {
-      sim.step(DT, { ...EMPTY_INPUT, enterPressed: sim.tick % 6 === 0 });
+      sim.step(DT, { ...EMPTY_INPUT, actPressed: sim.tick % 6 === 0 });
       expect(sim.visit).toBeNull();
     }
     expect(ask.told).toBe(true);
-    expect(sim.deed).toMatchObject({ id: 'buy', chunk: ask.chunk });
+    expect(sim.doorDeed).toMatchObject({ id: 'buy', chunk: ask.chunk });
     // (Beside him, out of reach of it: which way the door is.)
     at(sim, ask.x + Math.sign(ask.x - own) * 2);
-    expect(sim.deed).toBeNull();
+    expect([sim.deed, sim.doorDeed]).toEqual([null, null]);
     expect(markFor(sim)).toMatchObject({ x: own, way: true });
     // (Left him to it: he'll ask again.)
     at(sim, ask.x + TUNING.asks.swap.leftAt + 1);
@@ -114,17 +111,17 @@ describe('the arrow', () => {
     expect(ask.told).toBe(false);
   });
 
-  it('out of his shop with it, the button’s Give, not Enter again, and one press does it', () => {
+  it('out of his shop with it, the button’s Give, and one press does it', () => {
     for (const whims of [false, true]) {
       const { sim, ask } = gentleman(whims);
       sim.shiba.mood = 0.05; // (she'd balk at most doors)
       at(sim, ask.x);
       const what = sim.spare(ask)!;
-      sim.step(DT, { ...EMPTY_INPUT, enterPressed: true });
+      sim.step(DT, { ...EMPTY_INPUT, actPressed: true });
       expect([ask.told, sim.visit]).toEqual([true, null]);
       at(sim, doorAt(sim.seed, ask.chunk).x);
       for (let t = 0; t < 1; t += DT) sim.step(DT, EMPTY_INPUT);
-      expect(sim.deed).toMatchObject({ id: 'buy', chunk: ask.chunk });
+      expect(sim.doorDeed).toMatchObject({ id: 'buy', chunk: ask.chunk });
       sim.step(DT, { ...EMPTY_INPUT, enterPressed: true });
       expect(sim.visit?.balk).toBe(false);
       for (let t = 0; t < 30 && sim.visit; t += DT) sim.step(DT, EMPTY_INPUT);
@@ -136,7 +133,7 @@ describe('the arrow', () => {
       expect(sim.doorNearby?.chunk).toBe(ask.chunk);
       expect(sim.deed).toMatchObject({ id: 'give', x: ask.x });
       expect(markFor(sim)).toMatchObject({ x: ask.x, way: false });
-      sim.step(DT, { ...EMPTY_INPUT, enterPressed: true });
+      sim.step(DT, { ...EMPTY_INPUT, actPressed: true });
       for (let t = 0; t < 6 && !ask.done; t += DT) sim.step(DT, EMPTY_INPUT);
       expect(ask.done).toBe(true);
       expect(sim.needs(what)).toBe(false);
@@ -148,15 +145,15 @@ describe('the arrow', () => {
     sim.asks.length = 0;
     const { x } = doorAt(sim.seed, 3);
     at(sim, x);
-    expect(sim.deed).toMatchObject({ id: 'enter', chunk: 3 });
+    expect(sim.doorDeed).toMatchObject({ id: 'enter', chunk: 3 });
     expect(sim.noGo).toBeNull();
     sim.shiba.force('plant', 'active');
-    expect([sim.deed, sim.noGo]).toEqual([null, 3]);
+    expect([sim.doorDeed, sim.noGo]).toEqual([null, 3]);
     sim.step(DT, { ...EMPTY_INPUT, enterPressed: true });
     expect(sim.drainEvents()).toContainEqual({ type: 'enterBlocked', behavior: 'plant' });
     sim.shiba.force('trot', 'active');
     (sim as unknown as { refusedDoor: number }).refusedDoor = 3;
-    expect([sim.deed, sim.noGo]).toEqual([null, 3]);
+    expect([sim.doorDeed, sim.noGo]).toEqual([null, 3]);
     at(sim, x + 1.9);
     expect(sim.noGo).toBeNull();
   });
@@ -167,7 +164,7 @@ describe('the arrow', () => {
       const sim = new WalkSim({ seed });
       while (sim.time < 90 && !sim.won) {
         const refusing = sim.visit?.phase === 'balk';
-        const enterPressed = sim.deed?.id === 'enter' && sim.tick % 60 === 0;
+        const enterPressed = sim.doorDeed?.id === 'enter' && sim.tick % 60 === 0;
         sim.step(DT, { ...EMPTY_INPUT, move: refusing ? 0 : 1, enterPressed });
         const { visit } = sim;
         if (visit?.phase === 'balk') {
