@@ -2,11 +2,17 @@ import type { FriendId } from '@/sim/Friend';
 import type { HelloGift } from '@/sim/types';
 import type { Special } from '@/sim/WalkSim';
 import { PALETTE } from './palette';
+import { drawKitten, MAME } from './finds/findArt';
 import { drawTreat } from './treatArt';
 import { Container, Graphics } from 'pixi.js';
 
 /** What there is to be had, as a picture: the same ones wherever it comes up. */
-export type GiftIcon = HelloGift | 'guard' | 'calm' | 'sun';
+export type GiftIcon = HelloGift | 'guard' | 'calm' | 'sun' | 'kitten';
+
+/** What's about the missing kitten: her face is on it. */
+const KITTENISH: ReadonlySet<Special['kind']> = new Set<Special['kind']>([
+  ...(['poster', 'prints', 'witness', 'hiding'] as const),
+]);
 
 export const FRIEND_ICONS: Readonly<Record<FriendId, GiftIcon>> = {
   kuro: 'guard',
@@ -20,6 +26,7 @@ export function giftIcon(it: Special | undefined): GiftIcon | null {
   if (!it) return null;
   if (it.gift) return it.gift;
   if (it.friend) return FRIEND_ICONS[it.friend];
+  if (KITTENISH.has(it.kind)) return 'kitten';
   return it.kind === 'dog' || it.kind === 'cat' ? 'cheer' : null;
 }
 
@@ -33,6 +40,9 @@ export function drawGift(icon: GiftIcon): Container {
   switch (icon) {
     case 'treat':
       c.addChild(drawTreat(new Graphics())).scale.set(1.45);
+      break;
+    case 'kitten':
+      c.addChild(kittenFace(new Graphics()));
       break;
     case 'cheer':
       heart(g, 0, 0, 10, HEART);
@@ -86,6 +96,14 @@ export function drawGift(icon: GiftIcon): Container {
       break;
   }
   return c;
+}
+
+/** Mame's, on a bit of blue so she shows; centred on (0, 0), to fit 30 px. */
+export function kittenFace(g: Graphics): Graphics {
+  g.roundRect(-16, -15, 32, 30, 7).fill(0x9cc4d6);
+  g.save().transform(0.78, 0, 0, 0.78, 0, 17.5);
+  drawKitten(g, MAME, 0, false);
+  return g.restore();
 }
 
 export function heart(g: Graphics, x: number, y: number, r: number, color: number): void {

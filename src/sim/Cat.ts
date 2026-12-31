@@ -37,6 +37,8 @@ export class Cat {
   /** You've said hi: she holds her ground while Miwa comes over nicely; and they've touched noses. */
   meeting = false;
   friend = false;
+  /** The kitten that was lost (Kitten.ts), and how grown up it is by now (0..1). */
+  grown: number | null = null;
 
   constructor(
     readonly id: number,

@@ -1,4 +1,5 @@
 import type { FriendId } from '@/sim/Friend';
+import { KITTEN_ID } from '@/sim/Kitten';
 import type { Breed } from '@/sim/NpcDog';
 import { WALKER_ROLES, walkerRole, type WalkerRole } from '@/sim/people';
 import { SHOP_KINDS, type ShopKind } from '@/sim/street';
@@ -26,7 +27,8 @@ export type FriendKey =
   | `pal:${FriendId}`
   | `dog:${Breed}`
   | `cat:${number}`
-  | 'kittens';
+  | 'kittens'
+  | 'mame';
 
 interface About {
   name: string;
@@ -132,6 +134,7 @@ export const FRIEND_PAGES: readonly FriendPage[] = [
       ...names(BREED_LOOKS).map((k) => `dog:${k}` as const),
       ...CATS.map((_, i) => `cat:${i}` as const),
       'kittens',
+      'mame',
     ],
     full: 'Every tail in town.',
   },
@@ -160,15 +163,27 @@ export function aboutFriend(key: FriendKey): About & { hint: string } {
     return { ...DOGS[id], hint: 'Waits outside a shop for somebody.' };
   const cat = kind === 'cat' ? CATS[Number(id)] : undefined;
   if (cat) return { ...cat, hint: 'Sits by the wall. Say hi before Miwa gets ideas.' };
+  if (kind === 'mame')
+    return {
+      name: 'Mame',
+      line: 'Lost and found. She’s growing up on this street, and she knows whose nose it was.',
+      hint: 'There’s a poster about her on a lamp post.',
+    };
   return {
     name: 'The kittens',
-    line: 'Four of them, one box, no rules.',
+    line: 'Three of them, one box, no rules.',
     hint: 'A cat who won’t run has a reason to stay.',
   };
 }
 
 const personKey = ({ role, kind }: Pick<StandingPerson, 'role' | 'kind'>): FriendKey =>
   role === 'keeper' ? `keeper:${kind}` : `local:${role}`;
+
+/** Whoever's usually outside this building. */
+export function keyAt(seed: number, chunk: number): FriendKey | null {
+  const p = standingAt(seed, chunk);
+  return p && personKey(p);
+}
 
 /**
  * Who you've just met, if that's what this is. `personAt`: whoever's standing outside a building,
@@ -196,7 +211,13 @@ export function whoMet(
     case 'shyOut':
       return breed(e.id);
     case 'catFriend':
-      return `cat:${e.id % CAT_COATS}`;
+      return e.id === KITTEN_ID ? 'mame' : `cat:${e.id % CAT_COATS}`;
+    case 'kitten': {
+      if (e.what === 'found') return 'mame';
+      if (e.what === 'home') return 'local:girl';
+      const p = e.what === 'told' ? personAt(e.chunk!) : null;
+      return p && personKey(p);
+    }
     case 'find':
       if (e.kind === 'kittens') return 'kittens';
       if (e.kind === 'puppy') return 'pal:kinako';

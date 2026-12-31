@@ -505,6 +505,13 @@ that the director fills based on day, weather and time of day.
     day: no going back, and a puppy who trots behind, waits outside the shops, and every half a minute or so
     bows and gets Miwa tearing about. Let them play it out and she's happier still, or walk on and save the
     time. Change your mind, and going back takes her home after all.
+  - **The missing kitten** (built): one story over four or five walks, a bit of it each time (`Past.kitten`).
+    A **poster** on a lamp post: Mame, white with one black ear. Next walk, her tiny **paw prints**, for Miwa to sniff. Next,
+    **somebody who's seen her** (the kitten's on their mark: Ask); if Miwa's met them before, they know just where, and you can find her that same day.
+    Then a mew from **behind a planter**: wait quietly and she dares, bit by bit (a little time), or a treat has her out at once. A **scream** sends her
+    running till the next walk; walk off and she ducks down again. She rides in the **basket**, looking out, to the **girl** who drew the poster (that walk or the next):
+    Miwa gets a green **bandana**, and keeps it, in the pictures at home too. From then on Mame lives on the street, a friendly cat who's bigger every walk (grown after six).
+    None of it's needed for the shopping, and passing it by loses nothing but time.
   - **A dog too shy to come out** (a third of walks): two eyes behind a planter of lavender. Miwa sits down
     a step away and looks at you. **Share a treat** and out it hops, nose to nose, and
     Miwa trusts you more (a treat given while the words are about the shy dog is always the shy dog's, however far Miwa's got); if that was **your last one**, a lot more. Or **walk on** and

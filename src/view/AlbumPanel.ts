@@ -65,7 +65,7 @@ const COLUMN: Layout = {
   ],
   people: [
     { cols: 9, size: 92, dx: 112, dy: 150, top: 200, name: 16 },
-    { cols: 8, size: 112, dx: 126, dy: 190, top: 224, name: 18 },
+    { cols: 9, size: 100, dx: 113, dy: 190, top: 224, name: 17 },
   ],
   btn: { w: 240, h: 64, size: 25 },
   tab: { w: 188, gap: 10, size: 20 },
@@ -83,7 +83,7 @@ const WIDE: Layout = {
   ],
   people: [
     { cols: 11, size: 142, dx: 176, dy: 214, top: 270, name: 24 },
-    { cols: 8, size: 146, dx: 236, dy: 214, top: 270, name: 28 },
+    { cols: 9, size: 146, dx: 212, dy: 214, top: 270, name: 28 },
   ],
   btn: { w: 380, h: 112, size: 42 },
   tab: { w: 364, gap: 18, size: 36 },

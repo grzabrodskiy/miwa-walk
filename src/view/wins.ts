@@ -1,14 +1,17 @@
 import type { FriendId } from '@/sim/Friend';
+import { KITTEN_ID } from '@/sim/Kitten';
 import type { ShopKind } from '@/sim/street';
 import type { MoodState, SimEvent } from '@/sim/types';
 
 /** What a walk brings besides the shopping. There's no end to any of them. */
 export type WinKind = 'friend' | 'find' | 'award';
-type FriendWin = 'neighbor' | 'dog' | 'hush' | 'cat' | 'kittens' | 'pal';
+type FriendWin = 'neighbor' | 'dog' | 'hush' | 'cat' | 'kittens' | 'pal' | 'mame';
 type FindWin =
-  'ball' | 'biscuits' | 'stick' | 'butterfly' | 'pigeon' | 'gloveFound' | 'walletFound';
+  | ('ball' | 'biscuits' | 'stick' | 'butterfly' | 'pigeon' | 'gloveFound' | 'walletFound')
+  | ('poster' | 'prints');
 type AwardWin =
-  ('glove' | 'wallet' | 'puppy' | 'shy' | 'swap' | 'photo' | 'wish' | 'friend') | 'neighbors';
+  | ('glove' | 'wallet' | 'puppy' | 'shy' | 'swap' | 'photo' | 'wish' | 'friend')
+  | ('neighbors' | 'mameHome');
 export type WinId = FriendWin | FindWin | AwardWin;
 
 export interface Win {
@@ -35,6 +38,7 @@ const FRIENDS: Readonly<Record<FriendWin, string>> = {
   cat: 'Cat befriended',
   kittens: 'Kittens met',
   pal: 'Walk with a friend',
+  mame: 'Little Mame',
 };
 const FINDS: Readonly<Record<FindWin, string>> = {
   ball: 'Ball',
@@ -44,6 +48,8 @@ const FINDS: Readonly<Record<FindWin, string>> = {
   pigeon: 'Pigeon rider',
   gloveFound: 'Lost glove',
   walletFound: 'Lost wallet',
+  poster: 'Kitten poster',
+  prints: 'Tiny paw prints',
 };
 const AWARDS: Readonly<Record<AwardWin, string>> = {
   glove: 'Glove returned',
@@ -55,6 +61,7 @@ const AWARDS: Readonly<Record<AwardWin, string>> = {
   wish: 'Wish granted',
   friend: 'Friend’s gift',
   neighbors: 'Good neighbor',
+  mameHome: 'Mame home',
 };
 const PALS: Readonly<Record<FriendId, string>> = {
   kuro: 'Walk with Kuro',
@@ -80,7 +87,7 @@ export function winOf(e: SimEvent): Win | null {
     case 'hello':
       return friend('neighbor');
     case 'catFriend':
-      return friend('cat');
+      return friend(e.id === KITTEN_ID ? 'mame' : 'cat');
     case 'dogFriend':
       return friend(e.hushed ? 'hush' : 'dog');
     case 'find':
@@ -108,6 +115,20 @@ export function winOf(e: SimEvent): Win | null {
       return award('shy', 'trust');
     case 'wishGranted':
       return award('wish', 'trust');
+    case 'kitten':
+      switch (e.what) {
+        case 'poster':
+        case 'prints':
+          return find(e.what);
+        case 'told':
+          return friend('neighbor');
+        case 'found':
+          return friend('mame');
+        case 'home':
+          return award('mameHome', 'trust');
+        default:
+          return null;
+      }
     case 'ask':
       if (e.how !== 'done') return null;
       if (e.kind === 'photo') return award('photo', treats(e.treats));

@@ -35,6 +35,13 @@ export type PeopleMoment =
   | 'lostPup'
   | 'pupHome'
   | 'escort'
+  /** The missing kitten: they've seen it about; an old friend knows just where; calling for it… */
+  | 'kittenSeen'
+  | 'kittenThere'
+  | 'lostKitten'
+  /** …it's in your basket; and it's home. */
+  | 'kittenSpotted'
+  | 'kittenHome'
   /** Miwa, with a puppy tagging along. */
   | 'pair'
   /** A treat for the shy dog. */
@@ -284,6 +291,48 @@ const EVERYONE: Record<PeopleMoment, readonly string[]> = {
     'Deal! Whatever it is, deal!',
     'You trust me? Oh, my heart!',
     'Toe beans! Actual toe beans!',
+  ],
+  kittenSeen: [
+    'White? One black ear? I’ve seen it!',
+    'It hides behind the flowerpots, bless it!',
+    'Something mewed by the planters!',
+    'A tiny white thing! It ran from me!',
+    'It’s shy, but it’ll like you, Miwa!',
+    'By the planters! Go gently, now!',
+    'I left it some milk. It’s about!',
+    'So THAT’S who’s been mewing!',
+    'You’re looking for it? What a dog!',
+  ],
+  kittenThere: [
+    'For you, Miwa? Just along there!',
+    'I know where! The next planter on!',
+    'My friend Miwa! It’s just up ahead!',
+    'I saw it just now! Behind the planter!',
+    'Miwa! Perfect! It’s right along there!',
+    'I’d only tell you, Miwa: next planter!',
+  ],
+  lostKitten: [
+    'MAME! Maaaame!',
+    'Have you seen my kitten?',
+    'She’s got ONE black ear!',
+    'I drew the posters myself!',
+    'She’s never been out before!',
+    'Mame! I’ve got your fish!',
+    'Miwa, can you smell a kitten?',
+  ],
+  kittenSpotted: [
+    'Is that… MAME?!',
+    'That ear! That’s MY Mame!',
+    'MAME! In a BASKET!',
+    'Miwa! You found her! You did!',
+    'My kitten! Over here! HERE!',
+  ],
+  kittenHome: [
+    'MAME! Miwa, this is for you!',
+    'My own bandana! You have it, Miwa!',
+    'You’re the best dog in the WORLD!',
+    'She’s home! You get a bandana!',
+    'Heroes wear bandanas, Miwa! Here!',
   ],
   lostPup: [
     'KINAKO! Kinakooo!',

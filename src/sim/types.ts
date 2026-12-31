@@ -233,6 +233,18 @@ export type SimEvent =
       how: 'returned' | 'kept';
       what: ShopKind | null;
     }
+  /**
+   * The missing kitten (sim/Kitten.ts): the poster's been read, the prints found; somebody's told you
+   * where it goes (`chunk`; `known`: just where, being an old friend); a treat put down for it;
+   * it's come out, and into your basket; it's home; or you've frightened it off.
+   */
+  | {
+      type: 'kitten';
+      what: 'poster' | 'prints' | 'told' | 'treat' | 'found' | 'home' | 'scared';
+      x: number;
+      chunk?: number;
+      known?: boolean;
+    }
   /** Asked if it's their wallet, and it isn't. */
   | { type: 'notTheirs'; chunk: number }
   /** Out with something unpaid for in her mouth (`needed`: it's what you came for). */

@@ -30,6 +30,7 @@ import {
   zzz,
 } from './homeStage';
 import { SamuraiFacing } from './SamuraiFacing';
+import { miwasBandana } from './finds/FriendView';
 import { ShibaView } from './ShibaView';
 import { drawBasket } from './shopItems';
 import { SNOW, SNOW_SHADE, snowCap, snowDome } from './snowArt';
@@ -148,6 +149,8 @@ export function buildHomePicture(o: {
   evening: boolean;
   /** Home from a snowy one: it's still coming down outside. */
   snowy: boolean;
+  /** Miwa has her bandana. */
+  bandana: boolean;
   w: number;
   h: number;
 }): HomePicture {
@@ -186,6 +189,7 @@ export function buildHomePicture(o: {
   const shiba = new Shiba(new Rng(o.seed), () => undefined, { x: 0, bond: 70 });
   shiba.mood = 0.85;
   const shibaView = new ShibaView();
+  if (o.bandana) shibaView.wearAtThroat(miwasBandana(), 6);
   const a: Actors = { fig, pose, shiba, shibaView };
 
   // The set, then who's where.

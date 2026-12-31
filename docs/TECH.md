@@ -127,6 +127,11 @@ the zoomies. The shy dog is an `NpcDog` with `shy` set: Miwa's greeting stops sh
 and waits (`shyWaiting`), and a treat pressed while `shyOne` goes to it (`treatShared`, then `shyOut`);
 `NpcDogView` hides it behind a `Planter` and hops it out. Numbers: `TUNING.puppy`, `TUNING.shy`; tests: `needy.test.ts`.
 
+The missing kitten: `sim/Kitten.ts` says what there is of it today (`huntOn`: seeded, placed after everybody else so nobody moves), from `Past.kitten`;
+`WalkSim.traces` / `stepHunt` / `tempt` / `handingOver` run it (event `kitten`; numbers `TUNING.kitten`), and the `knows` option says whom Miwa's met (the friends book). `view/finds/KittenView`
+draws the posters, the prints and who's behind the planter (`kittenDares`), `OwnerView.setRider` the passenger in the basket, and `CatView` Mame herself (`Cat.grown`).
+`VITE_KITTEN=hiding pnpm balance typical` measures walks at that point of the story.
+
 A wallet (`dropWallet`, `WalkSim.wallet`) belongs to one of the people already standing further on: the sim knows which building, and the view
 (`cast.walletOwnerAt`) who that is, the same in the photo, on the street and on the next walk; nobody else outside looks like them (`StreetPeople.whoAt`).
 

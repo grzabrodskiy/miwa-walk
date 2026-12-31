@@ -17,6 +17,8 @@ interface Coat {
   eye: number;
   pupil: number;
   pink: number;
+  /** One ear, and its tail, if they're another colour. */
+  patch?: number;
 }
 
 const PUPIL = 0x1e1f24;
@@ -84,6 +86,21 @@ const COATS: readonly Coat[] = [
     pink: PINK,
   },
 ];
+
+/** The one who was lost, and lives here now: white, one black ear, a black tail. */
+const MAME: Coat = {
+  fur: 0xf4f1ea,
+  furShade: 0xd8d2c7,
+  stripe: 0xebe6dc,
+  light: 0xffffff,
+  eye: 0x8cc48a,
+  pupil: PUPIL,
+  pink: PINK,
+  patch: 0x2f3036,
+};
+/** A kitten's size, to a cat's; and its head, to its size. */
+const TINY = 0.52;
+const BIG_HEAD = 1.32;
 
 /** How many sorts of cat there are (by `seed`). */
 export const CAT_COATS = COATS.length;
@@ -155,9 +172,15 @@ export class CatView {
   /** Her kittens, in their box in front of her. */
   box: KittenBox | null = null;
 
-  constructor(seed: number, kittens = false) {
+  /** How big it is, to a grown cat. */
+  private readonly size: number;
+
+  /** `grown`: it's Mame, this grown up (0..1). */
+  constructor(seed: number, kittens = false, grown: number | null = null) {
+    this.size = lerp(TINY, 1, grown ?? 1);
     // Consecutive cats on a route never share a coat.
-    const C = COATS[seed % COATS.length]!;
+    const C = grown === null ? COATS[seed % COATS.length]! : MAME;
+    const tail = C.patch ?? C.fur;
     this.time = seed * 1.7; // desync idle loops between cats
     this.meowCount = seed;
     this.nextMeow = this.time + 0.5 + (seed % 5) * 0.3; // first meow soon after she appears
@@ -169,10 +192,10 @@ export class CatView {
       new Graphics()
         .moveTo(0, 0)
         .bezierCurveTo(-10, 8, 20, 10, 44, 2)
-        .stroke({ width: 9, color: C.fur, cap: 'round' })
+        .stroke({ width: 9, color: tail, cap: 'round' })
         .moveTo(36, 5)
         .lineTo(44, 2)
-        .stroke({ width: 9, color: C.stripe, cap: 'round' }),
+        .stroke({ width: 9, color: C.patch ?? C.stripe, cap: 'round' }),
     );
     const body = new Graphics()
       .ellipse(-6, -24, 24, 24)
@@ -192,6 +215,7 @@ export class CatView {
       .roundRect(15, -7, 10, 7, 3)
       .fill(C.light);
     const head = new Container({ x: 15, y: -66 });
+    head.scale.set(lerp(BIG_HEAD, 1, grown ?? 1));
     for (const [x, tip] of [
       [-9, -30],
       [9, -30],
@@ -200,7 +224,7 @@ export class CatView {
       ear.addChild(
         new Graphics()
           .poly([-8, 4, 8, 4, x > 0 ? 3 : -3, tip + 10])
-          .fill(C.fur)
+          .fill(x > 0 ? tail : C.fur)
           .poly([-4, 2, 4, 2, x > 0 ? 2 : -2, tip + 16])
           .fill(C.pink),
       );
@@ -224,6 +248,7 @@ export class CatView {
       .fill(C.eye)
       .ellipse(9, -2, 3.6, 4.4)
       .fill(C.eye);
+    if (C.patch !== undefined) face.ellipse(9, -10.5, 6.5, 4.6).fill(C.patch);
     head.addChild(this.ears[0]!, this.ears[1]!, face);
     for (const x of [-6, 9]) {
       const p = new Graphics().roundRect(-1, -3.2, 2, 6.4, 1).fill(C.pupil);
@@ -240,7 +265,7 @@ export class CatView {
 
     this.flip.addChild(this.sit, this.run);
     // Drawn small for convenience; a street cat is ~60% of a shiba's size.
-    const sizer = new Container({ scale: CAT_SCALE });
+    const sizer = new Container({ scale: CAT_SCALE * this.size });
     sizer.addChild(shadow, this.flip);
     this.bubbleText.anchor.set(0.5);
     this.bubble.addChild(this.bubbleBg, this.bubbleText);
@@ -284,7 +309,7 @@ export class CatView {
     if (walking) {
       if (cat.state === 'coming') this.facing = cat.dir;
       this.flip.scale.set(this.facing, 1);
-      this.stride += (moved * this.facing) / WALK_STRIDE_M;
+      this.stride += (moved * this.facing) / (WALK_STRIDE_M * this.size);
       this.drawWalk(this.stride - Math.floor(this.stride), smoothstep(this.stood));
       return;
     }
@@ -311,7 +336,7 @@ export class CatView {
     // covered (longer strides at speed), so paws never skate.
     this.flip.scale.x = cat.dir;
     const speed = cat.speed;
-    this.gallop += (speed * dt) / (GALLOP_STRIDE_M + GALLOP_STRIDE_PER_MS * speed);
+    this.gallop += (speed * dt) / ((GALLOP_STRIDE_M + GALLOP_STRIDE_PER_MS * speed) * this.size);
     this.drawGallop(this.gallop - Math.floor(this.gallop), clamp01(speed / TUNING.cats.burstSpeed));
     const s = this.squash.update(1, dt);
     this.flip.scale.y = s;
@@ -339,9 +364,11 @@ export class CatView {
     // Over her head: higher while sitting up, lower and trailing while she runs.
     // (On her way over, clear of her head and her tail.)
     const { x: way } = this.flip.scale;
-    if (state === 'coming') this.bubble.position.set(34 * way, -142);
-    else if (state === 'fleeing') this.bubble.position.set(-10 * way, -88);
-    else this.bubble.position.set(6 * way, -108);
+    // (The box is as big whoever's talking: it stays its own height over a smaller head.)
+    const over = (y: number) => y * this.size - 36 * (1 - this.size);
+    if (state === 'coming') this.bubble.position.set(34 * way, over(-142));
+    else if (state === 'fleeing') this.bubble.position.set(-10 * way, over(-88));
+    else this.bubble.position.set(6 * way, over(-108));
   }
 
   /**
@@ -376,10 +403,10 @@ export class CatView {
     const tip = { x: H.x - 13 + sway, y: H.y - 52 };
     g.moveTo(H.x - 7, H.y - 5)
       .bezierCurveTo(H.x - 22, H.y - 14, H.x - 17, H.y - 34, tip.x, tip.y)
-      .stroke({ width: 8, color: C.fur, cap: 'round' })
+      .stroke({ width: 8, color: C.patch ?? C.fur, cap: 'round' })
       .moveTo(tip.x - 1, tip.y + 6)
       .quadraticCurveTo(tip.x, tip.y - 4, tip.x + 7, tip.y - 5)
-      .stroke({ width: 7, color: C.stripe, cap: 'round' });
+      .stroke({ width: 7, color: C.patch ?? C.stripe, cap: 'round' });
     // Back and belly.
     g.moveTo(H.x, H.y - 3)
       .quadraticCurveTo(0, HIP_Y - 5, S.x, S.y - 3)
@@ -398,7 +425,7 @@ export class CatView {
       .poly([hx - 11, hy - 6, hx - 8, hy - 24, hx + 1, hy - 11])
       .fill(C.fur)
       .poly([hx + 1, hy - 11, hx + 7, hy - 24, hx + 10, hy - 6])
-      .fill(C.fur)
+      .fill(C.patch ?? C.fur)
       .poly([hx + 3, hy - 11, hx + 6.5, hy - 19, hx + 8, hy - 8])
       .fill(C.pink)
       .circle(hx, hy, 14)
@@ -478,10 +505,10 @@ export class CatView {
     const t2 = { x: H.x - 44, y: H.y - 10 + tw(2) };
     g.moveTo(H.x - 4, H.y - 4)
       .quadraticCurveTo(t1.x, t1.y, t2.x, t2.y)
-      .stroke({ width: 8, color: C.fur, cap: 'round' })
+      .stroke({ width: 8, color: C.patch ?? C.fur, cap: 'round' })
       .moveTo(t1.x - 8, (t1.y + t2.y) / 2 - 2)
       .lineTo(t2.x, t2.y)
-      .stroke({ width: 7, color: C.stripe, cap: 'round' });
+      .stroke({ width: 7, color: C.patch ?? C.stripe, cap: 'round' });
 
     // Body: a flexing spine (hips → arched back → shoulders), belly underneath.
     const cx = 0;
@@ -506,7 +533,7 @@ export class CatView {
     const hx = S.x + 15;
     const hy = -38 - 3 * ext * intensity;
     g.poly([hx - 9, hy - 6, hx - 2, hy - 20, hx + 3, hy - 7])
-      .fill(C.fur)
+      .fill(C.patch ?? C.fur)
       .moveTo(S.x - 2, S.y - 2)
       .lineTo(hx - 2, hy + 2)
       .stroke({ width: 16, color: C.fur, cap: 'round' })

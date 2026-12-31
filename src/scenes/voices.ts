@@ -81,6 +81,14 @@ export interface Voice {
   pupHome: readonly string[];
   pupKept: readonly string[];
   romp: readonly string[];
+  /** The missing kitten: setting out, with that much of the story still to come… */
+  kittenStart: Readonly<
+    Record<'prints' | 'witness' | 'hiding' | 'basket' | 'home', readonly string[]>
+  >;
+  /** …and a bit more of it. */
+  kitten: Readonly<
+    Record<'poster' | 'prints' | 'told' | 'found' | 'home' | 'scared', readonly string[]>
+  >;
   /** Miwa's giving her paw to somebody in the street; and to you. */
   paw: readonly string[];
   pawMe: readonly string[];
@@ -881,6 +889,65 @@ const WOMAN: Voice = {
     'Only the good habits, Miwa. Only the good ones!',
     'Stay close, tiny legs!',
   ],
+  kittenStart: {
+    prints: [
+      'Nose down, Miwa. There’s a kitten to find!',
+      'Shopping first. And eyes open for little Mame!',
+      'If anyone can sniff out a kitten, it’s you.',
+    ],
+    witness: [
+      'She came this way. Somebody must have seen her!',
+      'Let’s ask about Mame. People tell you everything, Miwa.',
+      'One white kitten, one black ear. Let’s ask around!',
+    ],
+    hiding: [
+      'By the planters, they said. Listen for a mew!',
+      'Today’s the day, Miwa. Gently, now!',
+      'Ears up, Miwa! She’s behind a planter somewhere.',
+    ],
+    basket: [
+      'Let’s get you home, Mame. Comfy in there?',
+      'Mame slept on my pillow. Miwa slept on me.',
+      'A shopping list AND a kitten. Off we go!',
+    ],
+    home: [
+      'I wonder how big Mame is today!',
+      'Bandana on? Then we’re ready, hero.',
+      'Let’s see if Mame’s out and about!',
+    ],
+  },
+  kitten: {
+    poster: [
+      'Oh no. Poor little Mame! We’ll look for her, Miwa.',
+      'A lost kitten! You’ve the best nose in town, Miwa.',
+      'Somebody drew this with all their heart. We’ll find her.',
+    ],
+    prints: [
+      'Look how tiny! She came right along here.',
+      'Kitten feet! Clever girl, Miwa!',
+      'Those are Mame’s! She can’t be far off.',
+    ],
+    told: [
+      'By the planters! Thank you! Did you hear that, Miwa?',
+      'That’s our Mame! We’re getting warmer.',
+      'Behind a planter. Softly, softly, Miwa.',
+    ],
+    found: [
+      'Hello, Mame. You’re safe now. In you hop!',
+      'Got you, little one! Look, Miwa, she likes you!',
+      'There. Snug as a bun. Let’s get you home!',
+    ],
+    home: [
+      'Look at you in that bandana! I’m not crying. You’re crying.',
+      'She’s home, Miwa. You did that!',
+      'Green suits you. So does being a hero.',
+    ],
+    scared: [
+      'Oh, Miwa! She’s run off. We’ll try again next time.',
+      'That was a bit loud for a kitten. Another day!',
+      'Gone! Whispers next time, Miwa. Whispers!',
+    ],
+  },
   romp: [
     'Oh, here they go again!',
     'Mind the bag! Mind the BAG!',
@@ -1991,6 +2058,65 @@ const SAMURAI: Voice = {
     'An apprentice! Walk tall. She copies you.',
     'Keep to the rear, small one. It is the post of trust.',
   ],
+  kittenStart: {
+    prints: [
+      'A kitten is missing. We march, noses down.',
+      'The mission stands: tea, cheese, one kitten.',
+      'Miwa. Your nose has been called upon.',
+    ],
+    witness: [
+      'Someone has seen the small one. We shall ask.',
+      'White. One black ear. We question the town. Politely.',
+      'A good scout asks. Lead on, Miwa.',
+    ],
+    hiding: [
+      'Behind a planter. We approach like mist.',
+      'Today, no war cries, Miwa.',
+      'Listen for the mew. Then: stillness.',
+    ],
+    basket: [
+      'I carry a kitten into town. My ancestors approve.',
+      'Lady Mame rides in the basket. We escort her home.',
+      'She slept in my helmet. We shall not speak of it.',
+    ],
+    home: [
+      'The bandana is straight. We may go.',
+      'Let us inspect young Mame’s progress.',
+      'I wonder what Mame has learned since we last met.',
+    ],
+  },
+  kitten: {
+    poster: [
+      'A small one, lost. This is now our quest, Miwa.',
+      'Drawn by a child. No scroll ever moved me more.',
+      'Mame. We give our word: you will be found.',
+    ],
+    prints: [
+      'The tracks of a very small tiger.',
+      'She passed here. Light of foot. Well read, Miwa.',
+      'Four toes. One kitten. Excellent work.',
+    ],
+    told: [
+      'By the planters. We are in your debt.',
+      'Valuable intelligence. Softly now, Miwa.',
+      'So she hides among flowers. A poet.',
+    ],
+    found: [
+      'Patience has won. Come aboard, Lady Mame.',
+      'She trusts us. I must sit down. No. Onward!',
+      'The basket is yours, small one. Mind the cheese.',
+    ],
+    home: [
+      'You wear the green of heroes, Miwa.',
+      'The quest is done. Something is in my eye. Both eyes.',
+      'Home. There is no finer word.',
+    ],
+    scared: [
+      'She has fled. A whisper would have served, Miwa.',
+      'A retreat. We return another day, on softer paws.',
+      'Too loud for one so small. Next time: silence.',
+    ],
+  },
   romp: [
     'Discipline has left us.',
     'The apprentice challenges the master!',

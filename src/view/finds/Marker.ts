@@ -10,6 +10,7 @@ import { GROUND_Y, PX_PER_M } from '../projection';
 /** How high the tip is: over something on the pavement, and over somebody's head (px). */
 const TIP_Y = 672;
 const OVER_PERSON_Y = 510;
+const OVER_POSTER_Y = 572;
 /** Off the screen, it waits this near the edge, this high: between the list and the buttons. */
 const EDGE = 34;
 const EDGE_Y = 600;
@@ -37,7 +38,11 @@ interface Mark {
 export function markFor(sim: WalkSim): Mark | null {
   const { deed, seeing } = sim;
   const high = (it: Special | undefined) =>
-    !it || it.ask || it.kind === 'person' ? OVER_PERSON_Y : TIP_Y;
+    !it || it.ask || it.kind === 'person' || it.kind === 'witness'
+      ? OVER_PERSON_Y
+      : it.kind === 'poster'
+        ? OVER_POSTER_Y
+        : TIP_Y;
   if (seeing) return { x: seeing.x, y: high(seeing), way: false, gift: giftIcon(seeing) };
   if (deed && !deed.off) {
     return { x: deed.x, y: high(deed.it), way: false, gift: giftIcon(deed.it) };
@@ -45,7 +50,7 @@ export function markFor(sim: WalkSim): Mark | null {
   if (sim.asking || sim.visit || sim.theft) return null; // (you're with them now)
   const door = sim.errandDoor;
   if (door && sim.noGo === door.chunk) return null; // (there's a stop sign on it)
-  const to = sim.takeBack ?? sim.owed ?? door ?? sim.tip;
+  const to = sim.takeBack ?? sim.owed ?? door ?? sim.kittenHome ?? sim.tip;
   return to && { x: to.x, y: OVER_PERSON_Y, way: true };
 }
 

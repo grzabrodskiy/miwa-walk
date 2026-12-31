@@ -1,4 +1,5 @@
 import { Rng } from '@/core/Rng';
+import { NO_PAST, type Past } from './past';
 import { doorAt, shopAt } from './street';
 import { type Duration, TUNING } from './tuning';
 import { EMPTY_INPUT, type BehaviorId, type InputFrame } from './types';
@@ -79,8 +80,13 @@ export interface Walked {
 }
 
 /** One walk, start to finish. */
-export function walkWith(p: Player, seed: number, duration: Duration = 'normal'): Walked {
-  const sim = new WalkSim({ seed, duration });
+export function walkWith(
+  p: Player,
+  seed: number,
+  duration: Duration = 'normal',
+  past: Past = NO_PAST,
+): Walked {
+  const sim = new WalkSim({ seed, duration, past });
   const rng = new Rng(seed ^ 0xb07);
   const counts: Record<string, number> = {};
   const DT = 1 / 60;

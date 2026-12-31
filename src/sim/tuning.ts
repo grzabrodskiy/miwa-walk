@@ -632,6 +632,49 @@ export const TUNING = {
     playSpeed: 3.4,
   },
 
+  /** The missing kitten (sim/Kitten.ts): a step of the story on each walk. */
+  kitten: {
+    /** Where today's bit of it is (m): near enough that you'll pass it on any walk. */
+    posterWithin: [7, 60] as const,
+    printsWithin: [10, 38] as const,
+    witnessWithin: [6, 80] as const,
+    /** It hides somewhere along these many metres; the girl who's lost it is this much further on. */
+    hidesFrom: 12,
+    within: 22,
+    ownerOn: [11, 24] as const,
+    /** Somebody who knows Miwa tells you where: this far on from them (off the screen), or more. */
+    afterWitness: 11,
+    /** With it in your basket from last time, she's out here somewhere. */
+    homeWithin: [10, 30] as const,
+    sitsWithin: [9, 36] as const,
+    /** Half as wide as a planter, and room to the animals, the people and the posts (m). */
+    half: 0.45,
+    /** Miwa waits this far short of it (m), so there's room to look out. */
+    standsOff: 1,
+    room: { animals: 2.4, people: 1.5, posts: 0.9, least: 0.6 },
+    /** Reading the poster, or the prints (s); and waiting for it to dare come out. */
+    looks: 1.6,
+    waits: 5,
+    /** A treat, and it's out this soon (s). */
+    tempted: 1.1,
+    /** A scream this near (m) and it's off, till another day. */
+    hears: 9,
+    /** What each clue, finding it, and bringing it home do for her. */
+    clueMood: 0.08,
+    clueBond: 3,
+    foundMood: 0.2,
+    foundBond: 6,
+    homeMood: 0.2,
+    homeBond: 14,
+    /** Her owner's this near (m): yes, and you walk up; you hand it over from here (m); it sits this far from her, a moment later (s). */
+    calls: 5,
+    reach: 1.8,
+    besideHer: 0.42,
+    hops: 0.6,
+    /** This many walks, and it's a cat. */
+    growsUp: 6,
+  },
+
   /**
    * Either, or: a dog too shy to come out from behind a planter, on this many walks. A treat
    * brings it out; if that was your last one, Miwa doesn't forget it. Or keep it for her.

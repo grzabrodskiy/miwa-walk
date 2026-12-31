@@ -59,6 +59,19 @@ describe('the good deeds under the shopping list', () => {
     expect(got(3)).toEqual([false, true, false]);
     expect(got(9)).toEqual([false, true, false]);
   });
+  it('keeps count of the missing kitten: clues are finds, Mame’s a friend, home’s an award', () => {
+    const got = (what: 'poster' | 'prints' | 'told' | 'treat' | 'found' | 'home' | 'scared') => {
+      const win = winOf({ type: 'kitten', what, x: 3 });
+      return win && [win.kind, win.id];
+    };
+    expect(got('poster')).toEqual(['find', 'poster']);
+    expect(got('prints')).toEqual(['find', 'prints']);
+    expect(got('told')).toEqual(['friend', 'neighbor']);
+    expect(got('found')).toEqual(['friend', 'mame']);
+    expect(got('home')).toEqual(['award', 'mameHome']);
+    expect(got('treat')).toBeNull();
+    expect(got('scared')).toBeNull();
+  });
   it('calls a friend by name, and says so when they’re new', () => {
     const tally = new Tally();
     const hello = { type: 'hello', chunk: 1, gift: 'cheer', treats: 0 } as const;

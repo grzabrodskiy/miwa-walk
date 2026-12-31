@@ -1,4 +1,5 @@
-import type { Graphics } from 'pixi.js';
+import { Container, Graphics, Text } from 'pixi.js';
+import { UI_FONT } from '../palette';
 
 /** Hand-knitted, mustard, with a teal cuff: somebody will want it back. */
 const WOOL = 0xe0b94e;
@@ -181,7 +182,16 @@ export interface KittenCoat {
   shade: number;
   light: number;
   stripe?: number;
+  /** One ear, and the fur round it. */
+  patch?: number;
 }
+/** The one that got lost: white, with one black ear. */
+export const MAME: KittenCoat = {
+  fur: 0xf6f3ec,
+  shade: 0xd9d3c8,
+  light: 0xffffff,
+  patch: 0x2f3036,
+};
 /** (No gingers: those belong to Miwa.) */
 export const KITTENS: readonly KittenCoat[] = [
   { fur: 0x9a9fa8, shade: 0x777c85, light: 0xece8e0, stripe: 0x666b74 },
@@ -197,11 +207,12 @@ export function drawKitten(g: Graphics, C: KittenCoat, look: number, blink: bool
   const x = look * 2.4;
   for (const s of [-1, 1] as const)
     g.poly([s * 4 + x * 0.4, -30, s * 14 + x * 0.4, -29, s * 13 + x * 0.4, -42])
-      .fill(C.fur)
+      .fill(s > 0 ? (C.patch ?? C.fur) : C.fur)
       .poly([s * 6.5 + x * 0.4, -31, s * 12 + x * 0.4, -30, s * 11.6 + x * 0.4, -37.5])
       .fill(0xe6b3b5);
   g.ellipse(0, -3, 11, 11).fill(C.shade); // chest, down in the box
   g.ellipse(0, -21, 15.5, 13.5).fill(C.fur);
+  if (C.patch !== undefined) g.ellipse(9 + x * 0.5, -28.5, 6.2, 5).fill(C.patch);
   if (C.stripe !== undefined) {
     for (const d of [-4.5, 0, 4.5]) g.moveTo(d + x * 0.7, -33.5).lineTo(d * 0.7 + x * 0.7, -28);
     g.stroke({ width: 2.2, color: C.stripe, cap: 'round' });
@@ -224,5 +235,89 @@ export function drawKitten(g: Graphics, C: KittenCoat, look: number, blink: bool
   g.poly([x * 1.3 - 1.8, -18, x * 1.3 + 1.8, -18, x * 1.3, -15.8]).fill(0xd996a0);
   // Two paws over the rim.
   for (const s of [-1, 1] as const) g.ellipse(s * 8.5, 1, 5, 4.2).fill(C.light);
+  return g;
+}
+
+/** Mame in mid-leap, off to the right (`dir` 1) or the left: her middle at (0, 0), about 70 px long. */
+export function drawLeap(g: Graphics, dir: 1 | -1): Graphics {
+  const C = MAME;
+  const x = (v: number) => v * dir;
+  const line = (w: number, color: number, ...p: readonly [number, number][]) => {
+    p.forEach(([u, v], i) => (i ? g.lineTo(x(u), v) : g.moveTo(x(u), v)));
+    g.stroke({ width: w, color, cap: 'round', join: 'round' });
+  };
+  // Far legs, tail, then all of her stretched out over the near ones.
+  line(6, C.shade, [10, 2], [21, 10], [27, 8]);
+  line(6, C.shade, [-12, 3], [-23, 11], [-28, 16]);
+  g.moveTo(x(-15), -3)
+    .bezierCurveTo(x(-26), -6, x(-30), -16, x(-27), -24)
+    .stroke({ width: 6, color: C.patch!, cap: 'round' });
+  line(21, C.fur, [-9, 0], [9, -4]);
+  line(6.5, C.fur, [12, 3], [24, 5], [31, 2]);
+  line(7, C.fur, [-13, 5], [-20, 14], [-28, 11]);
+  // Head: big, ears back a little, eyes on where she's going.
+  for (const [u, far] of [
+    [13, true],
+    [24, false],
+  ] as const)
+    g.poly([x(u - 5), -20, x(u - 3), -36, x(u + 6), -24]).fill(far ? C.fur : C.patch!);
+  g.ellipse(x(19), -14, 14.5, 13).fill(C.fur);
+  g.ellipse(x(23), -21.5, 6, 4.4).fill(C.patch!);
+  g.ellipse(x(27), -9.5, 6, 4.6).fill(C.light);
+  for (const u of [17, 27])
+    g.ellipse(x(u), -14.5, 2.7, 3.7)
+      .fill(0x1e1f24)
+      .circle(x(u + 0.6), -16, 1)
+      .fill(0xffffff);
+  return g.circle(x(31.5), -11, 1.6).fill(0xd996a0);
+}
+
+/** Taped to a lamp post, drawn by somebody about seven; its middle at (0, 0), about 84 × 112 px. */
+export function drawPoster(): Container {
+  const c = new Container();
+  const paper = new Graphics()
+    .poly([-41, -55, 43, -57, 42, 56, -43, 54])
+    .fill({ color: 0x000000, alpha: 0.18 })
+    .poly([-42, -57, 41, -58, 40, 53, -44, 52])
+    .fill(0xfbf6e8)
+    .rect(-14, -64, 28, 11)
+    .rect(-14, 47, 28, 11)
+    .fill({ color: 0xe9d9a2, alpha: 0.9 });
+  const text = (what: string, size: number, y: number, color: number) => {
+    const t = new Text({
+      text: what,
+      style: { fontFamily: UI_FONT, fontSize: size, fontWeight: '700', fill: color },
+    });
+    t.anchor.set(0.5);
+    t.position.set(-1, y);
+    return t;
+  };
+  const cat = drawKitten(
+    // (On sky-blue crayon: a white kitten on white paper wouldn't show.)
+    new Graphics().roundRect(-31, -46, 62, 55, 9).fill(0x9cc4d6),
+    MAME,
+    0,
+    false,
+  );
+  cat.position.set(-1, 20);
+  c.addChild(paper, text('LOST', 22, -42, 0x3f5686), cat, text('Mame', 17, 41, 0x3f5686));
+  return c;
+}
+
+/** A trail of `n` very small paw prints, `gap` px apart, off to the right. */
+export function drawPaws(g: Graphics, n: number, gap: number, snowy: boolean): Graphics {
+  const ink = { color: snowy ? 0x8fa9bf : 0x3d4a55, alpha: snowy ? 0.95 : 0.62 };
+  for (let i = 0; i < n; i++) {
+    const x = i * gap;
+    const y = i % 2 ? 6 : -6;
+    g.ellipse(x, y, 5.2, 4.4).fill(ink);
+    for (const [u, v] of [
+      [3.5, -5.4],
+      [7.6, -2.2],
+      [7.6, 2.4],
+      [3.5, 5.4],
+    ] as const)
+      g.circle(x + u, y + v * 0.8, 2).fill(ink);
+  }
   return g;
 }

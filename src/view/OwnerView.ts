@@ -19,7 +19,8 @@ import { StepWatch } from './rig/stepWatch';
 import { OwnerFacing, type FacingPose, type FacingView } from './OwnerFacing';
 import { SamuraiFacing } from './SamuraiFacing';
 import { BUBBLE, PALETTE, SPEECH_FONT, UI_FONT_SCALE } from './palette';
-import { BASKET_RIM, drawBasket, drawBasketFront } from './shopItems';
+import { BASKET_RIM, drawBasket, drawBasketFront, RIDER } from './shopItems';
+import { drawKitten, MAME } from './finds/findArt';
 import { drawTreat } from './treatArt';
 import { drawHand } from './rig/hands';
 import { Limb, type LimbShape } from './rig/limb';
@@ -148,6 +149,8 @@ export const TREAT_SCALE = 1.3;
 /** Top of the basket's handle (basket space), held in the fist; pendulum length (rig units). */
 const BASKET_HANDLE_TOP = 4;
 const BASKET_LEN = 45;
+/** A kitten that's right down in it (px). */
+const RIDER_DOWN = 44;
 /** Something dropped in is out of sight in this long (s). */
 const DROP_S = 0.34;
 const drawnFront = () => {
@@ -346,6 +349,11 @@ export class OwnerView {
   /** Things dropping into it: over its far rim, behind its near side. */
   private readonly dropping: { g: Graphics; t: number; size: number; y: number }[] = [];
   private readonly basketDrops = new Container();
+  /** The kitten, riding home in it: how far up it is (px down from there), and whether it's in. */
+  private readonly rider = new Graphics();
+  private readonly riderUp = new Spring(RIDER_DOWN, 150, 13);
+  private riding = false;
+  private riderT = 0;
   private readonly basketSwing = new Spring(0, 64, 4); // a short pendulum: √(g/L) ≈ 8 rad/s
   private basketItems: readonly ShopKind[] = [];
   private lastHangX = Number.NaN;
@@ -429,7 +437,8 @@ export class OwnerView {
       this.nearArm.root,
       layers.neck,
     );
-    this.basket.addChild(this.basketArt, this.basketDrops, drawnFront());
+    this.rider.visible = false;
+    this.basket.addChild(this.basketArt, this.basketDrops, this.rider, drawnFront());
     this.setBasket([]);
     // Coat overlaps the tops of both legs.
     this.flip.addChild(this.farLeg.root, this.nearLeg.root, this.body);
@@ -916,6 +925,7 @@ export class OwnerView {
     const swing = clamp(this.basketSwing.update(sway, dt), -0.5, 0.5);
     this.basket.rotation = swing - this.body.rotation;
     this.stepDrops(dt);
+    this.stepRider(dt);
 
     // ---- hair: reacts to acceleration (secondary motion).
     const accel = (velocity - this.lastVelocity) / Math.max(dt, 1e-4);
@@ -944,6 +954,27 @@ export class OwnerView {
     drawBasket(this.basketArt, this.basketItems, 1, seed);
     this.facingFig.basket = this.basketItems;
     this.facingFig.basketSeed = seed;
+  }
+
+  /** The kitten's in the basket, looking out over the rim (`at once`: from the start); or it's out. */
+  setRider(on: boolean, atOnce = false): void {
+    this.riding = this.facingFig.kitten = on;
+    this.riderUp.value = atOnce ? 0 : RIDER_DOWN;
+    this.riderUp.velocity = 0;
+    this.rider.visible = on;
+  }
+
+  private stepRider(dt: number): void {
+    if (!this.riding) return;
+    const t = (this.riderT += dt);
+    // (Now and then it ducks down for a moment, then has another look.)
+    const shy = Math.max(0, Math.sin(t * 0.7 + 1)) ** 12;
+    const y = this.riderUp.update(14 * shy, dt);
+    const look = clamp(1.6 * Math.sin(t * 0.9), -1, 1);
+    drawKitten(this.rider.clear(), MAME, look, (t * 0.55) % 1.6 < 0.06);
+    this.rider.position.set(RIDER.x, BASKET_RIM + RIDER.y + y);
+    this.rider.scale.set(RIDER.k);
+    this.rider.rotation = 0.05 * Math.sin(t * 1.7);
   }
 
   /** Just over the basket's rim, as she walks along (global). */

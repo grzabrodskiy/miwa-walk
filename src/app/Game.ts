@@ -30,6 +30,7 @@ import { FriendsBook } from './friendsBook';
 import { StreetMemory } from './StreetMemory';
 import { meetAgain, NO_PAST, type Past } from '@/sim/past';
 import { FRIEND_IDS } from '@/sim/Friend';
+import { KITTEN_STEPS } from '@/sim/Kitten';
 import { FIND_KINDS } from '@/sim/Finds';
 import type { WishId } from '@/sim/Wish';
 import { GAG_IDS } from '@/sim/gags';
@@ -81,6 +82,10 @@ const PASTS: readonly { name: string; past: Past }[] = [
   { name: 'kept the glove', past: { ...NO_PAST, glove: { who: 1, how: 'kept' } } },
   { name: 'gave the wallet back', past: { ...NO_PAST, wallet: { who: 1, how: 'returned' } } },
   { name: 'kept the wallet', past: { ...NO_PAST, wallet: { who: 1, how: 'kept' } } },
+  ...KITTEN_STEPS.slice(1).map((step) => ({
+    name: `kitten: ${step}`,
+    past: { ...NO_PAST, kitten: { step, walks: 2 } },
+  })),
 ];
 
 /** YYYY-MM-DD, by the player's own clock. */
@@ -365,6 +370,7 @@ export class Game {
       reducedMotion: () => this.reducedMotion.matches,
       friends: {
         meet: (key) => this.friends.meet(key, today()),
+        knows: (key) => this.friends.get(key) !== null,
         open: () => {
           this.input.releaseAll();
           this.albumPanel.openFriends();

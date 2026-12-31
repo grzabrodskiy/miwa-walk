@@ -74,6 +74,7 @@ function animal(kind: string, id: string): Container {
     return view.root;
   }
   if (kind === 'cat') return new CatView(Number(id)).root;
+  if (kind === 'mame') return new CatView(0, false, 0).root;
   const box = new KittenBox();
   for (let i = 0; i < 40; i++) box.update(1, true, false, 1 / 30);
   return box.root;

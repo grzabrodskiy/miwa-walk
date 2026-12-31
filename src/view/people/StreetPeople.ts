@@ -12,6 +12,7 @@ import { drawnItem } from '../shopItems';
 import {
   ASKERS,
   gloveOwnerAt,
+  kittenOwnerAt,
   pupOwnerAt,
   type Look,
   standingAt,
@@ -47,6 +48,8 @@ const FAN = -998;
 const FAN_WAVE_S = 0.9;
 /** Whoever's calling for a lost puppy. */
 const PUP_OWNER = -997;
+/** The girl who's lost her kitten. */
+const KITTEN_OWNER = -996;
 
 /** The shopkeeper's side of a theft: that's what there's a choice about. */
 const MUST_SAY: ReadonlySet<PeopleMoment> = new Set<PeopleMoment>([
@@ -56,6 +59,7 @@ const MUST_SAY: ReadonlySet<PeopleMoment> = new Set<PeopleMoment>([
   'settled',
   ...(['giftTreat', 'giftRest', 'giftTip', 'giftCheer'] as const),
   ...(['notMine', 'walletBack', 'friend', 'robbed', 'swapAgreed'] as const),
+  ...(['kittenSeen', 'kittenThere', 'kittenHome'] as const),
 ]);
 /** …which keeps the choices and messages waiting for this long (s), at most. */
 const ANSWER_S = 2.8;
@@ -173,6 +177,15 @@ export class StreetPeople {
       s.bubble.hush();
       this.quiet = 0;
       this.say(s, GIFT_LINES[e.gift]);
+    } else if (e.type === 'kitten') {
+      const told = e.what === 'told';
+      const s = this.standing.get(told ? e.chunk! : KITTEN_OWNER);
+      if (!s || (!told && e.what !== 'home')) return;
+      s.greeted = true;
+      s.bubble.hush();
+      this.quiet = Math.min(this.quiet, 0.3);
+      if (!told) s.view.wave(); // (jumping up and down)
+      this.say(s, told ? (e.known ? 'kittenThere' : 'kittenSeen') : 'kittenHome');
     } else if (e.type === 'ask') this.asked(e.chunk, e.kind, e.how);
     else if (e.type === 'metAgain') this.fanWaves = FAN_WAVE_S;
     else if (e.type === 'notTheirs') {
@@ -316,6 +329,9 @@ export class StreetPeople {
     const { gloveOwner, fan, gloveWho, pupOwner, seed } = this.sim;
     if (pupOwner && !this.standing.has(PUP_OWNER))
       this.stand(PUP_OWNER, pupOwnerAt(seed, pupOwner.x), left, right);
+    const girl = this.sim.hunt?.owner;
+    if (girl && !this.standing.has(KITTEN_OWNER))
+      this.stand(KITTEN_OWNER, kittenOwnerAt(seed, girl.x), left, right);
     if (gloveOwner && !this.standing.has(GLOVE_OWNER))
       this.stand(GLOVE_OWNER, gloveOwnerAt(gloveWho, gloveOwner.x), left, right);
     if (fan && !this.standing.has(FAN)) {
@@ -343,7 +359,8 @@ export class StreetPeople {
       if (ask) this.attend(s, ask, d);
       // (Somebody looking for a glove speaks up sooner: Miwa may well have it. So does
       // somebody who's been hoping to see her.)
-      const eager = [GLOVE_OWNER, FAN, PUP_OWNER].some((k) => s === this.standing.get(k)) || ask;
+      const eager =
+        [GLOVE_OWNER, FAN, PUP_OWNER, KITTEN_OWNER].some((k) => s === this.standing.get(k)) || ask;
       const within = eager ? HELLO_M + 1 : HELLO_M;
       if (d !== null && !s.greeted && Math.abs(d) < within) this.greet(s);
     }
@@ -434,6 +451,12 @@ export class StreetPeople {
     }
     if (s === this.standing.get(PUP_OWNER) && !this.sim.pupOwner!.happy) {
       this.say(s, 'lostPup');
+      return;
+    }
+    if (s === this.standing.get(KITTEN_OWNER) && !this.sim.hunt!.owner!.happy) {
+      const seen = this.sim.hunt!.carried;
+      if (seen) s.view.wave();
+      this.say(s, seen ? 'kittenSpotted' : 'lostKitten');
       return;
     }
     if (s === this.standing.get(FAN)) {

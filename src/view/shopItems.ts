@@ -1,3 +1,4 @@
+import { drawKitten, MAME } from './finds/findArt';
 import { Graphics } from 'pixi.js';
 import type { OwnerId } from '@/scenes/voices';
 import type { ShopKind } from '@/sim/street';
@@ -400,13 +401,22 @@ const WICKER_LIGHT = 0xdcb57e;
 
 /** The rim, below where it hangs from (px). */
 export const BASKET_RIM = 34;
+/** A kitten in it: how big, and where its paws are (from the middle of the rim, px). */
+export const RIDER = { k: 0.78, x: 14, y: -4 };
 
 /**
  * A wicker basket hanging from its handle at (0, 0) (draw into a Graphics placed at
  * the hang point). `width` foreshortens it when seen end-on (1 = side on, ~0.55
  * from the front); the items poke out over the rim, which is drawn in front of them.
  */
-export function drawBasket(g: Graphics, items: readonly ShopKind[], width = 1, seed = 0): void {
+export function drawBasket(
+  g: Graphics,
+  items: readonly ShopKind[],
+  width = 1,
+  seed = 0,
+  /** …and somebody small. */
+  kitten = false,
+): void {
   const w = 40 * width; // half width
   const rimY = BASKET_RIM;
   // Handle: a loop up over the forearm.
@@ -421,6 +431,11 @@ export function drawBasket(g: Graphics, items: readonly ShopKind[], width = 1, s
   for (let i = items.length - 1; i >= 0; i--) {
     const u = (BASKET_SLOTS[i % BASKET_SLOTS.length] ?? 0) * w;
     drawItem(g, items[i]!, u, rimY + 10, 0.95, (u / w) * 0.35, seed);
+  }
+  if (kitten) {
+    g.save().transform(RIDER.k, 0, 0, RIDER.k, RIDER.x * width, rimY + RIDER.y);
+    drawKitten(g, MAME, 0, false);
+    g.restore();
   }
   drawBasketFront(g, width);
 }

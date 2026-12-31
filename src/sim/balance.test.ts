@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { type Player, PLAYERS, walkWith } from './bots';
+import type { KittenStep } from './Kitten';
+import { NO_PAST } from './past';
 import { type Duration, TUNING } from './tuning';
 
 /**
@@ -13,6 +15,8 @@ const {
   /** Trying out another TUNING.deadline.spare and perShop. */
   VITE_SPARE: spare = '',
   VITE_PER_SHOP: perShop = '',
+  /** How far the missing kitten's story has got (sim/Kitten.ts). */
+  VITE_KITTEN: kitten = 'poster',
 } = import.meta.env as Record<string, string | undefined>;
 const WALKS = 100;
 
@@ -21,9 +25,10 @@ describe.skipIf(!(who in PLAYERS))('balance', () => {
     const D = TUNING.deadline as { spare: number; perShop: number };
     if (spare) D.spare = Number(spare);
     if (perShop) D.perShop = Number(perShop);
+    const past = { ...NO_PAST, kitten: { step: kitten as KittenStep, walks: 0 } };
     const p: Player = PLAYERS[who as keyof typeof PLAYERS];
     const walks = Array.from({ length: WALKS }, (_, i) =>
-      walkWith(p, i + Number(first), length as Duration),
+      walkWith(p, i + Number(first), length as Duration, past),
     );
     const mean: Record<string, number> = {};
     for (const { counts } of walks)

@@ -5,6 +5,7 @@ import {
   drawButterfly,
   drawGlove,
   drawStick,
+  drawPaws,
   drawWallet,
 } from './finds/findArt';
 import type { Look } from './people/cast';
@@ -12,7 +13,7 @@ import { drawHead, Turned } from './people/face';
 import { PALETTE } from './palette';
 import { drawItem } from './shopItems';
 import { drawTreat } from './treatArt';
-import { heart } from './giftArt';
+import { heart, kittenFace } from './giftArt';
 import { FRIEND_LOOKS } from './finds/FriendView';
 import { countOf, type Win, type WinKind } from './wins';
 
@@ -252,6 +253,16 @@ function drawDeed({ id, pal }: Win): Graphics {
     case 'kittens':
       catFace(g, -7, 4, 0.68, 0xd9b48a);
       catFace(g, 7, 4, 0.68, 0x8f9aa3);
+      break;
+    case 'mame':
+    case 'poster':
+      return kittenFace(g);
+    case 'mameHome':
+      kittenFace(g);
+      heart(g, 10, 10, 5.5, 0xf0a08c);
+      break;
+    case 'prints':
+      drawPaws(g, 3, 13, true).position.set(-12, 0);
       break;
     case 'neighbor':
       smile(g, 0, 0);

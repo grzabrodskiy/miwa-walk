@@ -48,18 +48,35 @@ export const FRIEND_LOOKS: Record<FriendId, Look> = {
   kinako: { coat: KINAKO, wear: bow, wag: [0.9, 1.4], patience: 3, yell: ['aaa!', 0.9] },
 };
 
-/** Goma's: indigo, spotted, the point down the chest. */
-function bandana(g: Graphics): void {
-  const cloth = 0x3f5686;
+/** A bandana, the point down the chest. */
+function neckerchief(g: Graphics, cloth: number, edge: number): void {
   g.moveTo(-15, 2)
     .quadraticCurveTo(0, 9, 15, 2)
     .quadraticCurveTo(11, 24, 0, 37)
     .quadraticCurveTo(-11, 24, -15, 2)
     .fill(cloth)
     .stroke({ width: 3, color: cloth, join: 'round' });
-  g.moveTo(-15, 2)
-    .quadraticCurveTo(0, 9, 15, 2)
-    .stroke({ width: 2, color: 0x5b74a8, cap: 'round' });
+  g.moveTo(-15, 2).quadraticCurveTo(0, 9, 15, 2).stroke({ width: 2, color: edge, cap: 'round' });
+}
+
+/** Miwa's own, for bringing the kitten home: leaf green, with a cream paw print. */
+export function miwasBandana(): Graphics {
+  const g = new Graphics();
+  neckerchief(g, 0x4f8a63, 0x79b08a);
+  g.ellipse(0, 20, 4.6, 3.9).fill(0xfbf3df);
+  for (const [x, y] of [
+    [-5.4, 15.8],
+    [-1.9, 13],
+    [1.9, 13],
+    [5.4, 15.8],
+  ] as const)
+    g.circle(x, y, 1.8).fill(0xfbf3df);
+  return g;
+}
+
+/** Goma's: indigo, spotted. */
+function bandana(g: Graphics): void {
+  neckerchief(g, 0x3f5686, 0x5b74a8);
   for (const [x, y] of [
     [-8, 11],
     [1, 13],

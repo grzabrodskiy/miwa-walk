@@ -46,6 +46,9 @@ export const DEED_WORDS: Readonly<Record<Deed, string>> = {
   give: 'Give',
   listen: 'Listen',
   ask: 'Ask',
+  look: 'Look',
+  sniff: 'Sniff',
+  wait: 'Wait',
 };
 /** …and what's under ▲. */
 export const DOOR_WORDS: Readonly<Record<DoorDeed, string>> = {
@@ -86,7 +89,9 @@ export function choicesFor(sim: WalkSim): Choice[] | null {
     case 'pose':
       return photo(sim);
     case 'ask':
-      return whose();
+      return sim.deed.it?.kind === 'witness' ? null : whose();
+    case 'wait':
+      return coax(sim);
     case 'help':
       return sim.deed.it?.ask ? fetchIt(sim, sim.deed.it.ask) : null;
   }
@@ -219,6 +224,21 @@ function chat(sim: WalkSim): Choice[] {
         },
   ];
 }
+
+/** Something small and frightened, behind the planter. */
+const coax = (sim: WalkSim): Choice[] => [
+  { act: 'act', title: 'Wait quietly', gain: 'she comes out', cost: 'a little time' },
+  ...(sim.treats > 0
+    ? [
+        {
+          act: 'treat' as const,
+          title: 'Offer a treat',
+          gain: 'she comes at once',
+          cost: uses(sim),
+        },
+      ]
+    : []),
+];
 
 /** Somebody too shy to come out. */
 const shy = (sim: WalkSim): Choice[] => [

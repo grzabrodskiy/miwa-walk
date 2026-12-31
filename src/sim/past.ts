@@ -1,3 +1,4 @@
+import type { KittenPast } from './Kitten';
 import { FACADE_CHUNK_M, shopAt, type ShopKind } from './street';
 import { TUNING } from './tuning';
 import type { SimEvent } from './types';
@@ -15,11 +16,30 @@ export interface Past {
   glove: { who: number; how: 'returned' | 'kept' } | null;
   /** …and whose wallet. */
   wallet: { who: number; how: 'returned' | 'kept' } | null;
+  /** How far they've got with the missing kitten. */
+  kitten: KittenPast;
 }
-export const NO_PAST: Past = { owed: null, fond: null, glove: null, wallet: null };
+export const NO_PAST: Past = {
+  owed: null,
+  fond: null,
+  glove: null,
+  wallet: null,
+  kitten: { step: 'poster', walks: 0 },
+};
 
 /** How a shop knows them. */
 export type Regular = 'owed' | 'fond';
+
+/** What there is of the kitten next time, after this. */
+const NEXT = {
+  poster: 'prints',
+  prints: 'witness',
+  told: 'hiding',
+  found: 'basket',
+  home: 'home',
+  scared: null,
+  treat: null,
+} as const;
 
 /** What this did to how they're remembered. `who`: whoever lost today's glove; `seed`: today's street. */
 export function learn(past: Past, e: SimEvent, who: number, seed = who): Past {
@@ -40,6 +60,15 @@ export function learn(past: Past, e: SimEvent, who: number, seed = who): Past {
       return e.kind === 'glove' ? { ...past, glove: { who, how: e.how } } : past;
     case 'metAgain':
       return { ...past, [e.from]: null };
+    case 'kitten': {
+      const step = NEXT[e.what];
+      return step ? { ...past, kitten: { step, walks: 0 } } : past;
+    }
+    case 'listDone':
+    case 'timeUp': {
+      const { step, walks } = past.kitten;
+      return step === 'home' ? { ...past, kitten: { step, walks: walks + 1 } } : past;
+    }
     default:
       return past;
   }

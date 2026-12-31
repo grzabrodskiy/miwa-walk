@@ -80,6 +80,8 @@ export interface EndCardOptions {
   /** Miwa's album: how full it is, and opening it (at a photo, or all of it). */
   /** The friends' pages in it. */
   openFriends: (() => void) | null;
+  /** Miwa has a bandana of her own. */
+  bandana: boolean;
   album: { count: number; of: number; open: (kind: AlbumKind | null) => void } | null;
 }
 
@@ -139,6 +141,7 @@ export function buildEndCard(o: EndCardOptions): EndCard {
     won,
     evening: o.light === 'evening',
     snowy: sim.snowy,
+    bandana: o.bandana,
     w: LW,
     h: picH,
   });

@@ -78,6 +78,8 @@ export class WalkDiary {
   /** The lost puppy: home, or along for the day. And a treat for a shy dog. */
   puppy: 'home' | 'along' | null = null;
   shared: 'one' | 'last' | null = null;
+  /** The missing kitten: how much further you got with that. */
+  kitten: Exclude<Extract<SimEvent, { type: 'kitten' }>['what'], 'treat'> | null = null;
   gloveBack = false;
   gloveKept = false;
   walletBack = false;
@@ -221,6 +223,9 @@ export class WalkDiary {
       case 'treatShared':
         this.shared = e.last ? 'last' : 'one';
         break;
+      case 'kitten':
+        if (e.what !== 'treat') this.kitten = e.what;
+        break;
       case 'metAgain':
         this.metAgain = e;
         break;
@@ -328,6 +333,16 @@ const WISH_STORIES: Record<WishId, readonly [string, string]> = {
     'Her secret wish was a stick you’d walked past, and you went back for it.',
     'She’s still thinking about that stick you walked past. Next time!',
   ],
+};
+
+/** The kitten's story so far, and what's next. */
+const KITTEN_STORIES: Record<NonNullable<WalkDiary['kitten']>, string> = {
+  poster: 'A kitten called Mame is missing. Next walk, you’ll look for her.',
+  prints: 'Miwa found Mame’s tiny paw prints. Next walk, somebody may have seen her.',
+  told: 'Somebody’s seen little Mame, behind a planter. Next walk, listen for a mew.',
+  found: 'You found Mame! She’s in your basket, and next walk you’ll take her home.',
+  home: 'You brought little Mame home, and Miwa has a hero’s bandana.',
+  scared: 'You found Mame, but a scream sent her running. Next walk, softly.',
 };
 
 const TURN_STORIES: Partial<Record<ShopTurn, string>> = {
@@ -466,6 +481,7 @@ export function writeStory(d: WalkDiary, f: WalkFacts): WalkStory {
           ? 'She ducked your hand, then changed her mind and let you stroke her.'
           : 'You stopped just to stroke her, and she shut her eyes.',
     );
+  if (d.kitten) add(21, KITTEN_STORIES[d.kitten]);
   // (Always told, one way or the other: now you know.)
   if (d.wish) add(20, WISH_STORIES[d.wish.id][d.wish.granted ? 0 : 1]);
   if (d.shared)

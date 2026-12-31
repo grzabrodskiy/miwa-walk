@@ -1037,6 +1037,13 @@ export function pupOwnerAt(seed: number, x: number): StandingPerson {
   return { chunk, x, role, kind: shopAt(seed, chunk).kind, look, side: 1 };
 }
 
+/** Whose kitten it is: the same girl on every walk (as she is in the album). */
+export function kittenOwnerAt(seed: number, x: number): StandingPerson {
+  const chunk = Math.floor(x / FACADE_CHUNK_M);
+  const { kind } = shopAt(seed, chunk);
+  return { chunk, x, role: 'girl', kind, look: lookOf('local:girl'), side: 1 };
+}
+
 /** The n-th passer-by of the walk. */
 export function walkerAt(seed: number, n: number): { role: WalkerRole; look: Look } {
   const rng = new Rng(hash2(seed ^ 0x3a55e5, n));

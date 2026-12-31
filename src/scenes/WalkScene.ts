@@ -3,6 +3,8 @@ import type { LineMemory } from '@/view/LineMemory';
 import { GagView } from '@/view/gags/GagView';
 import { drawTicket, GUILTY, PoliceView } from '@/view/PoliceView';
 import { FindsView } from '@/view/finds/FindsView';
+import { HOP_S, KittenView } from '@/view/finds/KittenView';
+import { miwasBandana } from '@/view/finds/FriendView';
 import { Marker } from '@/view/finds/Marker';
 import { drawGift } from '@/view/giftArt';
 import { Lessons } from '@/view/lessons';
@@ -18,6 +20,7 @@ import type { WishId } from '@/sim/Wish';
 import { WalkSim } from '@/sim/WalkSim';
 import { shopNews } from '@/view/shopNews';
 import { drawnItem, itemName, itemPhrase, SHOP_ITEMS, shopkeeper } from '@/view/shopItems';
+import { drawLeap } from '@/view/finds/findArt';
 import { drawTreat } from '@/view/treatArt';
 import { type ShopKind, doorAt, FACADE_CHUNK_M, GROUND_SALT, shopAt } from '@/sim/street';
 import { BirdView } from '@/view/BirdView';
@@ -38,7 +41,7 @@ import { LeashView } from '@/view/LeashView';
 import { OwnerView, TREAT_SCALE } from '@/view/OwnerView';
 import { type Daylight, daylightFor, lerpColor, lightAt } from '@/view/light';
 import { type Box } from '@/view/clearance';
-import { aboutFriend, type FriendKey, whoMet } from '@/view/friends/everybody';
+import { aboutFriend, type FriendKey, keyAt, whoMet } from '@/view/friends/everybody';
 import type { Who } from '@/view/wins';
 import { BUBBLE, PALETTE } from '@/view/palette';
 import { ParallaxLayer } from '@/view/ParallaxLayer';
@@ -115,7 +118,11 @@ export interface WalkSceneOptions {
   /** The player's system asks for reduced motion: no camera shake. */
   reducedMotion?: () => boolean;
   /** Everybody she's ever met (the app keeps it): true if that's the first time; and showing them. */
-  friends?: { meet: (key: FriendKey) => boolean; open: () => void };
+  friends?: {
+    meet: (key: FriendKey) => boolean;
+    knows: (key: FriendKey) => boolean;
+    open: () => void;
+  };
   /** Miwa's album (the app keeps it): what's in it, putting a photo in, opening it. */
   album?: {
     has: (kind: AlbumKind) => boolean;
@@ -290,6 +297,11 @@ export class WalkScene implements Scene {
   /** What saying yes to Miwa turns up. */
   private readonly finds: FindsView;
   private readonly gags: GagView;
+  /** The missing kitten; and till it looks out of the basket, or Miwa has her bandana on (s). */
+  private readonly kitten: KittenView;
+  private ridesIn = 0;
+  private bandanaIn = 0;
+  private bandana = false;
   private readonly noseA = new Point();
   private readonly noseB = new Point();
   private readonly sniffPoint = new Point();
@@ -307,7 +319,7 @@ export class WalkScene implements Scene {
   /** Somebody on the street is tossing her one. */
   private biscuitDue = false;
   /** This one's for the shy dog (its id), not for Miwa. */
-  private treatFor: number | 'police' | null = null;
+  private treatFor: number | 'police' | 'kitten' | null = null;
   private police: PoliceView | null = null;
   private readonly treatPt = new Point();
   /** Shops that remember them, already pointed out. */
@@ -370,6 +382,10 @@ export class WalkScene implements Scene {
       snow: opts.snow,
       past: opts.past,
       lastWish: opts.lastWish,
+      knows: (chunk) => {
+        const who = keyAt(opts.seed, chunk);
+        return who !== null && (opts.friends?.knows(who) ?? false);
+      },
     });
     const { snowy } = this.sim;
     this.snow = snowy ? new SnowView(this.sim, this.shiba, () => this.audio?.snowPomf()) : null;
@@ -497,6 +513,17 @@ export class WalkScene implements Scene {
     this.gags = new GagView(this.sim, this.actors, this.shiba, this.finds.handOver, (s) =>
       this.audio?.gag(s),
     );
+    this.kitten = new KittenView(
+      this.sim,
+      this.actors,
+      (g, from) => {
+        this.finds.toBasket(g, from);
+        this.ridesIn = HOP_S + 0.45;
+      },
+      (x) => this.audio?.meow(this.panX(x)),
+    );
+    if (this.sim.hunt?.carried) this.owner.setRider(true, true);
+    if (this.sim.past.kitten.step === 'home') this.wearBandana();
     this.world.addChild(
       this.keeper.door.root,
       this.door.root,
@@ -592,6 +619,9 @@ export class WalkScene implements Scene {
       return this.line(past.owed ? voice.startOwed : voice.startFond)
         .replace('{shop}', SHOP_ITEMS[shop].shop)
         .replace('{keeper}', shopkeeper(shop));
+    const { step, walks } = past.kitten;
+    if (step !== 'poster' && (step !== 'home' || walks < 2 || Math.random() < 0.25))
+      return this.line(voice.kittenStart[step]);
     return snowy ? this.line(voice.snow) : this.fill(pick(voice.start));
   }
 
@@ -744,6 +774,8 @@ export class WalkScene implements Scene {
       this.keeper.onEvent(e);
       this.gags.onEvent(e);
       this.finds.onEvent(e);
+      this.kitten.onEvent(e);
+      this.kittenEvent(e);
       this.findLine(e);
       this.needyLine(e);
       if (e.type === 'pawGiven') {
@@ -922,6 +954,16 @@ export class WalkScene implements Scene {
         indoors: this.inShop,
         dt: frameDt,
       });
+      this.kitten.update({
+        anchorX,
+        cameraPx,
+        viewW: this.viewW,
+        tint: this.actorTint,
+        textScale: this.owner.speechScale,
+        busy: this.hud.reading || this.owner.talking || this.othersTalking,
+        dt: frameDt,
+      });
+      this.stepKitten(frameDt);
       this.placePolice(anchorX - cameraPx, alpha, frameDt);
       this.gags.update({
         anchorX,
@@ -1037,6 +1079,7 @@ export class WalkScene implements Scene {
             {
               photos: bestOf(this.photos, 3),
               openFriends: this.friends?.open ?? null,
+              bandana: this.bandana,
               album: album
                 ? {
                     count: album.count() + (ending?.fresh ? 1 : 0),
@@ -1554,7 +1597,9 @@ export class WalkScene implements Scene {
         ? undefined
         : this.treatFor === 'police'
           ? this.police?.shiba
-          : this.dogViews.get(this.treatFor);
+          : this.treatFor === 'kitten'
+            ? this.kitten
+            : this.dogViews.get(this.treatFor);
     const mouth = () => {
       if (shy) return this.actors.toLocal(shy.mouthGlobal(this.treatPt), undefined, this.treatPt);
       const p = this.actors.toLocal(this.shiba.noseGlobal(this.treatPt), undefined, this.treatPt);
@@ -1841,6 +1886,59 @@ export class WalkScene implements Scene {
       if (this.gifts[i]!.t >= 1) this.gifts.splice(i, 1);
   }
 
+  /** The missing kitten: a bit more of the story, and what they make of it. */
+  private kittenEvent(e: SimEvent): void {
+    if (e.type !== 'kitten') return;
+    const { what } = e;
+    if (what === 'treat') {
+      this.treatFor = 'kitten';
+      this.owner.tossTreat();
+      return;
+    }
+    this.foundAt = this.sim.time;
+    // (Whoever's told you something, or got her back, goes first.)
+    const first = what === 'told' || what === 'home';
+    const text = this.line(this.voice.kitten[what]);
+    if (first) this.nextLine = { text, wait: 2.6 };
+    else this.speak(text, true);
+    if (what === 'poster')
+      this.news = { text: 'Lost: Mame, a white kitten with one black ear', wait: 1.2 };
+    if (what === 'told' && e.known) {
+      const way = this.sim.hunt!.planter! > this.sim.owner.x ? '▶' : '◀';
+      this.news = { text: `Mame’s behind a planter, that way ${way}`, wait: 2.4 };
+    }
+    if (what === 'home') {
+      this.owner.setRider(false);
+      this.ridesIn = 0;
+      const at = { x: this.sim.hunt!.landsAt * PX_PER_M + this.streetPx, y: laneY(CAT_LANE) };
+      const right = this.sim.hunt!.landsAt > this.sim.owner.x;
+      const down = drawLeap(new Graphics(), right ? 1 : -1);
+      this.finds.fromBasket(down, this.actors.toGlobal(at), () => {});
+      this.bandanaIn = 1.4;
+    }
+  }
+
+  /** The kitten's head comes up out of the basket; and Miwa's bandana goes on, in a puff. */
+  private stepKitten(dt: number): void {
+    if (this.ridesIn > 0 && (this.ridesIn -= dt) <= 0) this.owner.setRider(true);
+    if (this.bandanaIn <= 0 || (this.bandanaIn -= dt) > 0) return;
+    this.wearBandana();
+    this.shiba.hop(20);
+    for (const dir of [-1, 1])
+      this.dust.burst(this.collar.x, this.collar.y, 5, dir, this.shiba.root.scale.y * 1.2);
+  }
+
+  private wearBandana(): void {
+    if (this.bandana) return;
+    this.bandana = true;
+    this.shiba.wearAtThroat(miwasBandana(), 6);
+  }
+
+  /** Where the street's zero is on screen, now (px). */
+  private get streetPx(): number {
+    return this.viewW * this.anchor - this.cameraX * PX_PER_M;
+  }
+
   private policeEvent(how: 'halt' | 'ticket' | 'bribed' | 'ran'): void {
     const view = this.police;
     this.foundAt = this.sim.time;
@@ -2065,7 +2163,7 @@ export class WalkScene implements Scene {
         continue;
       }
       if (!view) {
-        view = new CatView(cat.id, cat.kittens);
+        view = new CatView(cat.id, cat.kittens, cat.grown);
         const v = view;
         view.onMeow = () => this.audio?.meow(this.panX(v.root.x));
         this.catViews.set(cat.id, view);
@@ -2337,6 +2435,7 @@ export class WalkScene implements Scene {
     next.root.zIndex = old.root.zIndex;
     next.speechScale = old.speechScale;
     next.setBasket(this.basket, this.sim.seed);
+    if (this.sim.hunt?.carried) next.setRider(true, true);
     this.actors.removeChild(old.root);
     old.root.destroy({ children: true });
     this.actors.addChild(next.root);

@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { FIND_KINDS, type FindKind } from './Finds';
 import { type Friend, FRIEND_IDS, type FriendId } from './Friend';
 import { clearOfDoors, GROUND_CHUNK_M, streetProp } from './street';
+import { KITTEN_STEPS } from './Kitten';
+import { NO_PAST } from './past';
 import { TUNING } from './tuning';
 import { EMPTY_INPUT, type InputFrame, type SimEvent } from './types';
 import { WalkSim } from './WalkSim';
@@ -62,6 +64,15 @@ const has = (type: SimEvent['type']) => (es: SimEvent[]) => es.some((e) => e.typ
 /** Stood there, pressing the button when it's for something. */
 const press = (sim: WalkSim) => ({ move: 0 as const, actPressed: sim.deed !== null });
 const ended = (es: SimEvent[]) => es.find((e) => e.type === 'findEnd');
+
+/** What you pressed for, by what came of it. */
+const KITTEN_DONE: Partial<Record<Extract<SimEvent, { type: 'kitten' }>['what'], string>> = {
+  poster: 'poster',
+  prints: 'prints',
+  told: 'witness',
+  found: 'hiding',
+  home: 'witness', // (the girl: whoever it's to be handed to)
+};
 
 describe('surprises', () => {
   it.each(FIND_KINDS)('letting her have her way turns up: %s', (kind) => {
@@ -446,7 +457,10 @@ describe('surprises', () => {
       const pressed: Record<string, number> = {};
       const failed: string[] = [];
       for (let seed = first; seed < first + 20; seed++) {
-        const sim = new WalkSim({ seed, deadline: 1e6 });
+        // (A different bit of the kitten's story on each.)
+        const kitten = { step: KITTEN_STEPS[seed % KITTEN_STEPS.length]!, walks: 1 };
+        const past = { ...NO_PAST, kitten };
+        const sim = new WalkSim({ seed, deadline: 1e6, past, knows: () => seed % 4 === 0 });
         const tried = new Set<number>();
         let on: { kind: string; x: number; t: number } | null = null;
         for (let t = 0; t < 90; t += DT) {
@@ -471,6 +485,7 @@ describe('surprises', () => {
                 (e.type === 'dogFriend' && on?.kind === 'dog') ||
                 (e.type === 'catFriend' && on?.kind === 'cat') ||
                 (e.type === 'ask' && e.how === 'agreed' && on?.kind === 'swap') ||
+                (e.type === 'kitten' && on?.kind === KITTEN_DONE[e.what]) ||
                 (on && ['photo', 'gossip'].includes(on.kind) && sim.asking),
             );
           if (go && on?.kind === 'swap') expect(sim.visit, `${seed}: Help is no door`).toBeNull();

@@ -1004,7 +1004,7 @@ export class Hud {
     diary: WalkDiary,
     activity: Activity,
     light: Daylight,
-    more: Pick<EndCardOptions, 'photos' | 'album' | 'ending' | 'openFriends'>,
+    more: Pick<EndCardOptions, 'photos' | 'album' | 'ending' | 'openFriends' | 'bandana'>,
   ): EndCard['picture'] | null {
     if (this.winShown) return null;
     this.winShown = true;
